@@ -1,0 +1,12 @@
+# Dedicated Dashboard hostname only. Does not modify averidi.com website routing.
+# The app process binds to 127.0.0.1:3000; do not expose port 3000 publicly.
+# Caddy terminates HTTPS and overwrites the trusted client address header.
+app.averidi.com {
+    @dashboard path /dashboard/app /dashboard/app/*
+    handle @dashboard {
+        reverse_proxy 127.0.0.1:3000 {
+            header_up X-Dashboard-Client-IP {remote_host}
+        }
+    }
+    respond 404
+}
