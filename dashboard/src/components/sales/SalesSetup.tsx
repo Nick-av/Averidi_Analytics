@@ -57,30 +57,7 @@ export default function SalesSetup({workspaceId,onExit,onCreated}:{workspaceId:s
   catch(e){if(token===task.current){setStage(result?'results':'preparation-failed');setError(e instanceof Error?e.message:'Unable to prepare Sales results.');}}
   finally{if(token===task.current)setBusy(false);}
  }
- async function upload(){
-  if(working.current||!canUpload||!canAnalyze||!file||!preview)return;
-  working.current=true;setBusy(true);setError('');setResult(null);setStage('uploading');setProgress(null);
-  try{
-   let destination=salesUploadDestination({pending:pendingTarget.current,retry:retryTarget.current,dataset:updateId,view:updateViewId});
-   if(!destination){const created=await jsonRequest(api+'/datasets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name.trim()||file.name.replace(/\.[^.]+$/,''),requestId:registrationId.current||(registrationId.current=salesRequestId())})});destination=created.dataset.id;pendingTarget.current=destination;setTargetId(destination);}
-   const uploaded=await uploadDatasetVersion({
-    url:api+'/datasets/'+encodeURIComponent(destination)+'/versions',
-    form,
-    headers:{'X-Averidi-Dashboard-Type':'SALES'},
-    timeoutMs:180000,
-    onProgress:percent=>setProgress(percent),
-    networkError:'Upload interrupted. Your file is still selected. Retry to use the same destination.',
-    timeoutError:'The upload timed out. Check data processing before retrying; the server may have received it.',
-    abortError:'Upload cancelled. Your file is still selected.',
-    invalidResponseError:'The server response was interrupted. Check processing before retrying.'
-   });
-   const body=await uploaded.json();
-   if(!uploaded.ok)throw Error(messages[body.error??'']??customerErrorMessage(typeof body.error==='string'?body.error:'',uploaded.status,'upload'));
-   if(!body.version?.id)throw Error('Upload confirmation is missing. Check processing before retrying.');
-   setUploadingVersion({datasetId:destination,versionId:body.version.id});setStage('processing');setSlow(false);setPollError('');
-  }catch(e){setStage('preview');setError(e instanceof Error&&e.name!=='TypeError'?e.message:customerErrorMessage('NETWORK_ERROR',0,'upload'));}
-  finally{working.current=false;setBusy(false);}
- }
+
  useEffect(()=>{
   if(!uploadingVersion)return;const currentUpload=uploadingVersion;let active=true,timer:ReturnType<typeof setTimeout>;const started=Date.now();
   async function poll(){try{const body=await jsonRequest(api+'/datasets/'+encodeURIComponent(currentUpload.datasetId)+'/versions');if(!active)return;const v=body.versions.find((v:{id:string})=>v.id===currentUpload.versionId);if(!v)throw Error('The uploaded version was not found. Refresh the processing status.');
