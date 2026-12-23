@@ -4,6 +4,7 @@ import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fet
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import SourceQualitySummary from '../data/SourceQualitySummary';
 import DashboardPreparationProgress from './DashboardPreparationProgress';
+import StudioPreparingStatus from './StudioPreparingStatus';
 import type {SourceQualityAssessment} from '../../features/data-model/source-quality';
 import {useWorkspacePresentation,formatWorkspaceDate} from '../workspace/WorkspacePresentation';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
@@ -24,11 +25,12 @@ export default function DatasetAnalysis({workspaceId,datasetId,versionId,reloadK
   let active=true,timer:ReturnType<typeof setTimeout>;
   setRun(null);setJob(null);setQualityAssessment(undefined);setUpgradeRequired(false);setUpgradeDismissed(false);
   async function load(){try{
-   const response=await dashboardAuthenticatedFetch(`${api}/datasets/${encodeURIComponent(datasetId)}/analysis`,{cache:'no-store'});const body=await response.json();if(!response.ok)throw Error(customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
+   const query=new URLSearchParams({versionId,...(preferredTemplate?{template:preferredTemplate}:{})});
+   const response=await dashboardAuthenticatedFetch(`${api}/datasets/${encodeURIComponent(datasetId)}/analysis?${query.toString()}`,{cache:'no-store'});const body=await response.json();if(!response.ok)throw Error(customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
    if(active){setRun(body.analysis);setJob(body.job);setQualityAssessment(body.qualityAssessment);const requiresUpgrade=Boolean(body.job?.result?.upgradeRequired);setUpgradeRequired(requiresUpgrade);if(requiresUpgrade)setUpgradeDismissed(false);if(['QUEUED','RUNNING'].includes(body.job?.status))timer=setTimeout(load,2000);else if(body.job?.status==='COMPLETED'&&body.job.id===requestedCreationJob.current&&body.job.result?.viewId&&deliveredView.current!==body.job.result.viewId){deliveredView.current=body.job.result.viewId;setMessage('Dashboard created.');onCreated(body.job.result.viewId);}else if(body.job?.status==='COMPLETED'&&body.job.result?.upgradeRequired){setMessage('Your data and analysis are saved. Upgrade to Basic to generate your second dashboard.');}else if(body.job?.status==='COMPLETED'&&body.job.result?.dashboardLimitReached){setMessage('Your Basic plan includes up to four dashboards. All dashboard slots are currently in use.');}else if(body.job?.status==='COMPLETED'&&body.job.result?.templateUnavailable){setMessage('Analysis completed, but the selected dashboard template requires metrics that are not available. Review the missing metrics below, correct the confirmed fields or rules, and analyze again.');}else if(['FAILED','CANCELLED'].includes(body.job?.status)){setMessage('Analysis did not finish successfully. Review the job status and try again.');}}
   }catch(error){if(active)setMessage(error instanceof Error&&error.name!=='TypeError'?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));}}
   load();return()=>{active=false;clearTimeout(timer);};
- },[api,datasetId,versionId,reloadKey,refresh]);
+ },[api,datasetId,versionId,preferredTemplate,reloadKey,refresh]);
  useEffect(()=>{onProgress?.(run?{datasetId,versionId:run.versionId,id:run.id,status:run.status,qualityPass:run.quality.status==='PASS',readyMetrics:run.outcomes.some(m=>m.status==='READY')}:null);},[run,datasetId,onProgress]);
  async function calculate(){
   if(!canCalculate||busy)return;
@@ -58,6 +60,7 @@ export default function DatasetAnalysis({workspaceId,datasetId,versionId,reloadK
   }catch(error){setMessage(error instanceof Error&&error.name!=='TypeError'?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));}
   finally{setUpgradeBusy(false);}
  }
+ if(busy||['QUEUED','RUNNING'].includes(job?.status??''))return <StudioPreparingStatus />;
  return <section id="calculate-metrics" tabIndex={-1} aria-label="Calculate and generate dashboard" style={{marginTop:20}}>
   <h3>Prepare your dashboard</h3><p>We’ll save your confirmed business details, validate the data, explain anything missing and generate the selected dashboard when it is ready.</p>
   <DashboardPreparationProgress
