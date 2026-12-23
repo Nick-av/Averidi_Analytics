@@ -186,11 +186,27 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
     return {name,dataType:inferType(values)};
   });
   for(const h of headers)for(const row of rows){const v=row[h];if(typeof v==="string"&&v.trim()==="")row[h]=v;}
+  const invalidConversions=new Map<string,{count:number;examples:string[]}>();
   for(const col of columns){
-    for(const row of rows){const v=row[col.name];if(typeof v!=="string")continue;
-      if(col.dataType==="NUMBER"){const n=normalizedNumeric(v);if(n!==null)row[col.name]=n}
-      else if(col.dataType==="DATE"){const d=dateWithOrder(v,dateOrders.get(col.name)??null);if(d!==null)row[col.name]=d}
-      else if(col.dataType==="BOOLEAN"){const b=normalizedBoolean(v);if(b!==null)row[col.name]=b}
+    for(const row of rows){
+      const v=row[col.name];
+      if(typeof v!=="string"||v.trim()==="")continue;
+      let converted:DashboardCell|null=null;
+      let attempted=false;
+      if(col.dataType==="NUMBER"){attempted=true;converted=normalizedNumeric(v)}
+      else if(col.dataType==="DATE"){attempted=true;converted=dateWithOrder(v,dateOrders.get(col.name)??null)}
+      else if(col.dataType==="BOOLEAN"){attempted=true;converted=normalizedBoolean(v)}
+      if(!attempted)continue;
+      if(converted!==null)row[col.name]=converted;
+      else{
+        // Keep the exact source value in rawRows; invalid normalized values become
+        // null so a typed column never quietly contains incompatible values.
+        row[col.name]=null;
+        const issue=invalidConversions.get(col.name)??{count:0,examples:[]};
+        issue.count++;
+        if(issue.examples.length<5&&!issue.examples.includes(v))issue.examples.push(v.slice(0,120));
+        invalidConversions.set(col.name,issue);
+      }
     }
   }
   const seen=new Set<string>();let duplicateCount=0;
@@ -200,7 +216,8 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
     const values=rows.map(r=>r[col.name]),present=values.filter(v=>v!==null),missing=values.length-present.length;
     const unique=new Set(present.map(v=>String(v))).size;
     const counts=new Map<string,number>();for(const value of present){const key=String(value);counts.set(key,(counts.get(key)||0)+1)}
-    const info:Record<string,unknown>={dataType:col.dataType,present:present.length,missing,missingRate:values.length?missing/values.length:0,unique,uniqueRate:present.length?unique/present.length:0,topValues:[...counts].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([value,count])=>({value,count}))};
+    const invalid=invalidConversions.get(col.name);
+    const info:Record<string,unknown>={dataType:col.dataType,present:present.length,missing,missingRate:values.length?missing/values.length:0,unique,uniqueRate:present.length?unique/present.length:0,invalidConversionCount:invalid?.count??0,invalidConversionExamples:invalid?.examples??[],topValues:[...counts].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([value,count])=>({value,count}))};
     if(col.dataType==="NUMBER"){const nums=present.map(Number).filter(Number.isFinite);info.min=nums.length?Math.min(...nums):null;info.max=nums.length?Math.max(...nums):null;info.median=quantile(nums,.5)}
     fields[col.name]=info;
   }
@@ -214,7 +231,8 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
     return {field:column.name,type:column.dataType,converted};
   }).filter(column=>column.converted>0);
   const provenance={rawContentHash,processedContentHash:contentHash,conversionSummary:conversions};
-  return {rows,rawRows,columns,profile:{rowCount:rows.length,columnCount:columns.length,exactDuplicateRowsRetained:duplicateCount,fields,provenance,uncertainDateFields:uncertainDates},preview:rows.slice(0,DASHBOARD_PREVIEW_ROWS),duplicateCount,contentHash};
+  const qualityIssues=[...invalidConversions].filter(([,issue])=>issue.count>0).map(([field,issue])=>({field,kind:"INVALID_TYPED_VALUES",count:issue.count,examples:issue.examples}));
+  return {rows,rawRows,columns,profile:{rowCount:rows.length,columnCount:columns.length,exactDuplicateRowsRetained:duplicateCount,fields,provenance,uncertainDateFields:uncertainDates,qualityIssues},preview:rows.slice(0,DASHBOARD_PREVIEW_ROWS),duplicateCount,contentHash};
 }
 
 export function prepareDashboardRows(input:unknown,preserveTextFields:readonly string[]|"ALL"=[]):DashboardPreparedData{
