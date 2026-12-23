@@ -54,7 +54,13 @@ export async function prepareAnalysisInput(input:Awaited<ReturnType<typeof loadA
     (formatMarker as Record<string,unknown>).contractVersion!==1||
     (formatMarker as Record<string,unknown>).mode!=='CANONICAL'))throw Error('PREPARED_FORMAT_MARKER_INVALID');
  const manifestRef=artifactSet.manifest&&typeof artifactSet.manifest==='object'&&!Array.isArray(artifactSet.manifest)?artifactSet.manifest as Record<string,unknown>:null;
+ const hasPreparedArtifactReferences=['raw','processed'].some(name=>artifactSet[name]!==undefined);
+ // Unmarked records are legacy only when they have no canonical artifact references.
+ // A partially stripped canonical record must fail closed rather than reparse source.
+ if(!isCanonicalVersion&&hasPreparedArtifactReferences&&!manifestRef)throw Error('PREPARED_MANIFEST_REQUIRED');
  if(isCanonicalVersion&&!manifestRef)throw Error('PREPARED_MANIFEST_REQUIRED');
+ const isLegacySourceVersion=!isCanonicalVersion&&!manifestRef;
+ if(!isLegacySourceVersion&&!manifestRef)throw Error('PREPARED_MANIFEST_REQUIRED');
  if(manifestRef){
   const expectedManifestKey=dashboardWorkspaceArtifactKey('processed',dataset.workspaceId,version.id+'-manifest');
   if(manifestRef.key!==expectedManifestKey||typeof manifestRef.checksum!=='string'||!Number.isSafeInteger(manifestRef.bytes)||Number(manifestRef.bytes)<0)throw Error('PREPARED_MANIFEST_INVALID');
