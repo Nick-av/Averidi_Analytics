@@ -43,5 +43,5 @@ export async function POST(request: Request, context: Ctx) {
   const result = await createWorkspaceDataset(actor, workspaceId, payload);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.error === "FORBIDDEN" ? 403 : 400, headers: noStore });
   return NextResponse.json({ dataset: result.dataset }, { status: 201, headers: noStore });
-  }catch(error){const quota=quotaHttpError(error);if(quota)return quota;throw error;}
+  }catch(error){const quota=quotaHttpError(error);if(quota)return quota;if(error instanceof Error&&error.message==="DASHBOARD_SOURCE_SHARED")return NextResponse.json({error:error.message},{status:409,headers:noStore});throw error;}
 }

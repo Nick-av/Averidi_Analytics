@@ -71,6 +71,8 @@ export async function createWorkspaceDataset(actor: VerifiedDashboardActor, work
   const stableId = typeof requestId === "string"
     ? createHash("sha256").update(JSON.stringify([workspaceId, actor.userId, requestId])).digest("hex")
     : null;
+  const datasetIdPrefix=dashboardType&&dashboardType!=="SALES"?"dataset_":"sales_";
+  const sourceIdPrefix=dashboardType&&dashboardType!=="SALES"?"dataset_source_":"sales_source_";
   const dataset = await dashboardDb.$transaction(async tx=>{
     await setAuditActor(tx,actor,'APPLICATION');
     const membership=await tx.dashboardMembership.findUnique({
@@ -80,24 +82,24 @@ export async function createWorkspaceDataset(actor: VerifiedDashboardActor, work
     if(stableId){
       await tx.$queryRaw`SELECT id FROM "DashboardWorkspace" WHERE id=${workspaceId} FOR UPDATE`;
       const existing=await tx.dashboardDataset.findUnique({
-        where:{id:"sales_"+stableId},select:{id:true,name:true,status:true,dashboardType:true},
+        where:{id:datasetIdPrefix+stableId},select:{id:true,name:true,status:true,dashboardType:true},
       });
       if(existing){
-        if(dashboardType&&existing.dashboardType&&existing.dashboardType!==dashboardType)return {ok:false as const,error:"DASHBOARD_SOURCE_SHARED" as const};
+        if(dashboardType&&existing.dashboardType&&existing.dashboardType!==dashboardType)throw new Error("DASHBOARD_SOURCE_SHARED");
         if(dashboardType&&!existing.dashboardType){
           const views=await tx.dashboardView.findMany({where:{workspaceId,datasetId:existing.id},select:{definition:true}});
-          if(views.some(view=>(view.definition as {template?:string})?.template!==dashboardType))return {ok:false as const,error:"DASHBOARD_SOURCE_SHARED" as const};
+          if(views.some(view=>(view.definition as {template?:string})?.template!==dashboardType))throw new Error("DASHBOARD_SOURCE_SHARED");
           return tx.dashboardDataset.update({where:{id:existing.id},data:{dashboardType},select:{id:true,name:true,status:true,dashboardType:true}});
         }
         return existing;
       }
     }
     const source=await tx.dashboardDataSource.create({
-      data:{...(stableId?{id:"sales_source_"+stableId}:{}),workspaceId,name,kind:"FILE",status:"CONNECTED"},
+      data:{...(stableId?{id:sourceIdPrefix+stableId}:{}),workspaceId,name,kind:"FILE",status:"CONNECTED"},
       select:{id:true},
     });
     return tx.dashboardDataset.create({
-      data:{...(stableId?{id:"sales_"+stableId}:{}),workspaceId,name,sourceId:source.id,dashboardType},
+      data:{...(stableId?{id:datasetIdPrefix+stableId}:{}),workspaceId,name,sourceId:source.id,dashboardType},
       select:{id:true,name:true,status:true,dashboardType:true},
     });
   },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});

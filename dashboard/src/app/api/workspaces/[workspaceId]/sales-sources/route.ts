@@ -22,5 +22,6 @@ export async function POST(request:Request,context:Ctx){const a=await access(req
   let input:unknown;try{input=JSON.parse(text);}catch{return NextResponse.json({error:'INVALID_JSON'},{status:400,headers});}
   return NextResponse.json({dataset:await registerSalesSource(a.actor!,a.workspaceId!,input)},{status:201,headers});
  }catch(error){const quota=quotaHttpError(error);if(quota)return quota;
-  if(error instanceof Error&&['FORBIDDEN','INVALID_NAME'].includes(error.message))return NextResponse.json({error:error.message},{status:error.message==='FORBIDDEN'?403:400,headers});throw error;}
+  if(error instanceof Error&&['FORBIDDEN','INVALID_NAME'].includes(error.message))return NextResponse.json({error:error.message},{status:error.message==='FORBIDDEN'?403:400,headers});
+  if(error instanceof Error&&error.message==='DASHBOARD_SOURCE_SHARED')return NextResponse.json({error:error.message},{status:409,headers});throw error;}
 }
