@@ -83,9 +83,12 @@ export async function POST(request:Request,context:Ctx){
  const expectedActiveVersionId=current.activeVersionId;
  if(await dashboardDb.dashboardDatasetVersion.findFirst({where:{datasetId,status:"PENDING"},select:{id:true}}))return respond("IMPORT_IN_PROGRESS",409);
  let bytes=Buffer.from(await file.arrayBuffer()),format=ext,storedWorksheet=worksheetName;
+ const uploadedInput={checksum:createHash("sha256").update(bytes).digest("hex"),bytes:bytes.length};
+ let importInputMetadata:Record<string,unknown>={sourceChecksum:uploadedInput.checksum,sourceBytes:uploadedInput.bytes};
  let summary:Record<string,unknown>={mode,inputBytes:bytes.length};
  try{
   let incoming=await prepareDashboardFile({bytes,fileName:file.name,worksheetName,csvDelimiter,preserveTextFields});
+  importInputMetadata={...importInputMetadata,rawContentHash:String((incoming.profile.provenance as {rawContentHash:string}).rawContentHash),preparedContentHash:incoming.contentHash,inputRows:incoming.rows.length};
   if(preserveTextFields.some(field=>!incoming.columns.some(column=>column.name===field)))return respond("INVALID_TEXT_FIELDS",400);
   if(mode==="APPEND"||mode==="SYNCHRONIZE"){
    if(!expectedActiveVersionId)return respond("IMPORT_REQUIRES_ACTIVE_VERSION",409);
@@ -94,6 +97,7 @@ export async function POST(request:Request,context:Ctx){
     select:{storageKey:true,sourceFormat:true,sourceWorksheetName:true,fileSize:true,checksum:true,importSummary:true},
    });
    if(!active||!["CSV","JSON","XLSX"].includes(active.sourceFormat))return respond("IMPORT_REQUIRES_KNOWN_SOURCE",409);
+   importInputMetadata={...importInputMetadata,parentVersionId:expectedActiveVersionId};
    const previousBytes=await readWorkspaceObject(actor,workspaceId,active.storageKey);
    if(previousBytes.length!==Number(active.fileSize)||createHash("sha256").update(previousBytes).digest("hex")!==active.checksum)
     return respond("ACTIVE_SOURCE_INTEGRITY_FAILURE",409);
@@ -119,7 +123,7 @@ export async function POST(request:Request,context:Ctx){
   }
   // Store only the basename-like label for customer-facing version history; never a path.
   const sourceFileName=sanitizeDatasetSourceFileName(file.name);
-  summary={...summary,sourceFileName,sourceFormat:ext.toUpperCase(),preparedDatasetFormat:{contract:"averidi.studio.prepared-dataset",contractVersion:1,mode:"CANONICAL"}};
+  summary={...summary,sourceFileName,sourceFormat:ext.toUpperCase(),inputProvenance:{version:1,...importInputMetadata},preparedDatasetFormat:{contract:"averidi.studio.prepared-dataset",contractVersion:1,mode:"CANONICAL"}};
  }catch(error){
   if(error instanceof DashboardIngestValidationError)return NextResponse.json({error:"INVALID_DATASET",message:error.message.slice(0,2000),...(error instanceof DashboardWorksheetSelectionError?{worksheets:error.worksheets.slice(0,100)}:{})},{status:422,headers});
   return respond("SOURCE_UNAVAILABLE",503);
