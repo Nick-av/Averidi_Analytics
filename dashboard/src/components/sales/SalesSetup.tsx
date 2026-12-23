@@ -12,6 +12,7 @@ import DashboardPreparationProgress from '../studio/DashboardPreparationProgress
 import {useEffect,useRef,useState} from 'react';
 import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fetch';
 import {uploadDatasetVersion} from '../../lib/dataset-version-upload';
+import {resolveDatasetVersionLifecycle} from '../../lib/dataset-version-status';
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import {useWorkspacePresentation,formatWorkspaceDate} from '../workspace/WorkspacePresentation';
@@ -93,9 +94,10 @@ export default function SalesSetup({workspaceId,onExit,onCreated}:{workspaceId:s
  }
  useEffect(()=>{
   if(!uploadingVersion)return;const currentUpload=uploadingVersion;let active=true,timer:ReturnType<typeof setTimeout>;const started=Date.now();
-  async function poll(){try{const body=await jsonRequest(api+'/datasets/'+encodeURIComponent(currentUpload.datasetId)+'/versions');if(!active)return;const v=body.versions.find((v:{id:string})=>v.id===currentUpload.versionId);if(!v)throw Error('The uploaded version was not found. Refresh the processing status.');
-   if(v.status==='READY'){setUploadingVersion(null);setPollError('');setReadyVersion(currentUpload);setSourceId(currentUpload.datasetId);setStage('ready');void load();return;}
-   if(['FAILED','REJECTED','CANCELLED'].includes(v.status)){setUploadingVersion(null);setStage('preview');setError('File processing failed. Your file is retained. Check the file or retry the upload.');return;}
+  async function poll(){try{const body=await jsonRequest(api+'/datasets/'+encodeURIComponent(currentUpload.datasetId)+'/versions');if(!active)return;const lifecycle=resolveDatasetVersionLifecycle(body.versions,currentUpload.versionId);
+   if(lifecycle.kind==='missing')throw Error('The uploaded version was not found. Refresh the processing status.');
+   if(lifecycle.kind==='ready'){setUploadingVersion(null);setPollError('');setReadyVersion(currentUpload);setSourceId(currentUpload.datasetId);setStage('ready');void load();return;}
+   if(lifecycle.kind==='failed'){setUploadingVersion(null);setStage('preview');setError('File processing failed. Your file is retained. Check the file or retry the upload.');return;}
    setPollError('');setSlow(Date.now()-started>60000);
   }catch(e){if(active)setPollError(e instanceof Error?e.message:'Unable to check processing.');}
   if(active)timer=setTimeout(poll,2500);}

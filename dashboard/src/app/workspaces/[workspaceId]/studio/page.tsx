@@ -1,6 +1,7 @@
 "use client";
 import {dashboardAuthenticatedFetch} from '../../../../lib/dashboard-authenticated-fetch';
 import {uploadDatasetVersion} from '../../../../lib/dataset-version-upload';
+import {resolveDatasetVersionLifecycle} from '../../../../lib/dataset-version-status';
 import UnitRulesEditor from '../../../../components/studio/UnitRulesEditor';
 import type {UnitRules} from '../../../../engines/metrics/units';
 import {useWorkspacePresentation} from '../../../../components/workspace/WorkspacePresentation';
@@ -272,10 +273,10 @@ export default function DashboardStudioPage() {
         if(!response.ok)throw new Error("Unable to retrieve dataset processing status.");
         const data=await response.json() as {versions:Array<{id:string;status:string}>};
         if(stopped)return;
-        const version=data.versions.find(item=>item.id===processingUpload!.versionId);
-        if(!version){setUploadMessage("The uploaded version could not be found. Refresh the dataset list.");setUploadStage("FAILED");setProcessingUpload(null);return;}
-        if(version.status==="READY"){setSelectedDataset(processingUpload!.datasetId);setHistoryDatasetId(processingUpload!.datasetId);setUploadMessage("Data is ready. Select Prepare my dashboard to validate it and generate your selected dashboard.");setUploadStage("IDLE");setProcessingUpload(null);setReloadKey(key=>key+1);return;}
-        if(version.status==="FAILED"||version.status==="REJECTED"||version.status==="CANCELLED"){setUploadMessage("Dataset processing failed. Review its version history before retrying.");setUploadStage("FAILED");setProcessingUpload(null);return;}
+        const lifecycle=resolveDatasetVersionLifecycle(data.versions,processingUpload!.versionId);
+        if(lifecycle.kind==="missing"){setUploadMessage("The uploaded version could not be found. Refresh the dataset list.");setUploadStage("FAILED");setProcessingUpload(null);return;}
+        if(lifecycle.kind==="ready"){setSelectedDataset(processingUpload!.datasetId);setHistoryDatasetId(processingUpload!.datasetId);setUploadMessage("Data is ready. Select Prepare my dashboard to validate it and generate your selected dashboard.");setUploadStage("IDLE");setProcessingUpload(null);setReloadKey(key=>key+1);return;}
+        if(lifecycle.kind==="failed"){setUploadMessage("Dataset processing failed. Review its version history before retrying.");setUploadStage("FAILED");setProcessingUpload(null);return;}
       }catch(error){if(!stopped)setUploadMessage(error instanceof Error?error.message:"Unable to check processing status.");}
       if(!stopped)timer=setTimeout(check,2500);
     }
