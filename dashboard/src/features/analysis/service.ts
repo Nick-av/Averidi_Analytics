@@ -59,13 +59,16 @@ export async function requestDatasetAnalysis(actor:VerifiedDashboardActor,worksp
  if(['FAILED','CANCELLED'].includes(job.status))await auditedWrite(actor,tx=>tx.dashboardJob.updateMany({where:{id:job.id,workspaceId,status:job.status},data:{status:'QUEUED',attempts:0,cancelRequestedAt:null,finishedAt:null,availableAt:new Date(),lastError:null}}));
  return {jobId:job.id,status:job.status};
 }
-export async function readDatasetAnalysis(actor:VerifiedDashboardActor,workspaceId:string,datasetId:string){
+export async function readDatasetAnalysis(actor:VerifiedDashboardActor,workspaceId:string,datasetId:string,versionId?:string,template?:string){
  await requireAnalysisAccess(actor,workspaceId,'VIEWER');
  const dataset=await dashboardDb.dashboardDataset.findFirst({where:{id:datasetId,workspaceId,status:'READY'},include:{activeVersion:true}});
  if(!dataset?.activeVersion)throw Error('DATASET_UNAVAILABLE');
  const v=dataset.activeVersion;
+ if(versionId&&versionId!==v.id)throw Error('VERSION_CONFLICT');
  const run=await dashboardDb.dashboardAnalysisRun.findUnique({where:{versionId_semanticRevision_engineVersion:{versionId:v.id,semanticRevision:v.semanticRevision,engineVersion:ANALYSIS_ENGINE_VERSION}}});
- const job=await dashboardDb.dashboardJob.findFirst({where:{workspaceId,idempotencyKey:{startsWith:`analysis_${v.id}_${v.semanticRevision}_${ANALYSIS_ENGINE_VERSION}`}},select:{id:true,status:true,progress:true,result:true,payload:true},orderBy:{createdAt:'desc'}});
+ const selected=template?requireDashboardTemplate(template):undefined;
+ const analysisKey=`analysis_${v.id}_${v.semanticRevision}_${ANALYSIS_ENGINE_VERSION}${selected?'_auto_'+selected:''}`;
+ const job=await dashboardDb.dashboardJob.findFirst({where:{workspaceId,idempotencyKey:analysisKey},select:{id:true,status:true,progress:true,result:true,payload:true}});
  const quality=await currentSourceQuality({workspaceId,datasetId,versionId:v.id,status:v.status,profile:v.profile,semanticRevision:v.semanticRevision,checksum:v.checksum,analysisStatus:run?.status});
  const publicResult=run?{...run.result as unknown as DashboardAnalysis}:null;
  if(publicResult)delete publicResult.frame;
