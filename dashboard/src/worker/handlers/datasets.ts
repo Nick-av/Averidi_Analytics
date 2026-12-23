@@ -25,16 +25,38 @@ async function storedVersion(job:DashboardProcessorJob,datasetId:string,versionI
  return {version,prepared};
 }
 export async function processDatasetValidation(job:DashboardProcessorJob,signal?:AbortSignal){
- const p=normalizeWorkerPayload('DATASET_VALIDATE',job.payload);const {version,prepared}=await storedVersion(job,p.datasetId,p.versionId);
+ const p=normalizeWorkerPayload('DATASET_VALIDATE',job.payload);
+ const {version,prepared}=await storedVersion(job,p.datasetId,p.versionId);
  let scope:'PROFILE'|'GOVERNED'='PROFILE';
- let quality:{status:string;issues:{code:string;message:string}[];sourceRows:number}={status:prepared.duplicateCount?'FAIL':'PASS',issues:prepared.duplicateCount?[{code:'DUPLICATE_ROWS',message:'Duplicate records require review.'}]:[],sourceRows:prepared.rows.length};
- try{const input=await loadAnalysisInput(job.workspaceId,p.datasetId,p.versionId);quality=analyzeDashboardData(await prepareAnalysisInput(input),p.versionId,input.confirmation).quality;scope='GOVERNED';}catch(error){if(!(error instanceof Error)||error.message!=='CONFIRMATION_REQUIRED')throw error;}
+ type QualityIssue={code:string;message:string;field?:string;rowNumber?:number;details?:Record<string,unknown>};
+ let qualityIssues:QualityIssue[]=[];
+ const seen=new Set<string>();
+ let duplicateRows=0;
+ for(let index=0;index<prepared.rows.length;index++){
+  const row=prepared.rows[index];
+  const signature=JSON.stringify(prepared.columns.map(column=>row[column.name]??null));
+  if(seen.has(signature)){
+   duplicateRows++;
+   if(qualityIssues.length<500)qualityIssues.push({code:'DUPLICATE_ROWS',message:'This row duplicates an earlier record in the same prepared dataset version.',rowNumber:index+1,details:{recordIndex:index,duplicateKind:'EXACT_ROW'}});
+  }else seen.add(signature);
+ }
+ if(duplicateRows>qualityIssues.length)qualityIssues.push({code:'DUPLICATE_ROWS',message:'Additional duplicate rows were detected; see the validation summary for the total.',details:{additionalDuplicateRows:duplicateRows-qualityIssues.length,issueListCapped:true}});
+ let quality:{status:string;sourceRows:number}={status:duplicateRows?'FAIL':'PASS',sourceRows:prepared.rows.length};
+ try{
+  const input=await loadAnalysisInput(job.workspaceId,p.datasetId,p.versionId);
+  const governed=analyzeDashboardData(await prepareAnalysisInput(input),p.versionId,input.confirmation).quality;
+  quality={status:governed.status,sourceRows:governed.sourceRows};
+  qualityIssues=governed.issues.map(issue=>({code:issue.code,message:issue.message,...('field' in issue&&typeof issue.field==='string'?{field:issue.field}:{}),...('rowNumber' in issue&&Number.isSafeInteger(issue.rowNumber)?{rowNumber:issue.rowNumber as number}:{})}));
+  scope='GOVERNED';
+ }catch(error){
+  if(!(error instanceof Error)||error.message!=='CONFIRMATION_REQUIRED')throw error;
+ }
  const checkId=workerArtifactId(job.id,'validation');
  return publishWorkerEffect(job,async tx=>{
   await assertCurrentAnalysis(tx,job.workspaceId,p.datasetId,p.versionId,version.semanticRevision);
-  await tx.dashboardQualityCheck.create({data:{id:checkId,workspaceId:job.workspaceId,datasetId:p.datasetId,versionId:p.versionId,kind:'DATASET_VALIDATION',rule:{version:1,semanticRevision:version.semanticRevision,sourceChecksum:version.checksum,scope},status:quality.status,summary:quality as Prisma.InputJsonValue,checkedAt:new Date()}});
-  if(quality.issues.length)await tx.dashboardQualityIssue.createMany({data:quality.issues.map(issue=>({id:workerArtifactId(job.id,issue.code),workspaceId:job.workspaceId,checkId,code:issue.code,severity:'ERROR',details:{message:issue.message}}))});
-  return {checkId,status:quality.status,rowCount:quality.sourceRows};
+  await tx.dashboardQualityCheck.create({data:{id:checkId,workspaceId:job.workspaceId,datasetId:p.datasetId,versionId:p.versionId,kind:'DATASET_VALIDATION',rule:{version:1,semanticRevision:version.semanticRevision,sourceChecksum:version.checksum,scope},status:quality.status,summary:{...quality,duplicateRows,issueCount:qualityIssues.length,issueListCapped:qualityIssues.some(issue=>issue.details?.issueListCapped===true)} as Prisma.InputJsonValue,checkedAt:new Date()}});
+  if(qualityIssues.length)await tx.dashboardQualityIssue.createMany({data:qualityIssues.map((issue,index)=>({id:workerArtifactId(job.id,'quality-'+index+'-'+issue.code),workspaceId:job.workspaceId,checkId,code:issue.code,severity:'ERROR',...(issue.field?{field:issue.field}:{}),...(issue.rowNumber?{rowNumber:issue.rowNumber}:{}),details:{message:issue.message,...issue.details}}))});
+  return {checkId,status:quality.status,rowCount:quality.sourceRows,duplicateRows,issueCount:qualityIssues.length};
  },signal);
 }
 export async function processDatasetTransformation(job:DashboardProcessorJob,signal?:AbortSignal){
