@@ -123,7 +123,7 @@ export async function POST(request:Request,context:Ctx){
   }
   // Store only the basename-like label for customer-facing version history; never a path.
   const sourceFileName=sanitizeDatasetSourceFileName(file.name);
-  summary={...summary,sourceFileName,sourceFormat:ext.toUpperCase(),inputProvenance:{version:1,...importInputMetadata},preparedDatasetFormat:{contract:"averidi.studio.prepared-dataset",contractVersion:1,mode:"CANONICAL"}};
+  summary={...summary,sourceFileName,...(dashboardType==="SALES"?{salesFileName:sourceFileName}:{}),sourceFormat:ext.toUpperCase(),inputProvenance:{version:1,...importInputMetadata},preparedDatasetFormat:{contract:"averidi.studio.prepared-dataset",contractVersion:1,mode:"CANONICAL"}};
  }catch(error){
   if(error instanceof DashboardIngestValidationError)return NextResponse.json({error:"INVALID_DATASET",message:error.message.slice(0,2000),...(error instanceof DashboardWorksheetSelectionError?{worksheets:error.worksheets.slice(0,100)}:{})},{status:422,headers});
   return respond("SOURCE_UNAVAILABLE",503);
