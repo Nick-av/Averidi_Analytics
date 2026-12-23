@@ -43,9 +43,12 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
   const processedArtifactKey=dashboardWorkspaceArtifactKey("processed",job.workspaceId,versionId+"-normalized");
   const rawBytes=Buffer.from(JSON.stringify(prepared.rawRows));
   const processedBytes=Buffer.from(JSON.stringify(prepared.rows));
+  const correctionArtifactKey=dashboardWorkspaceArtifactKey("processed",job.workspaceId,versionId+"-corrections");
+  const correctionBytes=Buffer.from(JSON.stringify({contract:"averidi.studio.preparation-corrections",contractVersion:1,sourceVersionId:versionId,rawContentHash:createHash("sha256").update(rawBytes).digest("hex"),processedContentHash:createHash("sha256").update(processedBytes).digest("hex"),corrections:prepared.correctionLog??[]}));
   const artifacts={
     raw:{key:rawArtifactKey,checksum:createHash("sha256").update(rawBytes).digest("hex"),bytes:rawBytes.length},
     processed:{key:processedArtifactKey,checksum:createHash("sha256").update(processedBytes).digest("hex"),bytes:processedBytes.length},
+    corrections:{key:correctionArtifactKey,checksum:createHash("sha256").update(correctionBytes).digest("hex"),bytes:correctionBytes.length},
   };
   const manifestArtifactKey=dashboardWorkspaceArtifactKey("processed",job.workspaceId,versionId+"-manifest");
   const manifest=createPreparedDatasetManifest({
@@ -66,7 +69,7 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
   signal?.throwIfAborted();
   // Write before version activation. Abandoned artifacts remain unreferenced
   // and are handled by the existing grace-period storage lifecycle.
-  for(const [key,value] of [[rawArtifactKey,rawBytes],[processedArtifactKey,processedBytes],[manifestArtifactKey,manifestBytes]] as const){
+  for(const [key,value] of [[rawArtifactKey,rawBytes],[processedArtifactKey,processedBytes],[correctionArtifactKey,correctionBytes],[manifestArtifactKey,manifestBytes]] as const){
     try{await writeDashboardObject(key,value);}
     catch(error){
       // Immutable writes are retry-safe only when the existing artifact matches.
