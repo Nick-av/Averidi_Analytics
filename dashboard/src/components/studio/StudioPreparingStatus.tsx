@@ -13,6 +13,9 @@ export default function StudioPreparingStatus(){
   return <main
     aria-busy="true"
     style={{
+      position:'fixed',
+      inset:0,
+      zIndex:2000,
       minHeight:'100vh',
       display:'grid',
       placeItems:'center',
