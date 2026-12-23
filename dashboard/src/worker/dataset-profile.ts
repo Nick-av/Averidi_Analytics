@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { dashboardDb } from "../server/db";
 import { readDashboardObject,writeDashboardObject,dashboardStorageKey,dashboardWorkspaceArtifactKey } from "../server/storage";
 import { prepareDashboardFile } from "../engines/ingestion/ingest";
+import { createPreparedDatasetManifest } from "../engines/ingestion/prepared-manifest";
 import { understandPreparedDataset,safeObservedRecordRules } from "../features/datasets/understanding";
 
 const payloadSchema=z.object({
@@ -46,6 +47,16 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
     raw:{key:rawArtifactKey,checksum:createHash("sha256").update(rawBytes).digest("hex"),bytes:rawBytes.length},
     processed:{key:processedArtifactKey,checksum:createHash("sha256").update(processedBytes).digest("hex"),bytes:processedBytes.length},
   };
+  const manifestArtifactKey=dashboardWorkspaceArtifactKey("processed",job.workspaceId,versionId+"-manifest");
+  const manifest=createPreparedDatasetManifest({
+    workspaceId:job.workspaceId,datasetId,versionId,
+    source:{format:payload.data.format.toUpperCase(),checksum:version.checksum,sizeBytes:version.fileSize.toString(),worksheetName:payload.data.worksheetName??null},
+    rowCount:prepared.rows.length,columns:prepared.columns,contentHash:prepared.contentHash,
+    qualityProfile:prepared.profile,duplicateCount:prepared.duplicateCount,
+    artifacts,
+  });
+  const manifestBytes=Buffer.from(JSON.stringify(manifest));
+  artifacts.manifest={key:manifestArtifactKey,checksum:createHash("sha256").update(manifestBytes).digest("hex"),bytes:manifestBytes.length};
   const understanding=understandPreparedDataset(prepared);
   // Enable only definition-independent counts on a source-record basis.
   // Financial treatment, currency, timezone and document-line amounts remain unknown.
@@ -55,7 +66,7 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
   signal?.throwIfAborted();
   // Write before version activation. Abandoned artifacts remain unreferenced
   // and are handled by the existing grace-period storage lifecycle.
-  for(const [key,value] of [[rawArtifactKey,rawBytes],[processedArtifactKey,processedBytes]] as const){
+  for(const [key,value] of [[rawArtifactKey,rawBytes],[processedArtifactKey,processedBytes],[manifestArtifactKey,manifestBytes]] as const){
     try{await writeDashboardObject(key,value);}
     catch(error){
       // Immutable writes are retry-safe only when the existing artifact matches.
