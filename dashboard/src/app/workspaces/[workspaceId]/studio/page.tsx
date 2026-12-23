@@ -1,5 +1,6 @@
 "use client";
-import {dashboardAuthenticatedFetch,refreshDashboardSession} from '../../../../lib/dashboard-authenticated-fetch';
+import {dashboardAuthenticatedFetch} from '../../../../lib/dashboard-authenticated-fetch';
+import {uploadDatasetVersion} from '../../../../lib/dataset-version-upload';
 import UnitRulesEditor from '../../../../components/studio/UnitRulesEditor';
 import type {UnitRules} from '../../../../engines/metrics/units';
 import {useWorkspacePresentation} from '../../../../components/workspace/WorkspacePresentation';
@@ -235,17 +236,12 @@ export default function DashboardStudioPage() {
       if(uploadMode!=="REPLACE")form.set("recordIdentityField",recordIdentityField.trim());
       if(uploadMode==="SYNCHRONIZE")form.set("completeSnapshot","true");
       setUploadStage("TRANSFERRING");
-      const uploaded=await new Promise<{ok:boolean;status:number;json:()=>Promise<any>}>((resolve,reject)=>{
-        const xhr=new XMLHttpRequest();
-        xhr.open("POST",`${workspaceApi}/datasets/${encodeURIComponent(datasetId)}/versions`);
-        xhr.withCredentials=true;
-        xhr.upload.onprogress=event=>{if(event.lengthComputable)setUploadPercent(Math.min(100,Math.round(100*event.loaded/event.total)));};
-        xhr.onerror=()=>reject(new Error("Network interrupted. File selection was retained for retry."));
-        xhr.onabort=()=>reject(new Error("Upload was cancelled. File selection was retained."));
-        xhr.onload=async()=>{
-          if(xhr.status===401)await refreshDashboardSession();
-          resolve({ok:xhr.status>=200&&xhr.status<300,status:xhr.status,json:async()=>{try{return JSON.parse(xhr.responseText)}catch{return {error:"INVALID_RESPONSE"}}}});};
-        xhr.send(form);
+      const uploaded=await uploadDatasetVersion({
+        url:`${workspaceApi}/datasets/${encodeURIComponent(datasetId)}/versions`,
+        form,
+        onProgress:percent=>setUploadPercent(percent),
+        networkError:"Network interrupted. File selection was retained for retry.",
+        abortError:"Upload was cancelled. File selection was retained."
       });
       if(!uploaded.ok){
         if(!uploadDatasetId)setUploadDatasetId(datasetId);
