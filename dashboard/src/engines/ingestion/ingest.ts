@@ -204,7 +204,8 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
   });
   const invalidConversions=new Map<string,{count:number;examples:string[]}>();
   for(const col of columns){
-    for(const row of rows){
+    for(let recordIndex=0;recordIndex<rows.length;recordIndex++){
+      const row=rows[recordIndex];
       const v=row[col.name];
       if(typeof v!=="string"||isMissingCell(v))continue;
       let converted:DashboardCell|null=null;
@@ -215,7 +216,7 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
       if(!attempted)continue;
       if(converted!==null){
         row[col.name]=converted;
-        if(converted!==v)correctionLog.push({recordIndex:rows.indexOf(row),field:col.name,kind:'TYPE_CONVERTED',dataType:col.dataType,originalValue:v,preparedValue:converted});
+        if(converted!==v)correctionLog.push({recordIndex,field:col.name,kind:'TYPE_CONVERTED',dataType:col.dataType,originalValue:v,preparedValue:converted});
       }else{
         correctionLog.push({recordIndex:rows.indexOf(row),field:col.name,kind:'TYPE_INVALIDATED',dataType:col.dataType,originalValue:v,preparedValue:null});
         // Keep the exact source value in rawRows; invalid normalized values become
