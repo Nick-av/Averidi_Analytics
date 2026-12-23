@@ -7,7 +7,7 @@ import {auditedWrite} from '../audit/service';
 import {Prisma} from '@prisma/client';
 import {createHash} from 'node:crypto';
 import {dashboardDb} from '../../server/db';
-import {readDashboardObject,dashboardStorageKey} from '../../server/storage';
+import {readDashboardObject,dashboardStorageKey,dashboardWorkspaceArtifactKey} from '../../server/storage';
 import {requireWorkspaceRole,type VerifiedDashboardActor} from '../../server/workspace-access';
 import {requireDashboardEntitlement} from '../subscriptions/entitlements';
 import {prepareDashboardFile} from '../../engines/ingestion/ingest';
@@ -48,8 +48,9 @@ export async function prepareAnalysisInput(input:Awaited<ReturnType<typeof loadA
  const artifactSet=storedProfile.artifacts&&typeof storedProfile.artifacts==='object'&&!Array.isArray(storedProfile.artifacts)?storedProfile.artifacts as Record<string,unknown>:{};
  const manifestRef=artifactSet.manifest&&typeof artifactSet.manifest==='object'&&!Array.isArray(artifactSet.manifest)?artifactSet.manifest as Record<string,unknown>:null;
  if(manifestRef){
-  if(typeof manifestRef.key!=='string'||typeof manifestRef.checksum!=='string'||!Number.isSafeInteger(manifestRef.bytes))throw Error('PREPARED_MANIFEST_INVALID');
-  const manifestBytes=await readDashboardObject(manifestRef.key);
+  const expectedManifestKey=dashboardWorkspaceArtifactKey('processed',dataset.workspaceId,version.id+'-manifest');
+  if(manifestRef.key!==expectedManifestKey||typeof manifestRef.checksum!=='string'||!Number.isSafeInteger(manifestRef.bytes)||Number(manifestRef.bytes)<0)throw Error('PREPARED_MANIFEST_INVALID');
+  const manifestBytes=await readDashboardObject(expectedManifestKey);
   if(manifestBytes.length!==manifestRef.bytes||createHash('sha256').update(manifestBytes).digest('hex')!==manifestRef.checksum)throw Error('PREPARED_MANIFEST_INTEGRITY_FAILURE');
   let parsedManifest:unknown;try{parsedManifest=JSON.parse(manifestBytes.toString('utf8'))}catch{throw Error('PREPARED_MANIFEST_INVALID')}
   if(!isPreparedDatasetManifest(parsedManifest))throw Error('PREPARED_MANIFEST_INVALID');
@@ -64,7 +65,13 @@ export async function prepareAnalysisInput(input:Awaited<ReturnType<typeof loadA
   };
   if(!artifactSet.raw||!artifactSet.processed)throw Error('PREPARED_ARTIFACT_REFERENCE_MISSING');
   const rawRef=manifest.artifacts.raw,processedRef=manifest.artifacts.processed;
-  if(JSON.stringify(artifactSet.raw)!==JSON.stringify(rawRef)||JSON.stringify(artifactSet.processed)!==JSON.stringify(processedRef))throw Error('PREPARED_ARTIFACT_REFERENCE_CONFLICT');
+  const expectedRawKey=dashboardWorkspaceArtifactKey('processed',dataset.workspaceId,version.id+'-raw');
+  const expectedProcessedKey=dashboardWorkspaceArtifactKey('processed',dataset.workspaceId,version.id+'-normalized');
+  const storedRaw=artifactSet.raw&&typeof artifactSet.raw==='object'&&!Array.isArray(artifactSet.raw)?artifactSet.raw as Record<string,unknown>:null;
+  const storedProcessed=artifactSet.processed&&typeof artifactSet.processed==='object'&&!Array.isArray(artifactSet.processed)?artifactSet.processed as Record<string,unknown>:null;
+  if(rawRef.key!==expectedRawKey||processedRef.key!==expectedProcessedKey||!storedRaw||!storedProcessed||
+     storedRaw.key!==rawRef.key||storedRaw.checksum!==rawRef.checksum||storedRaw.bytes!==rawRef.bytes||
+     storedProcessed.key!==processedRef.key||storedProcessed.checksum!==processedRef.checksum||storedProcessed.bytes!==processedRef.bytes)throw Error('PREPARED_ARTIFACT_REFERENCE_CONFLICT');
   const [rawBytes,processedBytes]=await Promise.all([readArtifact(rawRef),readArtifact(processedRef)]);
   let rawRows:unknown,rows:unknown;
   try{rawRows=JSON.parse(rawBytes.toString('utf8'));rows=JSON.parse(processedBytes.toString('utf8'))}catch{throw Error('PREPARED_ARTIFACT_INVALID')}
@@ -72,6 +79,10 @@ export async function prepareAnalysisInput(input:Awaited<ReturnType<typeof loadA
   if(!isRows(rawRows)||!isRows(rows)||rows.length!==manifest.data.rowCount||rawRows.length!==manifest.data.rowCount)throw Error('PREPARED_ARTIFACT_INVALID');
   const contentHash=createHash('sha256').update(JSON.stringify(rows)).digest('hex');
   if(contentHash!==manifest.data.contentHash)throw Error('PREPARED_CONTENT_HASH_MISMATCH');
+  const provenance=manifest.quality.profile.provenance;
+  const rawContentHash=provenance&&typeof provenance==='object'&&!Array.isArray(provenance)?(provenance as Record<string,unknown>).rawContentHash:undefined;
+  if(typeof rawContentHash==='string'&&createHash('sha256').update(JSON.stringify(rawRows)).digest('hex')!==rawContentHash)throw Error('PREPARED_RAW_CONTENT_HASH_MISMATCH');
+  if(manifest.data.columns.some(column=>!rows.every(row=>Object.prototype.hasOwnProperty.call(row,column.name))))throw Error('PREPARED_SCHEMA_MISMATCH');
   return {rows,rawRows,columns:manifest.data.columns,profile:manifest.quality.profile,preview:rows.slice(0,20),duplicateCount:manifest.quality.duplicateCount,contentHash};
  }
  if(!['CSV','JSON','XLSX'].includes(version.sourceFormat))throw Error('SOURCE_FORMAT_UNAVAILABLE');
