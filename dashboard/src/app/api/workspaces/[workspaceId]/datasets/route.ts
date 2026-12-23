@@ -39,9 +39,8 @@ export async function POST(request: Request, context: Ctx) {
   } catch {
     return NextResponse.json({ error: "INVALID_JSON" }, { status: 400, headers: noStore });
   }
-  const candidate = typeof payload === "object" && payload !== null && !Array.isArray(payload) ? (payload as { name?: unknown }).name : undefined;
   try {
-  const result = await createWorkspaceDataset(actor, workspaceId, candidate);
+  const result = await createWorkspaceDataset(actor, workspaceId, payload);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.error === "FORBIDDEN" ? 403 : 400, headers: noStore });
   return NextResponse.json({ dataset: result.dataset }, { status: 201, headers: noStore });
   }catch(error){const quota=quotaHttpError(error);if(quota)return quota;throw error;}
