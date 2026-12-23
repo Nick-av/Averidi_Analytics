@@ -29,7 +29,7 @@ export default function SalesSetup({workspaceId,onExit,onCreated}:{workspaceId:s
  const [stage,setStage]=useState<Stage>('file'),[name,setName]=useState('');
  const [dataEntryMethod,setDataEntryMethod]=useState<'upload'|'connect'>('upload');
  const [datasets,setDatasets]=useState<Dataset[]>([]),[views,setViews]=useState<View[]>([]),[sourceId,setSourceId]=useState(''),[updateId,setUpdateId]=useState(''),[updateViewId,setUpdateViewId]=useState(''),[targetId,setTargetId]=useState('');
- const [result,setResult]=useState<Result|null>(null),[answers,setAnswers]=useState<SalesAnswers>({}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[inspecting,setInspecting]=useState(false),[loaded,setLoaded]=useState(false),[viewId,setViewId]=useState('');
+ const [result,setResult]=useState<Result|null>(null),[answers,setAnswers]=useState<SalesAnswers>({}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false),[viewId,setViewId]=useState('');
  const [assumptions,setAssumptions]=useState<SalesAssumption[]>([]);const autoRounds=useRef(new Map<string,number>());const autoPublishFor=useRef<string|null>(null);
  const lastCalculation=useRef<{datasetId:string;versionId:string;answers:SalesAnswers;previousAnalysisId?:string}|null>(null);
  const [measureDraft,setMeasureDraft]=useState({field:'',name:'',aggregation:'SUM' as SalesCustomMeasure['aggregation'],format:'NUMBER' as SalesCustomMeasure['format']}),[fieldSearch,setFieldSearch]=useState('');
