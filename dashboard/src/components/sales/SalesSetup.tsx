@@ -52,7 +52,15 @@ export default function SalesSetup({workspaceId,onExit,onCreated,handoffDatasetI
   finally{if(token===task.current)setBusy(false);}
  }
 
- useEffect(()=>{\n  if(!autoStart||!handoffDatasetId||!handoffVersionId)return;\n  const key=handoffDatasetId+':'+handoffVersionId;\n  if(autoHandoffStarted.current===key)return;\n  autoHandoffStarted.current=key;\n  void calculate(handoffDatasetId,handoffVersionId);\n },[autoStart,handoffDatasetId,handoffVersionId]);\n\n async function publish(){if(!result||!canCreate||busy)return;setBusy(true);setError('');let createdId='';
+ useEffect(()=>{
+  if(!autoStart||!handoffDatasetId||!handoffVersionId)return;
+  const key=handoffDatasetId+':'+handoffVersionId;
+  if(autoHandoffStarted.current===key)return;
+  autoHandoffStarted.current=key;
+  void calculate(handoffDatasetId,handoffVersionId);
+ },[autoStart,handoffDatasetId,handoffVersionId]);
+
+ async function publish(){if(!result||!canCreate||busy)return;setBusy(true);setError('');let createdId='';
   try{
   if(updateViewId){const view=views.find(v=>v.id===updateViewId);if(!view||view.datasetId!==result.source.datasetId)throw Error('Choose the dashboard linked to this data before updating.');await jsonRequest(api+'/views/'+encodeURIComponent(view.id)+'/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedUpdatedAt:view.updatedAt})});createdId=view.id;setViewId(view.id);}
   else{const body=await jsonRequest(api+'/views/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({datasetId:result.source.datasetId,analysisId:result.analysisId,template:'SALES',name:name.trim()||result.source.datasetName})});createdId=body.view.id;setViewId(body.view.id);}
