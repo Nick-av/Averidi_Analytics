@@ -171,8 +171,8 @@ export default function DashboardStudioPage() {
 
   useEffect(()=>{
     let active=true;
-    // SalesSetup owns its sales-source and view loading. Avoid fetching the
-    // general studio resources as well when the Sales flow is active.
+    // Studio loads dashboard views for shared destination isolation. SalesSetup
+    // separately loads the domain-specific context needed for Sales preparation.
     (async()=>{
       try {
         if(active){setLoadError(false);setMessage("");}
