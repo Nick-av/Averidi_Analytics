@@ -1,10 +1,10 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fetch';
-import {uploadDatasetVersion} from '../../lib/dataset-version-upload';
+
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
-import {salesRequestId} from '../../engines/sales/upload-intent';
+
 import styles from './AutoDashboard.module.css';
 
 export type AutoSetupCategory='MARKETING'|'FINANCE'|'OPERATIONS';
@@ -23,56 +23,14 @@ export default function AutoSetup({workspaceId,category,onExit}:{workspaceId:str
  const api='/dashboard/app/api/workspaces/'+encodeURIComponent(workspaceId);
  const canUpload=useWorkspacePermission('datasets.write'),canCreate=useWorkspacePermission('views.manage'),canRead=useWorkspacePermission('datasets.read');
  const [datasets,setDatasets]=useState<Dataset[]>([]);const [existing,setExisting]=useState('');
- const [file,setFile]=useState<File|null>(null);const [name,setName]=useState('');
- const [stage,setStage]=useState<'idle'|'uploading'|'processing'|'creating'>('idle');const [progress,setProgress]=useState<number|null>(null);const [error,setError]=useState('');
- const requestId=useRef(salesRequestId());
- useEffect(()=>{if(!canRead)return;json(api+'/sales-sources').then(b=>setDatasets((b.datasets as Dataset[]).filter(d=>d.status==='READY'))).catch(()=>{});},[api,canRead]);
+ const [stage,setStage]=useState<'idle'|'creating'>('idle');const [error,setError]=useState('');
+ useEffect(()=>{if(!canRead)return;json(api+'/datasets').then(b=>setDatasets((b.datasets as Dataset[]).filter(d=>d.status==='READY'))).catch(()=>{});},[api,canRead]);
 
  async function createView(datasetId:string,label:string){
   setStage('creating');
   const definition={schemaVersion:1,template:copy.template,templateVersion:1,name:`${label} ${copy.title.toLowerCase()}`.slice(0,120),widgets:[],auto:{engine:'AUTO',category}};
   const body=await json(api+'/views',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({datasetId,definition})});
   router.push(`/workspaces/${encodeURIComponent(workspaceId)}/views/${encodeURIComponent(body.view.id)}`);
- }
- async function waitUntilReady(datasetId:string,versionId:string){
-  const started=Date.now();
-  for(;;){
-   const body=await json(api+'/datasets/'+encodeURIComponent(datasetId)+'/versions');
-   const v=(body.versions as {id:string;status:string}[]).find(x=>x.id===versionId);
-   if(v?.status==='READY')return;
-   if(v&&['FAILED','REJECTED','CANCELLED'].includes(v.status))throw Error('We could not read this file. Check that it is a CSV or Excel file with a header row, then try again.');
-   if(Date.now()-started>5*60000)throw Error('Processing is taking longer than usual. Your file is saved; open it later from "Use data you already added".');
-   await new Promise(r=>setTimeout(r,2000));
-  }
- }
- async function uploadAndCreate(){
-  if(!file)return;setError('');setStage('uploading');setProgress(0);
-  try{
-   const label=name.trim()||file.name.replace(/\.[^.]+$/,'');
-   const created=await json(api+'/sales-sources',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:label.slice(0,120),requestId:requestId.current})});
-   const datasetId=created.dataset.id as string;
-   const form=new FormData();form.set('file',file);
-   const uploaded=await uploadDatasetVersion({
-    url:api+'/datasets/'+encodeURIComponent(datasetId)+'/versions',
-    form,
-    headers:{'X-Averidi-Dashboard-Type':copy.template},
-    timeoutMs:180000,
-    onProgress:percent=>setProgress(percent),
-    networkError:'Upload interrupted. Check your connection and try again.',
-    timeoutError:'The upload timed out. Try again.',
-    abortError:'Upload cancelled. Select the file again to retry.',
-    invalidResponseError:'The upload could not be confirmed. Try again.'
-   });
-   const uploadBody=await uploaded.json();
-   if(!uploaded.ok||!uploadBody.version?.id){
-    const message=uploadBody.message??(uploadBody.error==='DASHBOARD_SOURCE_SHARED'?'This dataset is linked to another dashboard type. Choose new data for this objective.':uploadBody.error==='SUBSCRIPTION_REQUIRED'?'An active subscription is required.':'The file could not be uploaded (HTTP '+uploaded.status+').');
-    throw Error(message);
-   }
-   setStage('processing');setProgress(null);
-   await waitUntilReady(datasetId,uploaded.version.id);
-   await createView(datasetId,label);
-   requestId.current=salesRequestId();
-  }catch(e){setStage('idle');setError(e instanceof Error?e.message:'Something went wrong. Try again.');}
  }
  async function useExisting(){
   const dataset=datasets.find(d=>d.id===existing);if(!dataset)return;setError('');
@@ -88,14 +46,9 @@ export default function AutoSetup({workspaceId,category,onExit}:{workspaceId:str
   {error?<p role="alert" className={styles.alert}>{error}</p>:null}
   <div className={styles.grid}>
    <section className={styles.panel}>
-    <h2>Upload a file</h2>
-    <p className={styles.muted}>CSV or Excel. Helpful columns: {copy.columns}. Column names don't need to match exactly; we recognise common names.</p>
-    <div className={styles.setupFields}>
-     <label>File<input type="file" accept=".csv,.xlsx,.json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy||!canUpload} onChange={e=>{setFile(e.target.files?.[0]??null);setError('');}}/></label>
-     <label>Name (optional)<input type="text" value={name} maxLength={120} placeholder={file?file.name.replace(/\.[^.]+$/,''):'e.g. Q3 campaigns'} disabled={busy} onChange={e=>setName(e.target.value)}/></label>
-    </div>
-    <div className={styles.actions}><button type="button" className={styles.primary} disabled={!file||busy||!canUpload||!canCreate} onClick={()=>void uploadAndCreate()}>
-     {stage==='uploading'?`Uploading${progress!=null?` ${progress}%`:''}…`:stage==='processing'?'Reading your data…':stage==='creating'?'Building your dashboard…':'Upload and create dashboard'}</button></div>
+    <h2>Add data in Studio</h2>
+    <p className={styles.muted}>Studio is the single place to select your file, preview the rows, choose import options and upload a prepared dataset version. Your {copy.title.toLowerCase()} workflow continues after the dataset is ready.</p>
+    <div className={styles.actions}><a className={styles.primary} href={`/dashboard/app/workspaces/${encodeURIComponent(workspaceId)}/studio?section=create&auto=${copy.template}`}>Open Studio to add data</a></div>
     {!canUpload?<p className={styles.muted}>You need permission to add data. Ask a workspace owner.</p>:null}
    </section>
    <section className={styles.panel}>
