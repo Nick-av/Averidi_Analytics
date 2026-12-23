@@ -20,6 +20,20 @@ export async function loadPreparedDatasetVersion(input:{
  const marker=settings.preparedDatasetFormat;
  const canonical=marker!==undefined;
  if(canonical&&(!marker||typeof marker!=='object'||Array.isArray(marker)||(marker as Record<string,unknown>).contract!=='averidi.studio.prepared-dataset'||(marker as Record<string,unknown>).contractVersion!==1||(marker as Record<string,unknown>).mode!=='CANONICAL'))throw Error('PREPARED_FORMAT_MARKER_INVALID');
+ // Input provenance is optional for older canonical versions, but when present it
+ // must be complete and well-formed before downstream analysis can consume it.
+ const inputProvenance=settings.inputProvenance;
+ if(inputProvenance!==undefined){
+  if(!inputProvenance||typeof inputProvenance!=='object'||Array.isArray(inputProvenance))throw Error('PREPARED_INPUT_PROVENANCE_INVALID');
+  const provenance=inputProvenance as Record<string,unknown>;
+  if(provenance.version!==1||typeof provenance.sourceChecksum!=='string'||!/^[a-f0-9]{64}$/i.test(provenance.sourceChecksum)||
+     !Number.isSafeInteger(provenance.sourceBytes)||Number(provenance.sourceBytes)<1||
+     typeof provenance.rawContentHash!=='string'||!/^[a-f0-9]{64}$/i.test(provenance.rawContentHash)||
+     typeof provenance.preparedContentHash!=='string'||!/^[a-f0-9]{64}$/i.test(provenance.preparedContentHash)||
+     !Number.isSafeInteger(provenance.inputRows)||Number(provenance.inputRows)<1||
+     (provenance.parentVersionId!==undefined&&(typeof provenance.parentVersionId!=='string'||!provenance.parentVersionId.length)))
+   throw Error('PREPARED_INPUT_PROVENANCE_INVALID');
+ }
  const manifestRef=artifactSet.manifest&&typeof artifactSet.manifest==='object'&&!Array.isArray(artifactSet.manifest)?artifactSet.manifest as Record<string,unknown>:null;
  const hasArtifactRefs=['raw','processed'].some(name=>artifactSet[name]!==undefined);
  if(!canonical&&hasArtifactRefs&&!manifestRef)throw Error('PREPARED_MANIFEST_REQUIRED');
