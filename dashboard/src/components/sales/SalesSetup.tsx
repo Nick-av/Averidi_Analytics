@@ -10,6 +10,7 @@ import DashboardSetupFrame from '../studio/DashboardSetupFrame';
 import DashboardPreparationProgress from '../studio/DashboardPreparationProgress';
 import {useEffect,useRef,useState} from 'react';
 import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fetch';
+import {uploadDatasetVersion} from '../../lib/dataset-version-upload';
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import {useWorkspacePresentation,formatWorkspaceDate} from '../workspace/WorkspacePresentation';
@@ -62,17 +63,20 @@ export default function SalesSetup({workspaceId,onExit,onCreated}:{workspaceId:s
   try{
    let destination=salesUploadDestination({pending:pendingTarget.current,retry:retryTarget.current,dataset:updateId,view:updateViewId});
    if(!destination){const created=await jsonRequest(api+'/datasets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name.trim()||file.name.replace(/\.[^.]+$/,''),requestId:registrationId.current||(registrationId.current=salesRequestId())})});destination=created.dataset.id;pendingTarget.current=destination;setTargetId(destination);}
-   // XHR keeps progress feedback; never replay a possibly completed transfer.
-   const body=await new Promise<{version:{id:string}}>((resolve,reject)=>{
-    const xhr=new XMLHttpRequest();xhr.open('POST',api+'/datasets/'+encodeURIComponent(destination)+'/sales-upload');xhr.withCredentials=true;xhr.setRequestHeader('X-Sales-File-Name',encodeURIComponent(file.name));xhr.timeout=180000;
-    xhr.upload.onprogress=e=>{if(e.lengthComputable)setProgress(Math.round(100*e.loaded/e.total));};
-    xhr.onerror=()=>reject(Error('Upload interrupted. Your file is still selected. Retry to use the same destination.'));
-    xhr.ontimeout=()=>reject(Error('The upload timed out. Check data processing before retrying; the server may have received it.'));
-    xhr.onabort=()=>reject(Error('Upload cancelled. Your file is still selected.'));
-    xhr.onload=async()=>{let data;try{data=JSON.parse(xhr.responseText);}catch{reject(Error('The server response was interrupted. Check processing before retrying.'));return;}
-     if(xhr.status===401){const {refreshDashboardSession}=await import('../../lib/dashboard-authenticated-fetch');await refreshDashboardSession();}
-     if(xhr.status<200||xhr.status>=300){reject(Error(messages[data.error]??customerErrorMessage(typeof data.error==='string'?data.error:'',xhr.status,'upload')));return;}if(!data.version?.id){reject(Error('Upload confirmation is missing. Check processing before retrying.'));return;}resolve(data);};xhr.send(form);
+   const uploaded=await uploadDatasetVersion({
+    url:api+'/datasets/'+encodeURIComponent(destination)+'/versions',
+    form,
+    headers:{'X-Averidi-Dashboard-Type':'SALES'},
+    timeoutMs:180000,
+    onProgress:percent=>setProgress(percent),
+    networkError:'Upload interrupted. Your file is still selected. Retry to use the same destination.',
+    timeoutError:'The upload timed out. Check data processing before retrying; the server may have received it.',
+    abortError:'Upload cancelled. Your file is still selected.',
+    invalidResponseError:'The server response was interrupted. Check processing before retrying.'
    });
+   const body=await uploaded.json();
+   if(!uploaded.ok)throw Error(messages[body.error??'']??customerErrorMessage(typeof body.error==='string'?body.error:'',uploaded.status,'upload'));
+   if(!body.version?.id)throw Error('Upload confirmation is missing. Check processing before retrying.');
    setUploadingVersion({datasetId:destination,versionId:body.version.id});setStage('processing');setSlow(false);setPollError('');
   }catch(e){setStage('preview');setError(e instanceof Error&&e.name!=='TypeError'?e.message:customerErrorMessage('NETWORK_ERROR',0,'upload'));}
   finally{working.current=false;setBusy(false);}
