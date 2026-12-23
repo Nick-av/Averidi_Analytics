@@ -11,6 +11,7 @@ import {readDashboardObject,dashboardStorageKey} from '../../server/storage';
 import {requireWorkspaceRole,type VerifiedDashboardActor} from '../../server/workspace-access';
 import {requireDashboardEntitlement} from '../subscriptions/entitlements';
 import {prepareDashboardFile} from '../../engines/ingestion/ingest';
+import {isPreparedDatasetManifest} from '../../engines/ingestion/prepared-manifest';
 import {ANALYSIS_ENGINE_VERSION,analysisConfirmationSchema,analyzeDashboardData,retainedTextFields,type AnalysisQuery,type DashboardAnalysis} from '../../engines/analysis/pipeline';
 import {columnarEnabled,readColumnarFrame,columnarMetricAnalysis} from '../../engines/columnar/engine';
 
@@ -41,6 +42,38 @@ export async function prepareAnalysisInput(input:Awaited<ReturnType<typeof loadA
   return prepared;
  }
  if(version.storageKey!==dashboardStorageKey(dataset.workspaceId,dataset.id,version.id))throw Error('SOURCE_INTEGRITY_FAILURE');
+ // New versions are consumed from the exact prepared artifact set created by Studio.
+ // Older versions without a manifest remain readable from their immutable source bytes.
+ const storedProfile=version.profile&&typeof version.profile==='object'&&!Array.isArray(version.profile)?version.profile as Record<string,unknown>:{};
+ const artifactSet=storedProfile.artifacts&&typeof storedProfile.artifacts==='object'&&!Array.isArray(storedProfile.artifacts)?storedProfile.artifacts as Record<string,unknown>:{};
+ const manifestRef=artifactSet.manifest&&typeof artifactSet.manifest==='object'&&!Array.isArray(artifactSet.manifest)?artifactSet.manifest as Record<string,unknown>:null;
+ if(manifestRef){
+  if(typeof manifestRef.key!=='string'||typeof manifestRef.checksum!=='string'||!Number.isSafeInteger(manifestRef.bytes))throw Error('PREPARED_MANIFEST_INVALID');
+  const manifestBytes=await readDashboardObject(manifestRef.key);
+  if(manifestBytes.length!==manifestRef.bytes||createHash('sha256').update(manifestBytes).digest('hex')!==manifestRef.checksum)throw Error('PREPARED_MANIFEST_INTEGRITY_FAILURE');
+  let parsedManifest:unknown;try{parsedManifest=JSON.parse(manifestBytes.toString('utf8'))}catch{throw Error('PREPARED_MANIFEST_INVALID')}
+  if(!isPreparedDatasetManifest(parsedManifest))throw Error('PREPARED_MANIFEST_INVALID');
+  const manifest=parsedManifest;
+  if(manifest.identity.workspaceId!==dataset.workspaceId||manifest.identity.datasetId!==dataset.id||manifest.identity.versionId!==version.id||
+     manifest.source.checksum!==version.checksum||manifest.source.sizeBytes!==version.fileSize.toString()||
+     manifest.source.format!==version.sourceFormat||manifest.source.worksheetName!==(version.sourceWorksheetName??null))throw Error('PREPARED_MANIFEST_VERSION_CONFLICT');
+  const readArtifact=async(ref:{key:string;checksum:string;bytes:number})=>{
+   const bytes=await readDashboardObject(ref.key);
+   if(bytes.length!==ref.bytes||createHash('sha256').update(bytes).digest('hex')!==ref.checksum)throw Error('PREPARED_ARTIFACT_INTEGRITY_FAILURE');
+   return bytes;
+  };
+  if(!artifactSet.raw||!artifactSet.processed)throw Error('PREPARED_ARTIFACT_REFERENCE_MISSING');
+  const rawRef=manifest.artifacts.raw,processedRef=manifest.artifacts.processed;
+  if(JSON.stringify(artifactSet.raw)!==JSON.stringify(rawRef)||JSON.stringify(artifactSet.processed)!==JSON.stringify(processedRef))throw Error('PREPARED_ARTIFACT_REFERENCE_CONFLICT');
+  const [rawBytes,processedBytes]=await Promise.all([readArtifact(rawRef),readArtifact(processedRef)]);
+  let rawRows:unknown,rows:unknown;
+  try{rawRows=JSON.parse(rawBytes.toString('utf8'));rows=JSON.parse(processedBytes.toString('utf8'))}catch{throw Error('PREPARED_ARTIFACT_INVALID')}
+  const isRows=(value:unknown):value is Record<string,unknown>[]=>Array.isArray(value)&&value.every(row=>!!row&&typeof row==='object'&&!Array.isArray(row));
+  if(!isRows(rawRows)||!isRows(rows)||rows.length!==manifest.data.rowCount||rawRows.length!==manifest.data.rowCount)throw Error('PREPARED_ARTIFACT_INVALID');
+  const contentHash=createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+  if(contentHash!==manifest.data.contentHash)throw Error('PREPARED_CONTENT_HASH_MISMATCH');
+  return {rows,rawRows,columns:manifest.data.columns,profile:manifest.quality.profile,preview:rows.slice(0,20),duplicateCount:manifest.quality.duplicateCount,contentHash};
+ }
  if(!['CSV','JSON','XLSX'].includes(version.sourceFormat))throw Error('SOURCE_FORMAT_UNAVAILABLE');
  const bytes=await readDashboardObject(version.storageKey);
  if(BigInt(bytes.length)!==version.fileSize||createHash('sha256').update(bytes).digest('hex')!==version.checksum)throw Error('SOURCE_INTEGRITY_FAILURE');

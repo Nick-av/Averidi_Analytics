@@ -65,3 +65,27 @@ export function createPreparedDatasetManifest(input: PreparedDatasetManifestInpu
     artifacts: input.artifacts,
   } as const;
 }
+
+export function isPreparedDatasetManifest(value: unknown): value is ReturnType<typeof createPreparedDatasetManifest> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const item = value as Record<string, any>;
+  if (item.contract !== "averidi.studio.prepared-dataset" || item.contractVersion !== 1) return false;
+  if (!item.identity || !["workspaceId", "datasetId", "versionId"].every(key => typeof item.identity[key] === "string" && item.identity[key].length > 0)) return false;
+  if (!item.source || typeof item.source.format !== "string" || typeof item.source.checksum !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(item.source.checksum) || typeof item.source.sizeBytes !== "string" ||
+      !/^\d+$/.test(item.source.sizeBytes) || !(item.source.worksheetName === null || typeof item.source.worksheetName === "string")) return false;
+  if (!item.data || !Number.isSafeInteger(item.data.rowCount) || item.data.rowCount < 1 ||
+      !Array.isArray(item.data.columns) || typeof item.data.contentHash !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(item.data.contentHash)) return false;
+  if (!item.data.columns.every((column: any) => column && typeof column.name === "string" &&
+      ["NUMBER", "DATE", "BOOLEAN", "TEXT"].includes(column.dataType))) return false;
+  if (!item.quality || !Number.isSafeInteger(item.quality.duplicateCount) || item.quality.duplicateCount < 0 ||
+      !item.quality.profile || typeof item.quality.profile !== "object" || Array.isArray(item.quality.profile)) return false;
+  if (!item.artifacts || !["raw", "processed"].every((name: string) => {
+    const artifact = item.artifacts[name];
+    return artifact && typeof artifact.key === "string" && artifact.key.length > 0 &&
+      typeof artifact.checksum === "string" && /^[a-f0-9]{64}$/i.test(artifact.checksum) &&
+      Number.isSafeInteger(artifact.bytes) && artifact.bytes >= 0;
+  })) return false;
+  return true;
+}
