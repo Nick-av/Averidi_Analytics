@@ -11,7 +11,6 @@ import {useWorkspacePermission} from '../../../../components/workspace/Workspace
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams } from "next/navigation";
 import type {OnboardingAnalysis} from '../../../../features/onboarding/progress';
-import SalesSetup from '../../../../components/sales/SalesSetup';
 import DatasetAnalysis from '../../../../components/studio/DatasetAnalysis';
 import StudioPreparingStatus from '../../../../components/studio/StudioPreparingStatus';
 import DashboardCanvas from '../../../../components/studio/DashboardCanvas';
@@ -172,7 +171,7 @@ export default function DashboardStudioPage() {
 
   useEffect(()=>{
     let active=true;
-    // Studio loads dashboard views for shared destination isolation. SalesSetup
+    // Studio owns the shared file-selection and upload journey for every dashboard; dashboard-specific components must not introduce a second file-selection journey.
     // separately loads the domain-specific context needed for Sales preparation.
     (async()=>{
       try {
@@ -778,7 +777,6 @@ export default function DashboardStudioPage() {
       {datasetForReview?.latestVersionId?<DatasetAnalysis preferredTemplate={selectedTemplate} onPrepare={prepareDashboard} onChooseTemplate={()=>openSection('create')} onProgress={updateOnboarding} key={datasetForReview.id+reviewVersionId} workspaceId={workspaceId} datasetId={datasetForReview.id} versionId={reviewVersionId} reloadKey={reloadKey} onCreated={id=>{setDashboardReadyMessage("");setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(k=>k+1);}}/>:null}
     </section>
 </>:null}
-    {selectedTemplate==="SALES"&&studioSection==="data"?<SalesSetup workspaceId={workspaceId} embedded coordinatedUploadMode coordinatedUpload={readyUpload} coordinatedUploadStage={uploadStage} coordinatedUploadPercent={uploadPercent} onExit={()=>{setSelectedTemplate(null);setReadyUpload(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}} onCreated={id=>{setSelectedTemplate(null);setReadyUpload(null);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');window.history.replaceState(null,'',url);setDashboardReadyMessage('');setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(key=>key+1);}}/>:null}
 
     </>:<p role="status">Choose a dashboard type above so we can prepare your file correctly.</p>}
     </section>:null}
