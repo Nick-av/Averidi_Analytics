@@ -237,9 +237,9 @@ export default function DashboardStudioPage() {
       }
       setUploadStage("TRANSFERRING");
       const uploaded=await uploadDatasetVersion({
-        url:selectedTemplate==="SALES"?`${workspaceApi}/datasets/${encodeURIComponent(datasetId)}/sales-upload`:`${workspaceApi}/datasets/${encodeURIComponent(datasetId)}/versions`,
+        url:`${workspaceApi}/datasets/${encodeURIComponent(datasetId)}/versions`,
         form,
-        headers:selectedTemplate==="SALES"?{"X-Sales-File-Name":encodeURIComponent(uploadFile.name)}:{"X-Averidi-Dashboard-Type":selectedTemplate??""},
+        headers:{"X-Averidi-Dashboard-Type":selectedTemplate??""},
         onProgress:percent=>setUploadPercent(percent),
         networkError:"Network interrupted. File selection was retained for retry.",
         abortError:"Upload was cancelled. File selection was retained for retry."
