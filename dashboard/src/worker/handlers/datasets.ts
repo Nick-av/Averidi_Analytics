@@ -61,7 +61,7 @@ export async function processDatasetTransformation(job:DashboardProcessorJob,sig
   await assertCurrentAnalysis(tx,job.workspaceId,p.datasetId,p.versionId,version.semanticRevision);
   if(await tx.dashboardDatasetVersion.count({where:{datasetId:p.datasetId,status:'PENDING'}}))throw Error('IMPORT_IN_PROGRESS');
   const latest=await tx.dashboardDatasetVersion.findFirst({where:{datasetId:p.datasetId},orderBy:{version:'desc'},select:{version:true}});
-  await tx.dashboardDatasetVersion.create({data:{id:versionId,datasetId:p.datasetId,version:(latest?.version??0)+1,status:'PENDING',sourceFormat:'JSON',importMode:'TRANSFORM',storageKey:key,fileSize:BigInt(bytes.length),checksum:createHash('sha256').update(bytes).digest('hex'),importSummary:{sourceVersionId:p.versionId,operations:p.operations}}});
+  await tx.dashboardDatasetVersion.create({data:{id:versionId,datasetId:p.datasetId,version:(latest?.version??0)+1,status:'PENDING',sourceFormat:'JSON',importMode:'TRANSFORM',storageKey:key,fileSize:BigInt(bytes.length),checksum:createHash('sha256').update(bytes).digest('hex'),importSummary:{sourceVersionId:p.versionId,operations:p.operations,preparedDatasetFormat:{contract:'averidi.studio.prepared-dataset',contractVersion:1,mode:'CANONICAL'}}}});
   const followup=await tx.dashboardJob.create({data:{workspaceId:job.workspaceId,kind:'DATASET_PROFILE',idempotencyKey:'profile_'+versionId,payload:{datasetId:p.datasetId,versionId,format:'json'}}});
   return {versionId,profileJobId:followup.id,rowCount:output.rows.length};
  },signal);
