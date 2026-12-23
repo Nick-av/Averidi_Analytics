@@ -243,8 +243,10 @@ export default function DashboardStudioPage() {
         url:`${workspaceApi}/datasets/${encodeURIComponent(datasetId)}/versions`,
         form,
         headers:{"X-Averidi-Dashboard-Type":selectedTemplate??""},
+        timeoutMs:180000,
         onProgress:percent=>setUploadPercent(percent),
         networkError:"Network interrupted. File selection was retained for retry.",
+        timeoutError:"Upload timed out. Check processing status before retrying; file selection was retained.",
         abortError:"Upload was cancelled. File selection was retained for retry."
       });
       if(!uploaded.ok){
@@ -254,9 +256,12 @@ export default function DashboardStudioPage() {
         throw new Error(`${uploadErrorMessage(data,uploaded.status)} ${!uploadDatasetId?"The dataset is selected and ready for another attempt.":""}`);
       }
       const receipt=await uploaded.json() as {version?:{id?:string}};
+      if(typeof receipt.version?.id!=="string"||!receipt.version.id.trim()){
+        throw new Error("Upload succeeded but no version ID was returned. Check processing status before retrying; file selection was retained.");
+      }
       setUploadPercent(100);
       setReadyUpload(null);
-      if(receipt.version?.id)setProcessingUpload({datasetId,versionId:receipt.version.id});
+      setProcessingUpload({datasetId,versionId:receipt.version.id});
       setUploadStage("QUEUED");
       setPreserveTextFields([]);setUploadDatasetId("");setUploadViewId("");registrationRequestId.current="";setUploadMode("REPLACE");setRecordIdentityField("");
       setUploadName("");setUploadFile(null);setUploadWorksheet("");setUploadWorksheets([]);setUploadPreview(null);setUploadMessage("File received. We’re checking your data.");setReloadKey(key=>key+1);
