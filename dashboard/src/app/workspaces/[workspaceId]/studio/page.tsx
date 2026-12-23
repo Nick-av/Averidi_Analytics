@@ -109,6 +109,7 @@ export default function DashboardStudioPage() {
   const [uploadBusy,setUploadBusy]=useState(false);
   const [uploadPercent,setUploadPercent]=useState<number|null>(null);
   const [processingUpload,setProcessingUpload]=useState<{datasetId:string;versionId:string}|null>(null);
+  const [readyUpload,setReadyUpload]=useState<{datasetId:string;versionId:string}|null>(null);
   const [uploadStage,setUploadStage]=useState<"IDLE"|"REGISTERING"|"TRANSFERRING"|"QUEUED"|"FAILED">("IDLE");
   const [uploadMessage,setUploadMessage]=useState("");
   const [uploadMode,setUploadMode]=useState<"REPLACE"|"APPEND"|"SYNCHRONIZE">("REPLACE");
@@ -172,8 +173,6 @@ export default function DashboardStudioPage() {
     let active=true;
     // SalesSetup owns its sales-source and view loading. Avoid fetching the
     // general studio resources as well when the Sales flow is active.
-    const salesMode=selectedTemplate==='SALES'||new URLSearchParams(window.location.search).has('sales');
-    if(salesMode){setLoading(false);return ()=>{active=false;};}
     (async()=>{
       try {
         if(active){setLoadError(false);setMessage("");}
@@ -192,14 +191,13 @@ export default function DashboardStudioPage() {
   useEffect(()=>{
     let active=true;
     const salesMode=selectedTemplate==='SALES'||new URLSearchParams(window.location.search).has('sales');
-    if(salesMode){setDatasetsLoading(false);return ()=>{active=false;};}
     setDatasetError("");setDatasetsLoading(true);
-    readWorkspaceResource(`${workspaceApi}/datasets`)
+    readWorkspaceResource(salesMode?`${workspaceApi}/sales-sources`:`${workspaceApi}/datasets`)
       .then(async response=>{
         if(!response.ok)throw new Error(response.status===401?"Sign in to view datasets.":response.status===402?"An active Dashboard subscription is required.":response.status===403?"Dataset access denied.":"Unable to load workspace datasets.");
         return response.json() as Promise<{datasets:Dataset[]}>;
       })
-      .then(data=>{if(active){setDatasets(data.datasets);setHistoryDatasetId(previous=>data.datasets.some(item=>item.id===previous)?previous:data.datasets[0]?.id??"");setSelectedDataset(previous=>data.datasets.some(item=>item.id===previous&&item.status==="READY")?previous:data.datasets.find(item=>item.status==="READY")?.id??"");}})
+      .then(data=>{if(active){const loaded=data.datasets.map(item=>({...item,metricConfirmationRequired:item.metricConfirmationRequired??false,suggestedMappings:item.suggestedMappings??[],confirmedMappings:item.confirmedMappings??[],metricRules:item.metricRules??null}));setDatasets(loaded);setHistoryDatasetId(previous=>loaded.some(item=>item.id===previous)?previous:loaded[0]?.id??"");setSelectedDataset(previous=>loaded.some(item=>item.id===previous&&item.status==="READY")?previous:loaded.find(item=>item.status==="READY")?.id??"");}})
       .catch(error=>{if(active){setDatasetError(error instanceof Error?error.message:"Unable to load datasets. Previously loaded data is retained; retry when your session is available.");}})
       .finally(()=>{if(active)setDatasetsLoading(false);});
     return ()=>{active=false;};
@@ -211,8 +209,8 @@ export default function DashboardStudioPage() {
     if(!canUpload||uploadBusy||processingUpload||!uploadFile)return;
     if(!uploadPreview){setUploadMessage("Automatic data inspection has not completed. Please check the file message.");return;}
     if(!uploadDatasetId&&!uploadName.trim()){setUploadMessage("Enter a dataset name or select an existing dataset.");return;}
-    if(uploadMode!=="REPLACE"&&(!uploadDatasetId||!recordIdentityField.trim())){setUploadMessage("Choose an existing dataset and a record identity field for this update.");return;}
-    if(uploadDatasetId){
+    if(selectedTemplate!=="SALES"&&uploadMode!=="REPLACE"&&(!uploadDatasetId||!recordIdentityField.trim())){setUploadMessage("Choose an existing dataset and a record identity field for this update.");return;}
+    if(uploadDatasetId&&selectedTemplate!=="SALES"){
       const datasetName=datasets.find(item=>item.id===uploadDatasetId)?.name??'this dataset';
       const effect=uploadMode==='REPLACE'?'Replace all current records with the uploaded file after it passes validation. The previous verified version remains in history.':uploadMode==='APPEND'?'Add records that are not already present. Identical records are skipped; an existing record with changed values is rejected rather than counted twice.':'Treat this file as the complete, authoritative record set. New and changed records are applied, and records missing from this file are removed from the active version.';
       const confirmation=`Update ${datasetName} using ${uploadFile.name} (${uploadPreview.rowCount.toLocaleString()} uploaded records)?\n\n${effect}\n\nThe current version remains active until processing succeeds. Earlier verified versions can be restored while retained.`;
@@ -222,30 +220,28 @@ export default function DashboardStudioPage() {
     try{
       let datasetId=uploadDatasetId;
       if(!datasetId){
-        const created=await dashboardAuthenticatedFetch(`${workspaceApi}/datasets`,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:uploadName.trim()})});
+        const endpoint=selectedTemplate==="SALES"?`${workspaceApi}/sales-sources`:`${workspaceApi}/datasets`;
+        const created=await dashboardAuthenticatedFetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:uploadName.trim()})});
         if(!created.ok)throw new Error("Dataset could not be created. Check subscription and edit permissions.");
-        const body:{dataset:{id:string}}=await created.json();
+        const body:{dataset:{id:string;name?:string;status?:string;latestVersionId?:string|null}}=await created.json();
         datasetId=body.dataset.id;
-        // Retain the created destination even when transfer fails or is interrupted.
         setUploadDatasetId(datasetId);
-        setDatasets(previous=>previous.some(item=>item.id===datasetId)?previous:[...previous,{...body.dataset,id:datasetId,name:uploadName.trim(),status:'PENDING',latestVersionId:null,pendingVersionId:null,metricConfirmationRequired:true,suggestedMappings:[],confirmedMappings:[],metricRules:null}]);
+        setDatasets(previous=>previous.some(item=>item.id===datasetId)?previous:[...previous,{...body.dataset,id:datasetId,name:uploadName.trim(),status:'PENDING',latestVersionId:null,pendingVersionId:null,metricConfirmationRequired:false,suggestedMappings:[],confirmedMappings:[],metricRules:null}]);
       }
-      const form=new FormData();
-      form.set("file",uploadFile);
-      if(csvDelimiter!=="auto"&&uploadFile.name.toLowerCase().endsWith(".csv"))form.set("csvDelimiter",csvDelimiter);
-      form.set("preserveTextFields",JSON.stringify(preserveTextFields));
-      if(uploadWorksheet.trim())form.set("worksheet",uploadWorksheet);
-      form.set("mode",uploadMode);
-      if(uploadMode!=="REPLACE")form.set("recordIdentityField",recordIdentityField.trim());
-      if(uploadMode==="SYNCHRONIZE")form.set("completeSnapshot","true");
+      const form=buildDatasetPreviewForm({file:uploadFile,...(selectedTemplate==="SALES"?{}:{preserveTextFields}),csvDelimiter:uploadFile.name.toLowerCase().endsWith(".csv")?csvDelimiter:"auto",worksheet:uploadWorksheet});
+      if(selectedTemplate!=="SALES"){
+        form.set("mode",uploadMode);
+        if(uploadMode!=="REPLACE")form.set("recordIdentityField",recordIdentityField.trim());
+        if(uploadMode==="SYNCHRONIZE")form.set("completeSnapshot","true");
+      }
       setUploadStage("TRANSFERRING");
       const uploaded=await uploadDatasetVersion({
-        url:`${workspaceApi}/datasets/${encodeURIComponent(datasetId)}/versions`,
+        url:selectedTemplate==="SALES"?`${workspaceApi}/datasets/${encodeURIComponent(datasetId)}/sales-upload`:`${workspaceApi}/datasets/${encodeURIComponent(datasetId)}/versions`,
         form,
-        headers:{"X-Averidi-Dashboard-Type":selectedTemplate??""},
+        headers:selectedTemplate==="SALES"?{"X-Sales-File-Name":encodeURIComponent(uploadFile.name)}:{"X-Averidi-Dashboard-Type":selectedTemplate??""},
         onProgress:percent=>setUploadPercent(percent),
         networkError:"Network interrupted. File selection was retained for retry.",
-        abortError:"Upload was cancelled. File selection was retained."
+        abortError:"Upload was cancelled. File selection was retained for retry."
       });
       if(!uploaded.ok){
         if(!uploadDatasetId)setUploadDatasetId(datasetId);
@@ -255,6 +251,7 @@ export default function DashboardStudioPage() {
       }
       const receipt=await uploaded.json() as {version?:{id?:string}};
       setUploadPercent(100);
+      setReadyUpload(null);
       if(receipt.version?.id)setProcessingUpload({datasetId,versionId:receipt.version.id});
       setUploadStage("QUEUED");
       setPreserveTextFields([]);setUploadDatasetId("");setUploadMode("REPLACE");setRecordIdentityField("");
@@ -276,7 +273,7 @@ export default function DashboardStudioPage() {
         if(stopped)return;
         const lifecycle=resolveDatasetVersionLifecycle(data.versions,processingUpload!.versionId);
         if(lifecycle.kind==="missing"){setUploadMessage("The uploaded version could not be found. Refresh the dataset list.");setUploadStage("FAILED");setProcessingUpload(null);return;}
-        if(lifecycle.kind==="ready"){setSelectedDataset(processingUpload!.datasetId);setHistoryDatasetId(processingUpload!.datasetId);setUploadMessage("Data is ready. Select Prepare my dashboard to validate it and generate your selected dashboard.");setUploadStage("IDLE");setProcessingUpload(null);setReloadKey(key=>key+1);return;}
+        if(lifecycle.kind==="ready"){setSelectedDataset(processingUpload!.datasetId);setHistoryDatasetId(processingUpload!.datasetId);setReadyUpload(processingUpload!);setUploadMessage(selectedTemplate==="SALES"?"Sales data is ready. Preparing this exact Sales version.":"Data is ready. Select Prepare my dashboard to validate it and generate your selected dashboard.");setUploadStage("IDLE");setProcessingUpload(null);setReloadKey(key=>key+1);return;}
         if(lifecycle.kind==="failed"){setUploadMessage("Dataset processing failed. Review its version history before retrying.");setUploadStage("FAILED");setProcessingUpload(null);return;}
       }catch(error){if(!stopped)setUploadMessage(error instanceof Error?error.message:"Unable to check processing status.");}
       if(!stopped)timer=setTimeout(check,2500);
@@ -582,7 +579,6 @@ export default function DashboardStudioPage() {
   }
 
 
-  if((selectedTemplate as string|null)==='SALES')return <SalesSetup workspaceId={workspaceId} onExit={()=>{setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}} onCreated={id=>{setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');window.history.replaceState(null,'',url);setDashboardReadyMessage('');setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(key=>key+1);}}/>;
   const journeyDataset=datasets.find(dataset=>dataset.id===selectedDataset);
   const uploadableDatasets=datasets.filter(dataset=>dataset.status!=="ARCHIVED"&&!views.some(item=>item.datasetId===dataset.id&&item.definition.template!==selectedTemplate));
   const missingMeanings=!!journeyDataset&&(journeyDataset.suggestedMappings??[]).some(mapping=>!journeyDataset.confirmedMappings.some(confirmed=>confirmed.sourceField===mapping.sourceField));
@@ -655,7 +651,7 @@ export default function DashboardStudioPage() {
           <input value={uploadWorksheet} maxLength={120} disabled={uploadBusy||previewBusy} onChange={event=>{setUploadWorksheet(event.target.value);setUploadPreview(null);setPreserveTextFields([]);}} placeholder="Optional" style={{display:"block",width:"100%",padding:8}}/>
         </label></details>
         </details>
-        <section aria-label="How this file updates your data" style={{border:"1px solid #ccd4de",borderRadius:8,padding:12,display:"grid",gap:8}}><h4 style={{margin:0}}>How should this file update the dataset?</h4><label>Update method
+        {selectedTemplate!=="SALES"?<section aria-label="How this file updates your data" style={{border:"1px solid #ccd4de",borderRadius:8,padding:12,display:"grid",gap:8}}><h4 style={{margin:0}}>How should this file update the dataset?</h4><label>Update method
           <select value={uploadMode} disabled={uploadBusy||!uploadDatasetId} onChange={event=>setUploadMode(event.target.value as "REPLACE"|"APPEND"|"SYNCHRONIZE")} style={{display:"block",padding:8,width:"100%"}}>
             <option value="REPLACE">Replace current data</option>
             {uploadDatasetId?<><option value="APPEND">Add new records (Append)</option><option value="SYNCHRONIZE">Synchronize from a complete snapshot</option></>:null}
@@ -665,7 +661,7 @@ export default function DashboardStudioPage() {
         {uploadMode!=="REPLACE"&&uploadDatasetId?<label>Unique record identity field
           <input required maxLength={120} placeholder="e.g. order_id" value={recordIdentityField} disabled={uploadBusy} onChange={event=>setRecordIdentityField(event.target.value)} style={{display:"block",padding:8,width:"100%"}}/>
           <small>This field must identify each record uniquely in both the current dataset and the uploaded file.</small>
-        </label>:null}</section>
+        </label>:null}</section>:<p>Sales files use the protected Sales source and validation path. Dashboard-specific Sales interpretation remains separate.</p>}
         <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
           <button type="button" onClick={previewUpload} disabled={!canUpload||!uploadFile||previewBusy||uploadBusy}>{previewBusy?"Checking…":"Preview file again"}</button>
           <button type="submit" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>{uploadBusy?"Uploading…":processingUpload?"Processing data…":"Upload my data"}</button>
@@ -676,12 +672,12 @@ export default function DashboardStudioPage() {
           <p>Averidi detected your field types automatically. You can upload without reviewing individual columns.</p>
           <p role="status">{uploadPreview.columns.filter(column=>column.dataType==="TEXT").length} text, {uploadPreview.columns.filter(column=>column.dataType==="DATE").length} date, {uploadPreview.columns.filter(column=>column.dataType==="NUMBER").length} number, and {uploadPreview.columns.filter(column=>column.dataType==="BOOLEAN").length} boolean fields recognized.</p>
           <details><summary>Advanced: change how a field is interpreted</summary>
-          <fieldset style={{display:"grid",gap:6,padding:10}}><legend>Keep selected fields as text</legend>
+          {selectedTemplate!=="SALES"?<fieldset style={{display:"grid",gap:6,padding:10}}><legend>Keep selected fields as text</legend>
           {uploadPreview.columns.map(column=><label key={column.name} style={{display:"flex",alignItems:"center",gap:8}}>
             <input type="checkbox" checked={preserveTextFields.includes(column.name)} disabled={uploadBusy} onChange={event=>{setPreserveTextFields(previous=>event.target.checked?[...previous,column.name]:previous.filter(name=>name!==column.name));}}/>
             {column.name} — {column.dataType}
           </label>)}
-          </fieldset></details>
+          </fieldset>:null}</details>
           {uploadPreview.profile?.uncertainDateFields?.length?<p role="note">Date formats could not be determined confidently for: {uploadPreview.profile.uncertainDateFields.join(", ")}. Original values were preserved as text. Review the source format before calculating date-based metrics.</p>:null}
           {uploadPreview.profile?.fields&&Object.entries(uploadPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<p role="note">Some columns contain empty or missing values. Inspect the sample before confirming data fields.</p>:null}
           <DashboardDataPreview columns={uploadPreview.columns} rows={uploadPreview.preview} maxColumns={10} maxRows={5} ariaLabel="File preview table" formatCell={(value,column)=>previewCell(value,column.dataType??"")}/>
@@ -803,6 +799,6 @@ export default function DashboardStudioPage() {
         </li>)}
       </ul></>}
     </section>:null}
+    {selectedTemplate==="SALES"&&studioSection==="data"?<SalesSetup workspaceId={workspaceId} embedded coordinatedUploadMode coordinatedUpload={readyUpload} onExit={()=>{setSelectedTemplate(null);setReadyUpload(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}} onCreated={id=>{setSelectedTemplate(null);setReadyUpload(null);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');window.history.replaceState(null,'',url);setDashboardReadyMessage('');setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(key=>key+1);}}/>:null}
   </DashboardSetupFrame>;
 }
-
