@@ -3,7 +3,8 @@ import {createHash} from 'node:crypto';
 import {Prisma} from '@prisma/client';
 import {dashboardDb} from '../../server/db';
 import {dashboardStorageKey,readDashboardObject} from '../../server/storage';
-import {prepareDashboardFile,prepareDashboardRows,type DashboardRow} from '../../engines/ingestion/ingest';
+import {prepareDashboardRows,type DashboardRow} from '../../engines/ingestion/ingest';
+import {loadPreparedDatasetVersion} from '../../engines/ingestion/load-prepared';
 import {loadAnalysisInput,prepareAnalysisInput,assertCurrentAnalysis} from '../../features/analysis/service';
 import {analyzeDashboardData} from '../../engines/analysis/pipeline';
 import {processDatasetProfileJob} from '../dataset-profile';
@@ -18,7 +19,10 @@ async function storedVersion(job:DashboardProcessorJob,datasetId:string,versionI
  if(version.storageKey!==dashboardStorageKey(job.workspaceId,datasetId,versionId))throw Error('SOURCE_INTEGRITY_FAILURE');
  const bytes=await readDashboardObject(version.storageKey);
  if(BigInt(bytes.length)!==version.fileSize||createHash('sha256').update(bytes).digest('hex')!==version.checksum)throw Error('SOURCE_INTEGRITY_FAILURE');
- return {version,prepared:await prepareDashboardFile({bytes,fileName:'source.'+version.sourceFormat.toLowerCase(),worksheetName:version.sourceWorksheetName??undefined,preserveAllText:true})};
+ // Validation and transformations consume the same immutable canonical prepared
+ // rows as analysis. Legacy versions retain their explicit source-reparse policy.
+ const prepared=await loadPreparedDatasetVersion({dataset:{id:datasetId,workspaceId:job.workspaceId},version,preserveAllText:true});
+ return {version,prepared};
 }
 export async function processDatasetValidation(job:DashboardProcessorJob,signal?:AbortSignal){
  const p=normalizeWorkerPayload('DATASET_VALIDATE',job.payload);const {version,prepared}=await storedVersion(job,p.datasetId,p.versionId);
