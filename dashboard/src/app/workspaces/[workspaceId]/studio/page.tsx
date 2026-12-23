@@ -2,6 +2,7 @@
 import {dashboardAuthenticatedFetch} from '../../../../lib/dashboard-authenticated-fetch';
 import {uploadDatasetVersion} from '../../../../lib/dataset-version-upload';
 import {resolveDatasetVersionLifecycle} from '../../../../lib/dataset-version-status';
+import {buildDatasetPreviewForm} from '../../../../lib/dataset-preview-form';
 import UnitRulesEditor from '../../../../components/studio/UnitRulesEditor';
 import type {UnitRules} from '../../../../engines/metrics/units';
 import {useWorkspacePresentation} from '../../../../components/workspace/WorkspacePresentation';
@@ -289,10 +290,12 @@ export default function DashboardStudioPage() {
     if(!canUpload||!uploadFile||previewBusy||uploadBusy)return;
     setPreviewBusy(true);setUploadMessage("");setUploadPreview(null);
     try{
-      const form=new FormData();form.set("file",uploadFile);
-      form.set("preserveTextFields",JSON.stringify(preserveTextFields));
-      if(csvDelimiter!=="auto"&&uploadFile.name.toLowerCase().endsWith(".csv"))form.set("csvDelimiter",csvDelimiter);
-      if(uploadWorksheet.trim())form.set("worksheet",uploadWorksheet);
+      const form=buildDatasetPreviewForm({
+        file:uploadFile,
+        preserveTextFields,
+        csvDelimiter:uploadFile.name.toLowerCase().endsWith(".csv")?csvDelimiter:"auto",
+        worksheet:uploadWorksheet
+      });
       const response=await dashboardAuthenticatedFetch(`${workspaceApi}/datasets/preview`,{method:"POST",credentials:"same-origin",body:form});
       if(!response.ok){const body:{error?:string;message?:string;worksheets?:string[]}=await response.json().catch(()=>({}));if(Array.isArray(body.worksheets))setUploadWorksheets(body.worksheets.filter(name=>typeof name==='string'));throw new Error(uploadErrorMessage(body,response.status));}
       const data:DatasetPreview=await response.json();setUploadPreview(data);
@@ -310,11 +313,12 @@ export default function DashboardStudioPage() {
     setUploadMessage("");
     const timer=setTimeout(async()=>{
       try{
-        const form=new FormData();
-        form.set("file",uploadFile);
-        form.set("preserveTextFields",JSON.stringify(preserveTextFields));
-        if(csvDelimiter!=="auto"&&uploadFile.name.toLowerCase().endsWith(".csv"))form.set("csvDelimiter",csvDelimiter);
-        if(uploadWorksheet.trim())form.set("worksheet",uploadWorksheet);
+        const form=buildDatasetPreviewForm({
+          file:uploadFile,
+          preserveTextFields,
+          csvDelimiter:uploadFile.name.toLowerCase().endsWith(".csv")?csvDelimiter:"auto",
+          worksheet:uploadWorksheet
+        });
         const response=await dashboardAuthenticatedFetch(`${workspaceApi}/datasets/preview`,{method:"POST",credentials:"same-origin",body:form,signal:controller.signal});
         if(!response.ok){
           const body:{error?:string;message?:string;worksheets?:string[]}=await response.json().catch(()=>({}));

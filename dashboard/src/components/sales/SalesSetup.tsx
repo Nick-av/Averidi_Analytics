@@ -13,6 +13,7 @@ import {useEffect,useRef,useState} from 'react';
 import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fetch';
 import {uploadDatasetVersion} from '../../lib/dataset-version-upload';
 import {resolveDatasetVersionLifecycle} from '../../lib/dataset-version-status';
+import {buildDatasetPreviewForm} from '../../lib/dataset-preview-form';
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import {useWorkspacePresentation,formatWorkspaceDate} from '../workspace/WorkspacePresentation';
@@ -41,7 +42,7 @@ export default function SalesSetup({workspaceId,onExit,onCreated}:{workspaceId:s
  const [previewRetry,setPreviewRetry]=useState(0);
  const task=useRef(0),working=useRef(false),pendingTarget=useRef(''),registrationId=useRef(''),retryTarget=useRef(''),contextLoaded=useRef(false);
  const locked=busy||stage==='processing'||stage==='uploading'||stage==='calculating';
- const form=new FormData();if(file)form.set('file',file);if(worksheet)form.set('worksheet',worksheet);if(separator!=='auto')form.set('csvDelimiter',separator);
+ const form=file?buildDatasetPreviewForm({file,worksheet,csvDelimiter:separator}):new FormData();
  async function load(){try{const [d,v]=await Promise.all([canRead?jsonRequest(api+'/sales-sources'):Promise.resolve({datasets:[]}),canView?jsonRequest(api+'/views'):Promise.resolve({views:[]})]);setDatasets(d.datasets);setViews(v.views);setLoaded(true);const query=new URLSearchParams(window.location.search);const view=contextLoaded.current?null:v.views.find((v:View)=>v.id===query.get('view')&&v.definition?.template==='SALES');if(view&&!v.views.some((v:View)=>v.datasetId===view.datasetId&&v.definition?.template!=='SALES')){setUpdateId(view.datasetId);setUpdateViewId(view.id);if(query.get('review')==='1'&&canAnalyze){const selected=d.datasets.find((item:Dataset)=>item.id===view.datasetId);if(selected?.latestVersionId&&!selected.pendingVersionId)void calculate(selected.id,selected.latestVersionId);}}contextLoaded.current=true;}catch(e){setError(e instanceof Error?e.message:'Unable to load saved data.');}}
  useEffect(()=>{void load();return()=>{task.current++;};},[api,canRead,canView]);
  useEffect(()=>{
