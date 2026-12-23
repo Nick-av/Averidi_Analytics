@@ -202,6 +202,7 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
     }
     return {name,dataType:inferType(values)};
   });
+  for(const correction of correctionLog)if(correction.kind==='BLANK_NORMALIZED')correction.dataType=columns.find(column=>column.name===correction.field)?.dataType??'TEXT';
   const invalidConversions=new Map<string,{count:number;examples:string[]}>();
   for(const col of columns){
     for(let recordIndex=0;recordIndex<rows.length;recordIndex++){
