@@ -1,0 +1,32 @@
+import { ingestAnalystRows } from "../lib/analyst/ingest";
+import { inferSemanticModel,inferPeriodMode } from "../lib/analyst/semantics";
+import { executeAnalystPlan } from "../lib/analyst/engine";
+import { analystSeriesAnomaly,analystTrendForecast } from "../lib/analyst/advanced";
+import { buildAutonomousModel } from "../lib/analyst/modeling";
+import { deterministicPlan,detectAdvancedIntent,validatePlan,deterministicInterpretation } from "../lib/analyst/intelligence";
+
+function requireValue(value:unknown,message:string){if(!value)throw new Error(message)}
+const rows=Array.from({length:36},(_,i)=>({date:new Date(Date.UTC(2023,i,1)).toISOString().slice(0,10),revenue:1000+i*40+(i===35?1800:0),ad_spend:200+i*8,region:i%2?"East":"West"}));
+rows.push({...rows[0]});
+const ingested=ingestAnalystRows(rows),semantics=inferSemanticModel(ingested),date=semantics.find(x=>x.role==="DATE"),revenue=semantics.find(x=>x.sourceName==="revenue");
+requireValue(ingested.rows.length===37,"Exact duplicate business rows must be retained.");
+requireValue(ingested.transformations.some(x=>x.kind==="EXACT_DUPLICATE_FLAG"),"Duplicate evidence must be recorded.");
+requireValue(date&&revenue?.role==="METRIC","Autonomous semantic inference failed.");
+requireValue(inferPeriodMode(ingested,semantics)==="DATE_FIELD","Historical dataset should use its date field.");
+const fields=semantics.map(x=>({...x,label:x.label,approvedAt:new Date()}));
+const metrics=[{key:"revenue",name:"Revenue",fieldName:"revenue",aggregation:"sum",format:"NUMBER"}];
+const planned=deterministicPlan("Show revenue by region",fields,metrics);requireValue(planned.canAnswer&&planned.tool==="group_by"&&planned.metricField==="revenue"&&planned.dimensionField==="region","Deterministic business-question planning failed.");
+const forecastIntent=detectAdvancedIntent("Forecast revenue for the next 4 months",fields,metrics);requireValue(forecastIntent?.kind==="FORECAST"&&forecastIntent.metricId==="revenue"&&forecastIntent.horizon===4,"Autonomous forecast intent failed.");
+const anomalyIntent=detectAdvancedIntent("Is revenue unusually high?",fields,metrics);requireValue(anomalyIntent?.kind==="ANOMALY"&&anomalyIntent.metricId==="revenue","Autonomous anomaly intent failed.");
+const invented=validatePlan({canAnswer:true,reason:"",tool:"aggregate",metricField:"invented",dimensionField:null,dateField:null,aggregation:"sum",periodAStart:null,periodAEnd:null,periodBStart:null,periodBEnd:null,limit:10},fields);requireValue(invented===null,"Planner validation must reject invented fields.");
+const aggregate=executeAnalystPlan(ingested.rows,{canAnswer:true,reason:"",tool:"aggregate",metricField:"revenue",dimensionField:null,dateField:date!.sourceName,aggregation:"sum",periodAStart:null,periodAEnd:null,periodBStart:null,periodBEnd:null,limit:10},fields);
+requireValue(typeof (aggregate.result as {value?:unknown}).value==="number"&&Number((aggregate.result as {value:number}).value)>0,"Deterministic aggregate failed.");
+const explanation=deterministicInterpretation(aggregate.result,aggregate.limitations);requireValue(explanation.includes("verified")&&explanation.includes("revenue"),"Evidence-backed deterministic interpretation failed.");
+const series=rows.slice(0,36).map(x=>Number(x.revenue)),forecast=analystTrendForecast(series,3),anomaly=analystSeriesAnomaly(series);
+requireValue(forecast.forecast.length===3&&forecast.backtest.available,"Forecast candidate evaluation failed.");
+requireValue(anomaly.flagged===true,"Known outlier should be flagged.");
+const modelRows=Array.from({length:180},(_,i)=>({date:new Date(Date.UTC(2025,0,1+i)).toISOString(),revenue:100+i*3+(i%7),ad_spend:20+i*.5,segment:i%2?"SMB":"Mid"}));
+const model=buildAutonomousModel(modelRows,"revenue",[{sourceName:"date",dataType:"DATE",role:"DATE"},{sourceName:"revenue",dataType:"NUMBER",role:"METRIC"},{sourceName:"ad_spend",dataType:"NUMBER",role:"METRIC"},{sourceName:"segment",dataType:"TEXT",role:"DIMENSION"}]);
+requireValue(model.modelCard.crossValidationStrategy==="TIME_ORDERED_FORWARD_VALIDATION","Time-aware predictive validation was not selected.");
+requireValue(model.holdoutRows>0&&model.candidates.length>=3,"Predictive candidate/holdout simulation failed.");
+console.log(JSON.stringify({ok:true,rowsRetained:ingested.rows.length,periodMode:"DATE_FIELD",plannedTool:planned.tool,advancedIntents:[forecastIntent?.kind,anomalyIntent?.kind],inventedFieldRejected:invented===null,aggregate:(aggregate.result as {value:number}).value,forecastMethod:forecast.method,forecastBacktest:forecast.backtest.available,anomalyFlagged:anomaly.flagged,modelMethod:model.selectedMethod,validation:model.modelCard.crossValidationStrategy,holdoutRows:model.holdoutRows},null,2));

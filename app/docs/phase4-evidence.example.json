@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "candidateCommit": "0000000000000000000000000000000000000000",
+  "productionUrl": "https://www.averidi.com",
+  "environment": "production-candidate",
+  "checks": {
+    "repository.pr_draft_unmerged": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "repository.main_unchanged": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "build.lockfile_reproducible": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "build.prisma_validate": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "build.prisma_generate": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "build.typecheck": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "build.tests": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "build.production_build": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "security.dependency_review": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "legal.production_terms_reviewed": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "infra.production_preflight": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "infra.migration_status": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "infra.backup_created": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "infra.restore_tested": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "infra.health_ready": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "infra.cron_authorized": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "infra.cron_unauthorized_rejected": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "external.stripe_canonical_webhook": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "external.stripe_analyst_subscription": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "external.analyst_intelligence": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "external.transactional_email": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "regression.professional_customer_journey": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "regression.monthly_analytics_journey": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "analyst.standalone_subscription": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "analyst.csv_xlsx_autonomous_prep": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "analyst.evidence_backed_question": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "analyst.proactive_alert_summary": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "analyst.forecast_scenario_anomaly": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "analyst.predictive_model_queue": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "analyst.live_source": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "analyst.concurrent_allowances": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "analyst.past_due_suspension": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "analyst.cancellation_retention": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "public.https_canonical_headers": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "public.seo_private_noindex": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    },
+    "public.mobile_keyboard_accessibility": {
+      "status": "BLOCKED",
+      "evidence": "Not yet verified for this production candidate.",
+      "verifiedAt": "2026-09-29T00:00:00.000Z"
+    }
+  }
+}

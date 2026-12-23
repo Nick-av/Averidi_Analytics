@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Higher revenue with weaker underlying signals">
+<rect width="1200" height="675" fill="#F7F9FC"/>
+<text x="60" y="68" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="34" font-weight="750" fill="#062B73" text-anchor="start">Higher revenue does not automatically mean stronger performance</text>
+<text x="60" y="105" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="400" fill="#686962" text-anchor="start">Percentage change from the prior comparable period</text>
+<line x1="355" y1="145" x2="355" y2="520" stroke="#DCDCD5" stroke-width="1"/>
+<text x="355" y="548" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#686962" text-anchor="middle">-10%</text>
+<line x1="455" y1="145" x2="455" y2="520" stroke="#DCDCD5" stroke-width="1"/>
+<text x="455" y="548" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#686962" text-anchor="middle">-5%</text>
+<line x1="555" y1="145" x2="555" y2="520" stroke="#DCDCD5" stroke-width="1"/>
+<text x="555" y="548" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#686962" text-anchor="middle">0%</text>
+<line x1="655" y1="145" x2="655" y2="520" stroke="#DCDCD5" stroke-width="1"/>
+<text x="655" y="548" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#686962" text-anchor="middle">5%</text>
+<line x1="755" y1="145" x2="755" y2="520" stroke="#DCDCD5" stroke-width="1"/>
+<text x="755" y="548" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#686962" text-anchor="middle">10%</text>
+<line x1="855" y1="145" x2="855" y2="520" stroke="#DCDCD5" stroke-width="1"/>
+<text x="855" y="548" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#686962" text-anchor="middle">15%</text>
+<line x1="955" y1="145" x2="955" y2="520" stroke="#DCDCD5" stroke-width="1"/>
+<text x="955" y="548" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#686962" text-anchor="middle">20%</text>
+<text x="60" y="177" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="600" fill="#062B73" text-anchor="start">Revenue</text>
+<rect x="555" y="155" width="140.0" height="30" rx="5" fill="#8A7CFF"/>
+<text x="705.0" y="176" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#062B73" text-anchor="start">+7.0%</text>
+<text x="60" y="227" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="600" fill="#062B73" text-anchor="start">Orders</text>
+<rect x="475.0" y="205" width="80.0" height="30" rx="5" fill="#C45C66"/>
+<text x="465.0" y="226" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#062B73" text-anchor="end">-4.0%</text>
+<text x="60" y="277" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="600" fill="#062B73" text-anchor="start">Units sold</text>
+<rect x="375.0" y="255" width="180.0" height="30" rx="5" fill="#C45C66"/>
+<text x="365.0" y="276" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#062B73" text-anchor="end">-9.0%</text>
+<text x="60" y="327" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="600" fill="#062B73" text-anchor="start">Average order value</text>
+<rect x="555" y="305" width="230.0" height="30" rx="5" fill="#8A7CFF"/>
+<text x="795.0" y="326" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#062B73" text-anchor="start">+11.5%</text>
+<text x="60" y="377" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="600" fill="#062B73" text-anchor="start">Revenue per unit</text>
+<rect x="555" y="355" width="352.0" height="30" rx="5" fill="#8A7CFF"/>
+<text x="917.0" y="376" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#062B73" text-anchor="start">+17.6%</text>
+<text x="60" y="427" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="600" fill="#062B73" text-anchor="start">Repeat customers</text>
+<rect x="395.0" y="405" width="160.0" height="30" rx="5" fill="#C45C66"/>
+<text x="385.0" y="426" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#062B73" text-anchor="end">-8.0%</text>
+<text x="60" y="477" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="600" fill="#062B73" text-anchor="start">Gross profit</text>
+<rect x="469.0" y="455" width="86.0" height="30" rx="5" fill="#C45C66"/>
+<text x="459.0" y="476" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#062B73" text-anchor="end">-4.3%</text>
+<text x="60" y="590" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#062B73" text-anchor="start">Revenue rose 7%, while order volume, unit volume, repeat customers and gross profit declined.</text>
+</svg>

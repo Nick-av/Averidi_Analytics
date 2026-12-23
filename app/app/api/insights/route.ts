@@ -1,0 +1,1 @@
+import{NextResponse}from"next/server";import{db}from"@/lib/db/prisma";export async function GET(){return NextResponse.json(await db.article.findMany({where:{published:true},orderBy:{publishedAt:"desc"}}))}

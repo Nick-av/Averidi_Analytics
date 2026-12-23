@@ -1,0 +1,127 @@
+name: Local PostgreSQL compatibility proof of concept
+
+on:
+  push:
+    branches: [app-creation, dashboard_apps]
+    paths:
+      - "desktop/poc/local-database/**"
+      - "desktop/database/**"
+      - "prisma/schema.prisma"
+      - "prisma.config.ts"
+      - "prisma/migrations/**"
+      - "scripts/migrate-database.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/local-postgres-poc.yml"
+  pull_request:
+    branches: [app-creation, dashboard_apps]
+    paths:
+      - "desktop/poc/local-database/**"
+      - "prisma/schema.prisma"
+      - "prisma/migrations/**"
+      - "scripts/migrate-database.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/local-postgres-poc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-postgres-poc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compatibility:
+    name: Local PostgreSQL compatibility (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            binary_package: windows-x64
+          - os: macos-15-intel
+            binary_package: darwin-x64
+          - os: macos-latest
+            binary_package: darwin-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install repository dependencies
+        run: npm ci
+
+      - name: Generate the existing Prisma Client
+        run: npm run db:generate
+
+      - name: Install pinned native PostgreSQL 18.7 binaries
+        run: npm install --no-save --package-lock=false @embedded-postgres/${{ matrix.binary_package }}@18.7.0-beta.19
+
+      - name: Apply migrations and verify PostgreSQL compatibility
+        if: runner.os != 'Windows'
+        run: node desktop/poc/local-database/verify.mjs
+
+      - name: Apply migrations and verify PostgreSQL compatibility as an unprivileged Windows user
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $username = "averidi-pg-poc"
+          $password = [guid]::NewGuid().ToString("N").Substring(0, 10) + "Aa1!"
+          $securePassword = ConvertTo-SecureString $password -AsPlainText -Force
+          $credential = [System.Management.Automation.PSCredential]::new($username, $securePassword)
+          $logDirectory = Join-Path $env:RUNNER_TEMP "averidi-local-postgres-poc"
+          $userTemp = Join-Path $env:RUNNER_TEMP "averidi-local-postgres-temp"
+          New-Item -ItemType Directory -Force -Path $logDirectory, $userTemp | Out-Null
+          $stdout = Join-Path $logDirectory "stdout.log"
+          $stderr = Join-Path $logDirectory "stderr.log"
+
+          try {
+            & net.exe user $username $password /add
+            if ($LASTEXITCODE -ne 0) { throw "Could not create the unprivileged PostgreSQL test account." }
+            $accountInfo = (& net.exe user $username 2>&1 | Out-String)
+            if ($LASTEXITCODE -ne 0 -or $accountInfo -notmatch '(?im)Local Group Memberships\s+\*Users') {
+              throw "The temporary PostgreSQL account is not a standard Windows user."
+            }
+            $administrators = (& net.exe localgroup Administrators 2>&1 | Out-String)
+            if ($administrators -match "(?im)^\s+$([regex]::Escape($username))\s*$") {
+              throw "The temporary PostgreSQL account must not belong to the Administrators group."
+            }
+
+            & icacls.exe $env:GITHUB_WORKSPACE /grant "$($username):(OI)(CI)RX" /C | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account read access to the checked-out repository." }
+            & icacls.exe (Join-Path $env:GITHUB_WORKSPACE "node_modules") /grant "$($username):(OI)(CI)M" /C | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account access to the isolated native test package." }
+            & icacls.exe $logDirectory /grant "$($username):(OI)(CI)M" /C | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account access to its test logs." }
+            & icacls.exe $userTemp /grant "$($username):(OI)(CI)M" /C | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account access to its disposable database directory." }
+
+            Write-Host "Starting the disposable PostgreSQL migration and compatibility checks under a standard Windows user."
+            $node = (Get-Command node.exe).Source
+            $process = Start-Process -FilePath $node -ArgumentList @("desktop/poc/local-database/verify.mjs") -WorkingDirectory $env:GITHUB_WORKSPACE -Credential $credential -LoadUserProfile -Environment @{ TEMP = $userTemp; TMP = $userTemp } -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+            if (-not $process.WaitForExit(1200000)) {
+              & taskkill.exe /PID $process.Id /T /F | Out-Null
+              $process.WaitForExit()
+              Write-Host "Local PostgreSQL verification output before timeout:"
+              if (Test-Path $stdout) { Get-Content $stdout -Tail 120 }
+              if (Test-Path $stderr) { Get-Content $stderr -Tail 120 }
+              throw "Local PostgreSQL compatibility verification exceeded its twenty-minute timeout."
+            }
+            $process.Refresh()
+
+            if (Test-Path $stdout) { Get-Content $stdout }
+            if (Test-Path $stderr) { Get-Content $stderr }
+            if ($process.ExitCode -ne 0) { throw "Local PostgreSQL compatibility verification failed under the unprivileged Windows account (exit $($process.ExitCode))." }
+          }
+          finally {
+            & net.exe user $username /delete 2>$null | Out-Null
+          }

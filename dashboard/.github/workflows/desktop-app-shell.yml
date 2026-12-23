@@ -1,0 +1,74 @@
+name: Desktop application shell
+
+on:
+  push:
+    branches: [app-creation, dashboard_apps]
+    paths:
+      - "desktop/app/**"
+      - "desktop/backup/**"
+      - "desktop/database/**"
+      - "desktop/licensing/**"
+      - "desktop/runtime/**"
+      - "desktop/storage/**"
+      - "src/proxy.ts"
+      - "src/server/desktop-license.ts"
+      - "src/server/windows-storage-acl.*"
+      - "src/features/subscriptions/entitlements.ts"
+      - "src/features/quotas/service.ts"
+      - "src/app/api/auth/desktop-license/**"
+      - "src/app/desktop-license/**"
+      - "src/components/auth/DesktopLicense.tsx"
+      - ".github/workflows/desktop-app-shell.yml"
+  pull_request:
+    branches: [app-creation, dashboard_apps]
+    paths:
+      - "desktop/app/**"
+      - "desktop/backup/**"
+      - "desktop/licensing/**"
+      - "desktop/runtime/**"
+      - "desktop/database/**"
+      - "desktop/storage/**"
+      - "src/proxy.ts"
+      - "src/server/desktop-license.ts"
+      - "src/server/windows-storage-acl.*"
+      - "src/features/subscriptions/entitlements.ts"
+      - "src/features/quotas/service.ts"
+      - "src/app/api/auth/desktop-license/**"
+      - "src/app/desktop-license/**"
+      - "src/components/auth/DesktopLicense.tsx"
+      - ".github/workflows/desktop-app-shell.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-app-shell-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shell:
+    name: Desktop shell tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop/app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install pinned platform PostgreSQL binaries
+        run: npm ci --no-audit --no-fund
+      - name: Fetch checksum-pinned PostgreSQL 18.7 backup utilities
+        run: node ../backup/fetch-tools.mjs
+      - name: Check desktop shell, database and licence module syntax
+        run: node --check ../backup/fetch-tools.mjs && node --check generate-icons.mjs && node --check prepare-release.mjs && node --check main.cjs && node --check orchestrator.mjs && node --check protocol-proxy.mjs && node --check update-manager.mjs && node --check update-feed.cjs && node --check windows-update-signature.mjs && node --check electron-builder.config.cjs && node --check ../database/local-postgres.mjs && node --check ../backup/recovery.mjs && node --check ../licensing/license.mjs && node --check ../licensing/lifecycle.mjs && node --check ../licensing/clock.mjs && node --check ../licensing/issue-license.mjs && node --check ../licensing/prepare-public-key.mjs
+      - name: Test desktop startup, secure protocol, offline licensing, online updates and backup recovery
+        run: npm test
+      - name: Test desktop licence expiry boundaries and notification lifecycle
+        run: node --test ../licensing/tests/license.test.mjs ../licensing/tests/clock.test.mjs ../../tests/desktop-license-lifecycle.test.mjs

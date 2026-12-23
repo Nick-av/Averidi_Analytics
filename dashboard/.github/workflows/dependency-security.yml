@@ -1,0 +1,49 @@
+name: Dashboard dependency security
+on:
+  pull_request:
+    paths:
+      - package.json
+      - package-lock.json
+      - scripts/security/**
+      - desktop/app/package.json
+      - desktop/app/package-lock.json
+      - .github/workflows/dependency-security.yml
+  push:
+    branches: [main, feature/independent-dashboard, app-creation, dashboard_apps]
+    paths:
+      - package.json
+      - package-lock.json
+      - scripts/security/**
+      - desktop/app/package.json
+      - desktop/app/package-lock.json
+      - .github/workflows/dependency-security.yml
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dependency-security-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Scan all locked runtime and development dependencies
+        run: npm run security:audit
+      - name: Retain actionable security findings even when the gate fails
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-dependency-security-${{ github.run_id }}
+          path: .local/security/dependency-audit.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

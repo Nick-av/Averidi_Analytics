@@ -1,0 +1,16 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies and generated build output
+node_modules/
+.next/
+.next.*/
+dist/
+build/
+coverage/
+
+# Local logs
+*.log
+npm-debug.log*

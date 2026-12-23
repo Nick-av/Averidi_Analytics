@@ -1,0 +1,111 @@
+{
+  "name": "averidi-dashboard-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Electron shell for the existing Averidi Dashboard local runtime",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "node ../backup/fetch-tools.mjs && electron .",
+    "test": "node ../backup/fetch-tools.mjs && node --test tests/*.test.mjs ../backup/tests/*.test.mjs ../licensing/tests/*.test.mjs ../storage/tests/*.test.mjs",
+    "pack": "npm run generate:icons && npm run prepare:release && node ../licensing/prepare-public-key.mjs && node ../backup/fetch-tools.mjs && electron-builder --config electron-builder.config.cjs",
+    "generate:icons": "node generate-icons.mjs",
+    "prepare:release": "node prepare-release.mjs",
+    "pack:dir": "npm run generate:icons && npm run prepare:release && node ../licensing/prepare-public-key.mjs && node ../backup/fetch-tools.mjs && electron-builder --config electron-builder.config.cjs --dir",
+    "pack:release": "npm run generate:icons && npm run prepare:release && node ../licensing/prepare-public-key.mjs && node ../backup/fetch-tools.mjs && electron-builder --config electron-builder.config.cjs --publish always"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.1",
+    "sharp": "0.35.5"
+  },
+  "build": {
+    "appId": "com.averidi.dashboard.desktop",
+    "productName": "Averidi Dashboard",
+    "asar": true,
+    "directories": {
+      "output": "artifacts"
+    },
+    "files": [
+      "main.cjs",
+      "orchestrator.mjs",
+      "protocol-proxy.mjs",
+      "local-secrets.mjs",
+      "package.json",
+      "update-manager.mjs",
+      "update-feed.cjs",
+      "windows-update-signature.mjs"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icons/averidi-dashboard.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icons/averidi-dashboard.ico",
+      "uninstallerIcon": "build/icons/averidi-dashboard.ico",
+      "installerHeaderIcon": "build/icons/averidi-dashboard.ico"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.business",
+      "icon": "build/icons/averidi-dashboard.icns"
+    },
+    "extraResources": [
+      {
+        "from": "release-resources/dashboard",
+        "to": "dashboard",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "release-resources/node",
+        "to": "node",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "node_modules/@embedded-postgres",
+        "to": "postgres",
+        "filter": [
+          "windows-x64/native/**/*",
+          "darwin-x64/native/**/*",
+          "darwin-arm64/native/**/*"
+        ]
+      },
+      {
+        "from": "../licensing/license-public.pem",
+        "to": "averidi-license-public.pem"
+      },
+      {
+        "from": "../backup/tools",
+        "to": "postgres-backup-tools",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ]
+  },
+  "optionalDependencies": {
+    "@embedded-postgres/darwin-arm64": "18.7.0-beta.19",
+    "@embedded-postgres/darwin-x64": "18.7.0-beta.19",
+    "@embedded-postgres/windows-x64": "18.7.0-beta.19"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.12"
+  },
+  "overrides": {
+    "@electron/universal": "3.0.6",
+    "minimatch": "11.0.10",
+    "tar": "8.0.2"
+  },
+  "author": "Averidi"
+}

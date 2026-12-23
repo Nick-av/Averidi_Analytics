@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: averidi
+      POSTGRES_PASSWORD: averidi_dev
+      POSTGRES_DB: averidi_dev
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U averidi -d averidi_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - averidi_postgres_dev:/var/lib/postgresql/data
+
+volumes:
+  averidi_postgres_dev:

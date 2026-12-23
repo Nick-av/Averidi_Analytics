@@ -1,0 +1,1 @@
+import{NextResponse}from"next/server";import{db}from"@/lib/db/prisma";import{isAdmin}from"../auth";export async function GET(req:Request){if(!isAdmin(req))return NextResponse.json({error:"Unauthorized."},{status:401});return NextResponse.json(await db.lead.findMany({orderBy:{createdAt:"desc"},take:100}))}

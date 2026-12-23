@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">E-commerce Sales Dashboard preview</title>
+  <desc id="desc">Professional business intelligence dashboard preview showing revenue, orders, customers, average order value, revenue trend, category revenue and channel mix.</desc>
+  <rect width="1200" height="760" rx="32" fill="#F7FAFF"/>
+  <rect x="28" y="28" width="1144" height="704" rx="24" fill="#FFFFFF" stroke="#DCE6F5"/>
+
+  <rect x="28" y="28" width="1144" height="110" rx="24" fill="#062B73"/>
+  <rect x="28" y="114" width="1144" height="24" fill="#062B73"/>
+  <text x="66" y="72" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#9EC5FF" letter-spacing="2">AVERIDI ANALYTICS</text>
+  <text x="66" y="106" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="800" fill="#FFFFFF">E-commerce Sales Dashboard</text>
+
+  <rect x="715" y="52" width="132" height="58" rx="12" fill="#113F88" stroke="#2C5CA2"/>
+  <text x="732" y="74" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#BFD7FF">PERIOD</text>
+  <text x="732" y="95" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">Jan 2024–Dec 2025</text>
+  <rect x="861" y="52" width="132" height="58" rx="12" fill="#113F88" stroke="#2C5CA2"/>
+  <text x="878" y="74" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#BFD7FF">CATEGORY</text>
+  <text x="878" y="95" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">All</text>
+  <rect x="1007" y="52" width="130" height="58" rx="12" fill="#113F88" stroke="#2C5CA2"/>
+  <text x="1024" y="74" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#BFD7FF">CHANNEL</text>
+  <text x="1024" y="95" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">All</text>
+
+  <g font-family="Inter, Arial, sans-serif">
+    <rect x="58" y="164" width="252" height="116" rx="18" fill="#EAF3FF" stroke="#D3E4FF"/>
+    <circle cx="90" cy="197" r="16" fill="#2F80ED"/>
+    <path d="M82 203h4v-9h-4zm8 0h4v-15h-4zm8 0h4v-22h-4z" fill="#FFFFFF"/>
+    <text x="118" y="194" font-size="12" font-weight="700" fill="#54719B">TOTAL REVENUE</text>
+    <text x="118" y="228" font-size="31" font-weight="800" fill="#062B73">$2.123M</text>
+    <text x="118" y="253" font-size="12" font-weight="700" fill="#1A8F5A">Business performance</text>
+
+    <rect x="326" y="164" width="252" height="116" rx="18" fill="#EAFBF4" stroke="#D1F1E2"/>
+    <circle cx="358" cy="197" r="16" fill="#20B486"/>
+    <path d="M351 191h14l-2 10h-10zm3 12h8v3h-8z" fill="#FFFFFF"/>
+    <text x="386" y="194" font-size="12" font-weight="700" fill="#4C806F">ORDERS</text>
+    <text x="386" y="228" font-size="31" font-weight="800" fill="#062B73">21,360</text>
+    <text x="386" y="253" font-size="12" font-weight="700" fill="#1A8F5A">Across all channels</text>
+
+    <rect x="594" y="164" width="252" height="116" rx="18" fill="#FFF4E8" stroke="#FBE0BF"/>
+    <circle cx="626" cy="197" r="16" fill="#F59E42"/>
+    <circle cx="626" cy="192" r="5" fill="#FFFFFF"/><path d="M617 204c1-6 5-9 9-9s8 3 9 9z" fill="#FFFFFF"/>
+    <text x="654" y="194" font-size="12" font-weight="700" fill="#8A6B49">CUSTOMERS</text>
+    <text x="654" y="228" font-size="31" font-weight="800" fill="#062B73">8,240</text>
+    <text x="654" y="253" font-size="12" font-weight="700" fill="#B16C22">Unique customers</text>
+
+    <rect x="862" y="164" width="252" height="116" rx="18" fill="#F3ECFF" stroke="#E2D4FF"/>
+    <circle cx="894" cy="197" r="16" fill="#8B5CF6"/>
+    <path d="M886 191h16v3h-16zm0 6h16v3h-16zm0 6h16v3h-16z" fill="#FFFFFF"/>
+    <text x="922" y="194" font-size="12" font-weight="700" fill="#6B5A8E">AVERAGE ORDER VALUE</text>
+    <text x="922" y="228" font-size="31" font-weight="800" fill="#062B73">$99.39</text>
+    <text x="922" y="253" font-size="12" font-weight="700" fill="#7B61C9">Gross margin 31.8%</text>
+  </g>
+
+  <rect x="58" y="306" width="676" height="254" rx="18" fill="#FFFFFF" stroke="#DDE6F2"/>
+  <text x="82" y="340" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="800" fill="#0D2E66">Revenue trend</text>
+  <text x="82" y="361" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#7A8CA8">24-month performance view</text>
+  <g stroke="#E9EEF6" stroke-width="1">
+    <line x1="92" y1="406" x2="704" y2="406"/><line x1="92" y1="449" x2="704" y2="449"/><line x1="92" y1="492" x2="704" y2="492"/><line x1="92" y1="535" x2="704" y2="535"/>
+  </g>
+  <path d="M96 518 L124 505 L152 510 L180 488 L208 496 L236 475 L264 485 L292 452 L320 464 L348 439 L376 446 L404 416 L432 430 L460 402 L488 417 L516 386 L544 397 L572 366 L600 379 L628 345 L656 359 L684 323 L704 334" fill="none" stroke="#2F80ED" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M96 518 L124 505 L152 510 L180 488 L208 496 L236 475 L264 485 L292 452 L320 464 L348 439 L376 446 L404 416 L432 430 L460 402 L488 417 L516 386 L544 397 L572 366 L600 379 L628 345 L656 359 L684 323 L704 334 L704 535 L96 535 Z" fill="#2F80ED" opacity="0.08"/>
+  <g fill="#2F80ED"><circle cx="96" cy="518" r="4"/><circle cx="208" cy="496" r="4"/><circle cx="320" cy="464" r="4"/><circle cx="432" cy="430" r="4"/><circle cx="544" cy="397" r="4"/><circle cx="656" cy="359" r="4"/><circle cx="704" cy="334" r="4"/></g>
+  <text x="96" y="551" font-family="Inter, Arial, sans-serif" font-size="10" fill="#7A8CA8">JAN 24</text>
+  <text x="362" y="551" font-family="Inter, Arial, sans-serif" font-size="10" fill="#7A8CA8">JAN 25</text>
+  <text x="661" y="551" font-family="Inter, Arial, sans-serif" font-size="10" fill="#7A8CA8">DEC 25</text>
+
+  <rect x="752" y="306" width="362" height="254" rx="18" fill="#FFFFFF" stroke="#DDE6F2"/>
+  <text x="776" y="340" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="800" fill="#0D2E66">Revenue by category</text>
+  <text x="776" y="361" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#7A8CA8">Contribution to total revenue</text>
+  <g font-family="Inter, Arial, sans-serif" font-size="11" fill="#526A8A">
+    <text x="776" y="397">Electronics</text><text x="1067" y="397" text-anchor="end" font-weight="700">$660K</text>
+    <rect x="855" y="385" width="190" height="14" rx="7" fill="#EAF1FB"/><rect x="855" y="385" width="190" height="14" rx="7" fill="#2F80ED"/>
+    <text x="776" y="432">Home</text><text x="1067" y="432" text-anchor="end" font-weight="700">$500K</text>
+    <rect x="855" y="420" width="190" height="14" rx="7" fill="#EAF1FB"/><rect x="855" y="420" width="144" height="14" rx="7" fill="#20B486"/>
+    <text x="776" y="467">Lifestyle</text><text x="1067" y="467" text-anchor="end" font-weight="700">$420K</text>
+    <rect x="855" y="455" width="190" height="14" rx="7" fill="#EAF1FB"/><rect x="855" y="455" width="121" height="14" rx="7" fill="#F59E42"/>
+    <text x="776" y="502">Accessories</text><text x="1067" y="502" text-anchor="end" font-weight="700">$320K</text>
+    <rect x="855" y="490" width="190" height="14" rx="7" fill="#EAF1FB"/><rect x="855" y="490" width="92" height="14" rx="7" fill="#8B5CF6"/>
+    <text x="776" y="537">Other</text><text x="1067" y="537" text-anchor="end" font-weight="700">$223K</text>
+    <rect x="855" y="525" width="190" height="14" rx="7" fill="#EAF1FB"/><rect x="855" y="525" width="64" height="14" rx="7" fill="#F06273"/>
+  </g>
+
+  <rect x="58" y="584" width="1056" height="118" rx="18" fill="#F8FAFD" stroke="#DDE6F2"/>
+  <text x="82" y="617" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#0D2E66">Channel mix</text>
+  <text x="82" y="642" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#526A8A">Website</text>
+  <rect x="82" y="655" width="572" height="17" rx="8.5" fill="#E7EDF7"/>
+  <rect x="82" y="655" width="314" height="17" rx="8.5" fill="#2F80ED"/>
+  <rect x="396" y="655" width="166" height="17" fill="#20B486"/>
+  <rect x="562" y="655" width="92" height="17" rx="8.5" fill="#F59E42"/>
+  <g font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700">
+    <circle cx="727" cy="634" r="6" fill="#2F80ED"/><text x="740" y="638" fill="#526A8A">Website 54.9%</text>
+    <circle cx="863" cy="634" r="6" fill="#20B486"/><text x="876" y="638" fill="#526A8A">Marketplace 29.0%</text>
+    <circle cx="1020" cy="634" r="6" fill="#F59E42"/><text x="1033" y="638" fill="#526A8A">Wholesale 16.2%</text>
+  </g>
+  <text x="82" y="689" font-family="Inter, Arial, sans-serif" font-size="10" fill="#8A9AB4">Business intelligence preview · Sales · Customers · Products · Channels</text>
+</svg>

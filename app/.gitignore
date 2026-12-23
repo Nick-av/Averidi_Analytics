@@ -1,0 +1,17 @@
+node_modules/
+.next/
+.env
+.env.local
+.env.production
+.env.*.local
+*.log
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+prisma/*.db
+prisma/*.db-*
+storage/
+uploads/
+artifacts/
+*.tsbuildinfo

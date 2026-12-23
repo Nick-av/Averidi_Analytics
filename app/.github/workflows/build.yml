@@ -1,0 +1,165 @@
+name: Build
+on:
+  push:
+    branches: ["main", "auth-improvements", "integration/averidi-analyst", "averidi_affiliate", "averidi-integration"]
+  pull_request:
+    branches: ["main", "codex/phase1-order-form-ux", "fix/analyst-phase1-access-consistency", "fix/analyst-phase2-reliability"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.ref != 'refs/heads/averidi-integration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: averidi
+          POSTGRES_PASSWORD: averidi_ci
+          POSTGRES_DB: averidi_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U averidi -d averidi_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CI: "true"
+      DATABASE_URL: "postgresql://averidi:averidi_ci@127.0.0.1:5432/averidi_ci?schema=public"
+      NEXT_PUBLIC_URL: "http://localhost:3000"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Require reproducible dependency lock
+        run: test -f package-lock.json || { echo "::error::package-lock.json is required for the production candidate."; exit 1; }
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Audit production dependencies
+        run: npm run security:audit
+      - name: Validate Prisma schema
+        run: npx prisma validate
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - name: Apply committed migrations to CI database
+        run: npx prisma migrate deploy
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Run tests
+        run: npm test
+      - name: Run Analyst Phase 1 security integration tests
+        run: NODE_ENV=test npm run test:analyst-phase1
+      - name: Run Analyst Phase 2 reliability integration tests
+        run: NODE_ENV=test npm run test:analyst-phase2
+      - name: Run Analyst Phase 3 reporting integration tests
+        run: NODE_ENV=test npm run test:analyst-phase3
+      - name: Install reporting UI test browser
+        run: npx playwright install --with-deps chromium
+      - name: Run Analyst reporting browser checks
+        run: npm run test:analyst-phase3-browser
+      - name: Run Analyst defined-scope acceptance benchmark
+        run: npm run analyst:acceptance
+      - name: Run deterministic Analyst production simulation
+        run: npm run phase4:analyst-simulation
+      - name: Production build
+        run: npm run build
+      - name: Verify service finder and ordering in browser
+        run: npm run test:service-finder-browser
+
+  website-affiliate:
+    if: github.ref == 'refs/heads/averidi-integration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: averidi
+          POSTGRES_PASSWORD: averidi_ci
+          POSTGRES_DB: averidi_affiliate_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U averidi -d averidi_affiliate_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CI: "true"
+      DATABASE_URL: "postgresql://averidi:averidi_ci@127.0.0.1:5432/averidi_affiliate_ci?schema=public"
+      NEXT_PUBLIC_URL: "http://localhost:3000"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - run: npx prisma validate
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npm run test:affiliate-dashboard-integration
+      - run: npm run typecheck:affiliate-dashboard
+
+  dashboard-affiliate:
+    if: github.ref == 'refs/heads/averidi-integration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: averidi
+          POSTGRES_PASSWORD: averidi_ci
+          POSTGRES_DB: averidi_dashboard_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U averidi -d averidi_dashboard_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CI: "true"
+      DATABASE_URL: "postgresql://averidi:averidi_ci@127.0.0.1:5432/averidi_dashboard_ci?schema=public"
+      DASHBOARD_DATABASE_URL: "postgresql://averidi:averidi_ci@127.0.0.1:5432/averidi_dashboard_ci?schema=public"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: Averidi-Dashboard-Applications
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - working-directory: Averidi-Dashboard-Applications
+        run: npm run db:validate
+      - working-directory: Averidi-Dashboard-Applications
+        run: npm run db:generate
+      - working-directory: Averidi-Dashboard-Applications
+        run: npm run db:deploy
+      - working-directory: Averidi-Dashboard-Applications
+        run: npm run db:drift
+      - working-directory: Averidi-Dashboard-Applications
+        run: npm run test:admin-customer-subscriptions
+      - working-directory: Averidi-Dashboard-Applications
+        run: npm run test:billing-contracts
+      - working-directory: Averidi-Dashboard-Applications
+        run: npm run test:affiliate-attribution
+      - working-directory: Averidi-Dashboard-Applications
+        run: npm run typecheck:affiliate-attribution
+      - working-directory: Averidi-Dashboard-Applications
+        run: npm run test:email-delivery
+      - working-directory: Averidi-Dashboard-Applications
+        run: npm run typecheck

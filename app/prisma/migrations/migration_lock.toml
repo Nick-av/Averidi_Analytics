@@ -1,0 +1,2 @@
+# Managed by Prisma Migrate. The production architecture uses PostgreSQL. Historical migrations before this switch are baselined on the empty production database.
+provider = "postgresql"

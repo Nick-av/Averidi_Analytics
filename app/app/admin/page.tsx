@@ -1,0 +1,17 @@
+"use client";
+import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {useEffect,useState} from "react";
+type Overview={orders:number;active:number;awaitingCustomerData:number;monthlyRevenue:number;customers:number};
+type Notifications={unread:number;items:Array<{id:string;orderId?:string|null;title?:string;message?:string;body?:string;createdAt:string;readAt?:string|null}>};
+export default function AdminHome(){
+ const router=useRouter();
+ const[overview,setOverview]=useState<Overview|null>(null),[notifications,setNotifications]=useState<Notifications|null>(null),[error,setError]=useState("");
+ useEffect(()=>{Promise.all([fetch("/api/admin/overview",{credentials:"include",cache:"no-store"}),fetch("/api/admin/notifications",{credentials:"include",cache:"no-store"})]).then(async([o,n])=>{if(o.status===401||n.status===401){router.replace("/admin/login");return}if(!o.ok||!n.ok)throw Error("Unable to load admin overview.");setOverview(await o.json());setNotifications(await n.json())}).catch(e=>setError(e instanceof Error?e.message:"Unable to load admin overview."))},[router]);
+ return <main className="admin-shell"><header className="admin-top"><div><p className="eyebrow">AVERIDI ADMIN</p><h1>Overview</h1><p>See the business state and go straight to the work that needs attention.</p></div></header>
+ {error&&<div className="error admin-alert">{error}</div>}
+ <section className="admin-stat-grid"><div><span>Active projects</span><strong>{overview?.active??"—"}</strong></div><div><span>Awaiting customer</span><strong>{overview?.awaitingCustomerData??"—"}</strong></div><div><span>Customers</span><strong>{overview?.customers??"—"}</strong></div><div><span>Revenue this month</span><strong>{overview?"$"+overview.monthlyRevenue.toLocaleString():"—"}</strong></div></section>
+ <section className="admin-panel"><div className="admin-panel-head"><div><p className="eyebrow">NEEDS ATTENTION</p><h2>Operations</h2></div><span>{notifications?.unread??0} unread notification{notifications?.unread===1?"":"s"}</span></div><div className="admin-quick-grid"><Link href="/admin/orders"><b>Orders</b><span>{overview?.awaitingCustomerData??0} awaiting customer data →</span></Link><Link href="/admin/refunds"><b>Refunds</b><span>Review requests →</span></Link><Link href="/admin/support"><b>Support</b><span>Open support queue →</span></Link><Link href="/admin/analyst"><b>Averidi Analyst</b><span>Subscriptions & operations →</span></Link></div></section>
+ <section className="admin-panel" id="notifications"><div className="admin-panel-head"><div><p className="eyebrow">RECENT ACTIVITY</p><h2>Notifications</h2></div>{notifications?.unread?<button className="button secondary" type="button" onClick={async()=>{const r=await fetch("/api/admin/notifications",{method:"PATCH",credentials:"include",headers:{"content-type":"application/json"},body:JSON.stringify({id:"all"})});if(r.ok)setNotifications(v=>v?{...v,unread:0,items:v.items.map(item=>({...item,readAt:item.readAt??new Date().toISOString()}))}:v)}}>Mark all read</button>:null}</div>{notifications?.items?.length?notifications.items.slice(0,8).map(x=><div className="row" key={x.id}><span><b>{x.title||"Admin notification"}{!x.readAt?" · New":""}</b><br/><span className="muted">{x.message||x.body||""}</span>{x.orderId&&<><br/><Link href={"/admin/orders/"+x.orderId}>Open order conversation →</Link></>}</span><small>{new Date(x.createdAt).toLocaleString()}</small></div>):<div className="admin-empty compact">No admin notifications yet.</div>}</section>
+ </main>
+}

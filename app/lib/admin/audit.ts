@@ -1,0 +1,1 @@
+import{db}from"@/lib/db/prisma";export async function audit(action:string,actorRole:string,userId?:string,orderId?:string,metadata?:unknown){return db.auditLog.create({data:{action,actorRole,userId,orderId,metadata:metadata===undefined?undefined:JSON.stringify(metadata)}})}

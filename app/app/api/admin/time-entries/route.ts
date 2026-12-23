@@ -1,0 +1,5 @@
+import { sameOrigin } from "@/lib/auth";
+import{NextResponse}from"next/server";import{db}from"@/lib/db/prisma";import{isAdmin}from"../auth";
+export async function GET(req:Request){if(!isAdmin(req))return NextResponse.json({error:"Unauthorized."},{status:401});const rows=await db.timeEntry.findMany({orderBy:{createdAt:"desc"},include:{user:true,order:{include:{service:true}}}});return NextResponse.json(rows.map(({user,...row})=>({...row,user:user?((({passwordHash:_passwordHash,...safeUser})=>safeUser)(user)):null})))}
+export async function POST(req:Request){
+ if (!sameOrigin(req)) return NextResponse.json({ error: "Forbidden." }, { status: 403 });if(!isAdmin(req))return NextResponse.json({error:"Unauthorized."},{status:401});const b=await req.json(); const minutes=Math.floor(Number(b.minutes));if(!Number.isFinite(minutes)||minutes<=0||minutes>100000)return NextResponse.json({error:"Minutes must be positive."},{status:400});const row=await db.timeEntry.create({data:{minutes,userId:b.userId||null,orderId:b.orderId||null,note:String(b.note??"").trim().slice(0,1000)||null}});return NextResponse.json(row,{status:201});}

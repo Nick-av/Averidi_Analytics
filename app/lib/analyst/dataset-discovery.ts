@@ -1,0 +1,18 @@
+import { db } from "@/lib/db/prisma";
+import { discoverWorkspaceRelationships } from "./multi-dataset";
+
+export type DatasetDiscoveryCandidate={datasetId:string;datasetName:string;relationshipId:string;relationshipConfidence:number;cardinality:string;primaryField:string;candidateField:string;candidateDimensions:string[];candidateMetrics:string[];safeForPrimaryMetricJoin:boolean;score:number;reason:string};
+export type DatasetDiscovery={primaryDatasetId:string;candidates:DatasetDiscoveryCandidate[];refreshedRelationships:boolean;limitations:string[]};
+
+function orient(primaryId:string,r:any){const forward=r.fromDatasetId===primaryId;return{otherId:forward?r.toDatasetId:r.fromDatasetId,primaryField:forward?r.fromField:r.toField,candidateField:forward?r.toField:r.fromField,cardinality:forward?r.cardinality:r.cardinality==="ONE_TO_MANY"?"MANY_TO_ONE":r.cardinality==="MANY_TO_ONE"?"ONE_TO_MANY":"ONE_TO_ONE",confidence:r.confidence,id:r.id}}
+export async function discoverRelatedDatasets(workspaceId:string,primaryDatasetId:string,{refresh=false}:{refresh?:boolean}={}):Promise<DatasetDiscovery>{
+ if(refresh)await discoverWorkspaceRelationships(workspaceId);
+ const primary=await db.analyticsDataset.findFirst({where:{id:primaryDatasetId,workspaceId,active:true},select:{id:true}});if(!primary)throw new Error("Primary dataset is not available in this Analyst workspace.");
+ const relationships=await db.analystDatasetRelationship.findMany({where:{workspaceId,status:"VERIFIED",confidence:{gte:.8},OR:[{fromDatasetId:primaryDatasetId},{toDatasetId:primaryDatasetId}]},orderBy:{confidence:"desc"}});
+ const oriented=relationships.map(r=>orient(primaryDatasetId,r)),ids=[...new Set(oriented.map(x=>x.otherId))];
+ const datasets=ids.length?await db.analyticsDataset.findMany({where:{id:{in:ids},workspaceId,active:true},include:{fields:{where:{approvedAt:{not:null},role:{not:"IGNORE"}}},metrics:{where:{active:true,approvedAt:{not:null}}},versions:{where:{status:"APPROVED",approvedAt:{not:null}},orderBy:{version:"desc"},take:1}}}):[];
+ const candidates:DatasetDiscoveryCandidate[]=[];
+ for(const rel of oriented){const ds=datasets.find(d=>d.id===rel.otherId);if(!ds?.versions[0])continue;const dims=ds.fields.filter(f=>f.role==="DIMENSION").map(f=>f.sourceName).slice(0,8),mets=ds.metrics.map(m=>m.fieldName).slice(0,8),safe=rel.cardinality==="MANY_TO_ONE"||rel.cardinality==="ONE_TO_ONE";const utility=Math.min(.15,dims.length*.025)+Math.min(.05,mets.length*.01),score=Math.min(.99,rel.confidence+utility);candidates.push({datasetId:ds.id,datasetName:ds.name,relationshipId:rel.id,relationshipConfidence:rel.confidence,cardinality:rel.cardinality,primaryField:rel.primaryField,candidateField:rel.candidateField,candidateDimensions:dims,candidateMetrics:mets,safeForPrimaryMetricJoin:safe,score,reason:safe?"Verified relationship can enrich the primary metric dataset without multiplying its business records.":"Verified relationship exists, but using the primary dataset as the metric side could multiply records; autonomous enrichment is not allowed."})}
+ candidates.sort((a,b)=>b.score-a.score||b.relationshipConfidence-a.relationshipConfidence||a.datasetName.localeCompare(b.datasetName));
+ return{primaryDatasetId,candidates,refreshedRelationships:refresh,limitations:["Only active datasets with approved prepared versions and verified relationships of at least 80% confidence are discoverable.","Discovery does not join data by itself. Many-side relationships remain blocked when they could multiply the primary metric dataset.","Candidate ranking reflects verified relationship confidence and bounded analytical utility, not business importance."]};
+}

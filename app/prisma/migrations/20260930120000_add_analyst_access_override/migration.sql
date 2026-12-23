@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "analystAccessOverride" TEXT NOT NULL DEFAULT 'DEFAULT';

@@ -1,0 +1,27 @@
+.coverFrame{
+  position:relative;
+  width:100%;
+  aspect-ratio:16/9;
+  overflow:hidden;
+  border-radius:14px;
+  background:#0a1530;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);
+}
+
+.coverImage{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center;
+  transition:transform .25s ease;
+}
+
+:global(.portfolio-card-customer-churn-prediction:hover) .coverImage{
+  transform:scale(1.015);
+}
+
+@media (prefers-reduced-motion: reduce){
+  .coverImage{transition:none;}
+  :global(.portfolio-card-customer-churn-prediction:hover) .coverImage{transform:none;}
+}

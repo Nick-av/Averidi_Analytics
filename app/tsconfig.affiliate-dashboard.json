@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true },
+  "include": [
+    "next-env.d.ts",
+    "lib/affiliate/commissions.ts",
+    "lib/affiliate/adjustments.ts",
+    "lib/affiliate/dashboard-integration.ts",
+    "app/api/affiliate/dashboard-handoff/route.ts",
+    "app/api/affiliate/dashboard-events/route.ts",
+    "app/api/admin/affiliates/route.ts",
+    "app/admin/affiliates/page.tsx",
+    "app/affiliate/dashboard/page.tsx",
+    "app/affiliate/dashboard/AffiliateDashboard.tsx",
+    "tests/affiliate-dashboard-integration.test.ts"
+  ],
+  "exclude": ["node_modules", ".next", "Averidi-Dashboard-Applications"]
+}

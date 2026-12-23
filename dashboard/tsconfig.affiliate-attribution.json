@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true },
+  "include": [
+    "next-env.d.ts",
+    "src/features/affiliate/attribution.ts",
+    "src/server/operational-ingress.ts",
+    "tests/operational-ingress.test.ts",
+    "src/features/billing/service.ts",
+    "src/features/billing/paypal-billing.ts",
+    "src/features/billing/stripe.ts",
+    "src/app/api/auth/signup/route.ts",
+    "src/app/api/billing/affiliate-delivery/route.ts",
+    "src/app/signup/page.tsx",
+    "tests/affiliate-attribution.test.ts"
+  ],
+  "exclude": ["node_modules", ".next", "src/features/storage"]
+}

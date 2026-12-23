@@ -1,0 +1,1561 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+
+enum AffiliateStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum AffiliateReferralStatus {
+  ACTIVE
+  INVALIDATED
+}
+
+enum AffiliateProductType {
+  CUSTOM_DASHBOARD
+  AVERIDI_DASHBOARD
+}
+
+enum AffiliateCommissionStatus {
+  PENDING
+  AVAILABLE
+  ON_HOLD
+  PAID
+}
+
+enum AffiliateAdjustmentType {
+  REFUND_REVERSAL
+  CHARGEBACK_REVERSAL
+  DISPUTE_RELEASE
+  MANUAL_CREDIT
+  MANUAL_DEBIT
+}
+
+enum AffiliateAdjustmentStatus {
+  PENDING
+  POSTED
+  VOIDED
+}
+
+enum AffiliateDisputeStatus {
+  OPEN
+  WON
+  LOST
+  OTHER
+}
+
+enum AffiliatePayoutStatus {
+  DRAFT
+  PROCESSING
+  PAID
+  FAILED
+  CANCELLED
+}
+
+enum AffiliatePayoutFrequency {
+  MONTHLY
+}
+
+enum AffiliatePayoutMethod {
+  PAYPAL
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String
+  companyName     String?
+  industry        String?
+  country         String?
+  phone           String?
+  role            String    @default("CUSTOMER")
+  analystAccessOverride String @default("DEFAULT")
+  passwordHash    String?
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  orders          Order[]
+  auditLogs       AuditLog[]
+  sessions        Session[]
+  notifications   Notification[]
+  quotes          Quote[]
+  invoices        Invoice[]
+  subscriptions   Subscription[]
+  supportTickets  SupportTicket[]
+  analyticsEvents AnalyticsEvent[]
+  consentRecords  ConsentRecord[]
+  verificationTokens VerificationToken[]
+  passwordResetTokens PasswordResetToken[]
+  refundRequests  RefundRequest[]
+  crmNotes         String?
+  lastContactAt    DateTime?
+  nextFollowUpAt   DateTime?
+  timeEntries      TimeEntry[]
+  dataDeletionRequests DataDeletionRequest[]
+  ndaDocuments NdaDocument[]
+  analyticsWorkspace AnalyticsWorkspace?
+  paymentReceipts PaymentReceipt[]
+  affiliateAccount Affiliate? @relation("AffiliateAccount")
+  affiliateReferrals AffiliateReferral[] @relation("AffiliateReferredCustomer")
+}
+
+model NdaDocument {
+  id                String   @id @default(cuid())
+  userId            String?
+  leadId            String?
+  counterpartyName  String
+  counterpartyEmail String
+  source            String
+  version           String
+  status            String
+  name              String
+  path              String
+  size              Int
+  mimeType          String   @default("application/pdf")
+  signedByAveridiAt DateTime?
+  signedByCustomerAt DateTime?
+  sentAt            DateTime?
+  recipientEmail    String?
+  supersededAt      DateTime?
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  lead              Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([leadId, createdAt])
+  @@index([userId, source, version])
+  @@index([leadId, source, version])
+  @@index([status])
+}
+
+model Service {
+  id                   String   @id @default(cuid())
+  slug                 String   @unique
+  name                 String
+  affiliateProductType AffiliateProductType?
+  category             String
+  description          String
+  price                Int
+  currency             String   @default("USD")
+  turnaround           String
+  inputs               String   @default("[]")
+  deliverables         String   @default("[]")
+  suitableFor          String   @default("[]")
+  process              String   @default("[]")
+  faq                  String   @default("[]")
+  requiredInfo         String   @default("[]")
+  supportedFileTypes   String   @default("[]")
+  maxFileSizeMb        Int      @default(25)
+  orderQuestionnaire   String   @default("[]")
+  relatedServiceSlugs  String   @default("[]")
+  portfolioExamples    String   @default("[]")
+  seoTitle             String?
+  metaDescription      String?
+  customOrderAvailable Boolean  @default(true)
+  featured             Boolean  @default(false)
+  active               Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  orders               Order[]
+  orderItems           OrderItem[]
+  quotes              Quote[]
+  subscriptions       Subscription[]
+  serviceCosts        ServiceCost[]
+}
+
+model PortfolioItem {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  category    String
+  description String
+  imageUrl    String?
+  caseStudy   String   @default("{}")
+  published   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Article {
+  id                String   @id @default(cuid())
+  slug              String   @unique
+  title             String
+  category          String
+  content           String
+  featuredImageUrl  String?
+  featuredImageAlt  String?
+  excerpt           String?
+  relatedSlugs      String   @default("[]")
+  sources           String?
+  featured          Boolean  @default(false)
+  seoTitle          String?
+  metaDescription   String?
+  noIndex           Boolean  @default(false)
+  published         Boolean  @default(false)
+  publishedAt       DateTime?
+  scheduledAt       DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([published, publishedAt])
+  @@index([published, category, publishedAt])
+  @@index([published, scheduledAt])
+}
+
+model ArticleRedirect {
+  id        String   @id @default(cuid())
+  fromSlug  String   @unique
+  toSlug    String
+  createdAt DateTime @default(now())
+
+  @@index([toSlug])
+}
+
+model OrderSequence {
+  id         String @id
+  nextNumber Int
+}
+
+model Order {
+  id                String   @id @default(cuid())
+  number            Int      @unique
+  accessToken       String   @unique
+  userId            String
+  serviceId         String
+  price             Int
+  currency          String
+  paymentStatus     String   @default("UNPAID")
+  affiliateProductType AffiliateProductType?
+  paymentSessionId  String?  @unique
+  workStatus        String   @default("DATA_REQUIRED")
+  projectInfo       String
+  questionnaireResponses String @default("{}")
+  deadlinePreference String @default("STANDARD")
+  requestedDeadline DateTime?
+  confirmedDeadline DateTime?
+  commencedAt       DateTime?
+  cancelledAt       DateTime?
+  completedAt       DateTime?
+  projectDataRetentionDueAt DateTime?
+  projectDataRetentionHoldAt DateTime?
+  projectDataRetentionHoldReason String?
+  projectDataDeletedAt DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id])
+  service           Service  @relation(fields: [serviceId], references: [id])
+  files             File[]
+  messages          Message[]
+  deliverables      Deliverable[]
+  revisions         Revision[]
+  notifications     Notification[]
+  adminNotifications AdminNotification[]
+  auditLogs         AuditLog[]
+  invoices          Invoice[]
+  payments          PaymentRecord[]
+  supportTickets    SupportTicket[]
+  refundRequests    RefundRequest[]
+  timeEntries       TimeEntry[]
+  items             OrderItem[]
+  deadlineExtensions DeadlineExtension[]
+  dataDeletionRequests DataDeletionRequest[]
+  documents         OrderDocument[]
+  affiliateCommissions AffiliateCommission[]
+}
+
+model DataDeletionRequest {
+  id             String   @id @default(cuid())
+  orderId        String
+  userId         String
+  reason         String?
+  status         String   @default("REQUESTED")
+  requestedAt    DateTime @default(now())
+  resolvedAt     DateTime?
+  resolutionNote String?
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, requestedAt])
+  @@index([userId, requestedAt])
+}
+
+model DeadlineExtension {
+  id               String   @id @default(cuid())
+  orderId          String
+  previousDeadline DateTime?
+  proposedDeadline DateTime
+  reason           String
+  status           String   @default("PENDING")
+  requestedAt      DateTime @default(now())
+  respondedAt      DateTime?
+  order             Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, requestedAt])
+}
+
+model OrderItem {
+  id                     String   @id @default(cuid())
+  orderId                String
+  serviceId              String
+  serviceSlugSnapshot    String
+  serviceNameSnapshot    String
+  optionName             String?
+  price                   Int
+  currency                String   @default("USD")
+  billingType             String   @default("ONE_TIME")
+  turnaroundSnapshot     String
+  questionnaireResponses String   @default("{}")
+  createdAt               DateTime @default(now())
+  order                   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  service                 Service  @relation(fields: [serviceId], references: [id])
+  subscription            Subscription?
+
+  @@index([orderId])
+  @@index([serviceId])
+}
+
+model File {
+  id        String    @id @default(cuid())
+  orderId   String
+  name      String
+  path      String
+  size      Int
+  mimeType  String
+  createdAt DateTime  @default(now())
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  messages  Message[]
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  orderId    String
+  senderRole String
+  body       String
+  fileId     String?
+  createdAt  DateTime @default(now())
+  customerReadAt DateTime?
+  adminReadAt    DateTime?
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  file       File?    @relation(fields: [fileId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, senderRole, customerReadAt])
+  @@index([orderId, senderRole, adminReadAt])
+}
+
+model Deliverable {
+  id           String     @id @default(cuid())
+  orderId      String
+  name         String
+  path         String
+  size         Int
+  mimeType     String
+  version      Int        @default(1)
+  status       String     @default("DELIVERED")
+  createdAt    DateTime   @default(now())
+  order        Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  revisions    Revision[]
+}
+
+model Revision {
+  id            String       @id @default(cuid())
+  orderId       String
+  deliverableId String?
+  request       String
+  status        String       @default("REQUESTED")
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  order         Order        @relation(fields: [orderId], references: [id])
+  deliverable   Deliverable? @relation(fields: [deliverableId], references: [id], onDelete: SetNull)
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  orderId   String?
+  type      String
+  title     String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order     Order?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model AdminNotification {
+  id              String   @id @default(cuid())
+  orderId         String?
+  supportTicketId String?
+  type            String
+  title           String
+  body            String
+  readAt          DateTime?
+  createdAt       DateTime @default(now())
+  order           Order?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  supportTicket   SupportTicket? @relation(fields: [supportTicketId], references: [id], onDelete: Cascade)
+
+  @@index([supportTicketId, readAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  orderId    String?
+  actorRole  String
+  action     String
+  metadata   String?
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  order      Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+}
+
+model Lead {
+  id String @id @default(cuid())
+  name String
+  email String
+  companyName String?
+  country String?
+  source String @default("website")
+  inquiryType String @default("GENERAL")
+  problem String?
+  dataAvailable String?
+  status String @default("NEW")
+  notes String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  quotes Quote[]
+  ndaDocuments NdaDocument[]
+}
+
+model Quote {
+  id String @id @default(cuid())
+  number Int @unique
+  leadId String?
+  userId String?
+  serviceId String?
+  title String
+  description String
+  amount Int
+  amountCents Int?
+  currency String @default("USD")
+  status String @default("DRAFT")
+  affiliateProductType AffiliateProductType?
+  validUntil DateTime?
+  acceptedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lead Lead? @relation(fields:[leadId], references:[id], onDelete:SetNull)
+  user User? @relation(fields:[userId], references:[id], onDelete:SetNull)
+  service Service? @relation(fields:[serviceId], references:[id], onDelete:SetNull)
+  invoices Invoice[]
+}
+
+model Invoice {
+  id String @id @default(cuid())
+  number String @unique
+  userId String?
+  name String?
+  email String?
+  orderId String?
+  quoteId String?
+  amount Int
+  currency String @default("USD")
+  status String @default("ISSUED")
+  issuedAt DateTime @default(now())
+  dueAt DateTime?
+  paidAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User? @relation(fields:[userId], references:[id], onDelete:SetNull)
+  order Order? @relation(fields:[orderId], references:[id], onDelete:SetNull)
+  quote Quote? @relation(fields:[quoteId], references:[id], onDelete:SetNull)
+  payments PaymentRecord[]
+}
+
+model PaymentRecord {
+  id String @id @default(cuid())
+  orderId String?
+  invoiceId String?
+  provider String @default("stripe")
+  providerId String?
+  providerPaymentIntentId String?
+  amount Int
+  refundedAmountCents Int @default(0)
+  currency String
+  status String
+  createdAt DateTime @default(now())
+  order Order? @relation(fields:[orderId], references:[id], onDelete:SetNull)
+  invoice Invoice? @relation(fields:[invoiceId], references:[id], onDelete:SetNull)
+}
+
+model Subscription {
+  id String @id @default(cuid())
+  userId String
+  serviceId String
+  orderItemId String? @unique
+  provider String @default("stripe")
+  providerSubscriptionId String? @unique
+  status String @default("PENDING")
+  amount Int
+  amountCents Int?
+  currency String @default("USD")
+  currentPeriodStart DateTime?
+  currentPeriodEnd DateTime?
+  cancelAtPeriodEnd Boolean @default(false)
+  cancelRequestedAt DateTime?
+  cancelEffectiveAt DateTime?
+  cancelledAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  service Service @relation(fields:[serviceId], references:[id])
+  orderItem OrderItem? @relation(fields:[orderItemId], references:[id], onDelete:SetNull)
+  cycles MonthlyCycle[]
+  paymentReceipts PaymentReceipt[]
+  affiliateCommissions AffiliateCommission[]
+}
+
+model MonthlyCycle {
+  id String @id @default(cuid())
+  subscriptionId String
+  periodStart DateTime
+  periodEnd DateTime
+  status String @default("DATA_REQUESTED")
+  providerInvoiceId String? @unique
+  amountPaidCents Int @default(0)
+  currency String @default("USD")
+  dataReceivedAt DateTime?
+  waitingForCustomerAt DateTime?
+  deliveredAt DateTime?
+  dataDeletedAt DateTime?
+  serviceIssueAt DateTime?
+  serviceIssueReason String?
+  resolutionType String?
+  resolutionNote String?
+  resolutionRecordedAt DateTime?
+  resolutionCompletedAt DateTime?
+  notes String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  files CycleFile[]
+  subscription Subscription @relation(fields:[subscriptionId], references:[id], onDelete:Cascade)
+
+  @@unique([subscriptionId, periodStart])
+}
+
+model SupportTicket {
+  id String @id @default(cuid())
+  userId String?
+  orderId String?
+  requesterName String?
+  requesterEmail String?
+  subject String
+  body String
+  status String @default("OPEN")
+  priority String @default("NORMAL")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User? @relation(fields:[userId], references:[id], onDelete:SetNull)
+  order Order? @relation(fields:[orderId], references:[id], onDelete:SetNull)
+  adminNotifications AdminNotification[]
+}
+
+model AnalyticsEvent {
+  id String @id @default(cuid())
+  userId String?
+  event String
+  path String?
+  metadata String?
+  createdAt DateTime @default(now())
+  user User? @relation(fields:[userId], references:[id], onDelete:SetNull)
+}
+
+model ConsentRecord {
+  id String @id @default(cuid())
+  userId String?
+  email String?
+  consentType String
+  granted Boolean
+  version String
+  createdAt DateTime @default(now())
+  user User? @relation(fields:[userId], references:[id], onDelete:SetNull)
+}
+
+model RefundRequest {
+  id String @id @default(cuid())
+  orderId String?
+  userId String?
+  orderNumber Int @default(0)
+  customerEmail String @default("")
+  currency String @default("USD")
+  reason String
+  status String @default("REQUESTED")
+  paidAmountCents Int @default(0)
+  policyPercentage Int @default(0)
+  policyAmountCents Int @default(0)
+  approvedAmountCents Int?
+  refundedAmountCents Int?
+  providerRefundId String? @unique
+  paymentRecordId String?
+  decisionReason String?
+  exceptionReason String?
+  resolvedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  order Order? @relation(fields:[orderId], references:[id], onDelete:SetNull)
+  user User? @relation(fields:[userId], references:[id], onDelete:SetNull)
+
+  @@index([orderId, createdAt])
+  @@index([userId, createdAt])
+  @@index([status])
+}
+model CycleFile {
+  id String @id @default(cuid())
+  cycleId String
+  role String @default("INPUT")
+  version Int @default(1)
+  name String
+  path String
+  size Int
+  mimeType String
+  createdAt DateTime @default(now())
+  cycle MonthlyCycle @relation(fields:[cycleId], references:[id], onDelete:Cascade)
+}
+model VerificationToken {
+  id String @id @default(cuid())
+  userId String
+  tokenHash String @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+}
+model PasswordResetToken {
+  id String @id @default(cuid())
+  userId String
+  tokenHash String @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+}
+
+model ServiceCost {
+  id        String   @id @default(cuid())
+  serviceId String
+  name      String
+  amount    Int
+  currency  String   @default("USD")
+  recurring Boolean  @default(false)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  service   Service  @relation(fields:[serviceId], references:[id], onDelete:Cascade)
+}
+
+model TimeEntry {
+  id        String   @id @default(cuid())
+  userId    String?
+  orderId   String?
+  minutes   Int
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User?    @relation(fields:[userId], references:[id], onDelete:SetNull)
+  order     Order?   @relation(fields:[orderId], references:[id], onDelete:SetNull)
+}
+
+model AuthRateLimit {
+  id String @id @default(cuid())
+  key String @unique
+  attempts Int @default(0)
+  windowStartedAt DateTime
+  updatedAt DateTime @updatedAt
+  @@index([updatedAt])
+}
+
+
+model AnalyticsWorkspace {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  name      String   @default("Business Analytics")
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields:[userId], references:[id], onDelete:Cascade)
+  datasets  AnalyticsDataset[]
+  metrics   AnalystMetric[]
+  conversations AnalystConversation[]
+  usage     AnalystUsage[]
+  insights  AnalystInsight[]
+  alertRules AnalystAlertRule[]
+  summaries AnalystSummary[]
+  summarySchedule AnalystSummarySchedule?
+  forecasts AnalystForecast[]
+  anomalies AnalystAnomaly[]
+  predictiveModels AnalystPredictiveModel[]
+  dataSources AnalystDataSource[]
+  goals AnalystGoal[]
+  modelJobs AnalystModelJob[]
+  datasetRelationships AnalystDatasetRelationship[]
+  retentionDueAt DateTime?
+}
+
+model AnalyticsDataset {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  description String?
+  active      Boolean  @default(true)
+  periodMode  String   @default("DATE_FIELD")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  workspace   AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+  versions    AnalyticsDatasetVersion[]
+  fields      AnalyticsField[]
+  metrics     AnalystMetric[]
+  insights    AnalystInsight[]
+  alertRules  AnalystAlertRule[]
+  summaries   AnalystSummary[]
+  forecasts   AnalystForecast[]
+  anomalies   AnalystAnomaly[]
+  predictiveModels AnalystPredictiveModel[]
+  dataSources AnalystDataSource[]
+  goals AnalystGoal[]
+  modelJobs AnalystModelJob[]
+  relationshipsFrom AnalystDatasetRelationship[] @relation("RelationshipFromDataset")
+  relationshipsTo AnalystDatasetRelationship[] @relation("RelationshipToDataset")
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, active])
+}
+
+
+model AnalystDatasetRelationship {
+  id              String   @id @default(cuid())
+  workspaceId     String
+  fromDatasetId   String
+  toDatasetId     String
+  fromField       String
+  toField         String
+  cardinality     String
+  confidence      Float
+  status          String   @default("VERIFIED")
+  evidenceJson    String   @default("{}")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  workspace       AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+  fromDataset     AnalyticsDataset @relation("RelationshipFromDataset", fields:[fromDatasetId], references:[id], onDelete:Cascade)
+  toDataset       AnalyticsDataset @relation("RelationshipToDataset", fields:[toDatasetId], references:[id], onDelete:Cascade)
+
+  @@unique([fromDatasetId, toDatasetId, fromField, toField])
+  @@index([workspaceId, status])
+  @@index([fromDatasetId, toDatasetId])
+}
+
+model AnalyticsDatasetVersion {
+  id             String   @id @default(cuid())
+  datasetId      String
+  version        Int
+  sourceCycleId  String
+  sourceFileId   String
+  sourceFileName String
+  path           String
+  rowCount       Int
+  columnsJson    String
+  profileJson    String   @default("{}")
+  sourcePath     String?
+  cleaningJson   String   @default("[]")
+  semanticJson   String   @default("{}")
+  status         String   @default("PENDING_MAPPING")
+  importedAt     DateTime @default(now())
+  approvedAt     DateTime?
+  dataset        AnalyticsDataset @relation(fields:[datasetId], references:[id], onDelete:Cascade)
+  runs           AnalystRun[]
+  insights       AnalystInsight[] @relation("InsightCurrentVersion")
+  priorInsights  AnalystInsight[] @relation("InsightPreviousVersion")
+  alertEvents    AnalystAlertEvent[] @relation("AlertCurrentVersion")
+  priorAlertEvents AnalystAlertEvent[] @relation("AlertPreviousVersion")
+  summaries      AnalystSummary[]
+  forecasts      AnalystForecast[]
+  anomalies      AnalystAnomaly[]
+  predictiveModels AnalystPredictiveModel[]
+  modelJobs AnalystModelJob[]
+
+  @@unique([datasetId, version])
+  @@index([sourceCycleId])
+  @@index([sourceFileId])
+  @@index([datasetId, status])
+}
+
+model AnalyticsField {
+  id          String   @id @default(cuid())
+  datasetId   String
+  sourceName  String
+  label       String
+  semanticKey String?
+  dataType    String
+  role        String   @default("DIMENSION")
+  approvedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  dataset     AnalyticsDataset @relation(fields:[datasetId], references:[id], onDelete:Cascade)
+
+  @@unique([datasetId, sourceName])
+  @@index([datasetId, approvedAt])
+}
+
+model AnalystMetric {
+  id          String   @id @default(cuid())
+  workspaceId String
+  datasetId   String
+  key         String
+  name        String
+  fieldName   String
+  aggregation String
+  format      String   @default("NUMBER")
+  active      Boolean  @default(true)
+  approvedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  workspace   AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+  dataset     AnalyticsDataset @relation(fields:[datasetId], references:[id], onDelete:Cascade)
+  insights    AnalystInsight[]
+  alertRules  AnalystAlertRule[]
+  forecasts   AnalystForecast[]
+  anomalies   AnalystAnomaly[]
+  goals       AnalystGoal[]
+
+  @@unique([datasetId, key])
+  @@index([workspaceId, active, approvedAt])
+  @@index([datasetId, active, approvedAt])
+}
+
+model AnalystConversation {
+  id          String   @id @default(cuid())
+  workspaceId String
+  title       String   @default("New analysis")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  workspace   AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+  messages    AnalystMessage[]
+
+  @@index([workspaceId, updatedAt])
+}
+
+model AnalystMessage {
+  id             String   @id @default(cuid())
+  conversationId String
+  role           String
+  body           String
+  evidenceJson   String?
+  createdAt      DateTime @default(now())
+  conversation   AnalystConversation @relation(fields:[conversationId], references:[id], onDelete:Cascade)
+  run            AnalystRun?
+
+  @@index([conversationId, createdAt])
+}
+
+model AnalystRun {
+  id               String   @id @default(cuid())
+  messageId        String   @unique
+  datasetVersionId String
+  question         String
+  tool             String
+  intentJson       String
+  resultJson       String
+  limitationsJson  String   @default("[]")
+  model            String?
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  createdAt        DateTime @default(now())
+  message          AnalystMessage @relation(fields:[messageId], references:[id], onDelete:Cascade)
+  datasetVersion   AnalyticsDatasetVersion @relation(fields:[datasetVersionId], references:[id], onDelete:Cascade)
+
+  @@index([datasetVersionId, createdAt])
+}
+
+model AnalystUsage {
+  id          String   @id @default(cuid())
+  workspaceId String
+  period      String
+  questions   Int      @default(0)
+  inputTokens Int      @default(0)
+  outputTokens Int     @default(0)
+  modelRuns    Int     @default(0)
+  updatedAt   DateTime @updatedAt
+  workspace   AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+
+  @@unique([workspaceId, period])
+}
+
+
+model AnalystInsight {
+  id                String   @id @default(cuid())
+  workspaceId       String
+  datasetId         String
+  datasetVersionId  String
+  previousVersionId String?
+  metricId          String?
+  source            String
+  dedupeKey         String   @unique
+  title             String
+  body              String
+  evidenceJson      String
+  savedAt           DateTime @default(now())
+  createdAt         DateTime @default(now())
+  workspace         AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+  dataset           AnalyticsDataset @relation(fields:[datasetId], references:[id], onDelete:Cascade)
+  datasetVersion    AnalyticsDatasetVersion @relation("InsightCurrentVersion",fields:[datasetVersionId], references:[id], onDelete:Cascade)
+  previousVersion   AnalyticsDatasetVersion? @relation("InsightPreviousVersion",fields:[previousVersionId], references:[id], onDelete:SetNull)
+  metric            AnalystMetric? @relation(fields:[metricId], references:[id], onDelete:SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([datasetId, createdAt])
+}
+
+model AnalystAlertRule {
+  id          String   @id @default(cuid())
+  workspaceId String
+  datasetId   String
+  metricId    String
+  condition   String
+  threshold   Float
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  workspace   AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+  dataset     AnalyticsDataset @relation(fields:[datasetId], references:[id], onDelete:Cascade)
+  metric      AnalystMetric @relation(fields:[metricId], references:[id], onDelete:Cascade)
+  events      AnalystAlertEvent[]
+
+  @@index([workspaceId, enabled])
+  @@index([datasetId, enabled])
+}
+
+model AnalystAlertEvent {
+  id                String   @id @default(cuid())
+  ruleId            String
+  datasetVersionId  String
+  previousVersionId String?
+  value             Float
+  previousValue     Float?
+  percentChange     Float?
+  title             String
+  body              String
+  evidenceJson      String
+  notifiedAt        DateTime?
+  acknowledgedAt    DateTime?
+  createdAt         DateTime @default(now())
+  rule              AnalystAlertRule @relation(fields:[ruleId], references:[id], onDelete:Cascade)
+  datasetVersion    AnalyticsDatasetVersion @relation("AlertCurrentVersion",fields:[datasetVersionId], references:[id], onDelete:Cascade)
+  previousVersion   AnalyticsDatasetVersion? @relation("AlertPreviousVersion",fields:[previousVersionId], references:[id], onDelete:SetNull)
+
+  @@unique([ruleId, datasetVersionId])
+  @@index([ruleId, createdAt])
+}
+
+model AnalystSummarySchedule {
+  id          String   @id @default(cuid())
+  workspaceId String   @unique
+  enabled     Boolean  @default(false)
+  cadence     String   @default("MONTHLY")
+  dayOfMonth  Int      @default(1)
+  dayOfWeek   Int      @default(1)
+  hourUtc     Int      @default(14)
+  emailEnabled Boolean @default(true)
+  nextRunAt   DateTime?
+  lastRunAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  workspace   AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+}
+
+model AnalystSummary {
+  id          String   @id @default(cuid())
+  workspaceId String
+  datasetId   String?
+  datasetVersionId String?
+  period      String
+  title       String
+  body        String
+  evidenceJson String
+  sourceVersionIdsJson String @default("[]")
+  deliveredAt DateTime?
+  createdAt   DateTime @default(now())
+  workspace   AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+  dataset     AnalyticsDataset? @relation(fields:[datasetId], references:[id], onDelete:SetNull)
+  datasetVersion AnalyticsDatasetVersion? @relation(fields:[datasetVersionId], references:[id], onDelete:SetNull)
+
+  @@unique([workspaceId, period])
+  @@index([workspaceId, createdAt])
+}
+
+model AnalystForecast {
+  id               String   @id @default(cuid())
+  workspaceId      String
+  datasetId        String
+  metricId         String
+  datasetVersionId String
+  horizon          Int      @default(3)
+  method           String   @default("LINEAR_TREND")
+  status           String   @default("READY")
+  resultJson       String
+  evaluationJson   String   @default("{}")
+  limitationsJson  String   @default("[]")
+  sourceVersionIdsJson String @default("[]")
+  refreshedAt      DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  workspace        AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+  dataset          AnalyticsDataset @relation(fields:[datasetId], references:[id], onDelete:Cascade)
+  metric           AnalystMetric @relation(fields:[metricId], references:[id], onDelete:Cascade)
+  datasetVersion   AnalyticsDatasetVersion @relation(fields:[datasetVersionId], references:[id], onDelete:Cascade)
+  scenarios        AnalystScenario[]
+
+  @@unique([datasetId, metricId])
+  @@index([workspaceId, updatedAt])
+}
+
+model AnalystScenario {
+  id                String   @id @default(cuid())
+  forecastId        String
+  name              String
+  adjustmentPercent Float
+  resultJson        String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  forecast          AnalystForecast @relation(fields:[forecastId], references:[id], onDelete:Cascade)
+
+  @@unique([forecastId, name])
+}
+
+model AnalystAnomaly {
+  id               String   @id @default(cuid())
+  workspaceId      String
+  datasetId        String
+  metricId         String
+  datasetVersionId String
+  method           String   @default("ROBUST_MAD")
+  score            Float
+  value            Float
+  expected         Float?
+  evidenceJson     String
+  sourceVersionIdsJson String @default("[]")
+  notifiedAt       DateTime?
+  createdAt        DateTime @default(now())
+  workspace        AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+  dataset          AnalyticsDataset @relation(fields:[datasetId], references:[id], onDelete:Cascade)
+  metric           AnalystMetric @relation(fields:[metricId], references:[id], onDelete:Cascade)
+  datasetVersion   AnalyticsDatasetVersion @relation(fields:[datasetVersionId], references:[id], onDelete:Cascade)
+
+  @@unique([datasetVersionId, metricId, method])
+  @@index([workspaceId, createdAt])
+}
+
+model AnalystPredictiveModel {
+  id               String   @id @default(cuid())
+  workspaceId      String
+  datasetId        String
+  datasetVersionId String
+  targetField      String
+  predictorField   String
+  method           String   @default("SIMPLE_LINEAR_REGRESSION")
+  problemType      String   @default("REGRESSION")
+  featureFieldsJson String  @default("[]")
+  modelCardJson    String   @default("{}")
+  resultJson       String
+  evaluationJson   String
+  limitationsJson  String   @default("[]")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  workspace        AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+  dataset          AnalyticsDataset @relation(fields:[datasetId], references:[id], onDelete:Cascade)
+  datasetVersion   AnalyticsDatasetVersion @relation(fields:[datasetVersionId], references:[id], onDelete:Cascade)
+
+  @@unique([datasetId, targetField, predictorField, method])
+  @@index([workspaceId, updatedAt])
+}
+
+
+model AnalystModelJob {
+  id               String   @id @default(cuid())
+  workspaceId      String
+  datasetId        String
+  datasetVersionId String
+  targetField      String
+  usagePeriod      String
+  status           String   @default("QUEUED")
+  error            String?
+  createdAt        DateTime @default(now())
+  startedAt        DateTime?
+  completedAt      DateTime?
+  workspace        AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+  dataset          AnalyticsDataset @relation(fields:[datasetId], references:[id], onDelete:Cascade)
+  datasetVersion   AnalyticsDatasetVersion @relation(fields:[datasetVersionId], references:[id], onDelete:Cascade)
+
+  @@index([status, createdAt])
+  @@index([workspaceId, createdAt])
+  @@index([datasetId, targetField, status])
+}
+
+model AnalystGoal {
+  id          String   @id @default(cuid())
+  workspaceId String
+  datasetId   String
+  metricId    String
+  name        String
+  target      Float
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  workspace   AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+  dataset     AnalyticsDataset @relation(fields:[datasetId], references:[id], onDelete:Cascade)
+  metric      AnalystMetric @relation(fields:[metricId], references:[id], onDelete:Cascade)
+
+  @@index([workspaceId, active])
+  @@index([metricId, active])
+}
+
+model AnalystDataSource {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  datasetId      String
+  name           String
+  type           String   @default("WEBHOOK")
+  secretHash     String
+  active         Boolean  @default(true)
+  lastReceivedAt DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  workspace      AnalyticsWorkspace @relation(fields:[workspaceId], references:[id], onDelete:Cascade)
+  dataset        AnalyticsDataset @relation(fields:[datasetId], references:[id], onDelete:Cascade)
+  receipts       AnalystDataReceipt[]
+
+  @@unique([workspaceId, name])
+  @@index([datasetId, active])
+}
+
+model AnalystDataReceipt {
+  id                 String   @id @default(cuid())
+  sourceId           String
+  idempotencyKeyHash String
+  payloadHash        String
+  datasetVersionId   String?
+  createdAt          DateTime @default(now())
+  source             AnalystDataSource @relation(fields:[sourceId], references:[id], onDelete:Cascade)
+
+  @@unique([sourceId, idempotencyKeyHash])
+  @@index([createdAt])
+}
+
+
+model OrderDocument {
+  id        String   @id @default(cuid())
+  orderId   String
+  type      String
+  name      String
+  path      String
+  size      Int
+  mimeType  String   @default("application/pdf")
+  sentAt    DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, type])
+  @@index([orderId, createdAt])
+}
+
+
+model PaymentReceipt {
+  id                String   @id @default(cuid())
+  userId            String
+  subscriptionId    String?
+  provider           String   @default("stripe")
+  providerPaymentId String   @unique
+  receiptNumber     String   @unique
+  productName       String
+  amountCents       Int
+  currency          String
+  periodStart       DateTime?
+  periodEnd         DateTime?
+  paidAt            DateTime
+  name              String
+  path              String
+  size              Int
+  mimeType          String   @default("application/pdf")
+  sentAt            DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields:[userId], references:[id], onDelete:Cascade)
+  subscription      Subscription? @relation(fields:[subscriptionId], references:[id], onDelete:SetNull)
+
+  @@index([userId, paidAt])
+  @@index([subscriptionId, paidAt])
+}
+
+
+model Affiliate {
+  id                  String          @id @default(cuid())
+  userId              String?         @unique
+  name                String
+  email               String          @unique
+  websiteUrl          String?
+  promotionChannels   String          @default("[]")
+  promotionPlan       String?
+  status              AffiliateStatus @default(PENDING)
+  referralCode        String?         @unique
+  paypalEmail         String?
+  termsVersion        String?
+  termsAcceptedAt     DateTime?
+  appliedAt           DateTime        @default(now())
+  reviewedAt          DateTime?
+  reviewedByAdminId   String?
+  reviewNote          String?
+  approvedAt          DateTime?
+  rejectedAt          DateTime?
+  suspendedAt         DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  passwordHash        String?
+  activatedAt         DateTime?
+  user                User?           @relation("AffiliateAccount", fields: [userId], references: [id], onDelete: SetNull)
+  sessions            AffiliateSession[]
+  activationTokens    AffiliateActivationToken[]
+  passwordResetTokens AffiliatePasswordResetToken[]
+  clicks              AffiliateClick[]
+  referrals           AffiliateReferral[]
+  dashboardReferrals   AffiliateDashboardReferral[]
+  commissions         AffiliateCommission[]
+  adjustments         AffiliateCommissionAdjustment[]
+  payouts             AffiliatePayout[]
+  termsAcceptances    AffiliateTermsAcceptance[]
+
+  @@index([status, appliedAt])
+  @@index([createdAt])
+}
+
+model AffiliateClick {
+  id                   String    @id @default(cuid())
+  affiliateId          String
+  visitorKeyHash       String
+  landingPath          String
+  referrerHost         String?
+  utmSource            String?
+  utmMedium            String?
+  utmCampaign          String?
+  clickedAt            DateTime  @default(now())
+  attributionExpiresAt DateTime
+  createdAt            DateTime  @default(now())
+  affiliate            Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Restrict)
+  referral             AffiliateReferral?
+  dashboardReferral    AffiliateDashboardReferral?
+
+  @@index([affiliateId, clickedAt])
+  @@index([visitorKeyHash, clickedAt])
+  @@index([attributionExpiresAt])
+}
+
+model AffiliateReferral {
+  id                              String                  @id @default(cuid())
+  affiliateId                     String
+  customerUserId                  String                  @unique
+  clickId                         String                  @unique
+  status                          AffiliateReferralStatus @default(ACTIVE)
+  attributedAt                    DateTime                @default(now())
+  attributionExpiresAt            DateTime
+  subscriptionCommissionStartedAt DateTime?
+  subscriptionCommissionEndsAt    DateTime?
+  customDashboardCommission       AffiliateCommission?   @relation("CustomDashboardFirstCommission")
+  affiliate                       Affiliate               @relation(fields: [affiliateId], references: [id], onDelete: Restrict)
+  customer                        User                    @relation("AffiliateReferredCustomer", fields: [customerUserId], references: [id], onDelete: Restrict)
+  click                           AffiliateClick          @relation(fields: [clickId], references: [id], onDelete: Restrict)
+  commissions                     AffiliateCommission[]  @relation("ReferralCommissions")
+
+  @@index([affiliateId, attributedAt])
+  @@index([status, attributionExpiresAt])
+  @@index([subscriptionCommissionEndsAt])
+}
+
+model AffiliateDashboardReferral {
+  id                              String                  @id @default(cuid())
+  affiliateId                     String
+  dashboardUserId                 String                  @unique
+  clickId                         String                  @unique
+  status                          AffiliateReferralStatus @default(ACTIVE)
+  attributedAt                    DateTime                @default(now())
+  attributionExpiresAt            DateTime
+  subscriptionCommissionStartedAt DateTime?
+  subscriptionCommissionEndsAt    DateTime?
+  affiliate                       Affiliate               @relation(fields: [affiliateId], references: [id], onDelete: Restrict)
+  click                           AffiliateClick          @relation(fields: [clickId], references: [id], onDelete: Restrict)
+  commissions                     AffiliateCommission[]   @relation("DashboardReferralCommissions")
+  @@index([affiliateId, attributedAt])
+  @@index([status, attributionExpiresAt])
+  @@index([subscriptionCommissionEndsAt])
+}
+
+model AffiliateCommission {
+  id                                String                    @id @default(cuid())
+  affiliateId                       String
+  referralId                        String?
+  productType                       AffiliateProductType
+  sourcePaymentKey                  String                    @unique
+  paymentProvider                   String
+  providerPaymentId                 String
+  orderId                           String?
+  subscriptionId                    String?
+  dashboardReferralId               String?
+  dashboardSubscriptionId           String?
+  dashboardWorkspaceId              String?
+  customDashboardFirstForReferralId String?                   @unique
+  paidAmountMinor                   BigInt
+  currency                          String
+  currencyExponent                  Int
+  commissionRateBps                 Int
+  commissionAmountMinor             BigInt
+  status                            AffiliateCommissionStatus @default(PENDING)
+  paidAt                            DateTime
+  availableAt                       DateTime
+  onHoldAt                          DateTime?
+  onHoldByAdminId                   String?
+  onHoldReason                      String?
+  createdAt                         DateTime                  @default(now())
+  updatedAt                         DateTime                  @updatedAt
+  affiliate                         Affiliate                 @relation(fields: [affiliateId], references: [id], onDelete: Restrict)
+  referral                          AffiliateReferral?        @relation("ReferralCommissions", fields: [referralId], references: [id], onDelete: Restrict)
+  dashboardReferral                 AffiliateDashboardReferral? @relation("DashboardReferralCommissions", fields: [dashboardReferralId], references: [id], onDelete: Restrict)
+  customDashboardFirstForReferral   AffiliateReferral?        @relation("CustomDashboardFirstCommission", fields: [customDashboardFirstForReferralId], references: [id], onDelete: Restrict)
+  order                             Order?                    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  subscription                      Subscription?             @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  adjustments                       AffiliateCommissionAdjustment[]
+  disputes                          AffiliateCommissionDispute[]
+  payoutItem                        AffiliatePayoutItem?
+
+  @@index([affiliateId, status, availableAt])
+  @@index([referralId, productType, paidAt])
+  @@index([subscriptionId, paidAt])
+  @@index([orderId])
+  @@index([providerPaymentId, paymentProvider])
+}
+
+model AffiliateCommissionAdjustment {
+  id                   String                    @id @default(cuid())
+  affiliateId          String
+  commissionId         String
+  type                 AffiliateAdjustmentType
+  amountMinor          BigInt
+  sourceAmountMinor    BigInt?
+  currency             String
+  currencyExponent     Int
+  idempotencyKey       String                    @unique
+  provider             String?
+  providerAdjustmentId String?
+  sourceReference      String?
+  reason               String?
+  status               AffiliateAdjustmentStatus @default(POSTED)
+  createdByAdminId     String?
+  createdAt            DateTime                  @default(now())
+  postedAt             DateTime?
+  affiliate             Affiliate                 @relation(fields: [affiliateId], references: [id], onDelete: Restrict)
+  commission            AffiliateCommission       @relation(fields: [commissionId], references: [id], onDelete: Restrict)
+
+  @@index([affiliateId, createdAt])
+  @@index([commissionId, createdAt])
+  @@index([status, createdAt])
+  @@index([provider, providerAdjustmentId])
+}
+
+
+model AffiliateCommissionDispute {
+  id                 String                @id @default(cuid())
+  commissionId       String
+  provider           String
+  providerDisputeId  String                @unique
+  status             AffiliateDisputeStatus @default(OPEN)
+  amountMinor        BigInt
+  currency           String
+  reason             String?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  closedAt           DateTime?
+  commission         AffiliateCommission   @relation(fields: [commissionId], references: [id], onDelete: Restrict)
+
+  @@index([commissionId, status])
+  @@index([provider, createdAt])
+}
+
+model AffiliatePayout {
+  id                  String                 @id @default(cuid())
+  affiliateId         String
+  periodStart         DateTime
+  periodEnd           DateTime
+  amountMinor         BigInt
+  currency            String
+  currencyExponent    Int
+  method              AffiliatePayoutMethod @default(PAYPAL)
+  status              AffiliatePayoutStatus @default(DRAFT)
+  paypalRecipient     String
+  paypalTransactionId String?                @unique
+  preparedAt          DateTime?
+  preparedByAdminId   String?
+  paidAt              DateTime?
+  confirmedByAdminId  String?
+  failureReason       String?
+  notes               String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  affiliate           Affiliate              @relation(fields: [affiliateId], references: [id], onDelete: Restrict)
+  items               AffiliatePayoutItem[]
+
+  @@unique([affiliateId, periodStart, periodEnd, currency])
+  @@index([affiliateId, status, createdAt])
+  @@index([status, periodStart])
+}
+
+model AffiliatePayoutItem {
+  id                         String            @id @default(cuid())
+  payoutId                   String
+  commissionId               String            @unique
+  commissionAmountMinor      BigInt
+  adjustmentOffsetMinor      BigInt             @default(0)
+  adjustmentCreditMinor      BigInt             @default(0)
+  payoutAmountMinor          BigInt
+  commissionCurrency         String
+  commissionCurrencyExponent Int
+  exchangeRate               Decimal?          @db.Decimal(24, 12)
+  exchangeRateSource         String?
+  exchangeRateAt             DateTime?
+  createdAt                  DateTime          @default(now())
+  payout                     AffiliatePayout   @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  commission                 AffiliateCommission @relation(fields: [commissionId], references: [id], onDelete: Restrict)
+
+  @@index([payoutId])
+}
+
+model AffiliateDashboardEvent {
+  id String @id
+  type String
+  payloadDigest String
+  processedAt DateTime @default(now())
+  @@index([processedAt])
+}
+
+model AffiliateProgramSettings {
+  id                                String                   @id @default("default")
+  customDashboardCommissionBps      Int                      @default(1000)
+  averidiDashboardCommissionBps     Int                      @default(1500)
+  attributionWindowDays             Int                      @default(30)
+  subscriptionCommissionMonths      Int                      @default(12)
+  holdingPeriodMonths               Int                      @default(1)
+  minimumPayoutAmountMinor          BigInt                   @default(1000)
+  minimumPayoutCurrency             String                   @default("USD")
+  minimumPayoutCurrencyExponent     Int                      @default(2)
+  payoutFrequency                   AffiliatePayoutFrequency @default(MONTHLY)
+  payoutMethod                      AffiliatePayoutMethod    @default(PAYPAL)
+  termsVersion                      String                   @default("2")
+  customDashboardOrderUrl           String?
+  averidiDashboardSubscriptionUrl   String?
+  createdAt                         DateTime                 @default(now())
+  updatedAt                         DateTime                 @updatedAt
+}
+
+model AffiliateTermsAcceptance {
+  id          String   @id @default(cuid())
+  affiliateId String
+  version     String
+  acceptedAt  DateTime @default(now())
+  source      String
+  affiliate   Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Restrict)
+
+  @@unique([affiliateId, version])
+  @@index([affiliateId, acceptedAt])
+}
+
+
+model AffiliateSession {
+  id         String    @id @default(cuid())
+  affiliateId String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+  affiliate  Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+
+  @@index([affiliateId, expiresAt])
+}
+
+model AffiliateActivationToken {
+  id         String    @id @default(cuid())
+  affiliateId String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+  affiliate  Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+
+  @@index([affiliateId, expiresAt])
+}
+
+model AffiliatePasswordResetToken {
+  id         String    @id @default(cuid())
+  affiliateId String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+  affiliate  Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+
+  @@index([affiliateId, expiresAt])
+}
+
+
+model AffiliateRegistration {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  passwordHash    String?
+  emailVerifiedAt DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  tokens          AffiliateRegistrationToken[]
+  sessions        AffiliateRegistrationSession[]
+
+  @@index([emailVerifiedAt, createdAt])
+}
+
+model AffiliateRegistrationToken {
+  id             String               @id @default(cuid())
+  registrationId String
+  tokenHash      String               @unique
+  expiresAt      DateTime
+  createdAt      DateTime             @default(now())
+  registration   AffiliateRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@index([registrationId, expiresAt])
+}
+
+model AffiliateRegistrationSession {
+  id             String               @id @default(cuid())
+  registrationId String
+  tokenHash      String               @unique
+  expiresAt      DateTime
+  createdAt      DateTime             @default(now())
+  registration   AffiliateRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@index([registrationId, expiresAt])
+}

@@ -1,0 +1,3 @@
+async function main(){const name=process.argv[2];if(!["monthly","retention","analyst","affiliate-commissions","insights"].includes(name))throw new Error("Usage: npm run cron:invoke -- monthly|retention|analyst|affiliate-commissions|insights");const base=(process.env.NEXT_PUBLIC_URL??"").replace(/\/$/,""),secret=process.env.CRON_SECRET;if(!base||!secret)throw new Error("NEXT_PUBLIC_URL and CRON_SECRET are required.");const response=await fetch(base+"/api/cron/"+name,{method:"POST",headers:{authorization:"Bearer "+secret}});const body=await response.text();console.log(body);if(!response.ok)process.exitCode=1}
+main().catch(error=>{console.error(error instanceof Error?error.message:error);process.exitCode=1});
+export {};

@@ -1,0 +1,2 @@
+ALTER TABLE "AnalystSummarySchedule" ADD COLUMN "cadence" TEXT NOT NULL DEFAULT 'MONTHLY';
+ALTER TABLE "AnalystSummarySchedule" ADD COLUMN "dayOfWeek" INTEGER NOT NULL DEFAULT 1;

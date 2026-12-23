@@ -1,0 +1,22 @@
+import type { EvidenceLedger,EvidenceItem } from "./evidence";
+import type { MaterialityOutcome } from "./materiality";
+import type { DatasetDiscovery } from "./dataset-discovery";
+import type { EvidenceSufficiency } from "./evidence-sufficiency";
+
+export type AnalystSynthesis={headline:string;summary:string;whatWeKnow:string[];whatSupportsIt:string[];conflicts:string[];priority:string|null;whatRemainsUnknown:string[];nextEvidence:string[];confidence:"HIGH"|"MODERATE"|"LIMITED";evidenceIds:string[];limitations:string[]};
+
+function supported(ledger:EvidenceLedger){return ledger.items.filter(x=>x.status==="SUPPORTED").sort((a,b)=>(b.confidence??0)-(a.confidence??0))}
+function claim(x:EvidenceItem){return x.claim.replace(/\s+/g," ").trim()}
+export function synthesizeEvidence(question:string,ledger:EvidenceLedger,materiality?:MaterialityOutcome|null,discovery?:DatasetDiscovery|null,evidenceSufficiency?:EvidenceSufficiency|null):AnalystSynthesis{
+ const deterministic=ledger.items.filter(x=>x.status==="DETERMINISTIC"),support=supported(ledger),conflicts=ledger.items.filter(x=>x.status==="CONFLICTING"||(ledger.hasConflict&&x.status==="CONTRADICTED")),limits=ledger.items.filter(x=>x.kind==="LIMITATION").map(claim);
+ const priority=materiality?.priorities?.[0]??null,safeCandidates=(discovery?.candidates??[]).filter(x=>x.safeForPrimaryMetricJoin).slice(0,3);
+ const headline=conflicts.length?"The evidence is mixed and should not be reduced to one explanation.":support.length?claim(support[0]):deterministic.length?"The available data supports a measured description, but not yet a verified explanation.":"There is not enough governed evidence for a reliable conclusion.";
+ const whatWeKnow=deterministic.slice(0,4).map(claim),whatSupportsIt=support.slice(0,4).map(claim),conflictText=conflicts.slice(0,4).map(claim);
+ const unknown:string[]=[];if(!support.length)unknown.push("No independently supported explanatory pattern has been established.");if(conflicts.length)unknown.push("Conflicting evidence remains unresolved.");if(evidenceSufficiency?.missingEvidence.length)unknown.push("Required evidence is still missing: "+evidenceSufficiency.missingEvidence.join(", ").toLowerCase().replaceAll("_"," ")+".");unknown.push("The analysis does not establish causation unless a suitable causal design is explicitly present.");
+ const nextEvidence=safeCandidates.map(x=>"A verified related dataset, "+x.datasetName+", is available for a guarded follow-up through "+x.primaryField+" ↔ "+x.candidateField+".");
+ const sufficient=!evidenceSufficiency||evidenceSufficiency.status==="SUFFICIENT";const confidence:AnalystSynthesis["confidence"]=conflicts.length||evidenceSufficiency?.status==="CONFLICTED"||evidenceSufficiency?.status==="INSUFFICIENT"?"LIMITED":support.length&&sufficient&&ledger.strongestSupportedConfidence!==null&&ledger.strongestSupportedConfidence>=.8?"HIGH":support.length?"MODERATE":"LIMITED";
+ const summary=[headline,priority?priority.metricName+" currently has "+priority.tier.toLowerCase()+" relative evidence priority.":null,whatSupportsIt[0]??whatWeKnow[0]??null].filter(Boolean).join(" ");
+ return{headline,summary,whatWeKnow,whatSupportsIt,conflicts:conflictText,priority:priority?priority.metricName+" — "+priority.tier+" relative evidence priority (score "+priority.score.toFixed(2)+").":null,whatRemainsUnknown:unknown,nextEvidence,confidence,evidenceIds:[...new Set([...deterministic,...support,...conflicts].flatMap(x=>[x.id,...x.sourceIds]))],limitations:[...new Set([...ledger.limitations,...limits,"Synthesis restates governed evidence only; it does not create new calculations, causal claims or business facts.",...(evidenceSufficiency&&evidenceSufficiency.status!=="SUFFICIENT"?["Synthesis confidence is capped while required evidence remains incomplete or conflicted."]:[])])]};
+}
+export function renderSynthesis(s:AnalystSynthesis){const sections=[s.summary];if(s.whatWeKnow.length)sections.push("Measured results: "+s.whatWeKnow.join(" "));if(s.whatSupportsIt.length)sections.push("Supporting evidence: "+s.whatSupportsIt.join(" "));if(s.conflicts.length)sections.push("Conflicting evidence: "+s.conflicts.join(" "));if(s.priority)sections.push("Priority: "+s.priority);if(s.whatRemainsUnknown.length)sections.push("Still uncertain: "+s.whatRemainsUnknown.join(" "));if(s.nextEvidence.length)sections.push("Available follow-up evidence: "+s.nextEvidence.join(" "));sections.push("Confidence: "+s.confidence.toLowerCase()+".");return sections.join("\n\n")}
+
