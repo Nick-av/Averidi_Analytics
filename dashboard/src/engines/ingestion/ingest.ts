@@ -25,6 +25,8 @@ export type DashboardPreparedData={
   preview:DashboardRow[];
   duplicateCount:number;
   contentHash:string;
+  /** Bounded-to-row-level provenance for deterministic preparation changes. */
+  correctionLog?:Array<{recordIndex:number;field:string;kind:'BLANK_NORMALIZED'|'TYPE_CONVERTED'|'TYPE_INVALIDATED';dataType:DashboardColumn['dataType'];originalValue:DashboardCell;preparedValue:DashboardCell}>;
 };
 
 export class DashboardIngestValidationError extends Error{
@@ -172,10 +174,15 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
   // Capture source values before normalization so blank spellings and invalid values
   // remain available for audit, correction, and provenance.
   const rawRows=rows.map(row=>({...row}));
+  const correctionLog:NonNullable<DashboardPreparedData['correctionLog']>=[];
   // Canonical prepared rows represent empty and whitespace-only strings as null.
-  // This applies to text-preserved fields too; rawRows retains the exact source value.
-  for(const row of rows)for(const header of headers){
-    if(isMissingCell(row[header]))row[header]=null;
+  // Preserve an explicit record of every source blank changed to the canonical null.
+  for(let recordIndex=0;recordIndex<rows.length;recordIndex++)for(const header of headers){
+    const original=rows[recordIndex][header];
+    if(isMissingCell(original)){
+      if(original!==null)correctionLog.push({recordIndex,field:header,kind:'BLANK_NORMALIZED',dataType:'TEXT',originalValue:original,preparedValue:null});
+      rows[recordIndex][header]=null;
+    }
   }
   const dateOrders=new Map<string,DateOrder>();
   const uncertainDates:string[]=[];
@@ -206,8 +213,11 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
       else if(col.dataType==="DATE"){attempted=true;converted=dateWithOrder(v,dateOrders.get(col.name)??null)}
       else if(col.dataType==="BOOLEAN"){attempted=true;converted=normalizedBoolean(v)}
       if(!attempted)continue;
-      if(converted!==null)row[col.name]=converted;
-      else{
+      if(converted!==null){
+        row[col.name]=converted;
+        if(converted!==v)correctionLog.push({recordIndex:rows.indexOf(row),field:col.name,kind:'TYPE_CONVERTED',dataType:col.dataType,originalValue:v,preparedValue:converted});
+      }else{
+        correctionLog.push({recordIndex:rows.indexOf(row),field:col.name,kind:'TYPE_INVALIDATED',dataType:col.dataType,originalValue:v,preparedValue:null});
         // Keep the exact source value in rawRows; invalid normalized values become
         // null so a typed column never quietly contains incompatible values.
         row[col.name]=null;
@@ -250,9 +260,9 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
     }
     return {field:column.name,type:column.dataType,converted,invalidated};
   }).filter(column=>column.converted>0||column.invalidated>0);
-  const provenance={rawContentHash,processedContentHash:contentHash,conversionSummary:conversions};
+  const provenance={rawContentHash,processedContentHash:contentHash,conversionSummary:conversions,correctionCount:correctionLog.length,correctionLogVersion:1};
   const qualityIssues=[...invalidConversions].filter(([,issue])=>issue.count>0).map(([field,issue])=>({field,kind:"INVALID_TYPED_VALUES",count:issue.count,examples:issue.examples}));
-  return {rows,rawRows,columns,profile:{rowCount:rows.length,columnCount:columns.length,exactDuplicateRowsRetained:duplicateCount,fields,provenance,uncertainDateFields:uncertainDates,qualityIssues},preview:rows.slice(0,DASHBOARD_PREVIEW_ROWS),duplicateCount,contentHash};
+  return {rows,rawRows,columns,profile:{rowCount:rows.length,columnCount:columns.length,exactDuplicateRowsRetained:duplicateCount,fields,provenance,uncertainDateFields:uncertainDates,qualityIssues},preview:rows.slice(0,DASHBOARD_PREVIEW_ROWS),duplicateCount,contentHash,correctionLog};
 }
 
 export function prepareDashboardRows(input:unknown,preserveTextFields:readonly string[]|"ALL"=[]):DashboardPreparedData{
