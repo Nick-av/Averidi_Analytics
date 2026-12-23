@@ -30,6 +30,7 @@ export async function processDatasetValidation(job:DashboardProcessorJob,signal?
  let scope:'PROFILE'|'GOVERNED'='PROFILE';
  type QualityIssue={code:string;message:string;field?:string;rowNumber?:number;details?:Record<string,unknown>};
  let qualityIssues:QualityIssue[]=[];
+ const duplicateIssues:QualityIssue[]=[];
  const seen=new Set<string>();
  let duplicateRows=0;
  for(let index=0;index<prepared.rows.length;index++){
@@ -37,16 +38,16 @@ export async function processDatasetValidation(job:DashboardProcessorJob,signal?
   const signature=JSON.stringify(prepared.columns.map(column=>row[column.name]??null));
   if(seen.has(signature)){
    duplicateRows++;
-   if(qualityIssues.length<500)qualityIssues.push({code:'DUPLICATE_ROWS',message:'This row duplicates an earlier record in the same prepared dataset version.',rowNumber:index+1,details:{recordIndex:index,duplicateKind:'EXACT_ROW'}});
+   if(duplicateIssues.length<500)duplicateIssues.push({code:'DUPLICATE_ROWS',message:'This row duplicates an earlier record in the same prepared dataset version.',rowNumber:index+1,details:{recordIndex:index,duplicateKind:'EXACT_ROW'}});
   }else seen.add(signature);
  }
- if(duplicateRows>qualityIssues.length)qualityIssues.push({code:'DUPLICATE_ROWS',message:'Additional duplicate rows were detected; see the validation summary for the total.',details:{additionalDuplicateRows:duplicateRows-qualityIssues.length,issueListCapped:true}});
+ qualityIssues.push(...duplicateIssues);\n if(duplicateRows>duplicateIssues.length)qualityIssues.push({code:'DUPLICATE_ROWS',message:'Additional duplicate rows were detected; see the validation summary for the total.',details:{additionalDuplicateRows:duplicateRows-duplicateIssues.length,issueListCapped:true}});
  let quality:{status:string;sourceRows:number}={status:duplicateRows?'FAIL':'PASS',sourceRows:prepared.rows.length};
  try{
   const input=await loadAnalysisInput(job.workspaceId,p.datasetId,p.versionId);
   const governed=analyzeDashboardData(await prepareAnalysisInput(input),p.versionId,input.confirmation).quality;
-  quality={status:governed.status,sourceRows:governed.sourceRows};
-  qualityIssues=governed.issues.map(issue=>({code:issue.code,message:issue.message,...('field' in issue&&typeof issue.field==='string'?{field:issue.field}:{}),...('rowNumber' in issue&&Number.isSafeInteger(issue.rowNumber)?{rowNumber:issue.rowNumber as number}:{})}));
+  quality={status:duplicateRows?'FAIL':governed.status,sourceRows:governed.sourceRows};
+  qualityIssues.push(...governed.issues.map(issue=>({code:issue.code,message:issue.message,...('field' in issue&&typeof issue.field==='string'?{field:issue.field}:{}),...('rowNumber' in issue&&Number.isSafeInteger(issue.rowNumber)?{rowNumber:issue.rowNumber as number}:{})})));
   scope='GOVERNED';
  }catch(error){
   if(!(error instanceof Error)||error.message!=='CONFIRMATION_REQUIRED')throw error;
