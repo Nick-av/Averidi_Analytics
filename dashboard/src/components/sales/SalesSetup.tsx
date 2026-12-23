@@ -1,6 +1,6 @@
 'use client';
 import {salesReadiness} from '../../engines/sales/capabilities';
-import {salesUploadDestination,salesRequestId} from '../../engines/sales/upload-intent';
+import {salesRequestId} from '../../engines/sales/upload-intent';
 import {salesAvailability,salesRecoveryTarget,salesRecoveryLabel,type SalesAvailability} from '../../engines/sales/availability';
 import {type SalesCustomMeasure} from '../../engines/sales/contracts';
 import {savedSalesQuestions} from '../../engines/sales/questions';
@@ -10,7 +10,7 @@ import DashboardSetupFrame from '../studio/DashboardSetupFrame';
 import DashboardPreparationProgress from '../studio/DashboardPreparationProgress';
 import {useEffect,useRef,useState} from 'react';
 import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fetch';
-import {uploadDatasetVersion} from '../../lib/dataset-version-upload';
+
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import {useWorkspacePresentation,formatWorkspaceDate} from '../workspace/WorkspacePresentation';
