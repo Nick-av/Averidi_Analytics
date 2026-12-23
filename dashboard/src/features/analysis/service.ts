@@ -41,7 +41,6 @@ export async function prepareAnalysisInput(input:Awaited<ReturnType<typeof loadA
    engineVersion:input.run?.engineVersion??ANALYSIS_ENGINE_VERSION,projection:expectedProjection});
   return prepared;
  }
- const storedProfile=version.profile&&typeof version.profile==='object'&&!Array.isArray(version.profile)?version.profile as Record<string,unknown>:{};
  const importSummary=version.importSummary&&typeof version.importSummary==='object'&&!Array.isArray(version.importSummary)?version.importSummary as Record<string,unknown>:{};
  const originalTextFields=Array.isArray(importSummary.preserveTextFields)?importSummary.preserveTextFields.filter((value):value is string=>typeof value==='string'):[];
  const preservation=[...new Set([...originalTextFields,...retainedTextFields(confirmation)])].filter(name=>name!==input.salesProfile?.projection.lineKey?.field);
