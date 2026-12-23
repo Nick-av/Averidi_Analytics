@@ -46,6 +46,8 @@ export async function POST(request:Request,context:Ctx){
  const {workspaceId,datasetId}=await context.params;
  if(!await requireWorkspaceRole(actor,workspaceId,"EDITOR"))return respond("FORBIDDEN",403);
  if(!await requireDashboardEntitlement(actor,workspaceId))return respond("SUBSCRIPTION_REQUIRED",402);
+ const dashboardType=request.headers.get("X-Averidi-Dashboard-Type");
+ if(dashboardType!==null&&!["SALES","MARKETING","FINANCIAL","OPERATIONS","INVENTORY"].includes(dashboardType))return respond("INVALID_DASHBOARD_TYPE",400);
 
  let file:File,worksheetName:string|undefined,mode:"REPLACE"|"APPEND"|"SYNCHRONIZE",recordIdentityField:string|undefined,completeSnapshot:boolean,preserveTextFields:string[],csvDelimiter:","|";"|"\t"|undefined;
  try{
@@ -129,10 +131,11 @@ export async function POST(request:Request,context:Ctx){
  }
  try{
   const created=await dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor);
-   if(request.headers.get('X-Averidi-Sales-Upload')==='1'){
+   if(request.headers.get('X-Averidi-Sales-Upload')==='1'||dashboardType!==null){
     await tx.$queryRaw`SELECT id FROM "DashboardDataset" WHERE id=${datasetId} AND "workspaceId"=${workspaceId} FOR UPDATE`;
     const views=await tx.dashboardView.findMany({where:{workspaceId,datasetId},select:{definition:true}});
-    if(views.some(v=>(v.definition as {template?:string})?.template!=='SALES'))throw Error('SALES_SOURCE_SHARED');
+    if(request.headers.get('X-Averidi-Sales-Upload')==='1'&&views.some(v=>(v.definition as {template?:string})?.template!=='SALES'))throw Error('SALES_SOURCE_SHARED');
+    if(dashboardType!==null&&views.some(v=>(v.definition as {template?:string})?.template!==dashboardType))throw Error('DASHBOARD_SOURCE_SHARED');
    }
    const owner=await tx.dashboardDataset.findFirst({where:{id:datasetId,workspaceId,status:{not:"ARCHIVED"}},select:{activeVersionId:true}});
    if(!owner)throw new Error("DATASET_UNAVAILABLE");
@@ -163,7 +166,7 @@ export async function POST(request:Request,context:Ctx){
    console.error("DASHBOARD_UPLOAD_ORPHAN_CLEANUP_FAILED",{versionId,storageKey,error:cleanupError instanceof Error?cleanupError.message:"unknown"});
   }
   const quota=quotaHttpError(error);if(quota)return quota;
-  if(error instanceof Error&&["IMPORT_IN_PROGRESS","VERSION_CONFLICT","SALES_SOURCE_SHARED"].includes(error.message))return respond(error.message,409);
+  if(error instanceof Error&&["IMPORT_IN_PROGRESS","VERSION_CONFLICT","SALES_SOURCE_SHARED","DASHBOARD_SOURCE_SHARED"].includes(error.message))return respond(error.message,409);
   if(error instanceof Prisma.PrismaClientKnownRequestError&&["P2002","P2034"].includes(error.code))return respond("VERSION_CONFLICT",409);
   return respond("UPLOAD_COMMIT_FAILED",503);
  }

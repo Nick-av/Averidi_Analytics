@@ -52,6 +52,7 @@ const uploadErrors:Record<string,string>={
  INVALID_RECORD_IDENTITY:"Specify a valid unique record identifier.",
  RECORD_IDENTITY_REQUIRED:"A unique record identifier is required for append or synchronization.",
  INVALID_RESPONSE:"The server returned an invalid response. Refresh and check dataset history before retrying.",
+  DASHBOARD_SOURCE_SHARED:"This dataset is linked to another dashboard type and cannot be updated from this objective. Choose a new dataset or switch objectives.",
 };
 function previewCell(value:unknown,type:string){
   if(type==="DATE"&&typeof value==="string"&&/^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/.test(value)){
@@ -239,6 +240,7 @@ export default function DashboardStudioPage() {
       const uploaded=await uploadDatasetVersion({
         url:`${workspaceApi}/datasets/${encodeURIComponent(datasetId)}/versions`,
         form,
+        headers:{"X-Averidi-Dashboard-Type":selectedTemplate??""},
         onProgress:percent=>setUploadPercent(percent),
         networkError:"Network interrupted. File selection was retained for retry.",
         abortError:"Upload was cancelled. File selection was retained."
@@ -577,6 +579,7 @@ export default function DashboardStudioPage() {
 
   if((selectedTemplate as string|null)==='SALES')return <SalesSetup workspaceId={workspaceId} onExit={()=>{setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}} onCreated={id=>{setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');window.history.replaceState(null,'',url);setDashboardReadyMessage('');setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(key=>key+1);}}/>;
   const journeyDataset=datasets.find(dataset=>dataset.id===selectedDataset);
+  const uploadableDatasets=datasets.filter(dataset=>dataset.status!=="ARCHIVED"&&!views.some(item=>item.datasetId===dataset.id&&item.definition.template!==selectedTemplate));
   const missingMeanings=!!journeyDataset&&(journeyDataset.suggestedMappings??[]).some(mapping=>!journeyDataset.confirmedMappings.some(confirmed=>confirmed.sourceField===mapping.sourceField));
   const journeyStep=!showSetup?5:studioSection==='create'||!selectedTemplate?0:uploadBusy||!!processingUpload||!!uploadFile?2:!selectedDataset?1:journeyDataset?.status!=='READY'?2:journeyDataset?.metricConfirmationRequired||missingMeanings?3:journeyDataset?.analysisStatus==='READY'?4:3;
   const journeyObjective=DASHBOARD_TEMPLATES.find(template=>template.key===selectedTemplate)?.name;
@@ -618,9 +621,9 @@ export default function DashboardStudioPage() {
         <h3 style={{margin:0}}>Add your business data</h3>
         <fieldset disabled={!canUpload||uploadBusy||!!processingUpload} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:10}}><legend style={{fontWeight:600}}>Choose a file</legend>
         <label>Dataset to update (optional)
-          <select value={uploadDatasetId} onChange={event=>{setUploadDatasetId(event.target.value);setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy} style={{display:"block",width:"100%",padding:8}}>
+          <select value={uploadDatasetId} onChange={event=>{setUploadDatasetId(event.target.value);setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy||loading||loadError} style={{display:"block",width:"100%",padding:8}}>
             <option value="">Create a new dataset</option>
-            {datasets.filter(d=>d.status!=="ARCHIVED").map(d=><option key={d.id} value={d.id}>Update {d.name}</option>)}
+            {uploadableDatasets.map(d=><option key={d.id} value={d.id}>Update {d.name}</option>)}
           </select>
           <small>Choose an existing dataset to replace, append or synchronize its records. Leave this as a new dataset for a first upload.</small>
         </label>
