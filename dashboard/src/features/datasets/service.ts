@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import {normalizeBusinessUnits} from '../../engines/metrics/units';
 import {grainSuggestionSchema} from "../../engines/understanding/row-grain";
 import {setAuditActor} from '../audit/context';
@@ -18,14 +19,14 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     where: { workspaceId },
     select: { id: true, name: true, status: true, activeVersionId: true, createdAt: true, updatedAt: true,
       source:{select:{kind:true,status:true,lastSyncedAt:true,lastErrorCode:true}},
-      versions: { orderBy: { version: "desc" }, take: 1, select: { id: true, version: true, status: true, semantics: true, profiledAt: true } },
+      versions: { orderBy: { version: "desc" }, take: 1, select: { id: true, version: true, status: true, semantics: true, profiledAt: true, rowCount: true, createdAt: true, importSummary: true } },
     },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
   const activeVersions=await dashboardDb.dashboardDatasetVersion.findMany({
     where:{id:{in:datasets.flatMap(item=>item.activeVersionId?[item.activeVersionId]:[])}},
-    select:{id:true,version:true,semantics:true,profiledAt:true,semanticRevision:true},
+    select:{id:true,version:true,semantics:true,profiledAt:true,semanticRevision:true,rowCount:true,createdAt:true,importSummary:true},
   });
   const analyses=await dashboardDb.dashboardAnalysisRun.findMany({where:{workspaceId,versionId:{in:activeVersions.map(v=>v.id)},engineVersion:ANALYSIS_ENGINE_VERSION},select:{versionId:true,semanticRevision:true,status:true}});
   const activeById=new Map(activeVersions.map(version=>[version.id,version]));
@@ -53,31 +54,49 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const ontology=semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"ontology" in semantics?semantics.ontology:null;
     const suggestion=grainSuggestionSchema.safeParse(ontology&&typeof ontology==="object"&&!Array.isArray(ontology)&&"datasetGrain" in ontology?ontology.datasetGrain:null);
     const analysis=analyses.find(a=>a.versionId===latest?.id&&a.semanticRevision===latest?.semanticRevision);
-    return {...dataset,analysisStatus:analysis?.status??null,latestVersionId:latest?.id??null,metricConfirmationRequired:!confirmed,grainSuggestion:suggestion.success?suggestion.data:null,pendingVersionId:newest?.status==="PENDING"?newest.id:null,suggestedMappings,confirmedMappings,metricRules:metricRules?.success?metricRules.data:null};
+    const version=latest??newest;
+    const importSummary=version?.importSummary&&typeof version.importSummary==="object"&&!Array.isArray(version.importSummary)?version.importSummary as Record<string,unknown>:null;
+    return {...dataset,analysisStatus:analysis?.status??null,latestVersionId:latest?.id??null,metricConfirmationRequired:!confirmed,grainSuggestion:suggestion.success?suggestion.data:null,pendingVersionId:newest?.status==="PENDING"?newest.id:null,suggestedMappings,confirmedMappings,metricRules:metricRules?.success?metricRules.data:null,fileName:typeof importSummary?.salesFileName==="string"?importSummary.salesFileName:null,rowCount:version?.rowCount??null,sourceVersion:version?.version??null,uploadedAt:version?.createdAt?.toISOString()??null,uploadStatus:newest?.status??null};
   });
 }
 
 export async function createWorkspaceDataset(actor: VerifiedDashboardActor, workspaceId: string, input: unknown) {
   const access = await requireWorkspaceRole(actor, workspaceId, "EDITOR");
   if (!access) return { ok: false as const, error: "FORBIDDEN" as const };
-  const parsed = datasetNameSchema.safeParse(input);
-  if (!parsed.success) return { ok: false as const, error: "INVALID_NAME" as const };
-  const dataset = await dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
+  const registration = typeof input === "object" && input !== null && !Array.isArray(input)
+    ? input as { name?: unknown; requestId?: unknown }
+    : { name: input };
+  const parsedName = datasetNameSchema.safeParse(registration.name);
+  const requestId = registration.requestId;
+  if (!parsedName.success || (requestId !== undefined && (typeof requestId !== "string" || !z.string().uuid().safeParse(requestId).success)))
+    return { ok: false as const, error: "INVALID_NAME" as const };
+  const stableId = typeof requestId === "string"
+    ? createHash("sha256").update(JSON.stringify([workspaceId, actor.userId, requestId])).digest("hex")
+    : null;
+  const dataset = await dashboardDb.$transaction(async tx=>{
+    await setAuditActor(tx,actor,'APPLICATION');
     const membership=await tx.dashboardMembership.findUnique({
       where:{userId_workspaceId:{userId:actor.userId,workspaceId}},select:{role:true},
     });
     if(!membership||!["OWNER","EDITOR"].includes(membership.role))return null;
+    if(stableId){
+      await tx.$queryRaw`SELECT id FROM "DashboardWorkspace" WHERE id=${workspaceId} FOR UPDATE`;
+      const existing=await tx.dashboardDataset.findUnique({
+        where:{id:"sales_"+stableId},select:{id:true,name:true,status:true},
+      });
+      if(existing)return existing;
+    }
     const source=await tx.dashboardDataSource.create({
-      data:{workspaceId,name:parsed.data,kind:"FILE",status:"CONNECTED"},
+      data:{...(stableId?{id:"sales_source_"+stableId}:{}),workspaceId,name:parsedName.data,kind:"FILE",status:"CONNECTED"},
       select:{id:true},
     });
     return tx.dashboardDataset.create({
-      data:{workspaceId,name:parsed.data,sourceId:source.id},
+      data:{...(stableId?{id:"sales_"+stableId}:{}),workspaceId,name:parsedName.data,sourceId:source.id},
       select:{id:true,name:true,status:true},
     });
   },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
   if(!dataset)return {ok:false as const,error:"FORBIDDEN" as const};
-  return { ok: true as const, dataset };
+  return {ok:true as const,dataset};
 }
 
 /**
