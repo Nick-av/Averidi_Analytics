@@ -712,7 +712,8 @@ export default function DashboardStudioPage() {
         </div>:null}
         {historyMessage?<p role="status">{historyMessage}</p>:null}
       </section>
-      <p>We check your data before using it to create a dashboard.</p>
+      {selectedTemplate!=="SALES"?<>
+<p>We check your data before using it to create a dashboard.</p>
       {datasetsLoading?<p role="status">Loading datasets…</p>:null}
       {datasetError?<div role="alert"><p>{datasetError} Previously loaded datasets have not been deleted.</p><button type="button" onClick={()=>setDatasetPoll(value=>value+1)} disabled={datasetsLoading}>Retry loading datasets</button></div>:null}
       {!datasetsLoading&&!datasetError&&datasets.some(dataset=>dataset.status==="READY")?<label>Dataset for a new dashboard
@@ -772,6 +773,9 @@ export default function DashboardStudioPage() {
       </details>:null}
       {datasetForReview?.latestVersionId?<DatasetAnalysis preferredTemplate={selectedTemplate} onPrepare={prepareDashboard} onChooseTemplate={()=>openSection('create')} onProgress={updateOnboarding} key={datasetForReview.id+datasetForReview.latestVersionId} workspaceId={workspaceId} datasetId={datasetForReview.id} versionId={datasetForReview.latestVersionId} reloadKey={reloadKey} onCreated={id=>{setDashboardReadyMessage("");setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(k=>k+1);}}/>:null}
     </section>
+</>:null}
+    {selectedTemplate==="SALES"&&studioSection==="data"?<SalesSetup workspaceId={workspaceId} embedded coordinatedUploadMode coordinatedUpload={readyUpload} onExit={()=>{setSelectedTemplate(null);setReadyUpload(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}} onCreated={id=>{setSelectedTemplate(null);setReadyUpload(null);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');window.history.replaceState(null,'',url);setDashboardReadyMessage('');setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(key=>key+1);}}/>:null}
+
     </>:<p role="status">Choose a dashboard type above so we can prepare your file correctly.</p>}
     </section>:null}
     {!showSetup&&loading?<section className="av-card" role="status" aria-live="polite"><h2>Opening your dashboard</h2><p>We’re loading its saved metrics and layout.</p></section>:null}
@@ -799,6 +803,5 @@ export default function DashboardStudioPage() {
         </li>)}
       </ul></>}
     </section>:null}
-    {selectedTemplate==="SALES"&&studioSection==="data"?<SalesSetup workspaceId={workspaceId} embedded coordinatedUploadMode coordinatedUpload={readyUpload} onExit={()=>{setSelectedTemplate(null);setReadyUpload(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}} onCreated={id=>{setSelectedTemplate(null);setReadyUpload(null);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');window.history.replaceState(null,'',url);setDashboardReadyMessage('');setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(key=>key+1);}}/>:null}
   </DashboardSetupFrame>;
 }
