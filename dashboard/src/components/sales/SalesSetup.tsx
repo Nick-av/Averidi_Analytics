@@ -87,7 +87,6 @@ export default function SalesSetup({workspaceId,onExit,onCreated}:{workspaceId:s
      throw Error(messages[body.error??'']??customerErrorMessage(typeof body.error==='string'?body.error:'',uploaded.status,'upload'));
     }
     if(!body.version?.id)throw Error('Upload confirmation is missing. Check processing before retrying.');
-   });
    setUploadingVersion({datasetId:destination,versionId:body.version.id});setStage('processing');setSlow(false);setPollError('');
   }catch(e){setStage('preview');setError(e instanceof Error&&e.name!=='TypeError'?e.message:customerErrorMessage('NETWORK_ERROR',0,'upload'));}
   finally{working.current=false;setBusy(false);}
