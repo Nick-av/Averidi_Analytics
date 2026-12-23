@@ -28,6 +28,7 @@ export type PreparedDatasetManifestInput = {
   artifacts: {
     raw: PreparedArtifactReference;
     processed: PreparedArtifactReference;
+    corrections?: PreparedArtifactReference;
   };
 };
 
@@ -93,5 +94,10 @@ export function isPreparedDatasetManifest(value: unknown): value is ReturnType<t
       typeof artifact.checksum === "string" && /^[a-f0-9]{64}$/i.test(artifact.checksum) &&
       Number.isSafeInteger(artifact.bytes) && artifact.bytes >= 0;
   })) return false;
+  if(item.artifacts.corrections!==undefined){
+    const artifact=item.artifacts.corrections;
+    if(!artifact||typeof artifact.key!=="string"||!artifact.key.length||typeof artifact.checksum!=="string"||
+       !/^[a-f0-9]{64}$/i.test(artifact.checksum)||!Number.isSafeInteger(artifact.bytes)||artifact.bytes<0)return false;
+  }
   return true;
 }
