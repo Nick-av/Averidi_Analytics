@@ -46,7 +46,15 @@ export async function prepareAnalysisInput(input:Awaited<ReturnType<typeof loadA
  // Older versions without a manifest remain readable from their immutable source bytes.
  const storedProfile=version.profile&&typeof version.profile==='object'&&!Array.isArray(version.profile)?version.profile as Record<string,unknown>:{};
  const artifactSet=storedProfile.artifacts&&typeof storedProfile.artifacts==='object'&&!Array.isArray(storedProfile.artifacts)?storedProfile.artifacts as Record<string,unknown>:{};
+ const importSummary=version.importSummary&&typeof version.importSummary==='object'&&!Array.isArray(version.importSummary)?version.importSummary as Record<string,unknown>:{};
+ const formatMarker=importSummary.preparedDatasetFormat;
+ const isCanonicalVersion=formatMarker!==undefined;
+ if(isCanonicalVersion&&(!formatMarker||typeof formatMarker!=='object'||Array.isArray(formatMarker)||
+    (formatMarker as Record<string,unknown>).contract!=='averidi.studio.prepared-dataset'||
+    (formatMarker as Record<string,unknown>).contractVersion!==1||
+    (formatMarker as Record<string,unknown>).mode!=='CANONICAL'))throw Error('PREPARED_FORMAT_MARKER_INVALID');
  const manifestRef=artifactSet.manifest&&typeof artifactSet.manifest==='object'&&!Array.isArray(artifactSet.manifest)?artifactSet.manifest as Record<string,unknown>:null;
+ if(isCanonicalVersion&&!manifestRef)throw Error('PREPARED_MANIFEST_REQUIRED');
  if(manifestRef){
   const expectedManifestKey=dashboardWorkspaceArtifactKey('processed',dataset.workspaceId,version.id+'-manifest');
   if(manifestRef.key!==expectedManifestKey||typeof manifestRef.checksum!=='string'||!Number.isSafeInteger(manifestRef.bytes)||Number(manifestRef.bytes)<0)throw Error('PREPARED_MANIFEST_INVALID');
@@ -89,7 +97,7 @@ export async function prepareAnalysisInput(input:Awaited<ReturnType<typeof loadA
  if(!['CSV','JSON','XLSX'].includes(version.sourceFormat))throw Error('SOURCE_FORMAT_UNAVAILABLE');
  const bytes=await readDashboardObject(version.storageKey);
  if(BigInt(bytes.length)!==version.fileSize||createHash('sha256').update(bytes).digest('hex')!==version.checksum)throw Error('SOURCE_INTEGRITY_FAILURE');
- const settings=version.importSummary&&typeof version.importSummary==='object'&&!Array.isArray(version.importSummary)?version.importSummary as Record<string,unknown>:{};
+ const settings=importSummary;
  const chosenDelimiter=settings.csvDelimiter;
  const originalTextFields=Array.isArray(settings.preserveTextFields)?settings.preserveTextFields.filter((value):value is string=>typeof value==='string'):[];
  const preservation=[...new Set([...originalTextFields,...retainedTextFields(confirmation)])].filter(name=>name!==input.salesProfile?.projection.lineKey?.field);
