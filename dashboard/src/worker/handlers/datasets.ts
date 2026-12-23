@@ -41,7 +41,8 @@ export async function processDatasetValidation(job:DashboardProcessorJob,signal?
    if(duplicateIssues.length<500)duplicateIssues.push({code:'DUPLICATE_ROWS',message:'This row duplicates an earlier record in the same prepared dataset version.',rowNumber:index+1,details:{recordIndex:index,duplicateKind:'EXACT_ROW'}});
   }else seen.add(signature);
  }
- qualityIssues.push(...duplicateIssues);\n if(duplicateRows>duplicateIssues.length)qualityIssues.push({code:'DUPLICATE_ROWS',message:'Additional duplicate rows were detected; see the validation summary for the total.',details:{additionalDuplicateRows:duplicateRows-duplicateIssues.length,issueListCapped:true}});
+ qualityIssues.push(...duplicateIssues);
+ if(duplicateRows>duplicateIssues.length)qualityIssues.push({code:'DUPLICATE_ROWS',message:'Additional duplicate rows were detected; see the validation summary for the total.',details:{additionalDuplicateRows:duplicateRows-duplicateIssues.length,issueListCapped:true}});
  let quality:{status:string;sourceRows:number}={status:duplicateRows?'FAIL':'PASS',sourceRows:prepared.rows.length};
  try{
   const input=await loadAnalysisInput(job.workspaceId,p.datasetId,p.versionId);
