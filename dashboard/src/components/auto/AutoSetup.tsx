@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fetch';
+import {uploadDatasetVersion} from '../../lib/dataset-version-upload';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import {salesRequestId} from '../../engines/sales/upload-intent';
 import styles from './AutoDashboard.module.css';
@@ -51,13 +52,22 @@ export default function AutoSetup({workspaceId,category,onExit}:{workspaceId:str
    const created=await json(api+'/sales-sources',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:label.slice(0,120),requestId:requestId.current})});
    const datasetId=created.dataset.id as string;
    const form=new FormData();form.set('file',file);
-   const uploaded=await new Promise<{version:{id:string}}>((resolve,reject)=>{
-    const xhr=new XMLHttpRequest();xhr.open('POST',api+'/datasets/'+encodeURIComponent(datasetId)+'/sales-upload');xhr.withCredentials=true;xhr.setRequestHeader('X-Sales-File-Name',encodeURIComponent(file.name));xhr.timeout=180000;
-    xhr.upload.onprogress=e=>{if(e.lengthComputable)setProgress(Math.round(100*e.loaded/e.total));};
-    xhr.onerror=()=>reject(Error('Upload interrupted. Check your connection and try again.'));xhr.ontimeout=()=>reject(Error('The upload timed out. Try again.'));
-    xhr.onload=()=>{let body;try{body=JSON.parse(xhr.responseText);}catch{reject(Error('The upload could not be confirmed. Try again.'));return;}if(xhr.status>=400||!body.version?.id){reject(Error(body.message??'The file could not be uploaded. Check the file and try again.'));return;}resolve(body);};
-    xhr.send(form);
+   const uploaded=await uploadDatasetVersion({
+    url:api+'/datasets/'+encodeURIComponent(datasetId)+'/versions',
+    form,
+    headers:{'X-Averidi-Dashboard-Type':copy.template},
+    timeoutMs:180000,
+    onProgress:percent=>setProgress(percent),
+    networkError:'Upload interrupted. Check your connection and try again.',
+    timeoutError:'The upload timed out. Try again.',
+    abortError:'Upload cancelled. Select the file again to retry.',
+    invalidResponseError:'The upload could not be confirmed. Try again.'
    });
+   const uploadBody=await uploaded.json();
+   if(!uploaded.ok||!uploadBody.version?.id){
+    const message=uploadBody.message??(uploadBody.error==='DASHBOARD_SOURCE_SHARED'?'This dataset is linked to another dashboard type. Choose new data for this objective.':uploadBody.error==='SUBSCRIPTION_REQUIRED'?'An active subscription is required.':'The file could not be uploaded (HTTP '+uploaded.status+').');
+    throw Error(message);
+   }
    setStage('processing');setProgress(null);
    await waitUntilReady(datasetId,uploaded.version.id);
    await createView(datasetId,label);
