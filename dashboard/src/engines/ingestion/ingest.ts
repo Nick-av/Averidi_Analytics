@@ -12,6 +12,11 @@ export const DASHBOARD_PREVIEW_ROWS=20;
 export type DashboardCell=string|number|boolean|null;
 export type DashboardRow=Record<string,DashboardCell>;
 export type DashboardColumn={name:string;dataType:"NUMBER"|"DATE"|"BOOLEAN"|"TEXT"};
+
+/** A single missing-value policy for source cells. Whitespace-only text is blank. */
+function isMissingCell(value:unknown):boolean{
+  return value===null||value===undefined||(typeof value==="string"&&value.trim()==="");
+}
 export type DashboardPreparedData={
   rows:DashboardRow[];
   rawRows:DashboardRow[];
@@ -117,7 +122,7 @@ function ambiguousDateLike(value:string){return /^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4
 /** Identifiers may contain leading zeroes and numeric-like characters. Do not infer them as amounts. */
 function identifierHeader(name:string){return /(?:^|[\s_-])(?:id|identifier|code|sku|zip|zipcode|postal|postcode|phone|telephone|account_number|invoice_number|order_number|customer_number)(?:$|[\s_-])/i.test(name)||/(?:Id|ID|Code|SKU|Number)$/.test(name);}
 function inferType(values:DashboardCell[]):DashboardColumn["dataType"]{
-  const present=values.filter(v=>v!==null&&String(v).trim()!=="");if(!present.length)return "TEXT";
+  const present=values.filter(v=>!isMissingCell(v));if(!present.length)return "TEXT";
   const numeric=present.filter(v=>typeof v==="number"||(typeof v==="string"&&normalizedNumeric(v)!==null)).length;
   const bools=present.filter(v=>typeof v==="boolean"||(typeof v==="string"&&normalizedBoolean(v)!==null)).length;
   const ambiguous=present.filter(v=>typeof v==="string"&&ambiguousDateLike(v)).length;
@@ -159,21 +164,26 @@ function canonicalRow(row:DashboardRow,headers:string[]){return JSON.stringify(h
 function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[]):DashboardPreparedData{
   if(matrix.length<2)throw new DashboardIngestValidationError("The dataset needs a header row and at least one data row.");
   const headers=uniqueHeaders(matrix[0]);
-  const raw=matrix.slice(1).filter(r=>r.some(v=>v!==null&&v!==undefined&&String(v).trim()!==""));
+  const raw=matrix.slice(1).filter(r=>r.some(v=>!isMissingCell(v)));
   if(!raw.length)throw new DashboardIngestValidationError('The dataset needs at least one non-empty data row.');
   if(raw.some(row=>row.length>headers.length))throw new DashboardIngestValidationError('A data row has more columns than the header row. Add the missing column names before uploading.');
   if(raw.length>DASHBOARD_MAX_ROWS)throw new DashboardIngestValidationError(`Dashboard datasets support at most ${DASHBOARD_MAX_ROWS} rows per version.`);
   const rows=raw.map(values=>Object.fromEntries(headers.map((h,i)=>[h,scalar(values[i])])) as DashboardRow);
-  // Source text is business data, not formatting noise: never silently change it.
-  // Original blank strings also remain distinct from missing/null values.
+  // Capture source values before normalization so blank spellings and invalid values
+  // remain available for audit, correction, and provenance.
   const rawRows=rows.map(row=>({...row}));
+  // Canonical prepared rows represent empty and whitespace-only strings as null.
+  // This applies to text-preserved fields too; rawRows retains the exact source value.
+  for(const row of rows)for(const header of headers){
+    if(isMissingCell(row[header]))row[header]=null;
+  }
   const dateOrders=new Map<string,DateOrder>();
   const uncertainDates:string[]=[];
   const columns:DashboardColumn[]=headers.map(name=>{
     const values=rows.map(row=>row[name]);
     const protectedText=identifierHeader(name)||values.some(value=>typeof value==="string"&&/^0[0-9]+$/.test(value))||preserveTextFields==="ALL"||preserveTextFields.includes(name);
     if(protectedText)return {name,dataType:"TEXT"};
-    const present=values.filter(value=>value!==null&&String(value).trim()!=="");
+    const present=values.filter(value=>!isMissingCell(value));
     const dateLike=present.filter(value=>typeof value==="string"&&ambiguousDateLike(value));
     if(dateLike.length&&dateLike.length===present.length&&/(?:^|[\s_-])(date|dated)(?:$|[\s_-])/i.test(name)){
       const order=inferDateOrder(values);
@@ -185,12 +195,11 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
     }
     return {name,dataType:inferType(values)};
   });
-  for(const h of headers)for(const row of rows){const v=row[h];if(typeof v==="string"&&v.trim()==="")row[h]=v;}
   const invalidConversions=new Map<string,{count:number;examples:string[]}>();
   for(const col of columns){
     for(const row of rows){
       const v=row[col.name];
-      if(typeof v!=="string"||v.trim()==="")continue;
+      if(typeof v!=="string"||isMissingCell(v))continue;
       let converted:DashboardCell|null=null;
       let attempted=false;
       if(col.dataType==="NUMBER"){attempted=true;converted=normalizedNumeric(v)}
@@ -213,11 +222,19 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
   for(const row of rows){const key=canonicalRow(row,headers);if(seen.has(key))duplicateCount++;else seen.add(key)}
   const fields:Record<string,unknown>=Object.create(null);
   for(const col of columns){
-    const values=rows.map(r=>r[col.name]),present=values.filter(v=>v!==null),missing=values.length-present.length;
-    const unique=new Set(present.map(v=>String(v))).size;
-    const counts=new Map<string,number>();for(const value of present){const key=String(value);counts.set(key,(counts.get(key)||0)+1)}
+    const values=rows.map(r=>r[col.name]);
+    const sourceValues=rawRows.map(r=>r[col.name]);
+    const missing=sourceValues.filter(isMissingCell).length;
+    const present=sourceValues.length-missing;
+    const normalizedPresentValues=values.filter(v=>!isMissingCell(v));
+    const normalizedPresent=normalizedPresentValues.length;
+    const normalizedMissing=values.length-normalizedPresent;
+    const unique=new Set(normalizedPresentValues.map(v=>String(v))).size;
+    const counts=new Map<string,number>();for(const value of normalizedPresentValues){const key=String(value);counts.set(key,(counts.get(key)||0)+1)}
     const invalid=invalidConversions.get(col.name);
-    const info:Record<string,unknown>={dataType:col.dataType,present:present.length,missing,missingRate:values.length?missing/values.length:0,unique,uniqueRate:present.length?unique/present.length:0,invalidConversionCount:invalid?.count??0,invalidConversionExamples:invalid?.examples??[],topValues:[...counts].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([value,count])=>({value,count}))};
+    // Source missingness excludes conversion failures; normalized missingness includes
+    // both original blanks and nonblank values rejected by the inferred data type.
+    const info:Record<string,unknown>={dataType:col.dataType,present,missing,missingRate:sourceValues.length?missing/sourceValues.length:0,normalizedPresent,normalizedMissing,normalizedMissingRate:values.length?normalizedMissing/values.length:0,unique,uniqueRate:normalizedPresent?unique/normalizedPresent:0,invalidConversionCount:invalid?.count??0,invalidConversionExamples:invalid?.examples??[],topValues:[...counts].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([value,count])=>({value,count}))};
     if(col.dataType==="NUMBER"){const nums=present.map(Number).filter(Number.isFinite);info.min=nums.length?Math.min(...nums):null;info.max=nums.length?Math.max(...nums):null;info.median=quantile(nums,.5)}
     fields[col.name]=info;
   }
@@ -227,7 +244,7 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
     let converted=0,invalidated=0;
     for(let index=0;index<rows.length;index++){
       const original=rawRows[index][column.name],value=rows[index][column.name];
-      if(typeof original!=="string"||original.trim()===""||column.dataType==="TEXT")continue;
+      if(typeof original!=="string"||isMissingCell(original)||column.dataType==="TEXT")continue;
       if(value===null)invalidated++;
       else if(value!==original)converted++;
     }
