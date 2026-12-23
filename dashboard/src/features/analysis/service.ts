@@ -79,9 +79,8 @@ export async function prepareAnalysisInput(input:Awaited<ReturnType<typeof loadA
   if(!isRows(rawRows)||!isRows(rows)||rows.length!==manifest.data.rowCount||rawRows.length!==manifest.data.rowCount)throw Error('PREPARED_ARTIFACT_INVALID');
   const contentHash=createHash('sha256').update(JSON.stringify(rows)).digest('hex');
   if(contentHash!==manifest.data.contentHash)throw Error('PREPARED_CONTENT_HASH_MISMATCH');
-  const provenance=manifest.quality.profile.provenance;
-  const rawContentHash=provenance&&typeof provenance==='object'&&!Array.isArray(provenance)?(provenance as Record<string,unknown>).rawContentHash:undefined;
-  if(typeof rawContentHash==='string'&&createHash('sha256').update(JSON.stringify(rawRows)).digest('hex')!==rawContentHash)throw Error('PREPARED_RAW_CONTENT_HASH_MISMATCH');
+  const provenance=manifest.quality.profile.provenance as Record<string,unknown>;
+  if(createHash('sha256').update(JSON.stringify(rawRows)).digest('hex')!==provenance.rawContentHash)throw Error('PREPARED_RAW_CONTENT_HASH_MISMATCH');
   if(manifest.data.columns.some(column=>!rows.every(row=>Object.prototype.hasOwnProperty.call(row,column.name))))throw Error('PREPARED_SCHEMA_MISMATCH');
   return {rows,rawRows,columns:manifest.data.columns,profile:manifest.quality.profile,preview:rows.slice(0,20),duplicateCount:manifest.quality.duplicateCount,contentHash};
  }

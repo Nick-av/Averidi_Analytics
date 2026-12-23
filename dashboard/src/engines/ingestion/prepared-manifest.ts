@@ -74,13 +74,19 @@ export function isPreparedDatasetManifest(value: unknown): value is ReturnType<t
   if (!item.source || typeof item.source.format !== "string" || typeof item.source.checksum !== "string" ||
       !/^[a-f0-9]{64}$/i.test(item.source.checksum) || typeof item.source.sizeBytes !== "string" ||
       !/^\d+$/.test(item.source.sizeBytes) || !(item.source.worksheetName === null || typeof item.source.worksheetName === "string")) return false;
-  if (!item.data || !Number.isSafeInteger(item.data.rowCount) || item.data.rowCount < 1 ||
-      !Array.isArray(item.data.columns) || typeof item.data.contentHash !== "string" ||
-      !/^[a-f0-9]{64}$/i.test(item.data.contentHash)) return false;
-  if (!item.data.columns.every((column: any) => column && typeof column.name === "string" &&
-      ["NUMBER", "DATE", "BOOLEAN", "TEXT"].includes(column.dataType))) return false;
+  if (!item.data || !Number.isSafeInteger(item.data.rowCount) || item.data.rowCount < 1 || item.data.rowCount > 50000 ||
+      !Array.isArray(item.data.columns) || item.data.columns.length < 1 || item.data.columns.length > 100 ||
+      typeof item.data.contentHash !== "string" || !/^[a-f0-9]{64}$/i.test(item.data.contentHash)) return false;
+  if (!item.data.columns.every((column: any) => column && typeof column.name === "string" && column.name.length > 0 &&
+      ["NUMBER", "DATE", "BOOLEAN", "TEXT"].includes(column.dataType)) ||
+      new Set(item.data.columns.map((column: any) => column.name)).size !== item.data.columns.length) return false;
   if (!item.quality || !Number.isSafeInteger(item.quality.duplicateCount) || item.quality.duplicateCount < 0 ||
-      !item.quality.profile || typeof item.quality.profile !== "object" || Array.isArray(item.quality.profile)) return false;
+      item.quality.duplicateCount >= item.data.rowCount ||
+      !item.quality.profile || typeof item.quality.profile !== "object" || Array.isArray(item.quality.profile) ||
+      item.quality.profile.rowCount !== item.data.rowCount || item.quality.profile.columnCount !== item.data.columns.length) return false;
+  const provenance = item.quality.profile.provenance;
+  if (!provenance || typeof provenance !== "object" || Array.isArray(provenance) ||
+      typeof provenance.rawContentHash !== "string" || !/^[a-f0-9]{64}$/i.test(provenance.rawContentHash)) return false;
   if (!item.artifacts || !["raw", "processed"].every((name: string) => {
     const artifact = item.artifacts[name];
     return artifact && typeof artifact.key === "string" && artifact.key.length > 0 &&
