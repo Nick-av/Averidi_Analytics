@@ -11,7 +11,11 @@ export async function GET(request:Request,context:Context){
 
  const actor=await getAuthenticatedDashboardActor(request);if(!actor)return NextResponse.json({error:'UNAUTHORIZED'},{status:401,headers});
  const {workspaceId,datasetId}=await context.params;
- try{return NextResponse.json(await readDatasetAnalysis(actor,workspaceId,datasetId),{headers});}catch(error){return analysisHttpError(error);}
+ const params=new URL(request.url).searchParams;
+ const raw={...(params.has('versionId')?{versionId:params.get('versionId')}:{}),...(params.has('template')?{template:params.get('template')}: {})};
+ const query=z.object({versionId:z.string().min(1).max(128).optional(),template:z.enum(['SALES','EXECUTIVE','CUSTOMER','FINANCIAL','PRODUCT','MARKETING','OPERATIONS','INVENTORY','CUSTOM']).optional()}).strict().safeParse(raw);
+ if(!query.success)return NextResponse.json({error:'INVALID_QUERY'},{status:400,headers});
+ try{return NextResponse.json(await readDatasetAnalysis(actor,workspaceId,datasetId,query.data.versionId,query.data.template),{headers});}catch(error){return analysisHttpError(error);}
 }
 export async function POST(request:Request,context:Context){
  const permissionDenied=await enforceWorkspacePermission(request,context,'analysis.manage');if(permissionDenied)return permissionDenied;
