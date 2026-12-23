@@ -13,6 +13,7 @@ import { useParams } from "next/navigation";
 import type {OnboardingAnalysis} from '../../../../features/onboarding/progress';
 import SalesSetup from '../../../../components/sales/SalesSetup';
 import DatasetAnalysis from '../../../../components/studio/DatasetAnalysis';
+import StudioPreparingStatus from '../../../../components/studio/StudioPreparingStatus';
 import DashboardCanvas from '../../../../components/studio/DashboardCanvas';
 import {DASHBOARD_TEMPLATES,type DashboardTemplateKey,type DashboardConfig,type DashboardWidget} from '../../../../engines/generation/dashboard-templates';
 import DashboardSetupFrame from '../../../../components/studio/DashboardSetupFrame';
@@ -585,6 +586,8 @@ export default function DashboardStudioPage() {
   const missingMeanings=!!journeyDataset&&(journeyDataset.suggestedMappings??[]).some(mapping=>!journeyDataset.confirmedMappings.some(confirmed=>confirmed.sourceField===mapping.sourceField));
   const journeyStep=!showSetup?5:studioSection==='create'||!selectedTemplate?0:uploadBusy||!!processingUpload||!!uploadFile?2:!selectedDataset?1:journeyDataset?.status!=='READY'?2:journeyDataset?.metricConfirmationRequired||missingMeanings?3:journeyDataset?.analysisStatus==='READY'?4:3;
   const journeyObjective=DASHBOARD_TEMPLATES.find(template=>template.key===selectedTemplate)?.name;
+  if(processingUpload) return <StudioPreparingStatus />;
+
   return <DashboardSetupFrame title={!showSetup&&view?(dashboardMode==='edit'?'Edit dashboard':'View dashboard'):'Dashboard Studio'} description={!showSetup&&view?(dashboardMode==='edit'?'Customize the dashboard name, widgets and layout. Save your changes when finished.':'Explore your dashboard insights, filters and drilldowns. Switch to Edit mode to customize it.'):'Upload your data or use data you already added, then choose the dashboard you want.'} currentStep={showSetup?journeyStep:undefined} objective={journeyObjective} actions={!showSetup&&view?<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',width:'100%'}}>
     <span role="status" aria-live="polite">{saving?'Saving changes…':message||((dirtyIds.includes(view.id)||layoutDirty)?'Unsaved changes':dashboardMode==='edit'?'Edit mode':'View mode')}</span>
     <button type="button" aria-pressed={dashboardMode==='view'} onClick={()=>switchDashboardMode('view')}>View mode</button>
