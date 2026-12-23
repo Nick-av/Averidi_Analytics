@@ -11,6 +11,7 @@ import { dashboardDb } from "../../server/db";
 import { requireWorkspaceRole, type VerifiedDashboardActor } from "../../server/workspace-access";
 
 export const datasetNameSchema = z.string().trim().min(1).max(120);
+const datasetRegistrationSchema = z.object({name:datasetNameSchema,requestId:z.string().uuid().optional()}).strict();
 
 export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, workspaceId: string) {
   const access = await requireWorkspaceRole(actor, workspaceId, "VIEWER");
@@ -63,13 +64,10 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
 export async function createWorkspaceDataset(actor: VerifiedDashboardActor, workspaceId: string, input: unknown) {
   const access = await requireWorkspaceRole(actor, workspaceId, "EDITOR");
   if (!access) return { ok: false as const, error: "FORBIDDEN" as const };
-  const registration = typeof input === "object" && input !== null && !Array.isArray(input)
-    ? input as { name?: unknown; requestId?: unknown }
-    : { name: input };
-  const parsedName = datasetNameSchema.safeParse(registration.name);
-  const requestId = registration.requestId;
-  if (!parsedName.success || (requestId !== undefined && (typeof requestId !== "string" || !z.string().uuid().safeParse(requestId).success)))
-    return { ok: false as const, error: "INVALID_NAME" as const };
+  const registrationInput = typeof input === "string" ? {name:input} : input;
+  const parsedRegistration = datasetRegistrationSchema.safeParse(registrationInput);
+  if (!parsedRegistration.success) return {ok:false as const,error:"INVALID_NAME" as const};
+  const {name,requestId}=parsedRegistration.data;
   const stableId = typeof requestId === "string"
     ? createHash("sha256").update(JSON.stringify([workspaceId, actor.userId, requestId])).digest("hex")
     : null;
@@ -87,11 +85,11 @@ export async function createWorkspaceDataset(actor: VerifiedDashboardActor, work
       if(existing)return existing;
     }
     const source=await tx.dashboardDataSource.create({
-      data:{...(stableId?{id:"sales_source_"+stableId}:{}),workspaceId,name:parsedName.data,kind:"FILE",status:"CONNECTED"},
+      data:{...(stableId?{id:"sales_source_"+stableId}:{}),workspaceId,name,kind:"FILE",status:"CONNECTED"},
       select:{id:true},
     });
     return tx.dashboardDataset.create({
-      data:{...(stableId?{id:"sales_"+stableId}:{}),workspaceId,name:parsedName.data,sourceId:source.id},
+      data:{...(stableId?{id:"sales_"+stableId}:{}),workspaceId,name,sourceId:source.id},
       select:{id:true,name:true,status:true},
     });
   },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
