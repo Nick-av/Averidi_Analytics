@@ -18,6 +18,7 @@ import {DASHBOARD_TEMPLATES,type DashboardTemplateKey,type DashboardConfig,type 
 import DashboardSetupFrame from '../../../../components/studio/DashboardSetupFrame';
 import DashboardDataPreview from '../../../../components/studio/DashboardDataPreview';
 import {datasetVersionChangeLabel,datasetVersionImportModeLabel,datasetVersionRecordCount,datasetVersionSourceLabel,datasetVersionStatusLabel} from '../../../../features/datasets/version-history';
+import {salesRequestId} from '../../../../engines/sales/upload-intent';
 const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string;description:string}[]=[
  {key:'SALES',name:'Sales',description:'Revenue, orders, average order value, profit and top products, customers and regions.'},
  {key:'MARKETING',name:'Marketing',description:'Spend, impressions, clicks, conversions and return on ad spend by channel and campaign.'},
@@ -161,7 +162,7 @@ export default function DashboardStudioPage() {
   const [message,setMessage]=useState("");
   const [loadError,setLoadError]=useState(false);
   const [saving,setSaving]=useState(false);
-  const saveInFlight=useRef(false),latestViews=useRef<View[]>([]);latestViews.current=views;
+  const saveInFlight=useRef(false),latestViews=useRef<View[]>([]),registrationRequestId=useRef("");latestViews.current=views;
   const [dirtyIds,setDirtyIds]=useState<string[]>([]);
   const dirtyRef=useRef(dirtyIds);dirtyRef.current=dirtyIds;
   useEffect(()=>{const hasUnsaved=!!selected&&dirtyIds.includes(selected)||layoutDirty;if(!hasUnsaved)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[selected,dirtyIds,layoutDirty]);
@@ -220,8 +221,8 @@ export default function DashboardStudioPage() {
     try{
       let datasetId=uploadDatasetId;
       if(!datasetId){
-        const endpoint=selectedTemplate==="SALES"?`${workspaceApi}/sales-sources`:`${workspaceApi}/datasets`;
-        const created=await dashboardAuthenticatedFetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:uploadName.trim()})});
+        const endpoint=`${workspaceApi}/datasets`;
+        const created=await dashboardAuthenticatedFetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:uploadName.trim(),...(selectedTemplate==="SALES"?{requestId:registrationRequestId.current||(registrationRequestId.current=salesRequestId())}:{})})});
         if(!created.ok)throw new Error("Dataset could not be created. Check subscription and edit permissions.");
         const body:{dataset:{id:string;name?:string;status?:string;latestVersionId?:string|null}}=await created.json();
         datasetId=body.dataset.id;
@@ -254,7 +255,7 @@ export default function DashboardStudioPage() {
       setReadyUpload(null);
       if(receipt.version?.id)setProcessingUpload({datasetId,versionId:receipt.version.id});
       setUploadStage("QUEUED");
-      setPreserveTextFields([]);setUploadDatasetId("");setUploadMode("REPLACE");setRecordIdentityField("");
+      setPreserveTextFields([]);setUploadDatasetId("");registrationRequestId.current="";setUploadMode("REPLACE");setRecordIdentityField("");
       setUploadName("");setUploadFile(null);setUploadWorksheet("");setUploadWorksheets([]);setUploadPreview(null);setUploadMessage("File received. We’re checking your data.");setReloadKey(key=>key+1);
       formElement.reset();
     }catch(error){setUploadPercent(null);setUploadStage("FAILED");setUploadMessage(error instanceof Error?error.message:"Unable to upload dataset.");setReloadKey(key=>key+1);}
