@@ -78,7 +78,7 @@ export async function POST(request:Request,context:Ctx){
  if(worksheetName&&ext!=="xlsx")return respond("WORKSHEET_NOT_APPLICABLE",400);
  if(csvDelimiter&&ext!=="csv")return respond("CSV_DELIMITER_NOT_APPLICABLE",400);
 
- const current=await dashboardDb.dashboardDataset.findFirst({where:{id:datasetId,workspaceId,status:{not:"ARCHIVED"}},select:{activeVersionId:true}});
+ const current=await dashboardDb.dashboardDataset.findFirst({where:{id:datasetId,workspaceId,status:{not:"ARCHIVED"}},select:{activeVersionId:true,dashboardType:true}});
  if(!current)return respond("DATASET_UNAVAILABLE",404);
  const expectedActiveVersionId=current.activeVersionId;
  if(await dashboardDb.dashboardDatasetVersion.findFirst({where:{datasetId,status:"PENDING"},select:{id:true}}))return respond("IMPORT_IN_PROGRESS",409);
@@ -143,14 +143,17 @@ export async function POST(request:Request,context:Ctx){
  }
  try{
   const created=await dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor);
-   if(request.headers.get('X-Averidi-Sales-Upload')==='1'||dashboardType!==null){
-    await tx.$queryRaw`SELECT id FROM "DashboardDataset" WHERE id=${datasetId} AND "workspaceId"=${workspaceId} FOR UPDATE`;
-    const views=await tx.dashboardView.findMany({where:{workspaceId,datasetId},select:{definition:true}});
-    if(request.headers.get('X-Averidi-Sales-Upload')==='1'&&views.some(v=>(v.definition as {template?:string})?.template!=='SALES'))throw Error('SALES_SOURCE_SHARED');
-    if(dashboardType!==null&&views.some(v=>(v.definition as {template?:string})?.template!==dashboardType))throw Error('DASHBOARD_SOURCE_SHARED');
-   }
-   const owner=await tx.dashboardDataset.findFirst({where:{id:datasetId,workspaceId,status:{not:"ARCHIVED"}},select:{activeVersionId:true}});
+   const legacySales=request.headers.get('X-Averidi-Sales-Upload')==='1';
+   const effectiveDashboardType=dashboardType??(legacySales?"SALES":null);
+   if(effectiveDashboardType!==null)await tx.$queryRaw`SELECT id FROM "DashboardDataset" WHERE id=${datasetId} AND "workspaceId"=${workspaceId} FOR UPDATE`;
+   const owner=await tx.dashboardDataset.findFirst({where:{id:datasetId,workspaceId,status:{not:"ARCHIVED"}},select:{activeVersionId:true,dashboardType:true}});
    if(!owner)throw new Error("DATASET_UNAVAILABLE");
+   if(effectiveDashboardType!==null){
+    const views=await tx.dashboardView.findMany({where:{workspaceId,datasetId},select:{definition:true}});
+    const objectiveMismatch=views.some(v=>(v.definition as {template?:string})?.template!==effectiveDashboardType);
+    if((owner.dashboardType&&owner.dashboardType!==effectiveDashboardType)||objectiveMismatch)throw new Error(legacySales?"SALES_SOURCE_SHARED":"DASHBOARD_SOURCE_SHARED");
+    if(!owner.dashboardType)await tx.dashboardDataset.update({where:{id:datasetId},data:{dashboardType:effectiveDashboardType}});
+   }
    if(owner.activeVersionId!==expectedActiveVersionId)throw new Error("VERSION_CONFLICT");
    const pending=await tx.dashboardDatasetVersion.findFirst({where:{datasetId,status:"PENDING"},select:{id:true}});
    if(pending)throw new Error("IMPORT_IN_PROGRESS");

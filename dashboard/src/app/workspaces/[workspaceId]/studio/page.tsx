@@ -18,7 +18,7 @@ import {DASHBOARD_TEMPLATES,type DashboardTemplateKey,type DashboardConfig,type 
 import DashboardSetupFrame from '../../../../components/studio/DashboardSetupFrame';
 import DashboardDataPreview from '../../../../components/studio/DashboardDataPreview';
 import {datasetVersionChangeLabel,datasetVersionImportModeLabel,datasetVersionRecordCount,datasetVersionSourceLabel,datasetVersionStatusLabel} from '../../../../features/datasets/version-history';
-import {salesRequestId} from '../../../../engines/sales/upload-intent';
+import {datasetRequestId} from '../../../../engines/sales/upload-intent';
 const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string;description:string}[]=[
  {key:'SALES',name:'Sales',description:'Revenue, orders, average order value, profit and top products, customers and regions.'},
  {key:'MARKETING',name:'Marketing',description:'Spend, impressions, clicks, conversions and return on ad spend by channel and campaign.'},
@@ -29,7 +29,7 @@ const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string;description:string
 type Widget=DashboardWidget;
 type Definition=DashboardConfig;
 type View = {id:string; name:string; datasetId:string; analysisId:string|null; canEdit?:boolean; definition:Definition; updatedAt:string};
-type Dataset = {grainSuggestion?:import("../../../../engines/understanding/row-grain").GrainSuggestion|null;id:string;name:string;status:string;latestVersionId:string|null;metricConfirmationRequired:boolean;suggestedMappings:{sourceField:string;proposedConcept:string}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null;analysisStatus?:string|null;pendingVersionId?:string|null};
+type Dataset = {dashboardType?:string|null;grainSuggestion?:import("../../../../engines/understanding/row-grain").GrainSuggestion|null;id:string;name:string;status:string;latestVersionId:string|null;metricConfirmationRequired:boolean;suggestedMappings:{sourceField:string;proposedConcept:string}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null;analysisStatus?:string|null;pendingVersionId?:string|null};
 type DatasetPreview={columns:{name:string;dataType:string}[];preview:Record<string,unknown>[];rowCount:number;duplicateCount:number;profile?:{fields?:Record<string,{missingRate?:number;uniqueRate?:number}>;uncertainDateFields?:string[]}};
 const uploadErrors:Record<string,string>={
  FILE_REQUIRED:"Select one CSV, JSON, or Excel file.",
@@ -102,6 +102,7 @@ export default function DashboardStudioPage() {
   const [datasets,setDatasets]=useState<Dataset[]>([]);
   const [dataEntryMethod,setDataEntryMethod]=useState<"upload"|"connect">("upload");
   const [uploadDatasetId,setUploadDatasetId]=useState("");
+  const [uploadViewId,setUploadViewId]=useState("");
   const [uploadName,setUploadName]=useState("");
   const [uploadFile,setUploadFile]=useState<File|null>(null);
   const [uploadWorksheet,setUploadWorksheet]=useState("");
@@ -191,9 +192,8 @@ export default function DashboardStudioPage() {
 
   useEffect(()=>{
     let active=true;
-    const salesMode=selectedTemplate==='SALES'||new URLSearchParams(window.location.search).has('sales');
     setDatasetError("");setDatasetsLoading(true);
-    readWorkspaceResource(salesMode?`${workspaceApi}/sales-sources`:`${workspaceApi}/datasets`)
+    readWorkspaceResource(`${workspaceApi}/datasets`)
       .then(async response=>{
         if(!response.ok)throw new Error(response.status===401?"Sign in to view datasets.":response.status===402?"An active Dashboard subscription is required.":response.status===403?"Dataset access denied.":"Unable to load workspace datasets.");
         return response.json() as Promise<{datasets:Dataset[]}>;
@@ -208,11 +208,14 @@ export default function DashboardStudioPage() {
     event.preventDefault();
     const formElement=event.currentTarget;
     if(!canUpload||uploadBusy||processingUpload||!uploadFile)return;
+    if(!selectedTemplate){setUploadMessage("Choose a dashboard objective before uploading data.");return;}
+    const uploadTargetView=uploadViewId?views.find(item=>item.id===uploadViewId&&item.definition.template===selectedTemplate):null;
+    if(uploadViewId&&(!uploadTargetView||uploadTargetView.datasetId!==uploadDatasetId)){setUploadMessage("The selected dashboard no longer matches this dataset. Select the dashboard again.");return;}
     if(!uploadPreview){setUploadMessage("Automatic data inspection has not completed. Please check the file message.");return;}
     if(!uploadDatasetId&&!uploadName.trim()){setUploadMessage("Enter a dataset name or select an existing dataset.");return;}
     if(selectedTemplate!=="SALES"&&uploadMode!=="REPLACE"&&(!uploadDatasetId||!recordIdentityField.trim())){setUploadMessage("Choose an existing dataset and a record identity field for this update.");return;}
-    if(uploadDatasetId&&selectedTemplate!=="SALES"){
-      const datasetName=datasets.find(item=>item.id===uploadDatasetId)?.name??'this dataset';
+    if(uploadDatasetId&&(selectedTemplate!=="SALES"||!!uploadTargetView)){
+      const datasetName=uploadTargetView?.name??datasets.find(item=>item.id===uploadDatasetId)?.name??'this dataset';
       const effect=uploadMode==='REPLACE'?'Replace all current records with the uploaded file after it passes validation. The previous verified version remains in history.':uploadMode==='APPEND'?'Add records that are not already present. Identical records are skipped; an existing record with changed values is rejected rather than counted twice.':'Treat this file as the complete, authoritative record set. New and changed records are applied, and records missing from this file are removed from the active version.';
       const confirmation=`Update ${datasetName} using ${uploadFile.name} (${uploadPreview.rowCount.toLocaleString()} uploaded records)?\n\n${effect}\n\nThe current version remains active until processing succeeds. Earlier verified versions can be restored while retained.`;
       if(!window.confirm(confirmation))return;
@@ -222,12 +225,12 @@ export default function DashboardStudioPage() {
       let datasetId=uploadDatasetId;
       if(!datasetId){
         const endpoint=`${workspaceApi}/datasets`;
-        const created=await dashboardAuthenticatedFetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:uploadName.trim(),...(selectedTemplate==="SALES"?{requestId:registrationRequestId.current||(registrationRequestId.current=salesRequestId())}:{})})});
+        const created=await dashboardAuthenticatedFetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:uploadName.trim(),dashboardType:selectedTemplate,requestId:registrationRequestId.current||(registrationRequestId.current=datasetRequestId())})});
         if(!created.ok)throw new Error("Dataset could not be created. Check subscription and edit permissions.");
         const body:{dataset:{id:string;name?:string;status?:string;latestVersionId?:string|null}}=await created.json();
         datasetId=body.dataset.id;
         setUploadDatasetId(datasetId);
-        setDatasets(previous=>previous.some(item=>item.id===datasetId)?previous:[...previous,{...body.dataset,id:datasetId,name:uploadName.trim(),status:'PENDING',latestVersionId:null,pendingVersionId:null,metricConfirmationRequired:false,suggestedMappings:[],confirmedMappings:[],metricRules:null}]);
+        setDatasets(previous=>previous.some(item=>item.id===datasetId)?previous:[...previous,{...body.dataset,id:datasetId,name:uploadName.trim(),dashboardType:selectedTemplate,status:'PENDING',latestVersionId:null,pendingVersionId:null,metricConfirmationRequired:false,suggestedMappings:[],confirmedMappings:[],metricRules:null}]);
       }
       const form=buildDatasetPreviewForm({file:uploadFile,...(selectedTemplate==="SALES"?{}:{preserveTextFields}),csvDelimiter:uploadFile.name.toLowerCase().endsWith(".csv")?csvDelimiter:"auto",worksheet:uploadWorksheet});
       if(selectedTemplate!=="SALES"){
@@ -255,7 +258,7 @@ export default function DashboardStudioPage() {
       setReadyUpload(null);
       if(receipt.version?.id)setProcessingUpload({datasetId,versionId:receipt.version.id});
       setUploadStage("QUEUED");
-      setPreserveTextFields([]);setUploadDatasetId("");registrationRequestId.current="";setUploadMode("REPLACE");setRecordIdentityField("");
+      setPreserveTextFields([]);setUploadDatasetId("");setUploadViewId("");registrationRequestId.current="";setUploadMode("REPLACE");setRecordIdentityField("");
       setUploadName("");setUploadFile(null);setUploadWorksheet("");setUploadWorksheets([]);setUploadPreview(null);setUploadMessage("File received. We’re checking your data.");setReloadKey(key=>key+1);
       formElement.reset();
     }catch(error){setUploadPercent(null);setUploadStage("FAILED");setUploadMessage(error instanceof Error?error.message:"Unable to upload dataset.");setReloadKey(key=>key+1);}
@@ -582,7 +585,8 @@ export default function DashboardStudioPage() {
 
 
   const journeyDataset=datasets.find(dataset=>dataset.id===selectedDataset);
-  const uploadableDatasets=datasets.filter(dataset=>dataset.status!=="ARCHIVED"&&!views.some(item=>item.datasetId===dataset.id&&item.definition.template!==selectedTemplate));
+  const uploadableDatasets=datasets.filter(dataset=>dataset.status!=="ARCHIVED"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate)&&!views.some(item=>item.datasetId===dataset.id&&item.definition.template!==selectedTemplate));
+  const uploadableViews=views.filter(item=>item.definition.template===selectedTemplate&&uploadableDatasets.some(dataset=>dataset.id===item.datasetId));
   const missingMeanings=!!journeyDataset&&(journeyDataset.suggestedMappings??[]).some(mapping=>!journeyDataset.confirmedMappings.some(confirmed=>confirmed.sourceField===mapping.sourceField));
   const journeyStep=!showSetup?5:studioSection==='create'||!selectedTemplate?0:uploadBusy||!!processingUpload||!!uploadFile?2:!selectedDataset?1:journeyDataset?.status!=='READY'?2:journeyDataset?.metricConfirmationRequired||missingMeanings?3:journeyDataset?.analysisStatus==='READY'?4:3;
   const journeyObjective=DASHBOARD_TEMPLATES.find(template=>template.key===selectedTemplate)?.name;
@@ -604,7 +608,7 @@ export default function DashboardStudioPage() {
       <h2>What would you like to understand about your business?</h2>
       <p>Choose an objective. You’ll use the same guided setup for every dashboard type.</p>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:12}}>
-        {OFFERED_TEMPLATES.map(template=><button key={template.key} type="button" aria-pressed={selectedTemplate===template.key} onClick={()=>{setReadyUpload(null);setUploadDatasetId("");setUploadMode("REPLACE");setRecordIdentityField("");setSelectedTemplate(template.key);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');if(template.key==='SALES')url.searchParams.set('sales','1');else url.searchParams.set('auto',template.key);window.history.replaceState(null,'',url);}} style={{padding:16,textAlign:'left',border:selectedTemplate===template.key?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:selectedTemplate===template.key?'#eef5fc':'transparent',color:'inherit',cursor:'pointer'}}>
+        {OFFERED_TEMPLATES.map(template=><button key={template.key} type="button" aria-pressed={selectedTemplate===template.key} onClick={()=>{setReadyUpload(null);setUploadDatasetId("");setUploadViewId("");registrationRequestId.current="";setUploadMode("REPLACE");setRecordIdentityField("");setSelectedTemplate(template.key);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');if(template.key==='SALES')url.searchParams.set('sales','1');else url.searchParams.set('auto',template.key);window.history.replaceState(null,'',url);}} style={{padding:16,textAlign:'left',border:selectedTemplate===template.key?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:selectedTemplate===template.key?'#eef5fc':'transparent',color:'inherit',cursor:'pointer'}}>
           <strong>{template.name}</strong><span style={{display:'block',marginTop:8}}>{template.description}</span>
         </button>)}
       </div>
@@ -625,8 +629,15 @@ export default function DashboardStudioPage() {
       <form onSubmit={uploadData} style={{display:"grid",gap:10,margin:"16px 0",padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
         <h3 style={{margin:0}}>Add your business data</h3>
         <fieldset disabled={!canUpload||uploadBusy||!!processingUpload} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:10}}><legend style={{fontWeight:600}}>Choose a file</legend>
+        <label>Dashboard to update (optional)
+          <select value={uploadViewId} onChange={event=>{const viewId=event.target.value;const target=uploadableViews.find(item=>item.id===viewId);setUploadViewId(viewId);if(target)setUploadDatasetId(target.datasetId);setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy||loading||loadError} style={{display:"block",width:"100%",padding:8}}>
+            <option value="">Choose a dataset directly or create a new one</option>
+            {uploadableViews.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+          <small>Select a dashboard to explicitly update its source dataset. Otherwise, choose a dataset below or create a new dataset.</small>
+        </label>
         <label>Dataset to update (optional)
-          <select value={uploadDatasetId} onChange={event=>{setUploadDatasetId(event.target.value);setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy||loading||loadError} style={{display:"block",width:"100%",padding:8}}>
+          <select value={uploadDatasetId} onChange={event=>{setUploadDatasetId(event.target.value);setUploadViewId("");setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy||loading||loadError} style={{display:"block",width:"100%",padding:8}}>
             <option value="">Create a new dataset</option>
             {uploadableDatasets.map(d=><option key={d.id} value={d.id}>Update {d.name}</option>)}
           </select>

@@ -12,7 +12,7 @@ const salesSourceRequest=z.object({name:datasetNameSchema,requestId:z.string().u
 export async function registerSalesSource(actor:VerifiedDashboardActor,workspaceId:string,input:unknown){
  const parsed=salesSourceRequest.safeParse(input);
  if(!parsed.success)throw Error('INVALID_NAME');
- const result=await createWorkspaceDataset(actor,workspaceId,parsed.data);
+ const result=await createWorkspaceDataset(actor,workspaceId,{...parsed.data,dashboardType:"SALES"});
  if(!result.ok)throw Error(result.error);
  return result.dataset;
 }

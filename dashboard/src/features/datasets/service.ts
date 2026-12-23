@@ -11,14 +11,14 @@ import { dashboardDb } from "../../server/db";
 import { requireWorkspaceRole, type VerifiedDashboardActor } from "../../server/workspace-access";
 
 export const datasetNameSchema = z.string().trim().min(1).max(120);
-const datasetRegistrationSchema = z.object({name:datasetNameSchema,requestId:z.string().uuid().optional()}).strict();
+const datasetRegistrationSchema = z.object({name:datasetNameSchema,requestId:z.string().uuid().optional(),dashboardType:z.enum(["SALES","MARKETING","FINANCIAL","OPERATIONS","INVENTORY"]).optional()}).strict();
 
 export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, workspaceId: string) {
   const access = await requireWorkspaceRole(actor, workspaceId, "VIEWER");
   if (!access) return null;
   const datasets = await dashboardDb.dashboardDataset.findMany({
     where: { workspaceId },
-    select: { id: true, name: true, status: true, activeVersionId: true, createdAt: true, updatedAt: true,
+    select: { id: true, name: true, status: true, dashboardType:true, activeVersionId: true, createdAt: true, updatedAt: true,
       source:{select:{kind:true,status:true,lastSyncedAt:true,lastErrorCode:true}},
       versions: { orderBy: { version: "desc" }, take: 1, select: { id: true, version: true, status: true, semantics: true, profiledAt: true, rowCount: true, createdAt: true, importSummary: true } },
     },
@@ -67,7 +67,7 @@ export async function createWorkspaceDataset(actor: VerifiedDashboardActor, work
   const registrationInput = typeof input === "string" ? {name:input} : input;
   const parsedRegistration = datasetRegistrationSchema.safeParse(registrationInput);
   if (!parsedRegistration.success) return {ok:false as const,error:"INVALID_NAME" as const};
-  const {name,requestId}=parsedRegistration.data;
+  const {name,requestId,dashboardType}=parsedRegistration.data;
   const stableId = typeof requestId === "string"
     ? createHash("sha256").update(JSON.stringify([workspaceId, actor.userId, requestId])).digest("hex")
     : null;
@@ -80,17 +80,25 @@ export async function createWorkspaceDataset(actor: VerifiedDashboardActor, work
     if(stableId){
       await tx.$queryRaw`SELECT id FROM "DashboardWorkspace" WHERE id=${workspaceId} FOR UPDATE`;
       const existing=await tx.dashboardDataset.findUnique({
-        where:{id:"sales_"+stableId},select:{id:true,name:true,status:true},
+        where:{id:"sales_"+stableId},select:{id:true,name:true,status:true,dashboardType:true},
       });
-      if(existing)return existing;
+      if(existing){
+        if(dashboardType&&existing.dashboardType&&existing.dashboardType!==dashboardType)return {ok:false as const,error:"DASHBOARD_SOURCE_SHARED" as const};
+        if(dashboardType&&!existing.dashboardType){
+          const views=await tx.dashboardView.findMany({where:{workspaceId,datasetId:existing.id},select:{definition:true}});
+          if(views.some(view=>(view.definition as {template?:string})?.template!==dashboardType))return {ok:false as const,error:"DASHBOARD_SOURCE_SHARED" as const};
+          return tx.dashboardDataset.update({where:{id:existing.id},data:{dashboardType},select:{id:true,name:true,status:true,dashboardType:true}});
+        }
+        return existing;
+      }
     }
     const source=await tx.dashboardDataSource.create({
       data:{...(stableId?{id:"sales_source_"+stableId}:{}),workspaceId,name,kind:"FILE",status:"CONNECTED"},
       select:{id:true},
     });
     return tx.dashboardDataset.create({
-      data:{...(stableId?{id:"sales_"+stableId}:{}),workspaceId,name,sourceId:source.id},
-      select:{id:true,name:true,status:true},
+      data:{...(stableId?{id:"sales_"+stableId}:{}),workspaceId,name,sourceId:source.id,dashboardType},
+      select:{id:true,name:true,status:true,dashboardType:true},
     });
   },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
   if(!dataset)return {ok:false as const,error:"FORBIDDEN" as const};

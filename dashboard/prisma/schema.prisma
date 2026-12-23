@@ -192,6 +192,7 @@ model DashboardDataset {
   id              String                    @id @default(cuid())
   workspaceId     String
   name            String
+  dashboardType   String?
   activeVersionId String?
   sourceId        String?
   source          DashboardDataSource?      @relation(fields: [sourceId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
@@ -217,6 +218,7 @@ model DashboardDataset {
 
   @@unique([id, workspaceId])
   @@index([workspaceId, status])
+  @@index([workspaceId, dashboardType])
   @@index([activeVersionId])
 }
 
