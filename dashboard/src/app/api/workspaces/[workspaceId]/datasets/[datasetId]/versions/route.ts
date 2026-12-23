@@ -99,13 +99,18 @@ export async function POST(request:Request,context:Ctx){
     return respond("ACTIVE_SOURCE_INTEGRITY_FAILURE",409);
    const priorSettings=active.importSummary&&typeof active.importSummary==="object"&&!Array.isArray(active.importSummary)?active.importSummary as Record<string,unknown>:{};
    const previousDelimiter=priorSettings.csvDelimiter;
-   const previousTextFields=priorSettings.preserveTextFields;
-   const prior=await prepareDashboardFile({bytes:previousBytes,fileName:"active."+active.sourceFormat.toLowerCase(),worksheetName:active.sourceWorksheetName??undefined,csvDelimiter:previousDelimiter===","||previousDelimiter===";"||previousDelimiter==="\t"?previousDelimiter:undefined,preserveTextFields:Array.isArray(previousTextFields)?previousTextFields.filter((field):field is string=>typeof field==="string"):undefined});
+   const previousTextFields=Array.isArray(priorSettings.preserveTextFields)?priorSettings.preserveTextFields.filter((field):field is string=>typeof field==="string"):[];
+   // Preserve the union of existing and newly selected text fields while rebuilding
+   // the prior source; otherwise numeric-looking identifiers can be coerced on merge.
+   const requestedTextFields=[...new Set([...previousTextFields,...preserveTextFields])];
+   const prior=await prepareDashboardFile({bytes:previousBytes,fileName:"active."+active.sourceFormat.toLowerCase(),worksheetName:active.sourceWorksheetName??undefined,csvDelimiter:previousDelimiter===","||previousDelimiter===";"||previousDelimiter==="\t"?previousDelimiter:undefined,preserveTextFields:requestedTextFields});
+   const effectiveTextFields=requestedTextFields.filter(field=>prior.columns.some(column=>column.name===field)||incoming.columns.some(column=>column.name===field));
+   if(effectiveTextFields.length>100)return respond("INVALID_TEXT_FIELDS",400);
    const merged=mode==="APPEND"?prepareDashboardAppend(prior.rows,incoming.rows,recordIdentityField!):prepareDashboardSynchronization(prior.rows,incoming.rows,recordIdentityField!,{completeSnapshot:true});
    bytes=Buffer.from(JSON.stringify(merged.prepared.rows));
    if(bytes.length>dashboardMaxFileBytes())return respond("COMBINED_DATASET_TOO_LARGE",413);
    format="json";storedWorksheet=undefined;
-   summary=mode==="APPEND"?{mode:"APPEND",inputRows:incoming.rows.length,previousRows:prior.rows.length,addedRows:(merged as ReturnType<typeof prepareDashboardAppend>).addedRows,duplicateRowsSkipped:(merged as ReturnType<typeof prepareDashboardAppend>).duplicateRowsSkipped,overlapRows:(merged as ReturnType<typeof prepareDashboardAppend>).overlapRows}:{mode:"SYNCHRONIZE",inputRows:incoming.rows.length,previousRows:prior.rows.length,addedRows:(merged as ReturnType<typeof prepareDashboardSynchronization>).added,updatedRows:(merged as ReturnType<typeof prepareDashboardSynchronization>).updated,removedRows:(merged as ReturnType<typeof prepareDashboardSynchronization>).removed};
+   summary=mode==="APPEND"?{mode:"APPEND",inputRows:incoming.rows.length,previousRows:prior.rows.length,addedRows:(merged as ReturnType<typeof prepareDashboardAppend>).addedRows,duplicateRowsSkipped:(merged as ReturnType<typeof prepareDashboardAppend>).duplicateRowsSkipped,overlapRows:(merged as ReturnType<typeof prepareDashboardAppend>).overlapRows,preserveTextFields:effectiveTextFields}:{mode:"SYNCHRONIZE",inputRows:incoming.rows.length,previousRows:prior.rows.length,addedRows:(merged as ReturnType<typeof prepareDashboardSynchronization>).added,updatedRows:(merged as ReturnType<typeof prepareDashboardSynchronization>).updated,removedRows:(merged as ReturnType<typeof prepareDashboardSynchronization>).removed,preserveTextFields:effectiveTextFields};
   }else{
    summary={mode:"REPLACE",inputRows:incoming.rows.length,rawContentHash:String((incoming.profile.provenance as {rawContentHash:string}).rawContentHash),processedContentHash:incoming.contentHash,preserveTextFields,...(csvDelimiter?{csvDelimiter}:{})};
   }
@@ -150,7 +155,7 @@ export async function POST(request:Request,context:Ctx){
     importSummary:summary as Prisma.InputJsonValue,storageKey,fileSize:BigInt(bytes.length),checksum,
    },select:{id:true,version:true}});
    await tx.dashboardJob.create({data:{workspaceId,kind:"DATASET_PROFILE",status:"QUEUED",
-    idempotencyKey:"profile_"+versionId,payload:{datasetId,versionId,format,...(storedWorksheet?{worksheetName:storedWorksheet}:{}),...(mode==="REPLACE"&&preserveTextFields.length?{preserveTextFields}:{}),...(mode==="REPLACE"&&csvDelimiter?{csvDelimiter}:{})}}});
+    idempotencyKey:"profile_"+versionId,payload:{datasetId,versionId,format,...(storedWorksheet?{worksheetName:storedWorksheet}:{}),...((mode==="REPLACE"?preserveTextFields:(summary.preserveTextFields as string[]|undefined)??[]).length?{preserveTextFields:mode==="REPLACE"?preserveTextFields:summary.preserveTextFields as string[]}:{}),...(mode==="REPLACE"&&csvDelimiter?{csvDelimiter}:{})}}});
    if(!owner.activeVersionId)await tx.dashboardDataset.update({where:{id:datasetId},data:{status:"INGESTING"}});
    return version;
   },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});

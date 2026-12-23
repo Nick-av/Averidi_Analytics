@@ -224,12 +224,15 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
   const rawContentHash=createHash("sha256").update(JSON.stringify(rawRows)).digest("hex");
   const contentHash=createHash("sha256").update(JSON.stringify(rows)).digest("hex");
   const conversions=columns.map(column=>{
-    let converted=0;
+    let converted=0,invalidated=0;
     for(let index=0;index<rows.length;index++){
-      if(typeof rawRows[index][column.name]==="string"&&typeof rows[index][column.name]!=="string")converted++;
+      const original=rawRows[index][column.name],value=rows[index][column.name];
+      if(typeof original!=="string"||original.trim()===""||column.dataType==="TEXT")continue;
+      if(value===null)invalidated++;
+      else if(value!==original)converted++;
     }
-    return {field:column.name,type:column.dataType,converted};
-  }).filter(column=>column.converted>0);
+    return {field:column.name,type:column.dataType,converted,invalidated};
+  }).filter(column=>column.converted>0||column.invalidated>0);
   const provenance={rawContentHash,processedContentHash:contentHash,conversionSummary:conversions};
   const qualityIssues=[...invalidConversions].filter(([,issue])=>issue.count>0).map(([field,issue])=>({field,kind:"INVALID_TYPED_VALUES",count:issue.count,examples:issue.examples}));
   return {rows,rawRows,columns,profile:{rowCount:rows.length,columnCount:columns.length,exactDuplicateRowsRetained:duplicateCount,fields,provenance,uncertainDateFields:uncertainDates,qualityIssues},preview:rows.slice(0,DASHBOARD_PREVIEW_ROWS),duplicateCount,contentHash};
