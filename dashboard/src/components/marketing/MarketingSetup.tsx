@@ -36,7 +36,8 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  const [job,setJob]=useState<MarketingJob>(null);
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
- const [started,setStarted]=useState(false);\n const [retryNonce,setRetryNonce]=useState(0);
+ const [started,setStarted]=useState(false);
+ const [retryNonce,setRetryNonce]=useState(0);
  const deliveredView=useRef<string|null>(null);
  const onCreatedRef=useRef(onCreated);
  onCreatedRef.current=onCreated;
