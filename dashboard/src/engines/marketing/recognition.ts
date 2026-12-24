@@ -32,7 +32,7 @@ const aliases:Partial<Record<MarketingConcept,string[]>> = {
  RATE:['conversion rate','cvr','roas','roi','cac','cost per lead','cpl','cpc','cpm','rate','ctr']
 };
 const nonAdditive=/\b(rate|ratio|percent|percentage|average|avg|mean|median|margin|roas|roi|cac|cpa|cpc|cpm|cpl|per click|per lead|per acquisition|running|cumulative|rolling|ytd|mtd|qtd)\b/;
-const measureConcepts=new Set<MarketingConcept>([...coreConcepts,'REVENUE','COST','QUANTITY']);
+const measureConcepts=new Set<MarketingConcept>(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','REVENUE','COST','QUANTITY']);
 const hasPhrase=(key:string,phrase:string)=>(' '+key+' ').includes(' '+phrase+' ');
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
 const numericValue=(values:unknown[])=>values.length>0&&values.every(v=>v!==null&&v!==undefined&&typeof v==='number'&&Number.isFinite(v));
