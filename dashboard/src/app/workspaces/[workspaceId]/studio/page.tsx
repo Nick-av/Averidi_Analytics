@@ -23,10 +23,6 @@ import DashboardSetupFrame from '../../../../components/studio/DashboardSetupFra
 import DashboardDataPreview from '../../../../components/studio/DashboardDataPreview';
 import {datasetVersionChangeLabel,datasetVersionImportModeLabel,datasetVersionRecordCount,datasetVersionSourceLabel,datasetVersionStatusLabel} from '../../../../features/datasets/version-history';
 import {datasetRequestId} from '../../../../engines/sales/upload-intent';
-import {MARKETING_FIELD_CONCEPTS} from '../../../../engines/marketing/contracts';
-import {MARKETING_RULE_FIELDS} from '../../../../engines/marketing/questions';
-import {OPERATIONS_FIELD_CONCEPTS} from '../../../../engines/operation/contracts';
-import {OPERATIONS_RULE_FIELDS} from '../../../../engines/operation/questions';
 const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string;description:string}[]=[
  {key:'SALES',name:'Sales',description:'Revenue, orders, average order value, profit and top products, customers and regions.'},
  {key:'MARKETING',name:'Marketing',description:'Spend, impressions, clicks, conversions and return on ad spend by channel and campaign.'},
@@ -290,14 +286,14 @@ export default function DashboardStudioPage() {
         if(stopped)return;
         const lifecycle=resolveDatasetVersionLifecycle(data.versions,processingUpload!.versionId);
         if(lifecycle.kind==="missing"){setUploadMessage("The uploaded version could not be found. Refresh the dataset list.");setUploadStage("FAILED");setProcessingUpload(null);return;}
-        if(lifecycle.kind==="ready"){setSelectedDataset(processingUpload!.datasetId);setHistoryDatasetId(processingUpload!.datasetId);setReadyUpload(processingUpload!);setUploadMessage(selectedTemplate==="SALES"?"Sales data is ready. Preparing this exact Sales version.":"Data is ready. Select Prepare my dashboard to validate it and generate your selected dashboard.");setUploadStage("IDLE");setProcessingUpload(null);setReloadKey(key=>key+1);return;}
+        if(lifecycle.kind==="ready"){setSelectedDataset(processingUpload!.datasetId);setHistoryDatasetId(processingUpload!.datasetId);if(selectedTemplate==="MARKETING"||selectedTemplate==="OPERATIONS"){setReadyUpload(null);setUploadMessage("Data is ready. Review the shared data-grain and accounting details in Studio, then hand the prepared version to your selected dashboard.");}else{setReadyUpload(processingUpload!);setUploadMessage(selectedTemplate==="SALES"?"Sales data is ready. Preparing this exact Sales version.":"Data is ready. Select Prepare my dashboard to validate it and generate your selected dashboard.");}setUploadStage("IDLE");setProcessingUpload(null);setReloadKey(key=>key+1);return;}
         if(lifecycle.kind==="failed"){setUploadMessage("Dataset processing failed. Review its version history before retrying.");setUploadStage("FAILED");setProcessingUpload(null);return;}
       }catch(error){if(!stopped)setUploadMessage(error instanceof Error?error.message:"Unable to check processing status.");}
       if(!stopped)timer=setTimeout(check,2500);
     }
     void check();
     return ()=>{stopped=true;clearTimeout(timer);};
-  },[processingUpload,workspaceApi]);
+  },[processingUpload,workspaceApi,selectedTemplate]);
 
 
   async function previewUpload(){
@@ -376,7 +372,7 @@ export default function DashboardStudioPage() {
 
   const datasetForReview=datasets.find(dataset=>dataset.id===selectedDataset);
   const reviewVersionId=readyUpload&&readyUpload.datasetId===datasetForReview?.id?readyUpload.versionId:datasetForReview?.latestVersionId??null;
-  const fieldConcepts=["REVENUE","COST","QUANTITY","ORDER","SALES_REPRESENTATIVE","SALES_OPPORTUNITY_OPENED","SALES_OPPORTUNITY_CLOSED","SALES_OPPORTUNITY_ID","SALES_OPPORTUNITY_STAGE","SALES_OPPORTUNITY_QUALIFIED","SALES_OPEN_PIPELINE_VALUE","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","CHANNEL","CUSTOMER_SEGMENT","GEOGRAPHY","STATUS","REFUND","DISCOUNT","RETURN_QUANTITY","PRE_DISCOUNT_SALES","REFUND_ELIGIBLE_SALES","GROSS_SOLD_QUANTITY",...MARKETING_FIELD_CONCEPTS,"INVENTORY_ON_HAND","INVENTORY_DEMAND","INVENTORY_STOCKOUT","INVENTORY_COGS","INVENTORY_AVG_VALUE","INVENTORY_VALUE",...OPERATIONS_FIELD_CONCEPTS,"IDENTIFIER","IGNORE"] as const;
+  const fieldConcepts=["REVENUE","COST","QUANTITY","ORDER","SALES_REPRESENTATIVE","SALES_OPPORTUNITY_OPENED","SALES_OPPORTUNITY_CLOSED","SALES_OPPORTUNITY_ID","SALES_OPPORTUNITY_STAGE","SALES_OPPORTUNITY_QUALIFIED","SALES_OPEN_PIPELINE_VALUE","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","CHANNEL","CUSTOMER_SEGMENT","GEOGRAPHY","STATUS","REFUND","DISCOUNT","RETURN_QUANTITY","PRE_DISCOUNT_SALES","REFUND_ELIGIBLE_SALES","GROSS_SOLD_QUANTITY","INVENTORY_ON_HAND","INVENTORY_DEMAND","INVENTORY_STOCKOUT","INVENTORY_COGS","INVENTORY_AVG_VALUE","INVENTORY_VALUE","IDENTIFIER","IGNORE"] as const;
   const view=views.find(x=>x.id===selected);
   const ruleFields=[
     {key:"grain",label:"What does one row represent?",choices:["ORDER","ORDER_ITEM","INVOICE","INVOICE_ITEM","TRANSACTION","CUSTOMER","PRODUCT","DAY","PERIOD","RECORD"]},
@@ -404,14 +400,12 @@ export default function DashboardStudioPage() {
     {key:"salesRefundBasisConfirmed",label:"Refunds and eligible pre-refund sales share the same period/population",choices:["true","false"]},
     {key:"salesReturnBasisConfirmed",label:"Returned units and original gross sold units share the same period/population",choices:["true","false"]},
     {key:"customerHistoryConfirmed",label:"Loaded history contains complete purchases for this customer population and the observation periods",choices:["true","false"]},
-    ...MARKETING_RULE_FIELDS,
     {key:"inventorySnapshotConfirmed",label:"Inventory data is a current stock snapshot (not accumulated history)",choices:["true","false"]},
     {key:"inventorySnapshotUniqueProducts",label:"Exactly one row per product in this snapshot",choices:["true","false"]},
     {key:"inventoryTurnoverPeriodConfirmed",label:"Period COGS and average inventory valuation cover the same period",choices:["true","false"]},
-    ...OPERATIONS_RULE_FIELDS,
   ];
   const essentialRuleKeys=new Set(["grain","currencyMode","revenueBasis","costBasis","refundsIncluded","discountsIncluded","taxIncluded","shippingIncluded","cancellationTreatment","returnTreatment"]);
-  const domainRuleFields=selectedTemplate==="SALES"?ruleFields.filter(field=>field.key.startsWith("sales")):selectedTemplate==="CUSTOMER"?ruleFields.filter(field=>field.key==="customerHistoryConfirmed"):selectedTemplate==="MARKETING"?MARKETING_RULE_FIELDS:selectedTemplate==="INVENTORY"?ruleFields.filter(field=>field.key.startsWith("inventory")):selectedTemplate==="OPERATIONS"?OPERATIONS_RULE_FIELDS:[];
+  const domainRuleFields=selectedTemplate==="SALES"?ruleFields.filter(field=>field.key.startsWith("sales")):selectedTemplate==="CUSTOMER"?ruleFields.filter(field=>field.key==="customerHistoryConfirmed"):selectedTemplate==="MARKETING"?[]:selectedTemplate==="INVENTORY"?ruleFields.filter(field=>field.key.startsWith("inventory")):selectedTemplate==="OPERATIONS"?[]:[];
   const applicableRuleFields=[...ruleFields.filter(field=>essentialRuleKeys.has(field.key)),...domainRuleFields];
   const optionalRuleFields=applicableRuleFields.filter(field=>!essentialRuleKeys.has(field.key)&&field.key!=="rowAmountsConfirmed");
     const selectedGrainForRules=ruleChoices.grain??savedRuleValue("grain");
@@ -441,11 +435,8 @@ export default function DashboardStudioPage() {
       refundsIncluded:booleanChoice(chosen.refundsIncluded),discountsIncluded:booleanChoice(chosen.discountsIncluded),
       taxIncluded:booleanChoice(chosen.taxIncluded),shippingIncluded:booleanChoice(chosen.shippingIncluded),timezone:(ruleChoices.timezone??String(datasetForReview.metricRules?.timezone??presentation?.timezone??"")).trim()||null,
       cancellationTreatment:chosen.cancellationTreatment,returnTreatment:chosen.returnTreatment,rowAmountsConfirmed:lineItemGrainSelected&&rowAmountsChoice==="true",
-      marketingAttribution:chosen.marketingAttribution,marketingSpendDeduplicated:chosen.marketingSpendDeduplicated==="true",marketingAcquisitionsConfirmed:chosen.marketingAcquisitionsConfirmed==="true",
       inventorySnapshotConfirmed:chosen.inventorySnapshotConfirmed==="true",inventorySnapshotUniqueProducts:chosen.inventorySnapshotUniqueProducts==="true",
       inventoryTurnoverPeriodConfirmed:chosen.inventoryTurnoverPeriodConfirmed==="true",
-      operationsPeriodConfirmed:chosen.operationsPeriodConfirmed==="true",operationsHoursBasisConfirmed:chosen.operationsHoursBasisConfirmed==="true",
-      operationsCycleTimeBasisConfirmed:chosen.operationsCycleTimeBasisConfirmed==="true",operationsErrorsAreDefectiveUnits:chosen.operationsErrorsAreDefectiveUnits==="true",
 
       inventoryDemandPeriodDays:(ruleChoices.inventoryDemandPeriodDays??savedRuleValue("inventoryDemandPeriodDays"))?Number(ruleChoices.inventoryDemandPeriodDays??savedRuleValue("inventoryDemandPeriodDays")):undefined,
       inventoryLeadTimeDays:(ruleChoices.inventoryLeadTimeDays??savedRuleValue("inventoryLeadTimeDays"))?Number(ruleChoices.inventoryLeadTimeDays??savedRuleValue("inventoryLeadTimeDays")):undefined,
@@ -837,7 +828,7 @@ export default function DashboardStudioPage() {
         <p role="note">Choose only the column meanings you can confirm. Your selections are saved when you prepare the dashboard; uncertain meanings are left unconfirmed.</p>
         {confirmationMessage?<p role="status">{confirmationMessage}</p>:null}
       </details>:null}
-      {datasetForReview?.latestVersionId?<DatasetAnalysis preferredTemplate={selectedTemplate} onPrepare={prepareDashboard} onChooseTemplate={()=>openSection('create')} onProgress={updateOnboarding} key={datasetForReview.id+reviewVersionId} workspaceId={workspaceId} datasetId={datasetForReview.id} versionId={reviewVersionId} reloadKey={reloadKey} onCreated={id=>{setDashboardReadyMessage("");setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(k=>k+1);}}/>:null}
+      {datasetForReview?.latestVersionId?<DatasetAnalysis preferredTemplate={selectedTemplate} handoffAfterPrepare={selectedTemplate==="MARKETING"||selectedTemplate==="OPERATIONS"} onHandoff={()=>{if(datasetForReview&&reviewVersionId)setReadyUpload({datasetId:datasetForReview.id,versionId:reviewVersionId});}} onPrepare={prepareDashboard} onChooseTemplate={()=>openSection('create')} onProgress={updateOnboarding} key={datasetForReview.id+reviewVersionId} workspaceId={workspaceId} datasetId={datasetForReview.id} versionId={reviewVersionId} reloadKey={reloadKey} onCreated={id=>{setDashboardReadyMessage("");setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(k=>k+1);}}/>:null}
     </section>
 </>:null}
 

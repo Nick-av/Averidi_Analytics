@@ -13,7 +13,7 @@ import {recommendDashboardTemplates,type DashboardTemplateKey} from '../../engin
 import type {DashboardAnalysis} from '../../engines/analysis/pipeline';
 import type {OnboardingAnalysis} from '../../features/onboarding/progress';
 type Run=DashboardAnalysis&{id:string;versionId:string;createdAt:string;status:string};
-export default function DatasetAnalysis({workspaceId,datasetId,versionId,reloadKey,onCreated,onProgress,preferredTemplate,onChooseTemplate,onPrepare}:{workspaceId:string;datasetId:string;versionId:string;reloadKey:number;onCreated:(id:string)=>void;onProgress?:(analysis:OnboardingAnalysis)=>void;preferredTemplate?:DashboardTemplateKey|null;onChooseTemplate?:()=>void;onPrepare:()=>Promise<boolean>}){
+export default function DatasetAnalysis({workspaceId,datasetId,versionId,reloadKey,onCreated,onProgress,preferredTemplate,onChooseTemplate,onPrepare,handoffAfterPrepare=false,onHandoff}:{workspaceId:string;datasetId:string;versionId:string;reloadKey:number;onCreated:(id:string)=>void;onProgress?:(analysis:OnboardingAnalysis)=>void;preferredTemplate?:DashboardTemplateKey|null;onChooseTemplate?:()=>void;onPrepare:()=>Promise<boolean>;handoffAfterPrepare?:boolean;onHandoff?:()=>void}){
  const presentation=useWorkspacePresentation();
  const canCalculate=useWorkspacePermission('analysis.manage'),canCreate=useWorkspacePermission('views.manage');
  const api=`/dashboard/app/api/workspaces/${encodeURIComponent(workspaceId)}`;
@@ -39,6 +39,7 @@ export default function DatasetAnalysis({workspaceId,datasetId,versionId,reloadK
   try{
    const confirmationsReady=await onPrepare();
    if(!confirmationsReady){setMessage('Review the highlighted data confirmations above. Complete any missing choices, then select Prepare my dashboard again.');return;}
+   if(handoffAfterPrepare){if(!onHandoff)throw Error("The selected dashboard handoff is unavailable.");onHandoff();return;}
    const response=await dashboardAuthenticatedFetch(`${api}/datasets/${encodeURIComponent(datasetId)}/analysis`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId,template:preferredTemplate})});
    const body=await response.json();
    if(!response.ok)throw Error(body.error==='CONFIRMATION_REQUIRED'?'Some business details still need confirmation. Review the highlighted sections above.':customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
