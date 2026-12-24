@@ -116,12 +116,12 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
       }
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
-     else if(result?.templateUnavailable)setMessage('The prepared version does not yet contain the confirmed operational metrics required by this dashboard. Review row grain, reporting-period alignment, labor hours, cycle time and defect-count meaning in Studio.');
+     else if(result?.templateUnavailable)setMessage('The prepared version does not yet contain the confirmed Operations metrics required by this dashboard. Review reporting-period alignment, labor hours, cycle time and defect-count meaning here; review shared row-grain and accounting details in Studio.');
      else setMessage('Operations analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
      return;
     }
     if(['FAILED','CANCELLED'].includes(currentJob?.status??'')){
-     setMessage('Operations analysis did not finish successfully. Review the prepared data and its confirmed operational meanings in Studio before retrying.');
+     setMessage('Operations analysis did not finish successfully. Review the prepared data and Operations-specific confirmations here before retrying.');
      return;
     }
     setMessage('Waiting for the Operations analysis job to become available…');

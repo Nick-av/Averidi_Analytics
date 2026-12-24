@@ -118,12 +118,12 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
       }
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
-     else if(result?.templateUnavailable)setMessage('The prepared version does not yet contain the confirmed marketing metrics required by this dashboard. Review attribution, spend duplication, currency and acquisition confirmations in Studio.');
+     else if(result?.templateUnavailable)setMessage('The prepared version does not yet contain the confirmed Marketing metrics required by this dashboard. Review Marketing attribution, spend duplication and acquisition confirmations here; review shared currency and accounting details in Studio.');
      else setMessage('Marketing analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
      return;
     }
     if(['FAILED','CANCELLED'].includes(currentJob?.status??'')){
-     setMessage('Marketing analysis did not finish successfully. Review the prepared data and its confirmed business meanings in Studio before retrying.');
+     setMessage('Marketing analysis did not finish successfully. Review the prepared data and Marketing-specific confirmations here before retrying.');
      return;
     }
     setMessage('Waiting for the Marketing analysis job to become available…');
