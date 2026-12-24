@@ -11,7 +11,8 @@ import {MARKETING_RULE_FIELDS} from '../../engines/marketing/questions';
 type MarketingOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
 type MarketingAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:MarketingOutcome[]}|null;
 type MarketingJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
-type MarketingDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null};
+type MarketingDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string;confidence?:number;evidence?:string}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null};
+type MarketingIdentification={interpretation:{fields:{name:string;concept:string;confidence:number;evidence:string}[];confirmedMappings:{sourceField:string;canonicalConcept:string;confidence:number;evidence:string}[];ambiguousFields:string[];warnings:string[];relationships:{from:string;relation:string;to:string;evidence:string;confidence:number}[]}};
 type MarketingSetupProps={
  workspaceId:string;
  onExit:()=>void;
@@ -21,7 +22,7 @@ type MarketingSetupProps={
  autoStart?:boolean;
 };
 
-const MARKETING_BASE_FIELD_CONCEPTS=["REVENUE","COST","QUANTITY","ORDER","SALES_REPRESENTATIVE","SALES_OPPORTUNITY_OPENED","SALES_OPPORTUNITY_CLOSED","SALES_OPPORTUNITY_ID","SALES_OPPORTUNITY_STAGE","SALES_OPPORTUNITY_QUALIFIED","SALES_OPEN_PIPELINE_VALUE","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","CHANNEL","CUSTOMER_SEGMENT","GEOGRAPHY","STATUS","REFUND","DISCOUNT","RETURN_QUANTITY","PRE_DISCOUNT_SALES","REFUND_ELIGIBLE_SALES","GROSS_SOLD_QUANTITY","INVENTORY_ON_HAND","INVENTORY_DEMAND","INVENTORY_STOCKOUT","INVENTORY_COGS","INVENTORY_AVG_VALUE","INVENTORY_VALUE","IDENTIFIER","IGNORE"] as const;
+const MARKETING_BASE_FIELD_CONCEPTS=["REVENUE","COST","QUANTITY","ORDER","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","CHANNEL","CUSTOMER_SEGMENT","GEOGRAPHY","STATUS","IDENTIFIER","IGNORE"] as const;
 
 const MARKETING_METRICS=[
  {key:'MARKETING_SPEND',label:'Marketing spend'},
@@ -63,8 +64,14 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     if(!active)return;
     const found=data.datasets.find(item=>item.id===handoffDatasetId);
     if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Marketing dataset version is no longer active. Return to Studio and select the current prepared version.');
-    setDatasetInfo(found);
-    setFieldChoices(Object.fromEntries(found.confirmedMappings.map(item=>[item.sourceField,item.canonicalConcept])));
+    const identificationResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/marketing-identification?versionId='+encodeURIComponent(handoffVersionId),{cache:'no-store'});
+    if(!identificationResponse.ok)throw new Error(identificationResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not interpret the prepared dataset.');
+    const identified=await identificationResponse.json() as MarketingIdentification;
+    if(!active)return;
+    const suggestedMappings=identified.interpretation.fields.map(field=>({sourceField:field.name,proposedConcept:field.concept,confidence:field.confidence,evidence:field.evidence}));
+    setDatasetInfo({...found,suggestedMappings});
+    const safeExisting=found.confirmedMappings.filter(item=>[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].includes(item.canonicalConcept as never));
+    setFieldChoices(Object.fromEntries([...safeExisting.map(item=>[item.sourceField,item.canonicalConcept]),...identified.interpretation.confirmedMappings.map(item=>[item.sourceField,item.canonicalConcept])]));
     setRuleChoices(Object.fromEntries(MARKETING_RULE_FIELDS.map(field=>{const value=found.metricRules?.[field.key];return [field.key,typeof value==='boolean'?String(value):typeof value==='string'?value:''];})));
    })
    .catch(error=>{if(active)setMessage(error instanceof Error?error.message:'Unable to load Marketing confirmations.');})
@@ -158,8 +165,6 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  async function confirmDomainDetails(){
   if(!canAnalyze||confirming||!datasetInfo||!handoffDatasetId||!handoffVersionId)return;
   if(datasetInfo.latestVersionId!==handoffVersionId){setMessage('The prepared Marketing version changed. Return to Studio and select the current version.');return;}
-  const missingMapping=datasetInfo.suggestedMappings.find(mapping=>!(fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept));
-  if(missingMapping){setMessage('Choose a confirmed meaning for every listed Marketing source field, or choose Do not use for business metrics.');return;}
   const missingRule=MARKETING_RULE_FIELDS.find(field=>!String(ruleChoices[field.key]??'').trim());
   if(missingRule){setMessage('Complete all Marketing-specific confirmations before starting analysis.');return;}
   const currentRules=datasetInfo.metricRules;
@@ -194,11 +199,11 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  return <DashboardSetupFrame title="Marketing dashboard" description="Review source-attributed marketing outcomes from the exact prepared dataset version. Marketing attribution and financial assumptions must be confirmed, never inferred." currentStep={4} objective="Marketing" actions={<><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
   {autoStart&&handoffDatasetId&&handoffVersionId&&!confirmed?<section className="av-card" aria-label="Marketing field and rule confirmations" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Confirm Marketing fields and rules</h2>
-   <p>These Marketing-specific meanings and assumptions are confirmed here, after Studio hands over the prepared dataset version.</p>
+   <p>Marketing identifies fields from the prepared version's names and observed values. High-confidence mappings are preselected; review only uncertain fields that affect your analysis. Studio remains responsible for upload and preparation.</p>
    {confirmationLoading?<p role="status">Loading prepared Marketing data…</p>:null}
    {datasetInfo?<>
     <h3>Column meanings</h3>
-    {datasetInfo.suggestedMappings.map(mapping=><label key={mapping.sourceField} style={{display:'block',marginTop:10}}><strong>{mapping.sourceField}</strong><small style={{display:'block'}}>Suggested: {mapping.proposedConcept}</small><select aria-label={'Marketing meaning of '+mapping.sourceField} value={fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setFieldChoices(current=>({...current,[mapping.sourceField]:event.target.value}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Choose a meaning</option>{[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].map(concept=><option key={concept} value={concept}>{concept==='IGNORE'?'Do not use for business metrics':concept}</option>)}</select></label>)}
+    {datasetInfo.suggestedMappings.filter(mapping=>mapping.proposedConcept!=='UNKNOWN'||mapping.confidence>0).map(mapping=><label key={mapping.sourceField} style={{display:'block',marginTop:10}}><strong>{mapping.sourceField}</strong><small style={{display:'block'}}>Engine suggestion: {mapping.proposedConcept} · confidence {Math.round((mapping.confidence??0)*100)}%</small>{mapping.evidence?<small style={{display:'block',color:'#526273'}}>{mapping.evidence}</small>:null}<select aria-label={'Marketing meaning of '+mapping.sourceField} value={fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setFieldChoices(current=>({...current,[mapping.sourceField]:event.target.value}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Choose a meaning</option>{[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].map(concept=><option key={concept} value={concept}>{concept==='IGNORE'?'Do not use for business metrics':concept}</option>)}</select></label>)}
     <h3 style={{marginTop:20}}>Marketing business questions</h3>
     {MARKETING_RULE_FIELDS.map(field=><label key={field.key} style={{display:'block',marginTop:12}}>{field.label}<select aria-label={field.label} value={ruleChoices[field.key]??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setRuleChoices(current=>({...current,[field.key]:event.target.value}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Select an answer</option>{field.choices.map(choice=><option key={choice} value={choice}>{choice==='true'?'Yes':choice==='false'?'No':choice.replaceAll('_',' ')}</option>)}</select></label>)}
     <button type="button" disabled={!canAnalyze||confirming||confirmationLoading||!datasetInfo} onClick={()=>void confirmDomainDetails()} style={{marginTop:18}}>{confirming?'Saving Marketing confirmations…':'Confirm Marketing details and start analysis'}</button>
