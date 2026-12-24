@@ -92,7 +92,7 @@ export function identifyMarketingFields(data:DashboardPreparedData,overrides:Rec
   const field:MarketingField={name:column.name,concept,dataType,confidence,evidence,complete:profileValues.length>0&&presentValues.length===profileValues.length,distinct,unique:profileValues.length>0&&presentValues.length===profileValues.length&&distinct===profileValues.length,examples:[...new Set(presentValues.map(v=>String(v)))].slice(0,3).map(v=>v.slice(0,80)),candidates:candidates.slice(0,4)};
   return field;
  });
- for(const f of raw)if(f.concept!=='UNKNOWN'&&!overrides[f.name])counts.set(f.concept,(counts.get(f.concept)??0)+1);
+ for(const f of raw)if(f.concept!=='UNKNOWN')counts.set(f.concept,(counts.get(f.concept)??0)+1);
  return raw.map(field=>{
   const duplicateRole=field.concept!=='UNKNOWN'&&!overrides[field.name]&&(counts.get(field.concept)??0)>1;
   if(duplicateRole)return {...field,confidence:Math.min(field.confidence,.7),evidence:field.evidence+' Multiple columns compete for this Marketing concept; automatic mapping is withheld.'};
