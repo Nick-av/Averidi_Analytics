@@ -372,7 +372,7 @@ export default function DashboardStudioPage() {
 
   const datasetForReview=datasets.find(dataset=>dataset.id===selectedDataset);
   const reviewVersionId=readyUpload&&readyUpload.datasetId===datasetForReview?.id?readyUpload.versionId:datasetForReview?.latestVersionId??null;
-  const fieldConcepts=["REVENUE","COST","QUANTITY","ORDER","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","CHANNEL","CUSTOMER_SEGMENT","GEOGRAPHY","STATUS","REFUND","DISCOUNT","RETURN_QUANTITY","PRE_DISCOUNT_SALES","REFUND_ELIGIBLE_SALES","GROSS_SOLD_QUANTITY","INVENTORY_ON_HAND","INVENTORY_DEMAND","INVENTORY_STOCKOUT","INVENTORY_COGS","INVENTORY_AVG_VALUE","INVENTORY_VALUE","IDENTIFIER","IGNORE"] as const;
+  const fieldConcepts=["REVENUE","COST","QUANTITY","ORDER","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","CHANNEL","CUSTOMER_SEGMENT","GEOGRAPHY","STATUS","REFUND","DISCOUNT","RETURN_QUANTITY","PRE_DISCOUNT_SALES","REFUND_ELIGIBLE_SALES","GROSS_SOLD_QUANTITY","IDENTIFIER","IGNORE"] as const;
   const view=views.find(x=>x.id===selected);
   const ruleFields=[
     {key:"grain",label:"What does one row represent?",choices:["ORDER","ORDER_ITEM","INVOICE","INVOICE_ITEM","TRANSACTION","CUSTOMER","PRODUCT","DAY","PERIOD","RECORD"]},
@@ -386,21 +386,14 @@ export default function DashboardStudioPage() {
     {key:"shippingIncluded",label:"Shipping already included in revenue?",choices:["true","false","unknown"]},
     {key:"cancellationTreatment",label:"Cancelled orders",choices:["UNKNOWN","ALREADY_EXCLUDED","EXCLUDE_ROWS"]},
     {key:"returnTreatment",label:"Returned units",choices:["UNKNOWN","ALREADY_NETTED","DEDUCT_RETURNED_UNITS"]},
-    {key:"customerHistoryConfirmed",label:"Loaded history contains complete purchases for this customer population and the observation periods",choices:["true","false"]},
-    {key:"inventorySnapshotConfirmed",label:"Inventory data is a current stock snapshot (not accumulated history)",choices:["true","false"]},
-    {key:"inventorySnapshotUniqueProducts",label:"Exactly one row per product in this snapshot",choices:["true","false"]},
-    {key:"inventoryTurnoverPeriodConfirmed",label:"Period COGS and average inventory valuation cover the same period",choices:["true","false"]},
   ];
   const essentialRuleKeys=new Set(["grain","currencyMode","revenueBasis","costBasis","refundsIncluded","discountsIncluded","taxIncluded","shippingIncluded","cancellationTreatment","returnTreatment"]);
-  const domainRuleFields=selectedTemplate==="SALES"?[]:selectedTemplate==="CUSTOMER"?ruleFields.filter(field=>field.key==="customerHistoryConfirmed"):selectedTemplate==="MARKETING"?[]:selectedTemplate==="INVENTORY"?ruleFields.filter(field=>field.key.startsWith("inventory")):selectedTemplate==="OPERATIONS"?[]:[];
-  const applicableRuleFields=[...ruleFields.filter(field=>essentialRuleKeys.has(field.key)),...domainRuleFields];
-  const optionalRuleFields=applicableRuleFields.filter(field=>!essentialRuleKeys.has(field.key)&&field.key!=="rowAmountsConfirmed");
     const selectedGrainForRules=ruleChoices.grain??savedRuleValue("grain");
     const lineItemGrain=["ORDER_ITEM","INVOICE_ITEM"].includes(selectedGrainForRules);
     function savedRuleValue(key:string){const value=datasetForReview?.metricRules?.[key];return value===null?"unknown":value===undefined?"":String(value);}
   async function saveMetricRules():Promise<boolean>{
     if(!canAnalyze||!datasetForReview?.latestVersionId||savingRules)return false;
-    const chosen=Object.fromEntries(ruleFields.map(field=>[field.key,ruleChoices[field.key]||(savedRuleValue(field.key)||(["customerHistoryConfirmed","rowAmountsConfirmed","inventorySnapshotConfirmed","inventorySnapshotUniqueProducts","inventoryTurnoverPeriodConfirmed"].includes(field.key)?"false":""))]));
+    const chosen=Object.fromEntries(ruleFields.map(field=>[field.key,ruleChoices[field.key]||(savedRuleValue(field.key)||(field.key==="rowAmountsConfirmed"?"false":""))]));
     const rowAmountsChoice=ruleChoices.rowAmountsConfirmed??savedRuleValue("rowAmountsConfirmed");
     const selectedGrain=chosen.grain;
     const lineItemGrainSelected=["ORDER_ITEM","INVOICE_ITEM"].includes(selectedGrain);
@@ -417,17 +410,12 @@ export default function DashboardStudioPage() {
     const currency=currencyMode==="SINGLE"?(ruleChoices.currency??String(datasetForReview.metricRules?.currency??presentation?.currency??"")).trim().toUpperCase():null;
     if(currencyMode==="SINGLE"&&!/^[A-Z]{3}$/.test(currency??"")){setRulesMessage("Enter the three-letter currency code.");document.getElementById("business-rules")?.setAttribute("open","");return false;}
     const booleanChoice=(value:string)=>value==="unknown"?null:value==="true";
-    const input={units:unitChoices??datasetForReview.metricRules?.units??{},customerHistoryConfirmed:chosen.customerHistoryConfirmed==="true",versionId:reviewVersionId,grain:chosen.grain,currency,currencyMode,
+    const input={units:unitChoices??datasetForReview.metricRules?.units??{},versionId:reviewVersionId,grain:chosen.grain,currency,currencyMode,
       revenueBasis:chosen.revenueBasis,costBasis:chosen.costBasis,
       refundsIncluded:booleanChoice(chosen.refundsIncluded),discountsIncluded:booleanChoice(chosen.discountsIncluded),
       taxIncluded:booleanChoice(chosen.taxIncluded),shippingIncluded:booleanChoice(chosen.shippingIncluded),timezone:(ruleChoices.timezone??String(datasetForReview.metricRules?.timezone??presentation?.timezone??"")).trim()||null,
       cancellationTreatment:chosen.cancellationTreatment,returnTreatment:chosen.returnTreatment,rowAmountsConfirmed:lineItemGrainSelected&&rowAmountsChoice==="true",
-      inventorySnapshotConfirmed:chosen.inventorySnapshotConfirmed==="true",inventorySnapshotUniqueProducts:chosen.inventorySnapshotUniqueProducts==="true",
-      inventoryTurnoverPeriodConfirmed:chosen.inventoryTurnoverPeriodConfirmed==="true",
-
-      inventoryDemandPeriodDays:(ruleChoices.inventoryDemandPeriodDays??savedRuleValue("inventoryDemandPeriodDays"))?Number(ruleChoices.inventoryDemandPeriodDays??savedRuleValue("inventoryDemandPeriodDays")):undefined,
-      inventoryLeadTimeDays:(ruleChoices.inventoryLeadTimeDays??savedRuleValue("inventoryLeadTimeDays"))?Number(ruleChoices.inventoryLeadTimeDays??savedRuleValue("inventoryLeadTimeDays")):undefined,
-      inventorySafetyDays:(ruleChoices.inventorySafetyDays??savedRuleValue("inventorySafetyDays"))?Number(ruleChoices.inventorySafetyDays??savedRuleValue("inventorySafetyDays")):undefined};
+    };
     setSavingRules(true);setRulesMessage("");
     try{
       const response=await dashboardAuthenticatedFetch(`${workspaceApi}/datasets/${encodeURIComponent(datasetForReview.id)}/confirm-metric-rules`,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(input)});
@@ -782,20 +770,6 @@ export default function DashboardStudioPage() {
         {(ruleChoices.currencyMode??savedRuleValue("currencyMode"))==="SINGLE"?<label style={{display:"block",marginTop:12}}>Three-letter currency code<input maxLength={3} placeholder="USD" value={ruleChoices.currency??String(datasetForReview.metricRules?.currency??presentation?.currency??"")} disabled={!canAnalyze||savingRules} onChange={event=>setRuleChoices(values=>({...values,currency:event.target.value}))} style={{display:"block",padding:8}}/></label>:null}
         <label style={{display:'block',marginTop:12}}>Business timezone (required for dates)<input disabled={!canAnalyze||savingRules} placeholder="America/New_York" value={ruleChoices.timezone??String(datasetForReview.metricRules?.timezone??presentation?.timezone??'')} onChange={event=>setRuleChoices(v=>({...v,timezone:event.target.value}))}/></label>
         <details style={{marginTop:16}}><summary>Additional settings for advanced calculations (optional)</summary><p>These are only needed for additional metrics. Leave them unchanged unless you know the correct answers.</p>
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>{optionalRuleFields.map(field=><label key={field.key}>{field.label}<select aria-label={field.label} value={ruleChoices[field.key]??savedRuleValue(field.key)} disabled={!canAnalyze||savingRules} onChange={event=>setRuleChoices(values=>({...values,[field.key]:event.target.value}))} style={{display:"block",width:"100%",padding:8,marginTop:4}}><option value="">Select</option>{field.choices.map(choice=><option value={choice} key={choice}>{choice==="unknown"?"Unknown":choice.replaceAll("_"," ")}</option>)}</select></label>)}</div>
-        {selectedTemplate==="INVENTORY"?<fieldset style={{marginTop:12,border:"1px solid #ccd4de",padding:12}}>
-          <legend>Inventory replenishment assumptions (enter known values only; use zero safety days when none are required)</legend>
-          {([
-            ["inventoryDemandPeriodDays","Demand observation period (days)",1,366],
-            ["inventoryLeadTimeDays","Replenishment lead time (days)",0.01,365],
-            ["inventorySafetyDays","Safety coverage (days; enter 0 for none)",0,365],
-          ] as const).map(([key,label,min,max])=><label key={key} style={{display:"block",marginTop:8}}>{label}
-            <input type="number" min={min} max={max} step={key==="inventoryDemandPeriodDays"?"1":"any"}
-              value={ruleChoices[key]??String(datasetForReview.metricRules?.[key]??"")}
-              disabled={!canAnalyze||savingRules} onChange={event=>setRuleChoices(values=>({...values,[key]:event.target.value}))}
-              style={{display:"block",maxWidth:240,width:"100%",padding:8}}/>
-          </label>)}
-        </fieldset>:null}
         <UnitRulesEditor disabled={!canAnalyze||savingRules} fields={datasetForReview?.confirmedMappings??[]} value={unitChoices??(datasetForReview?.metricRules?.units as UnitRules)??{}} onChange={setUnitChoices}/></details><p role="note">Your required choices are saved together when you select <strong>Prepare my dashboard</strong>. Optional settings can be left unchanged.</p>
         {rulesMessage?<p role="status">{rulesMessage}</p>:null}
       </details>:null}
