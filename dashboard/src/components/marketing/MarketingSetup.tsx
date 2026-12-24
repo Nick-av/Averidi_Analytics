@@ -36,7 +36,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  const [job,setJob]=useState<MarketingJob>(null);
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
- const [started,setStarted]=useState(false);
+ const [started,setStarted]=useState(false);\n const [retryNonce,setRetryNonce]=useState(0);
  const deliveredView=useRef<string|null>(null);
  const onCreatedRef=useRef(onCreated);
  onCreatedRef.current=onCreated;
@@ -121,7 +121,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
   }
   void start();
   return()=>{active=false;if(timer)clearTimeout(timer);};
- },[api,autoStart,canAnalyze,canCreate,handoffDatasetId,handoffVersionId]);
+ },[api,autoStart,canAnalyze,canCreate,handoffDatasetId,handoffVersionId,retryNonce]);
 
  const outcomes=analysis?.outcomes??[];
  const ready=new Set(outcomes.filter(item=>item.status==='READY').map(item=>item.key));
@@ -142,7 +142,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
    {analysis?<section aria-label="Marketing metric readiness"><h3>Marketing metric readiness</h3><p>{marketingReady?'The core source-attributed marketing metrics are available.':'The dashboard requires governed, source-supported marketing outcomes. Unconfirmed attribution or duplicated spend cannot be treated as valid results.'}</p><ul>{MARKETING_METRICS.map(metric=>{const outcome=outcomes.find(item=>item.key===metric.key);return <li key={metric.key}><strong>{metric.label}:</strong> {outcome?.status==='READY'&&typeof outcome.value==='number'?outcome.value.toLocaleString():outcome?.reason??outcome?.status??'Not available for this prepared version'}</li>;})}</ul></section>:null}
    <details><summary>Marketing calculation requirements</summary><ul><li>Conversions and revenue must be attributed by the source; attribution is never inferred.</li><li>Marketing spend must be confirmed as non-duplicated across source rows.</li><li>Currency must be confirmed as a single currency for monetary calculations; currency conversion is not assumed.</li><li>CAC requires source-attributed unique new customers, confirmed without overlap; conversions and repeat customers do not count as new acquisitions.</li><li>ROI is revenue-based and must not be presented as net-profit ROI.</li></ul></details>
    {needsStudio?<p><a className="av-button-primary" href={root+'/studio'}>Review data and confirmations in Studio</a></p>:null}
-   {started&&job?.status==='COMPLETED'&&!job.result?.viewId&&canAnalyze?<button type="button" disabled={busy} onClick={()=>{setMessage('Retrying Marketing analysis for the same prepared version…');setBusy(true);void dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId!)+'/analysis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,template:'MARKETING'})}).then(async response=>{const body=await response.json().catch(()=>({}));if(!response.ok)throw Error(customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));setJob({id:body.jobId,status:body.status});setMessage('Marketing analysis restarted.');}).catch(error=>setMessage(error instanceof Error?error.message:'Unable to retry Marketing analysis.')).finally(()=>setBusy(false));}}>Retry Marketing analysis</button>:null}
+   {started&&job?.status==='COMPLETED'&&!job.result?.viewId&&canAnalyze?<button type="button" disabled={busy} onClick={()=>{setJob(null);setAnalysis(null);setMessage('Retrying Marketing analysis for the same prepared version…');setRetryNonce(value=>value+1);}}>Retry Marketing analysis</button>:null}
   </section>
  </DashboardSetupFrame>;
 }
