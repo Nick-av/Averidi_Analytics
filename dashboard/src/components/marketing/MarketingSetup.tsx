@@ -5,7 +5,7 @@ import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fet
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
-import {MARKETING_FIELD_CONCEPTS} from '../../engines/marketing/contracts';
+import {MARKETING_AUTO_MAPPING_CONFIDENCE,MARKETING_FIELD_CONCEPTS} from '../../engines/marketing/contracts';
 import {MARKETING_RULE_FIELDS} from '../../engines/marketing/questions';
 
 type MarketingOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
@@ -73,7 +73,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     const suggestedMappings=identified.interpretation.fields.map(field=>({sourceField:field.name,proposedConcept:field.concept,confidence:field.confidence,evidence:field.evidence}));
     setDatasetInfo({...found,suggestedMappings});
     const safeExisting=found.confirmedMappings.filter(item=>[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].includes(item.canonicalConcept as never));
-    setFieldChoices(Object.fromEntries([...safeExisting.map(item=>[item.sourceField,item.canonicalConcept]),...identified.interpretation.confirmedMappings.map(item=>[item.sourceField,item.canonicalConcept])]));
+    setFieldChoices(Object.fromEntries([...safeExisting.map(item=>[item.sourceField,item.canonicalConcept]),...identified.interpretation.confirmedMappings.filter(item=>item.confidence>=MARKETING_AUTO_MAPPING_CONFIDENCE&&!identified.interpretation.ambiguousFields.includes(item.sourceField)).map(item=>[item.sourceField,item.canonicalConcept])]));
     setRuleChoices(Object.fromEntries(MARKETING_RULE_FIELDS.map(field=>{const value=found.metricRules?.[field.key];return [field.key,typeof value==='boolean'?String(value):typeof value==='string'?value:''];})));
    })
    .catch(error=>{if(active)setMessage(error instanceof Error?error.message:'Unable to load Marketing confirmations.');})
@@ -201,7 +201,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  return <DashboardSetupFrame title="Marketing dashboard" description="Review source-attributed marketing outcomes from the exact prepared dataset version. Marketing attribution and financial assumptions must be confirmed, never inferred." currentStep={4} objective="Marketing" actions={<><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
   {autoStart&&handoffDatasetId&&handoffVersionId&&!confirmed?<section className="av-card" aria-label="Marketing field and rule confirmations" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Confirm Marketing fields and rules</h2>
-   <p>Marketing identifies fields from the prepared version's names and observed values. High-confidence mappings are preselected; review only uncertain fields that affect your analysis. Studio remains responsible for upload and preparation.</p>
+   <p>Marketing identifies fields from the prepared version's names and observed values. Only unambiguous mappings at or above the shared automatic-confidence threshold ({Math.round(MARKETING_AUTO_MAPPING_CONFIDENCE*100)}%) are preselected. Lower-confidence or ambiguous suggestions cannot become metric inputs unless you explicitly choose and confirm their meanings. Metric readiness still depends on confirmed mappings, valid values, row grain, attribution, spend deduplication and currency rules. Studio remains responsible for upload and preparation.</p>
    {confirmationLoading?<p role="status">Loading prepared Marketing data…</p>:null}
    {datasetInfo?<>
     {identification?.warnings.length?<section aria-label="Marketing interpretation warnings"><h3>Automatic interpretation notes</h3><ul>{identification.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></section>:null}
