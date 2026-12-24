@@ -24,7 +24,7 @@ export function discoverMarketingGrainKeys(data:DashboardPreparedData,fields:rea
  const keys:MarketingGrainKey[]=[];
  const unique=(names:string[])=>data.rows.length>0&&data.rows.every(row=>names.every(field=>present(row[field])))&&new Set(data.rows.map(row=>JSON.stringify(names.map(field=>row[field])))).size===data.rows.length;
  for(const field of eligible){
-  if(unique([field.name]))keys.push({fields:[field.name],unique:true,confidence:field.concept==='IDENTIFIER'||field.concept==='ORDER'||field.concept==='INVOICE'||field.concept==='LINE_ITEM'?.9:.75,evidence:'Every row has a complete, distinct value for this field in the current prepared version; external business-key semantics are not guaranteed.'});
+  if(unique([field.name]))keys.push({fields:[field.name],unique:true,confidence:(field.concept==='IDENTIFIER'||field.concept==='ORDER'||field.concept==='INVOICE'||field.concept==='LINE_ITEM')?0.9:0.75,evidence:'Every row has a complete, distinct value for this field in the current prepared version; external business-key semantics are not guaranteed.'});
  }
  for(let i=0;i<eligible.length;i++)for(let j=i+1;j<eligible.length;j++){
   const pair=[eligible[i].name,eligible[j].name];
