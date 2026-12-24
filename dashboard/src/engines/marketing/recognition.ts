@@ -3,11 +3,11 @@ import type {MarketingConcept,MarketingField} from './contracts';
 
 export const marketingName=(name:string)=>name.replace(/([a-z])([A-Z])/g,'$1 $2').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const aliases:Partial<Record<MarketingConcept,string[]>> = {
- MARKETING_SPEND:['marketing spend','ad spend','advertising spend','media spend','paid media spend','campaign spend','ad cost','advertising cost','paid search spend','spend amount','cost per campaign'],
+ MARKETING_SPEND:['marketing spend','ad spend','advertising spend','media spend','paid media spend','campaign spend','ad cost','advertising cost','paid search spend','spend amount','campaign cost'],
  MARKETING_LEADS:['marketing leads','lead count','number of leads','leads generated','qualified leads','mql','marketing qualified leads','sales qualified leads','sql'],
  MARKETING_CONVERSIONS:['marketing conversions','attributed conversions','conversion count','conversions','converted leads','conversion events','purchase conversions'],
  MARKETING_ACQUISITIONS:['marketing acquisitions','attributed new customers','marketing acquired customers','acquired customer count','new customers acquired','customer acquisitions','new customer count'],
- ATTRIBUTED_REVENUE:['attributed revenue','ad attributed revenue','campaign attributed revenue','revenue attributed','revenue from campaign'],
+ ATTRIBUTED_REVENUE:['attributed revenue','ad attributed revenue','campaign attributed revenue','revenue attributed','campaign revenue'],
  REVENUE:['revenue','net sales','gross sales','turnover','sales amount','sales value'],
  COST:['cost','cost of goods sold','cogs','marketing cost','expense'],
  QUANTITY:['quantity','qty','units','unit count'],
@@ -40,7 +40,7 @@ export function marketingRoleCandidates(data:DashboardPreparedData,field:string)
   for(const phrase of phrases){
    if(!hasPhrase(key,phrase))continue;
    if(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','IMPRESSIONS','CLICKS'].includes(concept)&&!numeric)continue;
-   if(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE'].includes(concept)&&nonAdditive.test(key))continue;
+   if(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','REVENUE','COST','QUANTITY'].includes(concept)&&nonAdditive.test(key))continue;
    if(concept==='TIME'&&!date)continue;
    const exact=key===phrase;
    candidates.push({concept,score:exact?98:phrase.split(' ').length>1?92:86,evidence:exact?'Exact Marketing field name and observed data type agree.':'Marketing terminology matches the field name and observed data type.'});
