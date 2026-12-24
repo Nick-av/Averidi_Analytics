@@ -53,10 +53,38 @@ export function inferMarketingRelationships(data:DashboardPreparedData,fields:re
  if(date&&(spend||conversions||revenue))add(date.name,'provides time context for',(spend??conversions??revenue)!.name,'A date field and a Marketing measure coexist; date meaning and period grain must still be validated.',.65);
  return relationships;
 }
+const exclusiveConcepts=new Set<MarketingField['concept']>(['TIME','REVENUE','COST','QUANTITY','MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','IMPRESSIONS','CLICKS','CAMPAIGN','CHANNEL','CUSTOMER','IDENTIFIER','ORDER','INVOICE','LINE_ITEM','PRODUCT','CATEGORY','CUSTOMER_SEGMENT','GEOGRAPHY','STATUS','CURRENCY']);
+/** Resolve competing field/concept candidates globally; scores are evidence weights, not probabilities. */
+function resolveMarketingAssignments(fields:MarketingField[]){
+ const locked=fields.filter(field=>field.confidence===1),lockedNames=new Set(locked.map(field=>field.name)),lockedConcepts=new Set(locked.map(field=>field.concept));
+ const edges=fields.flatMap(field=>field.candidates.filter(candidate=>exclusiveConcepts.has(candidate.concept)&&candidate.score>=90&&!lockedNames.has(field.name)&&!lockedConcepts.has(candidate.concept)).map(candidate=>({field:field.name,concept:candidate.concept,score:candidate.score,evidence:candidate.evidence}))).sort((a,b)=>b.score-a.score);
+ const selected:{field:string;concept:MarketingField['concept'];score:number;evidence:string}[]=[],usedFields=new Set(lockedNames),usedConcepts=new Set(lockedConcepts),ambiguous=new Set<string>();
+ for(const edge of edges){
+  if(usedFields.has(edge.field)||usedConcepts.has(edge.concept))continue;
+  const sameField=edges.filter(other=>other.field===edge.field&&other.concept!==edge.concept&&!usedConcepts.has(other.concept));
+  const sameConcept=edges.filter(other=>other.concept===edge.concept&&other.field!==edge.field&&!usedFields.has(other.field));
+  const fieldMargin=edge.score-(sameField[0]?.score??-Infinity),conceptMargin=edge.score-(sameConcept[0]?.score??-Infinity);
+  if((Number.isFinite(fieldMargin)&&fieldMargin<8)||(Number.isFinite(conceptMargin)&&conceptMargin<8)){
+   ambiguous.add(edge.field);for(const other of sameConcept)if(Math.abs(edge.score-other.score)<8)ambiguous.add(other.field);
+   continue;
+  }
+  selected.push(edge);usedFields.add(edge.field);usedConcepts.add(edge.concept);
+ }
+ const resolved=fields.map(field=>{
+  if(lockedNames.has(field.name))return field;
+  const edge=selected.find(item=>item.field===field.name);
+  if(edge)return {...field,concept:edge.concept,confidence:edge.score/100,evidence:edge.evidence};
+  if(ambiguous.has(field.name))return {...field,confidence:Math.min(field.confidence,.7),evidence:'Competing field/concept assignments are too close for automatic selection. Review required. '+field.evidence};
+  if(exclusiveConcepts.has(field.concept)&&usedConcepts.has(field.concept)&&!usedFields.has(field.name))return {...field,concept:'UNKNOWN' as const,confidence:0,evidence:'Another column has stronger evidence for this canonical concept; review this field as an alternative.'};
+  return field;
+ });
+ return {fields:resolved,ambiguousFields:[...ambiguous]};
+}
 export function inferMarketingSchema(data:DashboardPreparedData,fields:MarketingField[]){
- const profiles=profileMarketingFields(data,fields),grainKeys=discoverMarketingGrainKeys(data,fields),warnings:string[]=[],ambiguousFields:string[]=[];
+ const assignment=resolveMarketingAssignments(fields),resolvedFields=assignment.fields;
+ const profiles=profileMarketingFields(data,resolvedFields),grainKeys=discoverMarketingGrainKeys(data,resolvedFields),warnings:string[]=[],ambiguousFields:string[]=[...assignment.ambiguousFields];
  for(const concept of ['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','IMPRESSIONS','CLICKS'] as const){
-  const matches=fields.filter(field=>field.concept===concept);
+  const matches=resolvedFields.filter(field=>field.concept===concept);
   if(matches.length>1){ambiguousFields.push(...matches.map(field=>field.name));warnings.push(`Multiple columns compete for ${concept}: ${matches.map(field=>field.name).join(', ')}.`);}
   if(matches.length===1){
    const field=matches[0],profile=profiles.find(item=>item.field===field.name)!;
@@ -67,11 +95,11 @@ export function inferMarketingSchema(data:DashboardPreparedData,fields:Marketing
    if(concept==='MARKETING_SPEND'&&values.some(value=>value<0))warnings.push(`${field.name} contains negative spend values; confirm whether credits, reversals or adjustments are represented before aggregating.`);
   }
  }
- if(!oneField(fields,'TIME'))warnings.push('No unambiguous date field was identified; time-based marketing comparisons may be limited.');
- if(!oneField(fields,'CAMPAIGN')&&!oneField(fields,'CHANNEL'))warnings.push('No campaign or channel field was identified; campaign/channel breakdowns may be unavailable.');
- if(!oneField(fields,'ATTRIBUTED_REVENUE'))warnings.push('No unambiguous attributed-revenue field was identified. Generic revenue is not automatically treated as attributed revenue.');
+ if(!oneField(resolvedFields,'TIME'))warnings.push('No unambiguous date field was identified; time-based marketing comparisons may be limited.');
+ if(!oneField(resolvedFields,'CAMPAIGN')&&!oneField(resolvedFields,'CHANNEL'))warnings.push('No campaign or channel field was identified; campaign/channel breakdowns may be unavailable.');
+ if(!oneField(resolvedFields,'ATTRIBUTED_REVENUE'))warnings.push('No unambiguous attributed-revenue field was identified. Generic revenue is not automatically treated as attributed revenue.');
  if(data.rows.length&&!grainKeys.length)warnings.push('No complete unique key was detected among recognized identity and grouping fields; duplicate rows and aggregation grain require review.');
- const relationships=inferMarketingRelationships(data,fields);
- return {profiles,grainKeys,ambiguousFields:[...new Set(ambiguousFields)],warnings,relationships};
+ const relationships=inferMarketingRelationships(data,resolvedFields);
+ return {fields:resolvedFields,profiles,grainKeys,ambiguousFields:[...new Set(ambiguousFields)],warnings,relationships};
 }
 function oneField(fields:readonly MarketingField[],concept:MarketingField['concept']){return fields.filter(field=>field.concept===concept).length===1;}
