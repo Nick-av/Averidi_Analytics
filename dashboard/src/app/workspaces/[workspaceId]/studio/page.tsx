@@ -13,6 +13,9 @@ import { useParams } from "next/navigation";
 import type {OnboardingAnalysis} from '../../../../features/onboarding/progress';
 import DatasetAnalysis from '../../../../components/studio/DatasetAnalysis';
 import SalesSetup from '../../../../components/sales/SalesSetup';
+import MarketingSetup from '../../../../components/marketing/MarketingSetup';
+import FinancialSetup from '../../../../components/financial/FinancialSetup';
+import OperationsSetup from '../../../../components/operation/OperationsSetup';
 import StudioPreparingStatus from '../../../../components/studio/StudioPreparingStatus';
 import DashboardCanvas from '../../../../components/studio/DashboardCanvas';
 import {DASHBOARD_TEMPLATES,type DashboardTemplateKey,type DashboardConfig,type DashboardWidget} from '../../../../engines/generation/dashboard-templates';
@@ -606,6 +609,36 @@ export default function DashboardStudioPage() {
         autoStart
         onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}}
         onCreated={viewId=>{setReadyUpload(null);setDashboardReadyMessage('Sales dashboard created.');setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
+      />;
+    }
+    if(selectedTemplate==='MARKETING'){
+      return <MarketingSetup
+        workspaceId={workspaceId}
+        handoffDatasetId={readyUpload.datasetId}
+        handoffVersionId={readyUpload.versionId}
+        autoStart
+        onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('auto');window.history.replaceState(null,'',url);openSection('create');}}
+        onCreated={viewId=>{setReadyUpload(null);setDashboardReadyMessage('Marketing dashboard created.');setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
+      />;
+    }
+    if(selectedTemplate==='FINANCIAL'){
+      return <FinancialSetup
+        workspaceId={workspaceId}
+        handoffDatasetId={readyUpload.datasetId}
+        handoffVersionId={readyUpload.versionId}
+        autoStart
+        onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('auto');window.history.replaceState(null,'',url);openSection('create');}}
+        onCreated={viewId=>{setReadyUpload(null);setDashboardReadyMessage('Finance dashboard created.');setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
+      />;
+    }
+    if(selectedTemplate==='OPERATIONS'){
+      return <OperationsSetup
+        workspaceId={workspaceId}
+        handoffDatasetId={readyUpload.datasetId}
+        handoffVersionId={readyUpload.versionId}
+        autoStart
+        onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('auto');window.history.replaceState(null,'',url);openSection('create');}}
+        onCreated={viewId=>{setReadyUpload(null);setDashboardReadyMessage('Operations dashboard created.');setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
       />;
     }
   }
