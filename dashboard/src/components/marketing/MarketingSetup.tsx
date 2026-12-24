@@ -61,7 +61,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
   setConfirmationLoading(true);
   dashboardAuthenticatedFetch(api+'/datasets',{cache:'no-store'})
    .then(async response=>{if(!response.ok)throw new Error('Unable to load the prepared dataset details for Marketing confirmation.');return response.json() as Promise<{datasets:MarketingDatasetInfo[]}>;})
-   .then(data=>{
+   .then(async data=>{
     if(!active)return;
     const found=data.datasets.find(item=>item.id===handoffDatasetId);
     if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Marketing dataset version is no longer active. Return to Studio and select the current prepared version.');
