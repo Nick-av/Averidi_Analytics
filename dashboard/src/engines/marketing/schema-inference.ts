@@ -60,7 +60,7 @@ function resolveMarketingAssignments(fields:MarketingField[]){
  const edges=fields.flatMap(field=>field.candidates.filter(candidate=>exclusiveConcepts.has(candidate.concept)&&candidate.score>=90&&!lockedNames.has(field.name)&&!lockedConcepts.has(candidate.concept)).map(candidate=>({field:field.name,concept:candidate.concept,score:candidate.score,evidence:candidate.evidence}))).sort((a,b)=>b.score-a.score);
  const selected:{field:string;concept:MarketingField['concept'];score:number;evidence:string}[]=[],usedFields=new Set(lockedNames),usedConcepts=new Set(lockedConcepts),ambiguous=new Set<string>();
  for(const edge of edges){
-  if(usedFields.has(edge.field)||usedConcepts.has(edge.concept))continue;
+  if(usedFields.has(edge.field)||usedConcepts.has(edge.concept)||ambiguous.has(edge.field))continue;
   const sameField=edges.filter(other=>other.field===edge.field&&other.concept!==edge.concept&&!usedConcepts.has(other.concept));
   const sameConcept=edges.filter(other=>other.concept===edge.concept&&other.field!==edge.field&&!usedFields.has(other.field));
   const fieldMargin=edge.score-(sameField[0]?.score??-Infinity),conceptMargin=edge.score-(sameConcept[0]?.score??-Infinity);
