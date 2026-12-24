@@ -54,28 +54,59 @@ export function inferMarketingRelationships(data:DashboardPreparedData,fields:re
  return relationships;
 }
 const exclusiveConcepts=new Set<MarketingField['concept']>(['TIME','REVENUE','COST','QUANTITY','MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','IMPRESSIONS','CLICKS','CAMPAIGN','CHANNEL','CUSTOMER','IDENTIFIER','ORDER','INVOICE','LINE_ITEM','PRODUCT','CATEGORY','CUSTOMER_SEGMENT','GEOGRAPHY','STATUS','CURRENCY']);
-/** Resolve competing field/concept candidates globally; scores are evidence weights, not probabilities. */
+type AssignmentEdge={field:string;concept:MarketingField['concept'];score:number;evidence:string};
+/** Maximum-weight one-to-one assignment. Dummy columns allow fields to remain unassigned. */
+function solveMarketingAssignments(fields:MarketingField[],lockedNames:Set<string>,lockedConcepts:Set<MarketingField['concept']>,forbid?:AssignmentEdge){
+ const candidates:AssignmentEdge[]=fields.flatMap(field=>field.candidates
+  .filter(candidate=>exclusiveConcepts.has(candidate.concept)&&candidate.score>=90&&!lockedNames.has(field.name)&&!lockedConcepts.has(candidate.concept)&&!(forbid?.field===field.name&&forbid.concept===candidate.concept))
+  .map(candidate=>({field:field.name,concept:candidate.concept,score:candidate.score,evidence:candidate.evidence})));
+ const names=[...new Set(candidates.map(candidate=>candidate.field))],concepts=[...new Set(candidates.map(candidate=>candidate.concept))];
+ if(!names.length||!concepts.length)return {score:0,edges:[] as AssignmentEdge[]};
+ // Hungarian minimization on negative evidence weights; one dummy column per field
+ // means a field can remain unmatched without forcing a weak or duplicate assignment.
+ const n=names.length,m=concepts.length+n,weights=names.map(name=>Array.from({length:m},(_,j)=>{
+  if(j>=concepts.length)return 0;
+  const matching=candidates.filter(candidate=>candidate.field===name&&candidate.concept===concepts[j]);
+  return matching.length?Math.max(...matching.map(candidate=>candidate.score)):-1000000;
+ }));
+ const u=Array(n+1).fill(0),v=Array(m+1).fill(0),p=Array(m+1).fill(0),way=Array(m+1).fill(0);
+ for(let i=1;i<=n;i++){
+  p[0]=i;let j0=0;const minv=Array(m+1).fill(Infinity),used=Array(m+1).fill(false);
+  do{
+   used[j0]=true;const i0=p[j0];let delta=Infinity,j1=0;
+   for(let j=1;j<=m;j++)if(!used[j]){
+    const cur=-weights[i0-1][j-1]-u[i0]-v[j];
+    if(cur<minv[j]){minv[j]=cur;way[j]=j0;}
+    if(minv[j]<delta){delta=minv[j];j1=j;}
+   }
+   for(let j=0;j<=m;j++){if(used[j]){u[p[j]]+=delta;v[j]-=delta;}else minv[j]-=delta;}
+   j0=j1;
+  }while(p[j0]!==0);
+  do{const j1=way[j0];p[j0]=p[j1];j0=j1;}while(j0!==0);
+ }
+ const edges:AssignmentEdge[]=[];
+ for(let j=1;j<=m;j++)if(p[j]>0&&j<=concepts.length&&weights[p[j]-1][j-1]>0){
+  const name=names[p[j]-1],concept=concepts[j-1],edge=candidates.find(candidate=>candidate.field===name&&candidate.concept===concept);
+  if(edge)edges.push(edge);
+ }
+ return {score:edges.reduce((total,edge)=>total+edge.score,0),edges};
+}
+/** Sales-aligned global assignment: select the maximum-weight mapping, then reject edges whose removal leaves a near-equal solution. */
 function resolveMarketingAssignments(fields:MarketingField[]){
  const locked=fields.filter(field=>field.confidence===1),lockedNames=new Set(locked.map(field=>field.name)),lockedConcepts=new Set(locked.map(field=>field.concept));
- const edges=fields.flatMap(field=>field.candidates.filter(candidate=>exclusiveConcepts.has(candidate.concept)&&candidate.score>=90&&!lockedNames.has(field.name)&&!lockedConcepts.has(candidate.concept)).map(candidate=>({field:field.name,concept:candidate.concept,score:candidate.score,evidence:candidate.evidence}))).sort((a,b)=>b.score-a.score);
- const selected:{field:string;concept:MarketingField['concept'];score:number;evidence:string}[]=[],usedFields=new Set(lockedNames),usedConcepts=new Set(lockedConcepts),ambiguous=new Set<string>();
- for(const edge of edges){
-  if(usedFields.has(edge.field)||usedConcepts.has(edge.concept)||ambiguous.has(edge.field))continue;
-  const sameField=edges.filter(other=>other.field===edge.field&&other.concept!==edge.concept&&!usedConcepts.has(other.concept));
-  const sameConcept=edges.filter(other=>other.concept===edge.concept&&other.field!==edge.field&&!usedFields.has(other.field));
-  const fieldMargin=edge.score-(sameField[0]?.score??-Infinity),conceptMargin=edge.score-(sameConcept[0]?.score??-Infinity);
-  if((Number.isFinite(fieldMargin)&&fieldMargin<8)||(Number.isFinite(conceptMargin)&&conceptMargin<8)){
-   ambiguous.add(edge.field);for(const other of sameConcept)if(Math.abs(edge.score-other.score)<8)ambiguous.add(other.field);
-   continue;
-  }
-  selected.push(edge);usedFields.add(edge.field);usedConcepts.add(edge.concept);
+ const best=solveMarketingAssignments(fields,lockedNames,lockedConcepts),ambiguous=new Set<string>(),selected:AssignmentEdge[]=[];
+ for(const edge of best.edges){
+  const alternative=solveMarketingAssignments(fields,lockedNames,lockedConcepts,edge);
+  if(best.score-alternative.score<8)ambiguous.add(edge.field);
+  else selected.push(edge);
  }
+ const usedFields=new Set([...lockedNames,...selected.map(edge=>edge.field)]),usedConcepts=new Set<MarketingField['concept']>([...lockedConcepts,...selected.map(edge=>edge.concept)]);
  const resolved=fields.map(field=>{
   if(lockedNames.has(field.name))return field;
+  if(ambiguous.has(field.name))return {...field,confidence:Math.min(field.confidence,.7),evidence:'Competing global field/concept assignments are too close for automatic selection. Review required. '+field.evidence};
   const edge=selected.find(item=>item.field===field.name);
   if(edge)return {...field,concept:edge.concept,confidence:edge.score/100,evidence:edge.evidence};
-  if(ambiguous.has(field.name))return {...field,confidence:Math.min(field.confidence,.7),evidence:'Competing field/concept assignments are too close for automatic selection. Review required. '+field.evidence};
-  if(exclusiveConcepts.has(field.concept)&&usedConcepts.has(field.concept)&&!usedFields.has(field.name))return {...field,concept:'UNKNOWN' as const,confidence:0,evidence:'Another column has stronger evidence for this canonical concept; review this field as an alternative.'};
+  if(exclusiveConcepts.has(field.concept)&&usedConcepts.has(field.concept)&&!usedFields.has(field.name))return {...field,concept:'UNKNOWN' as const,confidence:0,evidence:'Another column has stronger globally consistent evidence for this canonical concept; review this field as an alternative.'};
   return field;
  });
  return {fields:resolved,ambiguousFields:[...ambiguous]};
