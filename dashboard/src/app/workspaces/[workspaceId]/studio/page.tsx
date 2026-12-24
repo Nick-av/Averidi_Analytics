@@ -24,6 +24,7 @@ import DashboardDataPreview from '../../../../components/studio/DashboardDataPre
 import {datasetVersionChangeLabel,datasetVersionImportModeLabel,datasetVersionRecordCount,datasetVersionSourceLabel,datasetVersionStatusLabel} from '../../../../features/datasets/version-history';
 import {datasetRequestId} from '../../../../engines/sales/upload-intent';
 import {MARKETING_FIELD_CONCEPTS} from '../../../../engines/marketing/contracts';
+import {MARKETING_RULE_FIELDS} from '../../../../engines/marketing/questions';
 import {OPERATIONS_FIELD_CONCEPTS} from '../../../../engines/operation/contracts';
 import {OPERATIONS_RULE_FIELDS} from '../../../../engines/operation/questions';
 const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string;description:string}[]=[
@@ -403,16 +404,15 @@ export default function DashboardStudioPage() {
     {key:"salesRefundBasisConfirmed",label:"Refunds and eligible pre-refund sales share the same period/population",choices:["true","false"]},
     {key:"salesReturnBasisConfirmed",label:"Returned units and original gross sold units share the same period/population",choices:["true","false"]},
     {key:"customerHistoryConfirmed",label:"Loaded history contains complete purchases for this customer population and the observation periods",choices:["true","false"]},
-    {key:"marketingAttribution",label:"Marketing attribution (source-reported only)",choices:["UNCONFIRMED","SOURCE_REPORTED"]},
-    {key:"marketingAcquisitionsConfirmed",label:"Acquisition counts are source-attributed unique NEW customers without overlap across rows",choices:["true","false"]},
-    {key:"marketingSpendDeduplicated",label:"Marketing spend occurs once per source row (no campaign spend repeated per conversion)",choices:["true","false"]},
+    ...MARKETING_RULE_FIELDS,
     {key:"inventorySnapshotConfirmed",label:"Inventory data is a current stock snapshot (not accumulated history)",choices:["true","false"]},
     {key:"inventorySnapshotUniqueProducts",label:"Exactly one row per product in this snapshot",choices:["true","false"]},
     {key:"inventoryTurnoverPeriodConfirmed",label:"Period COGS and average inventory valuation cover the same period",choices:["true","false"]},
     ...OPERATIONS_RULE_FIELDS,
   ];
   const essentialRuleKeys=new Set(["grain","currencyMode","revenueBasis","costBasis","refundsIncluded","discountsIncluded","taxIncluded","shippingIncluded","cancellationTreatment","returnTreatment"]);
-  const applicableRuleFields=ruleFields.filter(field=>essentialRuleKeys.has(field.key)||selectedTemplate==="SALES"&&field.key.startsWith("sales")||selectedTemplate==="CUSTOMER"&&field.key==="customerHistoryConfirmed"||selectedTemplate==="MARKETING"&&field.key.startsWith("marketing")||selectedTemplate==="INVENTORY"&&field.key.startsWith("inventory")||selectedTemplate==="OPERATIONS"&&field.key.startsWith("operations"));
+  const domainRuleFields=selectedTemplate==="SALES"?ruleFields.filter(field=>field.key.startsWith("sales")):selectedTemplate==="CUSTOMER"?ruleFields.filter(field=>field.key==="customerHistoryConfirmed"):selectedTemplate==="MARKETING"?MARKETING_RULE_FIELDS:selectedTemplate==="INVENTORY"?ruleFields.filter(field=>field.key.startsWith("inventory")):selectedTemplate==="OPERATIONS"?OPERATIONS_RULE_FIELDS:[];
+  const applicableRuleFields=[...ruleFields.filter(field=>essentialRuleKeys.has(field.key)),...domainRuleFields];
   const optionalRuleFields=applicableRuleFields.filter(field=>!essentialRuleKeys.has(field.key)&&field.key!=="rowAmountsConfirmed");
     const selectedGrainForRules=ruleChoices.grain??savedRuleValue("grain");
     const lineItemGrain=["ORDER_ITEM","INVOICE_ITEM"].includes(selectedGrainForRules);
