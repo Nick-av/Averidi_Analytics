@@ -66,7 +66,7 @@ export function identifyMarketingFields(data:DashboardPreparedData,overrides:Rec
   let concept:MarketingConcept='UNKNOWN',confidence=0,evidence='No Marketing-specific field meaning could be established from the header and observed values.';
   if(top&&top.score>=86&&(!second||top.score>second.score)){
    concept=top.concept;confidence=top.score/100;evidence=top.evidence;
-  }else if(top){concept=top.concept;confidence=top.score/100;evidence='Candidate meaning is ambiguous; competing interpretations require review.';}
+  }else if(top){concept=top.concept;confidence=Math.min(top.score/100,.7);evidence='Candidate meaning is ambiguous; competing interpretations require review. Automatic mapping is withheld.';}
   if(overrides[column.name]){concept=overrides[column.name];confidence=1;evidence='Explicit Marketing interpretation correction.';}
   const field:MarketingField={name:column.name,concept,dataType,confidence,evidence,complete:profileValues.length>0&&present.length===profileValues.length,distinct,unique:profileValues.length>0&&present.length===profileValues.length&&distinct===profileValues.length,examples:[...new Set(present.map(v=>String(v)))].slice(0,3).map(v=>v.slice(0,80)),candidates:candidates.slice(0,4)};
   return field;
