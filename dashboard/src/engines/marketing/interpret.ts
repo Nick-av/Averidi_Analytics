@@ -27,5 +27,5 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const recognized=new Set(confirmedMappings.map(mapping=>mapping.sourceField));
  const ambiguousFields=[...new Set([...schema.ambiguousFields,...fields.filter(field=>field.concept!=='UNKNOWN'&&!recognized.has(field.name)&&!overrides[field.name]).map(field=>field.name)])];
  if(ambiguousFields.length)warnings.push('Some candidate fields remain unconfirmed because their meaning, data type, or uniqueness is ambiguous.');
- return {version:1,fields,profiles:schema.profiles,confirmedMappings,ambiguousFields,warnings:[...new Set(warnings)],relationships:schema.relationships};
+ return {version:1,fields,profiles:schema.profiles,confirmedMappings,ambiguousFields,warnings:[...new Set(warnings)],relationships:schema.relationships,grainKeys:schema.grainKeys};
 }
