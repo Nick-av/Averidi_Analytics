@@ -25,6 +25,7 @@ import {datasetVersionChangeLabel,datasetVersionImportModeLabel,datasetVersionRe
 import {datasetRequestId} from '../../../../engines/sales/upload-intent';
 import {MARKETING_FIELD_CONCEPTS} from '../../../../engines/marketing/contracts';
 import {OPERATIONS_FIELD_CONCEPTS} from '../../../../engines/operation/contracts';
+import {OPERATIONS_RULE_FIELDS} from '../../../../engines/operation/questions';
 const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string;description:string}[]=[
  {key:'SALES',name:'Sales',description:'Revenue, orders, average order value, profit and top products, customers and regions.'},
  {key:'MARKETING',name:'Marketing',description:'Spend, impressions, clicks, conversions and return on ad spend by channel and campaign.'},
@@ -408,10 +409,7 @@ export default function DashboardStudioPage() {
     {key:"inventorySnapshotConfirmed",label:"Inventory data is a current stock snapshot (not accumulated history)",choices:["true","false"]},
     {key:"inventorySnapshotUniqueProducts",label:"Exactly one row per product in this snapshot",choices:["true","false"]},
     {key:"inventoryTurnoverPeriodConfirmed",label:"Period COGS and average inventory valuation cover the same period",choices:["true","false"]},
-    {key:"operationsPeriodConfirmed",label:"Operations measures cover the same reporting period and are not duplicated",choices:["true","false"]},
-    {key:"operationsHoursBasisConfirmed",label:"Labor hours refer to the same completed-work period",choices:["true","false"]},
-    {key:"operationsCycleTimeBasisConfirmed",label:"Cycle hours are total hours for the completed jobs counted",choices:["true","false"]},
-    {key:"operationsErrorsAreDefectiveUnits",label:"Operational errors count distinct defective inspected units (not incidents)",choices:["true","false"]},
+    ...OPERATIONS_RULE_FIELDS,
   ];
   const essentialRuleKeys=new Set(["grain","currencyMode","revenueBasis","costBasis","refundsIncluded","discountsIncluded","taxIncluded","shippingIncluded","cancellationTreatment","returnTreatment"]);
   const applicableRuleFields=ruleFields.filter(field=>essentialRuleKeys.has(field.key)||selectedTemplate==="SALES"&&field.key.startsWith("sales")||selectedTemplate==="CUSTOMER"&&field.key==="customerHistoryConfirmed"||selectedTemplate==="MARKETING"&&field.key.startsWith("marketing")||selectedTemplate==="INVENTORY"&&field.key.startsWith("inventory")||selectedTemplate==="OPERATIONS"&&field.key.startsWith("operations"));
