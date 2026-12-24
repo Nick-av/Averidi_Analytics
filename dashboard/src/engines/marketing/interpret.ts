@@ -1,6 +1,6 @@
 import type {DashboardPreparedData} from '../ingestion/ingest';
 import {confirmedConcepts} from '../../features/datasets/field-confirmation';
-import type {MarketingConcept,MarketingInterpretation} from './contracts';
+import {MARKETING_AUTO_MAPPING_CONFIDENCE,type MarketingConcept,type MarketingInterpretation} from './contracts';
 import {identifyMarketingFields} from './recognition';
 import {inferMarketingSchema} from './schema-inference';
 
@@ -16,7 +16,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const confirmedMappings:MarketingInterpretation['confirmedMappings']=[];
  for(const field of fields){
   const canonical=canonicalConcept(field.concept);
-  if(!canonical||field.confidence<.88||schema.ambiguousFields.includes(field.name))continue;
+  if(!canonical||field.confidence<MARKETING_AUTO_MAPPING_CONFIDENCE||schema.ambiguousFields.includes(field.name))continue;
   if(numericConcepts.has(field.concept)&&!data.rows.every(row=>typeof row[field.name]==='number'&&Number.isFinite(row[field.name])))continue;
   if(field.concept==='TIME'&&!data.rows.every(row=>typeof row[field.name]==='string'&&/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(String(row[field.name]))&&!Number.isNaN(Date.parse(String(row[field.name])))))continue;
   if(['CUSTOMER','IDENTIFIER','ORDER','INVOICE','LINE_ITEM','PRODUCT','CHANNEL','CATEGORY','CUSTOMER_SEGMENT','GEOGRAPHY','STATUS','CURRENCY'].includes(field.concept)&&!field.complete)continue;
