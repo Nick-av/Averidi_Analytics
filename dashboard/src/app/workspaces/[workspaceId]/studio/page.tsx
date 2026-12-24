@@ -597,15 +597,17 @@ export default function DashboardStudioPage() {
   const journeyStep=!showSetup?5:studioSection==='create'||!selectedTemplate?0:uploadBusy||!!processingUpload||!!uploadFile?2:!selectedDataset?1:journeyDataset?.status!=='READY'?2:journeyDataset?.metricConfirmationRequired||missingMeanings?3:journeyDataset?.analysisStatus==='READY'?4:3;
   const journeyObjective=DASHBOARD_TEMPLATES.find(template=>template.key===selectedTemplate)?.name;
   if(processingUpload) return <StudioPreparingStatus />;
-  if(selectedTemplate==='SALES'&&readyUpload){
-    return <SalesSetup
-      workspaceId={workspaceId}
-      handoffDatasetId={readyUpload.datasetId}
-      handoffVersionId={readyUpload.versionId}
-      autoStart
-      onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}}
-      onCreated={viewId=>{setReadyUpload(null);setDashboardReadyMessage('Sales dashboard created.');setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
-    />;
+  if(readyUpload&&selectedTemplate&&(['SALES','MARKETING','FINANCIAL','OPERATIONS'] as DashboardTemplateKey[]).includes(selectedTemplate)){
+    if(selectedTemplate==='SALES'){
+      return <SalesSetup
+        workspaceId={workspaceId}
+        handoffDatasetId={readyUpload.datasetId}
+        handoffVersionId={readyUpload.versionId}
+        autoStart
+        onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}}
+        onCreated={viewId=>{setReadyUpload(null);setDashboardReadyMessage('Sales dashboard created.');setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
+      />;
+    }
   }
 
   return <DashboardSetupFrame title={!showSetup&&view?(dashboardMode==='edit'?'Edit dashboard':'View dashboard'):'Dashboard Studio'} description={!showSetup&&view?(dashboardMode==='edit'?'Customize the dashboard name, widgets and layout. Save your changes when finished.':'Explore your dashboard insights, filters and drilldowns. Switch to Edit mode to customize it.'):'Upload your data or use data you already added, then choose the dashboard you want.'} currentStep={showSetup?journeyStep:undefined} objective={journeyObjective} actions={!showSetup&&view?<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',width:'100%'}}>
