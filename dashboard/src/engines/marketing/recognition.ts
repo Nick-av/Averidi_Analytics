@@ -7,7 +7,7 @@ const aliases:Partial<Record<MarketingConcept,string[]>> = {
  MARKETING_LEADS:['marketing leads','lead count','number of leads','leads generated','qualified leads','mql','marketing qualified leads','sales qualified leads','sql'],
  MARKETING_CONVERSIONS:['marketing conversions','attributed conversions','conversion count','conversions','converted leads','conversion events','purchase conversions'],
  MARKETING_ACQUISITIONS:['marketing acquisitions','attributed new customers','marketing acquired customers','acquired customer count','new customers acquired','customer acquisitions','new customer count'],
- ATTRIBUTED_REVENUE:['attributed revenue','ad attributed revenue','campaign attributed revenue','revenue attributed','campaign revenue'],
+ ATTRIBUTED_REVENUE:['attributed revenue','ad attributed revenue','campaign attributed revenue','revenue attributed'],
  REVENUE:['revenue','net sales','gross sales','turnover','sales amount','sales value'],
  COST:['cost','cost of goods sold','cogs','marketing cost','expense'],
  QUANTITY:['quantity','qty','units','unit count'],
