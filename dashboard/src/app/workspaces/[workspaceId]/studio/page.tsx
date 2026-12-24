@@ -24,6 +24,7 @@ import DashboardDataPreview from '../../../../components/studio/DashboardDataPre
 import {datasetVersionChangeLabel,datasetVersionImportModeLabel,datasetVersionRecordCount,datasetVersionSourceLabel,datasetVersionStatusLabel} from '../../../../features/datasets/version-history';
 import {datasetRequestId} from '../../../../engines/sales/upload-intent';
 import {MARKETING_FIELD_CONCEPTS} from '../../../../engines/marketing/contracts';
+import {OPERATIONS_FIELD_CONCEPTS} from '../../../../engines/operation/contracts';
 const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string;description:string}[]=[
  {key:'SALES',name:'Sales',description:'Revenue, orders, average order value, profit and top products, customers and regions.'},
  {key:'MARKETING',name:'Marketing',description:'Spend, impressions, clicks, conversions and return on ad spend by channel and campaign.'},
@@ -373,7 +374,7 @@ export default function DashboardStudioPage() {
 
   const datasetForReview=datasets.find(dataset=>dataset.id===selectedDataset);
   const reviewVersionId=readyUpload&&readyUpload.datasetId===datasetForReview?.id?readyUpload.versionId:datasetForReview?.latestVersionId??null;
-  const fieldConcepts=["REVENUE","COST","QUANTITY","ORDER","SALES_REPRESENTATIVE","SALES_OPPORTUNITY_OPENED","SALES_OPPORTUNITY_CLOSED","SALES_OPPORTUNITY_ID","SALES_OPPORTUNITY_STAGE","SALES_OPPORTUNITY_QUALIFIED","SALES_OPEN_PIPELINE_VALUE","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","CHANNEL","CUSTOMER_SEGMENT","GEOGRAPHY","STATUS","REFUND","DISCOUNT","RETURN_QUANTITY","PRE_DISCOUNT_SALES","REFUND_ELIGIBLE_SALES","GROSS_SOLD_QUANTITY",...MARKETING_FIELD_CONCEPTS,"INVENTORY_ON_HAND","INVENTORY_DEMAND","INVENTORY_STOCKOUT","INVENTORY_COGS","INVENTORY_AVG_VALUE","INVENTORY_VALUE","OPERATIONS_COMPLETED","OPERATIONS_HOURS","OPERATIONS_CYCLE_HOURS","OPERATIONS_ERRORS","OPERATIONS_INSPECTED","IDENTIFIER","IGNORE"] as const;
+  const fieldConcepts=["REVENUE","COST","QUANTITY","ORDER","SALES_REPRESENTATIVE","SALES_OPPORTUNITY_OPENED","SALES_OPPORTUNITY_CLOSED","SALES_OPPORTUNITY_ID","SALES_OPPORTUNITY_STAGE","SALES_OPPORTUNITY_QUALIFIED","SALES_OPEN_PIPELINE_VALUE","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","CHANNEL","CUSTOMER_SEGMENT","GEOGRAPHY","STATUS","REFUND","DISCOUNT","RETURN_QUANTITY","PRE_DISCOUNT_SALES","REFUND_ELIGIBLE_SALES","GROSS_SOLD_QUANTITY",...MARKETING_FIELD_CONCEPTS,"INVENTORY_ON_HAND","INVENTORY_DEMAND","INVENTORY_STOCKOUT","INVENTORY_COGS","INVENTORY_AVG_VALUE","INVENTORY_VALUE",...OPERATIONS_FIELD_CONCEPTS,"IDENTIFIER","IGNORE"] as const;
   const view=views.find(x=>x.id===selected);
   const ruleFields=[
     {key:"grain",label:"What does one row represent?",choices:["ORDER","ORDER_ITEM","INVOICE","INVOICE_ITEM","TRANSACTION","CUSTOMER","PRODUCT","DAY","PERIOD","RECORD"]},
