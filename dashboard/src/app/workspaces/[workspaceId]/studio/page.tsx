@@ -413,7 +413,7 @@ export default function DashboardStudioPage() {
     function savedRuleValue(key:string){const value=datasetForReview?.metricRules?.[key];return value===null?"unknown":value===undefined?"":String(value);}
   async function saveMetricRules():Promise<boolean>{
     if(!canAnalyze||!datasetForReview?.latestVersionId||savingRules)return false;
-    const chosen=Object.fromEntries(ruleFields.map(field=>[field.key,ruleChoices[field.key]||(savedRuleValue(field.key)||(field.key==="marketingAttribution"?"UNCONFIRMED":["customerHistoryConfirmed","rowAmountsConfirmed","salesPlanningBasisConfirmed","salesRepresentativeAttributionConfirmed","salesOpportunityCohortConfirmed","salesCycleBasisConfirmed","salesPriceVolumeBasisConfirmed","salesForecastBasisConfirmed","salesVolatilityPeriodConfirmed","salesGrowthContributionBasisConfirmed","salesPipelineSnapshotConfirmed","salesDiscountBasisConfirmed","salesRefundBasisConfirmed","salesReturnBasisConfirmed","marketingAcquisitionsConfirmed","marketingSpendDeduplicated","inventorySnapshotConfirmed","inventorySnapshotUniqueProducts","inventoryTurnoverPeriodConfirmed","operationsPeriodConfirmed","operationsHoursBasisConfirmed","operationsCycleTimeBasisConfirmed","operationsErrorsAreDefectiveUnits"].includes(field.key)?"false":""))]));
+    const chosen=Object.fromEntries(ruleFields.map(field=>[field.key,ruleChoices[field.key]||(savedRuleValue(field.key)||(["customerHistoryConfirmed","rowAmountsConfirmed","salesPlanningBasisConfirmed","salesRepresentativeAttributionConfirmed","salesOpportunityCohortConfirmed","salesCycleBasisConfirmed","salesPriceVolumeBasisConfirmed","salesForecastBasisConfirmed","salesVolatilityPeriodConfirmed","salesGrowthContributionBasisConfirmed","salesPipelineSnapshotConfirmed","salesDiscountBasisConfirmed","salesRefundBasisConfirmed","salesReturnBasisConfirmed","inventorySnapshotConfirmed","inventorySnapshotUniqueProducts","inventoryTurnoverPeriodConfirmed"].includes(field.key)?"false":""))]));
     const rowAmountsChoice=ruleChoices.rowAmountsConfirmed??savedRuleValue("rowAmountsConfirmed");
     const selectedGrain=chosen.grain;
     const lineItemGrainSelected=["ORDER_ITEM","INVOICE_ITEM"].includes(selectedGrain);
@@ -453,9 +453,8 @@ export default function DashboardStudioPage() {
     if(!canAnalyze||!datasetForReview?.latestVersionId||confirmingFields)return false;
     if(!datasetForReview.suggestedMappings.length)return true;
     const mappings=datasetForReview.suggestedMappings.flatMap(field=>{
-      const concept=fieldChoices[field.sourceField];
-      const confirmed=datasetForReview.confirmedMappings.find(item=>item.sourceField===field.sourceField)?.canonicalConcept;
-      return concept&&concept!==confirmed?[{sourceField:field.sourceField,canonicalConcept:concept}]:[];
+      const concept=fieldChoices[field.sourceField]||datasetForReview.confirmedMappings.find(item=>item.sourceField===field.sourceField)?.canonicalConcept;
+      return concept?[{sourceField:field.sourceField,canonicalConcept:concept}]:[];
     });
     if(!mappings.length)return true;
     setConfirmingFields(true);setConfirmationMessage("");

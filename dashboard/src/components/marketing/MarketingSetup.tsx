@@ -90,7 +90,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
   async function readResponse(response:Response){
    const body=await response.json().catch(()=>({}));
    if(!response.ok)throw Error(body.error==='CONFIRMATION_REQUIRED'
-    ?'This prepared version needs required field meanings and marketing calculation details confirmed before analysis. Return to Studio to review and save those confirmations.'
+    ?'This prepared version still needs confirmation. Review the Marketing fields and business rules below, then submit them again.'
     :customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
    return body;
   }
@@ -129,7 +129,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     setMessage('Waiting for the Marketing analysis job to become available…');
     timer=setTimeout(()=>void poll(),2000);
    }catch(error){
-    if(active)setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));
+    if(active){setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));if(error instanceof Error&&error.message.includes('still needs confirmation'))setConfirmed(false);}
    }finally{
     if(active)setBusy(false);
    }
@@ -146,7 +146,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     setJob({id:body.jobId,status:body.status});
     await poll();
    }catch(error){
-    if(active)setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));
+    if(active){setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));if(error instanceof Error&&error.message.includes('still needs confirmation'))setConfirmed(false);}
    }finally{
     if(active)setBusy(false);
    }
@@ -168,8 +168,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
   try{
    const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
     const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept;
-    const previous=datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept;
-    return canonicalConcept&&canonicalConcept!==previous?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
+    return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
    });
    if(mappings.length){
     const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,mappings})});
