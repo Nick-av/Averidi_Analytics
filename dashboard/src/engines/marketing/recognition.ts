@@ -133,7 +133,12 @@ export function identifyMarketingFields(data:DashboardPreparedData,overrides:Rec
   const selectedCandidate=selectedByField.get(field.name);
   if(selectedCandidate){field.concept=selectedCandidate.concept;field.confidence=selectedCandidate.score/100;field.evidence=selectedCandidate.evidence+' Selected by the globally constrained assignment; competing assignments were at least eight score points weaker.';continue;}
   const core=field.candidates.find(candidate=>coreConcepts.includes(candidate.concept as CoreConcept)&&candidate.score>=90);
-  if(core){field.concept=core.concept;field.confidence=Math.min(core.score/100,.7);field.evidence='Candidate meaning withheld from automatic assignment because another global assignment is too close or a stronger column supplies the role. '+core.evidence;}
+  if(core){
+   const roleAlreadyAssigned=selected.some(item=>item.concept===core.concept);
+   field.concept=roleAlreadyAssigned?'UNKNOWN':core.concept;
+   field.confidence=Math.min(core.score/100,.7);
+   field.evidence='Candidate meaning withheld from automatic assignment because another global assignment is too close or a stronger column supplies the role. '+core.evidence;
+  }
  }
  const counts=new Map<MarketingConcept,number>();
  for(const field of raw)if(field.concept!=='UNKNOWN')counts.set(field.concept,(counts.get(field.concept)??0)+1);
