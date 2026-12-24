@@ -118,7 +118,7 @@ export default function DomainDashboardSetup({workspaceId,template,title,descrip
    {job?<p>Analysis job status: <strong>{job.status}</strong>{typeof job.progress==='number'?' · '+job.progress+'%':''}</p>:null}
    {analysis?<p>Analysis status: <strong>{analysis.status}</strong>{analysis.quality?.status?' · data quality: '+analysis.quality.status:''}</p>:null}
    {outcomes.length>0?<details><summary>Available metric results ({outcomes.filter(item=>item.status==='READY').length} ready)</summary><ul>{outcomes.map(item=><li key={item.key}>{item.label??item.key}: {item.status==='READY'&&typeof item.value==='number'?item.value.toLocaleString():item.reason??item.status}</li>)}</ul></details>:null}
-   {message&&(/Return to Studio|review the current dataset|dashboard access|dashboard limit|without returning a dashboard ID/i.test(message))?<p><button type="button" onClick={onExit}>Return to Studio</button></p>:null}
+   {message&&!busy&&(!job||!['QUEUED','RUNNING'].includes(job.status))?<p><button type="button" onClick={onExit}>Return to Studio</button></p>:null}
   </section>
  </DashboardSetupFrame>;
 }
