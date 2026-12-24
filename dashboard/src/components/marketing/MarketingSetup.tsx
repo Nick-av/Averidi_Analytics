@@ -45,6 +45,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  const [started,setStarted]=useState(false);
  const [retryNonce,setRetryNonce]=useState(0);
  const [datasetInfo,setDatasetInfo]=useState<MarketingDatasetInfo|null>(null);
+ const [identification,setIdentification]=useState<MarketingIdentification['interpretation']|null>(null);
  const [fieldChoices,setFieldChoices]=useState<Record<string,string>>({});
  const [ruleChoices,setRuleChoices]=useState<Record<string,string>>({});
  const [confirmationLoading,setConfirmationLoading]=useState(false);
@@ -68,6 +69,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     if(!identificationResponse.ok)throw new Error(identificationResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not interpret the prepared dataset.');
     const identified=await identificationResponse.json() as MarketingIdentification;
     if(!active)return;
+    setIdentification(identified.interpretation);
     const suggestedMappings=identified.interpretation.fields.map(field=>({sourceField:field.name,proposedConcept:field.concept,confidence:field.confidence,evidence:field.evidence}));
     setDatasetInfo({...found,suggestedMappings});
     const safeExisting=found.confirmedMappings.filter(item=>[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].includes(item.canonicalConcept as never));
@@ -202,6 +204,8 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
    <p>Marketing identifies fields from the prepared version's names and observed values. High-confidence mappings are preselected; review only uncertain fields that affect your analysis. Studio remains responsible for upload and preparation.</p>
    {confirmationLoading?<p role="status">Loading prepared Marketing data…</p>:null}
    {datasetInfo?<>
+    {identification?.warnings.length?<section aria-label="Marketing interpretation warnings"><h3>Automatic interpretation notes</h3><ul>{identification.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></section>:null}
+    {identification?.relationships.length?<details><summary>Detected field relationships</summary><ul>{identification.relationships.map((relationship,index)=><li key={index}><strong>{relationship.from}</strong> {relationship.relation} <strong>{relationship.to}</strong> — {relationship.evidence}</li>)}</ul></details>:null}
     <h3>Column meanings</h3>
     {datasetInfo.suggestedMappings.filter(mapping=>mapping.proposedConcept!=='UNKNOWN'||mapping.confidence>0).map(mapping=><label key={mapping.sourceField} style={{display:'block',marginTop:10}}><strong>{mapping.sourceField}</strong><small style={{display:'block'}}>Engine suggestion: {mapping.proposedConcept} · confidence {Math.round((mapping.confidence??0)*100)}%</small>{mapping.evidence?<small style={{display:'block',color:'#526273'}}>{mapping.evidence}</small>:null}<select aria-label={'Marketing meaning of '+mapping.sourceField} value={fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setFieldChoices(current=>({...current,[mapping.sourceField]:event.target.value}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Choose a meaning</option>{[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].map(concept=><option key={concept} value={concept}>{concept==='IGNORE'?'Do not use for business metrics':concept}</option>)}</select></label>)}
     <h3 style={{marginTop:20}}>Marketing business questions</h3>
