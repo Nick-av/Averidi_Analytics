@@ -172,7 +172,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
   setConfirming(true);setMessage('');
   try{
    const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
-    const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept;
+    const canonicalConcept=fieldChoices[mapping.sourceField];
     return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
    });
    if(mappings.length){
