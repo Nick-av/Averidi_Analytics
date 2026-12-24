@@ -5,7 +5,7 @@ import {identifyMarketingFields} from './recognition';
 import {inferMarketingSchema} from './schema-inference';
 
 const supported=new Set<string>(confirmedConcepts);
-const numericConcepts=new Set<MarketingConcept>(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','IMPRESSIONS','CLICKS']);
+const numericConcepts=new Set<MarketingConcept>(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','REVENUE','COST','QUANTITY','IMPRESSIONS','CLICKS']);
 const canonicalConcept=(concept:MarketingConcept):MarketingConcept|null=>supported.has(concept)?concept:null;
 
 /** Domain-specific interpretation of the prepared Marketing version; it never changes Studio's data. */
