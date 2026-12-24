@@ -58,7 +58,7 @@ export function marketingRoleCandidates(data:DashboardPreparedData,field:string)
    if(concept==='MARKETING_CONVERSIONS'&&containsAny(key,['spend','cost','lead','acquisition','revenue','impression','click','rate']))continue;
    if(concept==='MARKETING_ACQUISITIONS'&&containsAny(key,['spend','cost','lead','conversion','revenue','impression','click']))continue;
    if(concept==='ATTRIBUTED_REVENUE'&&containsAny(key,['cost','spend','budget','target','forecast']))continue;
-   const score=exact?95:90;
+   const score=exact?100:90;
    let evidence=exact?'Exact field-name match; observed values were checked.':'Semantic phrase match; observed values were checked.';
    if(!complete)evidence+=' Some values are missing; completeness requires review.';
    if(measureConcepts.has(concept)){
