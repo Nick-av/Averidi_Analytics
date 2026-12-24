@@ -2,7 +2,7 @@ import type {DashboardPreparedData} from '../ingestion/ingest';
 import type {MarketingConcept,MarketingField} from './contracts';
 
 export const marketingName=(name:string)=>name.replace(/([a-z])([A-Z])/g,'$1 $2').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-const aliases:Record<MarketingConcept,string[]> = {
+const aliases:Partial<Record<MarketingConcept,string[]>> = {
  MARKETING_SPEND:['marketing spend','ad spend','advertising spend','media spend','paid media spend','campaign spend','ad cost','advertising cost','paid search spend','spend amount','cost per campaign'],
  MARKETING_LEADS:['marketing leads','lead count','number of leads','leads generated','qualified leads','mql','marketing qualified leads','sales qualified leads','sql'],
  MARKETING_CONVERSIONS:['marketing conversions','attributed conversions','conversion count','conversions','converted leads','conversion events','purchase conversions'],
