@@ -116,7 +116,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
       }
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
-     else if(result?.templateUnavailable)setMessage('The prepared version does not yet contain the confirmed Operations metrics required by this dashboard. Review reporting-period alignment, labor hours, cycle time and defect-count meaning here; review shared row-grain and accounting details in Studio.');
+     else if(result?.templateUnavailable)setMessage('The prepared version does not yet contain the confirmed Operations metrics required by this dashboard. Review reporting-period alignment, labor hours, cycle time and defect-count meaning here. Metrics requiring financial assumptions remain unavailable until confirmed within the relevant dashboard.');
      else setMessage('Operations analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
      return;
     }
@@ -160,10 +160,14 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   if(missingMapping){setMessage('Choose a confirmed meaning for every listed Operations source field, or choose Do not use for business metrics.');return;}
   const missingRule=OPERATIONS_RULE_FIELDS.find(field=>!String(ruleChoices[field.key]??'').trim());
   if(missingRule){setMessage('Complete all Operations-specific confirmations before starting analysis.');return;}
-  const currentRules=datasetInfo.metricRules;
-  if(!currentRules){setMessage('Shared data-grain and accounting details must be saved in Studio before Operations can continue. Return to Studio and prepare the dataset again.');return;}
-  setConfirming(true);setMessage('');
-  try{
+  const currentRules=datasetInfo.metricRules??{versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
+   const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
+    const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept;
+    return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
+   });
+   if(!mappings.length){setMessage('Choose and confirm at least one Operations column meaning before starting analysis.');return;}
+   setConfirming(true);setMessage('');
+   try{
    const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
     const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept;
     return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
@@ -188,7 +192,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
  const outcomes=analysis?.outcomes??[];
  const ready=new Set(outcomes.filter(item=>item.status==='READY').map(item=>item.key));
  const operationsReady=ready.has('OPERATIONS_COMPLETED_TOTAL')&&ready.has('OPERATIONS_PRODUCTIVITY');
- const needsStudio=Boolean(message&&(/Return to Studio|review the prepared data|review the current dataset|confirmed operational metrics|dashboard access|dashboard limit/i.test(message)));
+ const needsStudio=Boolean(message&&(/Return to Studio|review the current dataset/i.test(message)));
  const canRetry=Boolean(autoStart&&handoffDatasetId&&handoffVersionId&&!busy&&canAnalyze&&canCreate&&job&&(
   ['FAILED','CANCELLED'].includes(job.status)||
   job.status==='COMPLETED'&&!job.result?.viewId
