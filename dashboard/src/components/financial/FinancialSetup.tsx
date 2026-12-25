@@ -113,12 +113,14 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
    const booleanChoice=(value:string)=>value==='unknown'?null:value==='true';
    const existing=datasetInfo.metricRules??{};
    const metricRules={
-    ...existing,versionId:handoffVersionId,grain:ruleChoices.grain,
+    versionId:handoffVersionId,grain:ruleChoices.grain,
     currency,currencyMode,revenueBasis:ruleChoices.revenueBasis,costBasis:ruleChoices.costBasis,
     refundsIncluded:booleanChoice(ruleChoices.refundsIncluded),discountsIncluded:booleanChoice(ruleChoices.discountsIncluded),
     taxIncluded:booleanChoice(ruleChoices.taxIncluded),shippingIncluded:booleanChoice(ruleChoices.shippingIncluded),
     cancellationTreatment:ruleChoices.cancellationTreatment,returnTreatment:ruleChoices.returnTreatment,
-    rowAmountsConfirmed:ruleChoices.rowAmountsConfirmed==='true'
+    rowAmountsConfirmed:ruleChoices.rowAmountsConfirmed==='true',
+    ...(existing.units&&typeof existing.units==='object'?{units:existing.units}:{}),
+    ...(typeof existing.timezone==='string'&&existing.timezone.trim()?{timezone:existing.timezone.trim()}:{})
    };
    setConfirming(true);setMessage('');
    try{
