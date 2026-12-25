@@ -75,9 +75,9 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     setFieldChoices(Object.fromEntries(found.confirmedMappings.map(item=>[item.sourceField,item.canonicalConcept])));
     const rules=found.metricRules??{};
     const value=(key:string)=>rules[key];
-    const hasExplicitRules=value('revenueBasis')!==undefined&&value('revenueBasis')!=='UNKNOWN'||value('costBasis')==='COGS'||value('currencyMode')==='SINGLE'||value('currencyMode')==='MULTI'||value('refundsIncluded')!==null&&value('refundsIncluded')!==undefined||value('discountsIncluded')!==null&&value('discountsIncluded')!==undefined||value('taxIncluded')!==null&&value('taxIncluded')!==undefined||value('shippingIncluded')!==null&&value('shippingIncluded')!==undefined||value('cancellationTreatment')!==undefined&&value('cancellationTreatment')!=='UNKNOWN'||value('returnTreatment')!==undefined&&value('returnTreatment')!=='UNKNOWN';
+
     setRuleChoices({
-     grain:hasExplicitRules?String(value('grain')??''):'',
+     grain:value('grain')&&value('grain')!=='RECORD'?String(value('grain')):'',
      currencyMode:value('currencyMode')==='SINGLE'||value('currencyMode')==='MULTI'?String(value('currencyMode')):'',
      revenueBasis:value('revenueBasis')==='NET'||value('revenueBasis')==='GROSS'?String(value('revenueBasis')):'',
      costBasis:value('costBasis')==='COGS'?'COGS':'',
@@ -87,7 +87,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
      shippingIncluded:value('shippingIncluded')===null||value('shippingIncluded')===undefined?'':String(value('shippingIncluded')),
      cancellationTreatment:value('cancellationTreatment')==='ALREADY_EXCLUDED'||value('cancellationTreatment')==='EXCLUDE_ROWS'?String(value('cancellationTreatment')):'',
      returnTreatment:value('returnTreatment')==='ALREADY_NETTED'||value('returnTreatment')==='DEDUCT_RETURNED_UNITS'?String(value('returnTreatment')):'',
-     rowAmountsConfirmed:hasExplicitRules&&value('rowAmountsConfirmed')!==undefined?String(value('rowAmountsConfirmed')):'',
+     rowAmountsConfirmed:value('rowAmountsConfirmed')===true?'true':'',
      currency:value('currencyMode')==='SINGLE'?String(value('currency')??''):''
     });
    })
