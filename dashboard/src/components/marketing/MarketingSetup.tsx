@@ -127,7 +127,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
       }
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
-     else if(result?.templateUnavailable)setMessage('The prepared version does not yet contain the confirmed Marketing metrics required by this dashboard. Review Marketing attribution, spend duplication and acquisition confirmations here; review shared currency and accounting details in Studio.');
+     else if(result?.templateUnavailable)setMessage('The prepared version does not yet contain the confirmed Marketing metrics required by this dashboard. Review Marketing attribution, spend duplication, acquisition and any required currency details here.');
      else setMessage('Marketing analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
      return;
     }
@@ -169,14 +169,14 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
   if(datasetInfo.latestVersionId!==handoffVersionId){setMessage('The prepared Marketing version changed. Return to Studio and select the current version.');return;}
   const missingRule=MARKETING_RULE_FIELDS.find(field=>!String(ruleChoices[field.key]??'').trim());
   if(missingRule){setMessage('Complete all Marketing-specific confirmations before starting analysis.');return;}
-  const currentRules=datasetInfo.metricRules;
-  if(!currentRules){setMessage('Shared data-grain and accounting details must be saved in Studio before Marketing can continue. Return to Studio and prepare the dataset again.');return;}
+  const currentRules=datasetInfo.metricRules??{versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
+  const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
+   const canonicalConcept=fieldChoices[mapping.sourceField];
+   return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
+  });
+  if(!mappings.length){setMessage('Choose and confirm at least one Marketing column meaning before starting analysis.');return;}
   setConfirming(true);setMessage('');
   try{
-   const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
-    const canonicalConcept=fieldChoices[mapping.sourceField];
-    return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
-   });
    if(mappings.length){
     const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,mappings})});
     if(!response.ok)throw new Error(response.status===409?'The prepared Marketing version changed. Return to Studio and reload the dataset.':'Marketing field meanings could not be saved.');
@@ -196,7 +196,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  const outcomes=analysis?.outcomes??[];
  const ready=new Set(outcomes.filter(item=>item.status==='READY').map(item=>item.key));
  const marketingReady=ready.has('MARKETING_SPEND')&&ready.has('ATTRIBUTED_REVENUE')&&ready.has('MARKETING_ROI');
- const needsStudio=Boolean(message&&(/Return to Studio|review the prepared data|review the current dataset|confirmed marketing metrics|dashboard access|dashboard limit/i.test(message)));
+ const needsStudio=Boolean(message&&(/Return to Studio|review the current dataset/i.test(message)));
  const root='/dashboard/app/workspaces/'+encodeURIComponent(workspaceId);
  return <DashboardSetupFrame title="Marketing dashboard" description="Review source-attributed marketing outcomes from the exact prepared dataset version. Marketing attribution and financial assumptions must be confirmed, never inferred." currentStep={4} objective="Marketing" actions={<><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
   {autoStart&&handoffDatasetId&&handoffVersionId&&!confirmed?<section className="av-card" aria-label="Marketing field and rule confirmations" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
