@@ -151,9 +151,10 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
 
   async function readResponse(response:Response){
    const body=await response.json().catch(()=>({}));
-   if(!response.ok)throw Error(body.error==='CONFIRMATION_REQUIRED'
-    ?'This prepared version needs its Finance field meanings and calculation assumptions confirmed here before analysis.'
-    :customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
+   if(!response.ok){
+    if(body.error==='CONFIRMATION_REQUIRED'){setConfirmed(false);throw Error('This prepared version needs its Finance field meanings and calculation assumptions confirmed here before analysis.');}
+    throw Error(customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
+   }
    return body;
   }
 
@@ -180,7 +181,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
       }
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
-     else if(result?.templateUnavailable)setMessage('The prepared version does not yet have enough confirmed financial metrics for this dashboard. Review revenue, cost of goods sold, currency and financial treatment in the Finance confirmations above.');
+     else if(result?.templateUnavailable){setConfirmed(false);setMessage('The prepared version does not yet have enough confirmed financial metrics for this dashboard. Review revenue, cost of goods sold, currency and financial treatment in the Finance confirmations above.');}
      else setMessage('Finance analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
      return;
     }
