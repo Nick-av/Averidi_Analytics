@@ -187,7 +187,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
  const ready=new Set(outcomes.filter(item=>item.status==='READY').map(item=>item.key));
  const operationsReady=ready.has('OPERATIONS_COMPLETED_TOTAL')&&ready.has('OPERATIONS_PRODUCTIVITY');
  const needsStudio=Boolean(message&&(/Return to Studio|review the current dataset/i.test(message)));
- const canRetry=Boolean(autoStart&&handoffDatasetId&&handoffVersionId&&!busy&&canAnalyze&&canCreate&&job&&(
+ const canRetry=Boolean(autoStart&&handoffDatasetId&&handoffVersionId&&confirmed&&!busy&&canAnalyze&&canCreate&&job&&(
   ['FAILED','CANCELLED'].includes(job.status)||
   job.status==='COMPLETED'&&!job.result?.viewId
  ));
