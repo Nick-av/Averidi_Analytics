@@ -30,7 +30,7 @@ const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string;description:string
 type Widget=DashboardWidget;
 type Definition=DashboardConfig;
 type View = {id:string; name:string; datasetId:string; analysisId:string|null; canEdit?:boolean; definition:Definition; updatedAt:string};
-type Dataset = {dashboardType?:string|null;grainSuggestion?:import("../../../../engines/understanding/row-grain").GrainSuggestion|null;id:string;name:string;status:string;latestVersionId:string|null;metricConfirmationRequired:boolean;suggestedMappings:{sourceField:string;proposedConcept:string}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null;analysisStatus?:string|null;pendingVersionId?:string|null};
+type Dataset = {dashboardType?:string|null;id:string;name:string;status:string;latestVersionId:string|null;pendingVersionId?:string|null};
 type DatasetPreview={columns:{name:string;dataType:string}[];preview:Record<string,unknown>[];rowCount:number;duplicateCount:number;profile?:{fields?:Record<string,{missingRate?:number;uniqueRate?:number}>;uncertainDateFields?:string[]}};
 const uploadErrors:Record<string,string>={
  FILE_REQUIRED:"Select one CSV, JSON, or Excel file.",
@@ -176,7 +176,7 @@ export default function DashboardStudioPage() {
         if(!response.ok)throw new Error(response.status===401?"Sign in to view datasets.":response.status===402?"An active Dashboard subscription is required.":response.status===403?"Dataset access denied.":"Unable to load workspace datasets.");
         return response.json() as Promise<{datasets:Dataset[]}>;
       })
-      .then(data=>{if(active){const loaded=data.datasets.map(item=>({...item,metricConfirmationRequired:item.metricConfirmationRequired??false,suggestedMappings:item.suggestedMappings??[],confirmedMappings:item.confirmedMappings??[],metricRules:item.metricRules??null}));setDatasets(loaded);setHistoryDatasetId(previous=>loaded.some(item=>item.id===previous)?previous:loaded[0]?.id??"");setSelectedDataset(previous=>loaded.some(item=>item.id===previous&&item.status==="READY"&&(!item.dashboardType||item.dashboardType===selectedTemplate))?previous:loaded.find(item=>item.status==="READY"&&(!item.dashboardType||item.dashboardType===selectedTemplate))?.id??"");}})
+      .then(data=>{if(active){const loaded=data.datasets;setDatasets(loaded);setHistoryDatasetId(previous=>loaded.some(item=>item.id===previous)?previous:loaded[0]?.id??"");setSelectedDataset(previous=>loaded.some(item=>item.id===previous&&item.status==="READY"&&(!item.dashboardType||item.dashboardType===selectedTemplate))?previous:loaded.find(item=>item.status==="READY"&&(!item.dashboardType||item.dashboardType===selectedTemplate))?.id??"");}})
       .catch(error=>{if(active){setDatasetError(error instanceof Error?error.message:"Unable to load datasets. Previously loaded data is retained; retry when your session is available.");}})
       .finally(()=>{if(active)setDatasetsLoading(false);});
     return ()=>{active=false;};
@@ -208,7 +208,7 @@ export default function DashboardStudioPage() {
         const body:{dataset:{id:string;name?:string;status?:string;latestVersionId?:string|null}}=await created.json();
         datasetId=body.dataset.id;
         setUploadDatasetId(datasetId);
-        setDatasets(previous=>previous.some(item=>item.id===datasetId)?previous:[...previous,{...body.dataset,id:datasetId,name:uploadName.trim(),dashboardType:selectedTemplate,status:'PENDING',latestVersionId:null,pendingVersionId:null,metricConfirmationRequired:false,suggestedMappings:[],confirmedMappings:[],metricRules:null}]);
+        setDatasets(previous=>previous.some(item=>item.id===datasetId)?previous:[...previous,{...body.dataset,id:datasetId,name:uploadName.trim(),dashboardType:selectedTemplate,status:'PENDING',latestVersionId:null,pendingVersionId:null}]);
       }
       const form=buildDatasetPreviewForm({file:uploadFile,...(selectedTemplate==="SALES"?{}:{preserveTextFields}),csvDelimiter:uploadFile.name.toLowerCase().endsWith(".csv")?csvDelimiter:"auto",worksheet:uploadWorksheet});
       if(selectedTemplate!=="SALES"){
