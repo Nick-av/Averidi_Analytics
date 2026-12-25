@@ -96,6 +96,43 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
   return()=>{active=false;};
  },[api,autoStart,handoffDatasetId,handoffVersionId]);
 
+
+  async function confirmFinancialDetails(){
+   if(!canAnalyze||confirming||!datasetInfo||!handoffDatasetId||!handoffVersionId)return;
+   if(datasetInfo.latestVersionId!==handoffVersionId){setMessage('The prepared Finance version changed. Return to Studio and select the current version.');return;}
+   const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
+    const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept;
+    return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
+   });
+   if(!mappings.some(mapping=>mapping.canonicalConcept==='REVENUE')||!mappings.some(mapping=>mapping.canonicalConcept==='COST')||mappings.find(mapping=>mapping.canonicalConcept==='REVENUE')?.sourceField===mappings.find(mapping=>mapping.canonicalConcept==='COST')?.sourceField){setMessage('Confirm separate source columns for Revenue and Cost of goods sold before starting Finance analysis.');return;}
+   const required=['grain','currencyMode','revenueBasis','costBasis','refundsIncluded','discountsIncluded','taxIncluded','shippingIncluded','cancellationTreatment','returnTreatment','rowAmountsConfirmed'];
+   if(required.some(key=>!String(ruleChoices[key]??'').trim())){setMessage('Complete the Finance calculation questions before starting analysis.');return;}
+   const currencyMode=ruleChoices.currencyMode;
+   const currency=currencyMode==='SINGLE'?String(ruleChoices.currency??'').trim().toUpperCase():null;
+   if(currencyMode==='SINGLE'&&!/^[A-Z]{3}$/.test(currency??'')){setMessage('Enter the three-letter currency code for this single-currency dataset.');return;}
+   const booleanChoice=(value:string)=>value==='unknown'?null:value==='true';
+   const existing=datasetInfo.metricRules??{};
+   const metricRules={
+    ...existing,versionId:handoffVersionId,grain:ruleChoices.grain,
+    currency,currencyMode,revenueBasis:ruleChoices.revenueBasis,costBasis:ruleChoices.costBasis,
+    refundsIncluded:booleanChoice(ruleChoices.refundsIncluded),discountsIncluded:booleanChoice(ruleChoices.discountsIncluded),
+    taxIncluded:booleanChoice(ruleChoices.taxIncluded),shippingIncluded:booleanChoice(ruleChoices.shippingIncluded),
+    cancellationTreatment:ruleChoices.cancellationTreatment,returnTreatment:ruleChoices.returnTreatment,
+    rowAmountsConfirmed:ruleChoices.rowAmountsConfirmed==='true'
+   };
+   setConfirming(true);setMessage('');
+   try{
+    const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,mappings})});
+    if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Finance version changed. Reload the dataset before confirming fields.':'Finance column meanings could not be saved.');
+    const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(metricRules)});
+    if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Finance version changed. Reload the dataset before confirming calculations.':'Finance calculation details could not be saved.');
+    setDatasetInfo({...datasetInfo,confirmedMappings:mappings,metricRules});
+    setConfirmed(true);
+    setMessage('Finance field meanings and calculation details saved. Starting analysis for this prepared version…');
+   }catch(error){setMessage(error instanceof Error?error.message:'Unable to save Finance confirmations.');}
+   finally{setConfirming(false);}
+  }
+
  useEffect(()=>{
   let active=true;
   let timer:ReturnType<typeof setTimeout>|undefined;
@@ -156,42 +193,6 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
    }finally{
     if(active)setBusy(false);
    }
-  }
-
-  async function confirmFinancialDetails(){
-   if(!canAnalyze||confirming||!datasetInfo||!handoffDatasetId||!handoffVersionId)return;
-   if(datasetInfo.latestVersionId!==handoffVersionId){setMessage('The prepared Finance version changed. Return to Studio and select the current version.');return;}
-   const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
-    const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept;
-    return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
-   });
-   if(!mappings.some(mapping=>mapping.canonicalConcept==='REVENUE')||!mappings.some(mapping=>mapping.canonicalConcept==='COST')||mappings.find(mapping=>mapping.canonicalConcept==='REVENUE')?.sourceField===mappings.find(mapping=>mapping.canonicalConcept==='COST')?.sourceField){setMessage('Confirm separate source columns for Revenue and Cost of goods sold before starting Finance analysis.');return;}
-   const required=['grain','currencyMode','revenueBasis','costBasis','refundsIncluded','discountsIncluded','taxIncluded','shippingIncluded','cancellationTreatment','returnTreatment','rowAmountsConfirmed'];
-   if(required.some(key=>!String(ruleChoices[key]??'').trim())){setMessage('Complete the Finance calculation questions before starting analysis.');return;}
-   const currencyMode=ruleChoices.currencyMode;
-   const currency=currencyMode==='SINGLE'?String(ruleChoices.currency??'').trim().toUpperCase():null;
-   if(currencyMode==='SINGLE'&&!/^[A-Z]{3}$/.test(currency??'')){setMessage('Enter the three-letter currency code for this single-currency dataset.');return;}
-   const booleanChoice=(value:string)=>value==='unknown'?null:value==='true';
-   const existing=datasetInfo.metricRules??{};
-   const metricRules={
-    ...existing,versionId:handoffVersionId,grain:ruleChoices.grain,
-    currency,currencyMode,revenueBasis:ruleChoices.revenueBasis,costBasis:ruleChoices.costBasis,
-    refundsIncluded:booleanChoice(ruleChoices.refundsIncluded),discountsIncluded:booleanChoice(ruleChoices.discountsIncluded),
-    taxIncluded:booleanChoice(ruleChoices.taxIncluded),shippingIncluded:booleanChoice(ruleChoices.shippingIncluded),
-    cancellationTreatment:ruleChoices.cancellationTreatment,returnTreatment:ruleChoices.returnTreatment,
-    rowAmountsConfirmed:ruleChoices.rowAmountsConfirmed==='true'
-   };
-   setConfirming(true);setMessage('');
-   try{
-    const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,mappings})});
-    if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Finance version changed. Reload the dataset before confirming fields.':'Finance column meanings could not be saved.');
-    const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(metricRules)});
-    if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Finance version changed. Reload the dataset before confirming calculations.':'Finance calculation details could not be saved.');
-    setDatasetInfo({...datasetInfo,confirmedMappings:mappings,metricRules});
-    setConfirmed(true);
-    setMessage('Finance field meanings and calculation details saved. Starting analysis for this prepared version…');
-   }catch(error){setMessage(error instanceof Error?error.message:'Unable to save Finance confirmations.');}
-   finally{setConfirming(false);}
   }
 
   async function start(){
