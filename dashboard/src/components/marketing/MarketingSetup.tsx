@@ -133,7 +133,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
       }
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
-     else if(result?.templateUnavailable)setMessage('The prepared version does not yet contain the confirmed Marketing metrics required by this dashboard. Review Marketing attribution, spend duplication, acquisition and any required currency details here.');
+     else if(result?.templateUnavailable){setConfirmed(false);setMessage('The prepared version does not yet contain the confirmed Marketing metrics required by this dashboard. Review Marketing attribution, spend duplication, acquisition and any required currency details here.');}
      else setMessage('Marketing analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
      return;
     }
