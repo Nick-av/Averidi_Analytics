@@ -75,19 +75,20 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     setFieldChoices(Object.fromEntries(found.confirmedMappings.map(item=>[item.sourceField,item.canonicalConcept])));
     const rules=found.metricRules??{};
     const value=(key:string)=>rules[key];
+    const hasExplicitRules=value('revenueBasis')!==undefined&&value('revenueBasis')!=='UNKNOWN'||value('costBasis')==='COGS'||value('currencyMode')==='SINGLE'||value('currencyMode')==='MULTI'||value('refundsIncluded')!==null&&value('refundsIncluded')!==undefined||value('discountsIncluded')!==null&&value('discountsIncluded')!==undefined||value('taxIncluded')!==null&&value('taxIncluded')!==undefined||value('shippingIncluded')!==null&&value('shippingIncluded')!==undefined||value('cancellationTreatment')!==undefined&&value('cancellationTreatment')!=='UNKNOWN'||value('returnTreatment')!==undefined&&value('returnTreatment')!=='UNKNOWN';
     setRuleChoices({
-     grain:String(value('grain')??'RECORD'),
-     currencyMode:String(value('currencyMode')??'UNSPECIFIED'),
-     revenueBasis:String(value('revenueBasis')??'UNKNOWN'),
-     costBasis:String(value('costBasis')??'UNKNOWN'),
-     refundsIncluded:value('refundsIncluded')===null||value('refundsIncluded')===undefined?'unknown':String(value('refundsIncluded')),
-     discountsIncluded:value('discountsIncluded')===null||value('discountsIncluded')===undefined?'unknown':String(value('discountsIncluded')),
-     taxIncluded:value('taxIncluded')===null||value('taxIncluded')===undefined?'unknown':String(value('taxIncluded')),
-     shippingIncluded:value('shippingIncluded')===null||value('shippingIncluded')===undefined?'unknown':String(value('shippingIncluded')),
-     cancellationTreatment:String(value('cancellationTreatment')??'UNKNOWN'),
-     returnTreatment:String(value('returnTreatment')??'UNKNOWN'),
-     rowAmountsConfirmed:String(value('rowAmountsConfirmed')??'false'),
-     currency:String(value('currency')??'')
+     grain:hasExplicitRules?String(value('grain')??''):'',
+     currencyMode:value('currencyMode')==='SINGLE'||value('currencyMode')==='MULTI'?String(value('currencyMode')):'',
+     revenueBasis:value('revenueBasis')==='NET'||value('revenueBasis')==='GROSS'?String(value('revenueBasis')):'',
+     costBasis:value('costBasis')==='COGS'?'COGS':'',
+     refundsIncluded:value('refundsIncluded')===null||value('refundsIncluded')===undefined?'':String(value('refundsIncluded')),
+     discountsIncluded:value('discountsIncluded')===null||value('discountsIncluded')===undefined?'':String(value('discountsIncluded')),
+     taxIncluded:value('taxIncluded')===null||value('taxIncluded')===undefined?'':String(value('taxIncluded')),
+     shippingIncluded:value('shippingIncluded')===null||value('shippingIncluded')===undefined?'':String(value('shippingIncluded')),
+     cancellationTreatment:value('cancellationTreatment')==='ALREADY_EXCLUDED'||value('cancellationTreatment')==='EXCLUDE_ROWS'?String(value('cancellationTreatment')):'',
+     returnTreatment:value('returnTreatment')==='ALREADY_NETTED'||value('returnTreatment')==='DEDUCT_RETURNED_UNITS'?String(value('returnTreatment')):'',
+     rowAmountsConfirmed:hasExplicitRules&&value('rowAmountsConfirmed')!==undefined?String(value('rowAmountsConfirmed')):'',
+     currency:value('currencyMode')==='SINGLE'?String(value('currency')??''):''
     });
    })
    .catch(error=>{if(active)setMessage(error instanceof Error?error.message:'Unable to load Finance confirmations.');})
@@ -164,7 +165,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept;
     return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
    });
-   if(!mappings.length){setMessage('Choose and confirm at least one Finance column meaning before starting analysis.');return;}
+   if(!mappings.some(mapping=>mapping.canonicalConcept==='REVENUE')||!mappings.some(mapping=>mapping.canonicalConcept==='COST')||mappings.find(mapping=>mapping.canonicalConcept==='REVENUE')?.sourceField===mappings.find(mapping=>mapping.canonicalConcept==='COST')?.sourceField){setMessage('Confirm separate source columns for Revenue and Cost of goods sold before starting Finance analysis.');return;}
    const required=['grain','currencyMode','revenueBasis','costBasis','refundsIncluded','discountsIncluded','taxIncluded','shippingIncluded','cancellationTreatment','returnTreatment','rowAmountsConfirmed'];
    if(required.some(key=>!String(ruleChoices[key]??'').trim())){setMessage('Complete the Finance calculation questions before starting analysis.');return;}
    const currencyMode=ruleChoices.currencyMode;
