@@ -176,7 +176,7 @@ export default function DashboardStudioPage() {
         if(!response.ok)throw new Error(response.status===401?"Sign in to view datasets.":response.status===402?"An active Dashboard subscription is required.":response.status===403?"Dataset access denied.":"Unable to load workspace datasets.");
         return response.json() as Promise<{datasets:Dataset[]}>;
       })
-      .then(data=>{if(active){const loaded=data.datasets.map(item=>({...item,metricConfirmationRequired:item.metricConfirmationRequired??false,suggestedMappings:item.suggestedMappings??[],confirmedMappings:item.confirmedMappings??[],metricRules:item.metricRules??null}));setDatasets(loaded);setHistoryDatasetId(previous=>loaded.some(item=>item.id===previous)?previous:loaded[0]?.id??"");setSelectedDataset(previous=>loaded.some(item=>item.id===previous&&item.status==="READY")?previous:loaded.find(item=>item.status==="READY")?.id??"");}})
+      .then(data=>{if(active){const loaded=data.datasets.map(item=>({...item,metricConfirmationRequired:item.metricConfirmationRequired??false,suggestedMappings:item.suggestedMappings??[],confirmedMappings:item.confirmedMappings??[],metricRules:item.metricRules??null}));setDatasets(loaded);setHistoryDatasetId(previous=>loaded.some(item=>item.id===previous)?previous:loaded[0]?.id??"");setSelectedDataset(previous=>loaded.some(item=>item.id===previous&&item.status==="READY"&&(!item.dashboardType||item.dashboardType===selectedTemplate))?previous:loaded.find(item=>item.status==="READY"&&(!item.dashboardType||item.dashboardType===selectedTemplate))?.id??"");}})
       .catch(error=>{if(active){setDatasetError(error instanceof Error?error.message:"Unable to load datasets. Previously loaded data is retained; retry when your session is available.");}})
       .finally(()=>{if(active)setDatasetsLoading(false);});
     return ()=>{active=false;};
@@ -608,7 +608,7 @@ export default function DashboardStudioPage() {
           </label>)}
           </fieldset>:null}</details>
           {uploadPreview.profile?.uncertainDateFields?.length?<p role="note">Date formats could not be determined confidently for: {uploadPreview.profile.uncertainDateFields.join(", ")}. Original values were preserved as text. Review the source format before calculating date-based metrics.</p>:null}
-          {uploadPreview.profile?.fields&&Object.entries(uploadPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<p role="note">Some columns contain empty or missing values. Inspect the sample before confirming data fields.</p>:null}
+          {uploadPreview.profile?.fields&&Object.entries(uploadPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<p role="note">Some columns contain empty or missing values. Dashboard-specific field interpretation will account for these values after handover.</p>:null}
           <DashboardDataPreview columns={uploadPreview.columns} rows={uploadPreview.preview} maxColumns={10} maxRows={5} ariaLabel="File preview table" formatCell={(value,column)=>previewCell(value,column.dataType??"")}/>
           <small>Preview only; no dataset data has been saved yet.</small>
         </section>:null}
@@ -651,7 +651,7 @@ export default function DashboardStudioPage() {
             {datasets.filter(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate)).map(dataset=><option key={dataset.id} value={dataset.id}>{dataset.name}</option>)}
           </select>
         </label>
-        <button type="button" className="av-button-primary" disabled={!canAnalyze||!datasetForReview||datasetForReview.status!=="READY"||!datasetForReview.latestVersionId||!!processingUpload||uploadBusy} onClick={()=>{if(datasetForReview?.status==="READY"&&datasetForReview.latestVersionId){setReadyUpload({datasetId:datasetForReview.id,versionId:datasetForReview.latestVersionId});setUploadMessage("Opening your selected dashboard with the prepared dataset version…");}}}>Continue with prepared dataset</button>
+        <button type="button" className="av-button-primary" disabled={!canAnalyze||!datasetForReview||datasetForReview.status!=="READY"||!!datasetForReview.dashboardType&&datasetForReview.dashboardType!==selectedTemplate||!datasetForReview.latestVersionId||!!processingUpload||uploadBusy} onClick={()=>{if(datasetForReview?.status==="READY"&&(!datasetForReview.dashboardType||datasetForReview.dashboardType===selectedTemplate)&&datasetForReview.latestVersionId){setReadyUpload({datasetId:datasetForReview.id,versionId:datasetForReview.latestVersionId});setUploadMessage("Opening your selected dashboard with the prepared dataset version…");}}}>Continue with prepared dataset</button>
       </div>:null}
       {!datasetsLoading&&!datasetError&&!datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<p>No prepared datasets are available for this dashboard yet. Upload a file above; Studio will prepare it in the background.</p>:null}
 
