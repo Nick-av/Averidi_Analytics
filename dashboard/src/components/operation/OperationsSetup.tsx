@@ -168,14 +168,8 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    if(!mappings.length){setMessage('Choose and confirm at least one Operations column meaning before starting analysis.');return;}
    setConfirming(true);setMessage('');
    try{
-   const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
-    const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept;
-    return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
-   });
-   if(mappings.length){
-    const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,mappings})});
-    if(!response.ok)throw new Error(response.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations field meanings could not be saved.');
-   }
+    const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,mappings})});
+    if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations field meanings could not be saved.');
    const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
     ...currentRules,versionId:handoffVersionId,
     operationsPeriodConfirmed:ruleChoices.operationsPeriodConfirmed==='true',
@@ -228,7 +222,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     <li>Defect rate requires confirmation that error counts represent distinct defective inspected units, not incidents or repeated errors.</li>
     <li>Working time, completion status and defect meaning are never inferred from arbitrary IDs or row labels.</li>
    </ul></details>
-   {needsStudio?<p><button type="button" onClick={onExit}>Return to Studio to review confirmations</button></p>:null}
+   {needsStudio?<p><button type="button" onClick={onExit}>Return to Studio to select the current prepared version</button></p>:null}
    {canRetry?<p><button type="button" onClick={()=>{setMessage('Retrying Operations analysis for the same prepared dataset version…');setJob(null);setRetryNonce(value=>value+1);}}>Retry Operations analysis</button></p>:null}
   </section>
  </DashboardSetupFrame>;
