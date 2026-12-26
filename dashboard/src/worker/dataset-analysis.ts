@@ -41,14 +41,21 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
   let viewId:string|undefined,upgradeRequired=false,dashboardLimitReached=false;
   const rules=input.confirmation.metricRules;
   const mappedConcepts=new Set(input.confirmation.confirmedMappings.map(mapping=>mapping.canonicalConcept));
-  const financeRequiredQuestions:string[]=[];
+  const requiredQuestions:string[]=[];
   if(p.template==='FINANCIAL'){
-   if(mappedConcepts.has('REVENUE')&&rules.revenueBasis==='UNKNOWN')financeRequiredQuestions.push('revenueBasis');
-   if(mappedConcepts.has('COST')&&rules.costBasis==='UNKNOWN')financeRequiredQuestions.push('costBasis');
-   if((rules.grain==='RECORD'||rules.grain==='ORDER'||rules.grain==='INVOICE')&&rules.rowAmountsConfirmed!==true)financeRequiredQuestions.push('rowAmountsConfirmed');
+   if(mappedConcepts.has('REVENUE')&&rules.revenueBasis==='UNKNOWN')requiredQuestions.push('revenueBasis');
+   if(mappedConcepts.has('COST')&&rules.costBasis==='UNKNOWN')requiredQuestions.push('costBasis');
+   if((rules.grain==='RECORD'||rules.grain==='ORDER'||rules.grain==='INVOICE')&&rules.rowAmountsConfirmed!==true)requiredQuestions.push('rowAmountsConfirmed');
   }
-  const requiredQuestionsUnanswered=[...new Set(financeRequiredQuestions)];
-  const templateUnavailable=Boolean(p.template&&run.status==='READY'&&(!recommendDashboardTemplates(result.outcomes).some(t=>t.key===p.template&&t.available)||(p.template==='FINANCIAL'&&requiredQuestionsUnanswered.length>0)));
+  if(p.template==='MARKETING'){
+   if((mappedConcepts.has('ATTRIBUTED_REVENUE')||mappedConcepts.has('MARKETING_CONVERSIONS'))&&rules.marketingAttribution!=='SOURCE_REPORTED')requiredQuestions.push('marketingAttribution');
+   if(mappedConcepts.has('MARKETING_SPEND')&&rules.marketingSpendDeduplicated!==true)requiredQuestions.push('marketingSpendDeduplicated');
+   if(mappedConcepts.has('MARKETING_ACQUISITIONS')&&rules.marketingAcquisitionsConfirmed!==true)requiredQuestions.push('marketingAcquisitionsConfirmed');
+   if((mappedConcepts.has('MARKETING_SPEND')||mappedConcepts.has('REVENUE')||mappedConcepts.has('ATTRIBUTED_REVENUE'))&&rules.currencyMode==='UNSPECIFIED')requiredQuestions.push('currencyMode');
+   if(mappedConcepts.has('ATTRIBUTED_REVENUE')&&rules.revenueBasis==='UNKNOWN')requiredQuestions.push('revenueBasis');
+  }
+  const requiredQuestionsUnanswered=[...new Set(requiredQuestions)];
+  const templateUnavailable=Boolean(p.template&&run.status==='READY'&&(!recommendDashboardTemplates(result.outcomes).some(t=>t.key===p.template&&t.available)||(['FINANCIAL','MARKETING'].includes(p.template)&&requiredQuestionsUnanswered.length>0)));
   if(p.template&&run.status==='READY'&&!templateUnavailable){
    const definition=validateGovernedDefinition(generateDashboardConfig(p.template,result.outcomes,undefined,false,false,false,result.dimensions.filter(d=>d.role!=='DATE'||Boolean(input.confirmation.metricRules.timezone))),result);
    const usage=await workspaceQuotaUsage(job.workspaceId,tx);
