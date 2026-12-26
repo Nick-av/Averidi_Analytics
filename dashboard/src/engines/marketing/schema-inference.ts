@@ -3,8 +3,8 @@ import type {MarketingField,MarketingFieldProfile,MarketingRelationship,Marketin
 
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
 const nonAdditive=/\b(rate|ratio|percent|percentage|average|avg|mean|median|margin|roas|roi|cac|cpa|cpc|cpm|cpl|balance|running|cumulative|rolling|ytd|mtd|qtd|per)\b/i;
-const countConcepts=new Set<MarketingField['concept']>(['MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','IMPRESSIONS','CLICKS']);
-const measureConcepts=new Set<MarketingField['concept']>(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','IMPRESSIONS','CLICKS']);
+const countConcepts=new Set<MarketingField['concept']>(['MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','IMPRESSIONS','CLICKS','GROSS_SOLD_QUANTITY','RETURN_QUANTITY']);
+const measureConcepts=new Set<MarketingField['concept']>(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','IMPRESSIONS','CLICKS','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY','REFUND','RETURN_QUANTITY','DISCOUNT','SALES_OPEN_PIPELINE_VALUE']);
 
 export function profileMarketingFields(data:DashboardPreparedData,fields:readonly MarketingField[]):MarketingFieldProfile[]{
  return fields.map(field=>{
@@ -53,7 +53,7 @@ export function inferMarketingRelationships(data:DashboardPreparedData,fields:re
  if(date&&(spend||conversions||revenue))add(date.name,'provides time context for',(spend??conversions??revenue)!.name,'A date field and a Marketing measure coexist; date meaning and period grain must still be validated.',.65);
  return relationships;
 }
-const exclusiveConcepts=new Set<MarketingField['concept']>(['TIME','REVENUE','COST','QUANTITY','MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','IMPRESSIONS','CLICKS','CAMPAIGN','CHANNEL','CUSTOMER','IDENTIFIER','ORDER','INVOICE','LINE_ITEM','PRODUCT','CATEGORY','CUSTOMER_SEGMENT','GEOGRAPHY','STATUS','CURRENCY']);
+const exclusiveConcepts=new Set<MarketingField['concept']>(['TIME','REVENUE','COST','QUANTITY','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY','REFUND','RETURN_QUANTITY','DISCOUNT','SALES_REPRESENTATIVE','SALES_OPPORTUNITY_ID','SALES_OPPORTUNITY_OPENED','SALES_OPPORTUNITY_CLOSED','SALES_OPPORTUNITY_STAGE','SALES_OPPORTUNITY_QUALIFIED','SALES_OPEN_PIPELINE_VALUE','SUBCATEGORY','MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','IMPRESSIONS','CLICKS','CAMPAIGN','CHANNEL','CUSTOMER','IDENTIFIER','ORDER','INVOICE','LINE_ITEM','PRODUCT','CATEGORY','CUSTOMER_SEGMENT','GEOGRAPHY','STATUS','CURRENCY']);
 type AssignmentEdge={field:string;concept:MarketingField['concept'];score:number;evidence:string};
 /** Marketing uses the Sales resolver's DP assignment and edge-exclusion margin,
  * generalized to Marketing's domain concepts. Scores are evidence weights, not probabilities. */
