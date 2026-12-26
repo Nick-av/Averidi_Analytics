@@ -1,5 +1,7 @@
 import {financeQuestions,type FinanceAnswers,type FinanceAssumption,type FinanceRuleKey,type FinanceRuleValue} from './questions';
 
+const validGrains=new Set(['RECORD','ORDER','ORDER_ITEM','INVOICE','INVOICE_ITEM','TRANSACTION','CUSTOMER','PRODUCT','DAY','PERIOD']);
+
 export function suggestfinanceAnswers(existing:Record<string,unknown>|null|undefined,context:{grainSuggestion?:{kind:string;confidence:number;evidence:string[]}|null;revenueField?:string;costField?:string}={}):{answers:FinanceAnswers;assumptions:FinanceAssumption[]}{
  const previous=existing??{};const answers:FinanceAnswers={};const assumptions:FinanceAssumption[]=[];
  const add=(key:FinanceRuleKey,value:FinanceRuleValue,evidence:string)=>{answers[key]=value;const q=financeQuestions.find(item=>item.key===key)!;const label=value===null?'Unknown':typeof value==='boolean'?(value?'Yes':'No'):String(value);assumptions.push({key,label:q.label,value:label,evidence,inferred:true});};
