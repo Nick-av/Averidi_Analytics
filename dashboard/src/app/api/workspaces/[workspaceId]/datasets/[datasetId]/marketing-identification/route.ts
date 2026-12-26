@@ -8,6 +8,7 @@ import {assertCustomPermission} from '../../../../../../../features/permissions/
 import {dashboardDb} from '../../../../../../../server/db';
 import {loadPreparedDatasetVersion} from '../../../../../../../engines/ingestion/load-prepared';
 import {interpretMarketing} from '../../../../../../../engines/marketing/interpret';
+import {MARKETING_BASE_FIELD_CONCEPTS,MARKETING_FIELD_CONCEPTS,type MarketingConcept} from '../../../../../../../engines/marketing/contracts';
 
 type Ctx={params:Promise<{workspaceId:string;datasetId:string}>};
 const noStore={'Cache-Control':'private, no-store'};
@@ -25,7 +26,19 @@ export async function GET(request:Request,context:Ctx){
   const requested=new URL(request.url).searchParams.get('versionId');
   if(requested&&requested!==version.id)throw Error('VERSION_CONFLICT');
   const prepared=await loadPreparedDatasetVersion({dataset,version});
-  const interpretation=interpretMarketing(prepared);
+  const allowedConcepts=new Set<string>([...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS]);
+  const semantics=version.semantics;
+  const recorded=semantics&&typeof semantics==='object'&&!Array.isArray(semantics)&&'confirmedMappings' in semantics&&Array.isArray((semantics as Record<string,unknown>).confirmedMappings)
+   ?(semantics as Record<string,unknown>).confirmedMappings as unknown[]:[];
+  const sourceFields=new Set(prepared.columns.map(column=>column.name));
+  const overrides:Record<string,MarketingConcept>={};
+  for(const entry of recorded){
+   if(!entry||typeof entry!=='object'||Array.isArray(entry))continue;
+   const mapping=entry as Record<string,unknown>;
+   if(typeof mapping.sourceField!=='string'||typeof mapping.canonicalConcept!=='string'||!sourceFields.has(mapping.sourceField)||!allowedConcepts.has(mapping.canonicalConcept))continue;
+   overrides[mapping.sourceField]=(mapping.canonicalConcept==='IGNORE'?'UNKNOWN':mapping.canonicalConcept) as MarketingConcept;
+  }
+  const interpretation=interpretMarketing(prepared,overrides);
   return NextResponse.json({datasetId,versionId:version.id,interpretation},{headers:noStore});
  }catch(error){return analysisHttpError(error);}
 }
