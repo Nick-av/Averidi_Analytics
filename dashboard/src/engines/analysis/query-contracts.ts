@@ -8,7 +8,7 @@ export const analysisQuerySchema=z.object({
 export type AnalysisQuery=z.infer<typeof analysisQuerySchema>;
 
 import {metricRulesSchema} from "../../features/datasets/metric-rules";
-import {fieldConfirmationSchema,confirmedConcepts} from "../../features/datasets/field-confirmation";
+import {fieldConfirmationSchema,confirmedConcepts} from "../../features/datasets/metric-rules";
 import {resolveComparisonPeriods} from "../metrics/comparison-periods";
 export const ANALYSIS_ENGINE_VERSION=8;
 export const analysisConfirmationSchema=z.object({salesEngine:z.object({version:z.union([z.literal(2),z.literal(3)]),arithmetic:z.literal('DECIMAL')}).strict().optional(),confirmedMappings:z.array(fieldConfirmationSchema.shape.mappings.element.extend({canonicalConcept:z.enum([...confirmedConcepts,'CURRENCY']),status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()})).min(1).max(100),metricRules:metricRulesSchema}).passthrough();
