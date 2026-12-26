@@ -52,6 +52,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  const [confirmationLoading,setConfirmationLoading]=useState(false);
  const [confirming,setConfirming]=useState(false);
  const [confirmed,setConfirmed]=useState(false);
+ const autoConfiguredVersion=useRef<string|null>(null);
  const deliveredView=useRef<string|null>(null);
  const onCreatedRef=useRef(onCreated);
  onCreatedRef.current=onCreated;
@@ -66,6 +67,9 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     if(!active)return;
     const found=data.datasets.find(item=>item.id===handoffDatasetId);
     if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Marketing dataset version is no longer active. Return to Studio and select the current prepared version.');
+    const configKey=handoffDatasetId+':'+handoffVersionId;
+    if(autoConfiguredVersion.current===configKey)return;
+    autoConfiguredVersion.current=configKey;
     const identificationResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/marketing-identification?versionId='+encodeURIComponent(handoffVersionId),{cache:'no-store'});
     if(!identificationResponse.ok)throw new Error(identificationResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not interpret the prepared dataset.');
     const identified=await identificationResponse.json() as MarketingIdentification;
@@ -74,7 +78,8 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     const suggestedMappings=identified.interpretation.fields.map(field=>({sourceField:field.name,proposedConcept:field.concept,confidence:field.confidence,evidence:field.evidence}));
     setDatasetInfo({...found,suggestedMappings});
     const safeExisting=found.confirmedMappings.filter(item=>[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].includes(item.canonicalConcept as never));
-    setFieldChoices(Object.fromEntries([...safeExisting.map(item=>[item.sourceField,item.canonicalConcept]),...identified.interpretation.confirmedMappings.filter(item=>item.confidence>=MARKETING_AUTO_MAPPING_CONFIDENCE&&!identified.interpretation.ambiguousFields.includes(item.sourceField)).map(item=>[item.sourceField,item.canonicalConcept])]));
+    const inferredFieldChoices=Object.fromEntries([...safeExisting.map(item=>[item.sourceField,item.canonicalConcept]),...identified.interpretation.confirmedMappings.filter(item=>item.confidence>=MARKETING_AUTO_MAPPING_CONFIDENCE&&!identified.interpretation.ambiguousFields.includes(item.sourceField)).map(item=>[item.sourceField,item.canonicalConcept])]);
+    setFieldChoices(inferredFieldChoices);
     const savedRules=found.metricRules??{};
     const suggestions=suggestmarketingAnswers(savedRules,{fields:identified.interpretation.fields});
     setMarketingAssumptions(suggestions.assumptions);
@@ -82,8 +87,28 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
      ...Object.fromEntries(marketingQuestions.map(question=>{const value=suggestions.answers[question.key];return [question.key,value===null||value===undefined?'':String(value)];})),
      currency:typeof savedRules.currency==='string'?savedRules.currency:''
     });
+    const mappings=identified.interpretation.fields.flatMap(field=>{const canonicalConcept=inferredFieldChoices[field.name];return canonicalConcept?[{sourceField:field.name,canonicalConcept}]:[];});
+    if(mappings.length){
+     const baseRules=found.metricRules??{versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
+     const answer=suggestions.answers;
+     const inferredCurrencyMode=answer.currencyMode==='SINGLE'?'SINGLE':answer.currencyMode==='MULTI'?'MULTI':'UNSPECIFIED';
+     const inferredCurrency=inferredCurrencyMode==='SINGLE'&&typeof baseRules.currency==='string'&&/^[A-Z]{3}$/.test(baseRules.currency)?baseRules.currency:null;
+     const inferredRules={...baseRules,versionId:handoffVersionId,currencyMode:inferredCurrencyMode,currency:inferredCurrency,
+      marketingAttribution:answer.marketingAttribution==='SOURCE_REPORTED'?'SOURCE_REPORTED':'UNCONFIRMED',
+      revenueBasis:answer.revenueBasis==='NET'||answer.revenueBasis==='GROSS'?answer.revenueBasis:'UNKNOWN',
+      marketingAcquisitionsConfirmed:typeof answer.marketingAcquisitionsConfirmed==='boolean'?answer.marketingAcquisitionsConfirmed:undefined,
+      marketingSpendDeduplicated:typeof answer.marketingSpendDeduplicated==='boolean'?answer.marketingSpendDeduplicated:undefined};
+     const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,mappings})});
+     if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not save suggested field meanings.');
+     const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(inferredRules)});
+     if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not save suggested business rules.');
+     setConfirmed(true);
+     setMessage('Marketing suggestions saved. Analysis is recalculating; unresolved decisions will be shown for review before dashboard creation.');
+    } else {
+     setMessage('Review the proposed Marketing column meanings and choose at least one supported field before analysis can start.');
+    }
    })
-   .catch(error=>{if(active)setMessage(error instanceof Error?error.message:'Unable to load Marketing confirmations.');})
+   .catch(error=>{autoConfiguredVersion.current=null;if(active)setMessage(error instanceof Error?error.message:'Unable to load Marketing confirmations.');})
    .finally(()=>{if(active)setConfirmationLoading(false);});
   return()=>{active=false;};
  },[api,autoStart,handoffDatasetId,handoffVersionId]);
@@ -209,7 +234,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  const needsStudio=Boolean(message&&(/Return to Studio|review the current dataset/i.test(message)));
  const root='/dashboard/app/workspaces/'+encodeURIComponent(workspaceId);
  return <DashboardSetupFrame title="Marketing dashboard" description="Review source-attributed marketing outcomes from the exact prepared dataset version. Marketing attribution and financial assumptions must be confirmed, never inferred." currentStep={4} objective="Marketing" actions={<><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
-  {autoStart&&handoffDatasetId&&handoffVersionId&&!confirmed?<section className="av-card" aria-label="Marketing field and rule confirmations" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
+  {autoStart&&handoffDatasetId&&handoffVersionId?<section className="av-card" aria-label="Marketing field and rule confirmations" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Confirm Marketing fields and rules</h2>
    <p>Marketing identifies fields from the prepared version's names and observed values. Only unambiguous mappings at or above the shared automatic-confidence threshold ({Math.round(MARKETING_AUTO_MAPPING_CONFIDENCE*100)}%) are preselected. Lower-confidence or ambiguous suggestions cannot become metric inputs unless you explicitly choose and confirm their meanings. Metric readiness still depends on confirmed mappings, valid values, row grain, attribution, spend deduplication and currency rules. Studio remains responsible for upload and preparation.</p>
    {confirmationLoading?<p role="status">Loading prepared Marketing data…</p>:null}
@@ -228,7 +253,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
      <small style={{display:'block',marginTop:4,color:'#526273'}}>{marketingAssumptions.find(item=>item.key===question.key)?.evidence??'No inference evidence recorded.'}</small>
     </div>)}
     {ruleChoices.currencyMode==='SINGLE'?<label style={{display:'block',marginTop:12}}>Three-letter currency code<input maxLength={3} placeholder="USD" value={ruleChoices.currency??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setRuleChoices(current=>({...current,currency:event.target.value.toUpperCase()}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}/></label>:null}
-    <button type="button" disabled={!canAnalyze||confirming||confirmationLoading||!datasetInfo} onClick={()=>void confirmDomainDetails()} style={{marginTop:18}}>{confirming?'Saving Marketing confirmations…':'Confirm Marketing details and start analysis'}</button>
+    <button type="button" disabled={!canAnalyze||confirming||confirmationLoading||!datasetInfo} onClick={()=>void confirmDomainDetails()} style={{marginTop:18}}>{confirming?'Saving Marketing confirmations…':confirmed?'Save Marketing answers and recalculate':'Confirm Marketing details and start analysis'}</button>
    </>:null}
   </section>:null}
   <section className="av-card" aria-live="polite" aria-label="Marketing preparation status" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
