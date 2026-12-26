@@ -39,7 +39,16 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
   if(held.count!==1)throw Error('JOB_CANCELLED_OR_LEASE_LOST');
   const run=await tx.dashboardAnalysisRun.upsert({where:{versionId_semanticRevision_engineVersion:{versionId:p.versionId,semanticRevision:p.semanticRevision,engineVersion:ANALYSIS_ENGINE_VERSION}},update:frame?{result:JSON.parse(JSON.stringify(publishedResult)) as Prisma.InputJsonValue}:{},create:{workspaceId:job.workspaceId,datasetId:p.datasetId,versionId:p.versionId,semanticRevision:p.semanticRevision,engineVersion:ANALYSIS_ENGINE_VERSION,sourceChecksum:input.version.checksum,status:result.quality.status==='PASS'?'READY':'BLOCKED',result:JSON.parse(JSON.stringify(publishedResult)) as Prisma.InputJsonValue}});
   let viewId:string|undefined,upgradeRequired=false,dashboardLimitReached=false;
-  const templateUnavailable=Boolean(p.template&&run.status==='READY'&&!recommendDashboardTemplates(result.outcomes).some(t=>t.key===p.template&&t.available));
+  const readyMetrics=new Set(result.outcomes.filter(metric=>metric.status==='READY'&&typeof metric.value==='number'&&Number.isFinite(metric.value)).map(metric=>metric.key));
+  const rules=input.confirmation.metricRules;
+  const financeRequiredQuestions:string[]=[];
+  if(p.template==='FINANCIAL'){
+   if(readyMetrics.has('REVENUE')&&rules.revenueBasis==='UNKNOWN')financeRequiredQuestions.push('revenueBasis');
+   if(readyMetrics.has('COST')&&rules.costBasis==='UNKNOWN')financeRequiredQuestions.push('costBasis');
+   if((rules.grain==='RECORD'||rules.grain==='ORDER'||rules.grain==='INVOICE')&&rules.rowAmountsConfirmed!==true)financeRequiredQuestions.push('rowAmountsConfirmed');
+  }
+  const requiredQuestionsUnanswered=[...new Set(financeRequiredQuestions)];
+  const templateUnavailable=Boolean(p.template&&run.status==='READY'&&(!recommendDashboardTemplates(result.outcomes).some(t=>t.key===p.template&&t.available)||(p.template==='FINANCIAL'&&requiredQuestionsUnanswered.length>0)));
   if(p.template&&run.status==='READY'&&!templateUnavailable){
    const definition=validateGovernedDefinition(generateDashboardConfig(p.template,result.outcomes,undefined,false,false,false,result.dimensions.filter(d=>d.role!=='DATE'||Boolean(input.confirmation.metricRules.timezone))),result);
    const usage=await workspaceQuotaUsage(job.workspaceId,tx);
@@ -53,7 +62,7 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
    }
   }
   if(run.status==='READY')await queueDatasetAlerts(tx,job.workspaceId,p.datasetId,run.id);
-  await recordWorkerEffect(tx,job,{analysisId:run.id,status:run.status,readyMetrics:result.outcomes.filter(m=>m.status==='READY').length,...(viewId?{viewId}:{}),...(templateUnavailable?{templateUnavailable:true}:{}),...(upgradeRequired?{upgradeRequired:true}:{}),...(dashboardLimitReached?{dashboardLimitReached:true}:{})},signal);
+  await recordWorkerEffect(tx,job,{analysisId:run.id,status:run.status,readyMetrics:result.outcomes.filter(m=>m.status==='READY').length,...(viewId?{viewId}:{}),...(templateUnavailable?{templateUnavailable:true}:{}),...(requiredQuestionsUnanswered.length?{requiredQuestionsUnanswered}:{}),...(upgradeRequired?{upgradeRequired:true}:{}),...(dashboardLimitReached?{dashboardLimitReached:true}:{})},signal);
   return {run,viewId,templateUnavailable,upgradeRequired,dashboardLimitReached};
  });
  return {analysisId:run.run.id,status:run.run.status,readyMetrics:result.outcomes.filter(m=>m.status==='READY').length,...(run.viewId?{viewId:run.viewId}:{}),...(run.templateUnavailable?{templateUnavailable:true}:{}),...(run.upgradeRequired?{upgradeRequired:true}:{}),...(run.dashboardLimitReached?{dashboardLimitReached:true}:{})};
