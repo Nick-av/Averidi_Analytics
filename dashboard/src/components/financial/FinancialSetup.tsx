@@ -156,11 +156,15 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
      if(result?.upgradeRequired){setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');return;}
      if(result?.dashboardLimitReached){setMessage('Analysis completed, but the workspace has reached its dashboard limit.');return;}
      if(body.analysis?.status!=='READY'){
-      setMessage('Finance analysis is complete, but its quality checks did not produce a READY analysis. Review the analysis status before creating a dashboard.');
+      setMessage('Finance analysis is complete, but it did not produce a READY analysis. Review the analysis status before creating a dashboard.');
       return;
      }
-     const readyPrimaryMetrics=new Set((body.analysis?.outcomes??[]).filter((item:FinanceOutcome)=>['REVENUE','COST','PROFIT'].includes(item.key)&&item.status==='READY'&&typeof item.value==='number').map((item:FinanceOutcome)=>item.key));
-     if(readyPrimaryMetrics.size<2){setMessage('Finance analysis is READY, but dashboard creation requires at least two supported primary metrics: revenue, cost or gross profit.');return;}
+     if(body.analysis?.quality?.status!=='PASS'){
+      setMessage('Finance dashboard creation requires data quality checks to PASS. Review the source-data quality issues before continuing.');
+      return;
+     }
+     const readyPrimaryMetrics=(body.analysis?.outcomes??[]).filter((item:FinanceOutcome)=>['REVENUE','COST','PROFIT'].includes(item.key)&&item.status==='READY'&&typeof item.value==='number'&&Number.isFinite(item.value));
+     if(readyPrimaryMetrics.length<1){setMessage('Finance dashboard creation requires at least one supported primary metric: revenue, cost or gross profit.');return;}
      const datasetsResponse=await dashboardAuthenticatedFetch(api+'/datasets',{cache:'no-store'});
      if(!datasetsResponse.ok)throw new Error('Unable to load confirmed Finance rules before dashboard creation.');
      const datasetsBody=await datasetsResponse.json() as {datasets:FinanceDatasetInfo[]};
@@ -182,12 +186,16 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
      });
      const generatedBody=await generated.json().catch(()=>({}));
      if(!generated.ok){
+      if(generatedBody.error==='FINANCE_QUALITY_NOT_PASS'){
+       setMessage('Finance dashboard creation requires data quality checks to PASS. Review the source-data quality issues before continuing.');
+       return;
+      }
       if(generatedBody.error==='FINANCE_QUESTIONS_REQUIRED'){
        setMessage('Dashboard creation is waiting for required Finance answers. Review the questions below, save your answers, and try again.');
        return;
       }
       if(generatedBody.error==='FINANCE_METRICS_NOT_READY'){
-       setMessage('Finance dashboard creation requires at least two supported primary metrics: revenue, cost or gross profit.');
+       setMessage('Finance dashboard creation requires at least one supported primary metric: revenue, cost or gross profit.');
        return;
       }
       throw new Error(customerErrorMessage(typeof generatedBody.error==='string'?generatedBody.error:'',generated.status,'analysis'));
@@ -237,8 +245,8 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
 
  const outcomes=analysis?.outcomes??[];
  const ready=new Set(outcomes.filter(item=>item.status==='READY').map(item=>item.key));
- const primaryReady=['REVENUE','COST','PROFIT'].filter(key=>ready.has(key));
- const financeReady=primaryReady.length>=2;
+ const primaryReady=outcomes.filter(item=>['REVENUE','COST','PROFIT'].includes(item.key)&&item.status==='READY'&&typeof item.value==='number'&&Number.isFinite(item.value));
+ const financeReady=primaryReady.length>=1&&analysis?.quality?.status==='PASS';
  const requiredFinanceKeys=new Set<string>(job?.result?.requiredQuestionsUnanswered??[]);
  if(ready.has('REVENUE')&&financeAnswers.revenueBasis!=='NET'&&financeAnswers.revenueBasis!=='GROSS')requiredFinanceKeys.add('revenueBasis');
  if(ready.has('COST')&&financeAnswers.costBasis!=='COGS')requiredFinanceKeys.add('costBasis');
@@ -255,7 +263,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
    {busy?<p role="status">{message||'Preparing Finance dashboard…'}</p>:message?<p role="status">{message}</p>:null}
    {job?<p>Analysis job status: <strong>{job.status}</strong>{typeof job.progress==='number'?' · '+job.progress+'%':''}</p>:null}
    {analysis?<p>Analysis status: <strong>{analysis.status}</strong>{analysis.quality?.status?' · data quality: '+analysis.quality.status:''}</p>:null}
-   {analysis?<section aria-label="Finance metric readiness"><h3>Finance metric readiness</h3><p>{financeReady?'At least two primary financial metrics are ready for template eligibility.':'The Finance template requires at least two supported primary metrics: revenue, cost and gross profit. Metrics that cannot be governed from confirmed source data remain unavailable.'}</p><ul>{FINANCIAL_METRICS.map(metric=>{const outcome=outcomes.find(item=>item.key===metric.key);return <li key={metric.key}><strong>{metric.label}:</strong> {outcome?.status==='READY'&&typeof outcome.value==='number'?outcome.value.toLocaleString():outcome?.reason??outcome?.status??'Not available for this prepared version'}<p>{metric.meaning}</p></li>;})}</ul></section>:null}
+   {analysis?<section aria-label="Finance metric readiness"><h3>Finance metric readiness</h3><p>{financeReady?'Data quality checks passed and at least one primary financial metric is ready for template eligibility.':'The Finance template requires data quality checks to PASS and at least one supported primary metric: revenue, cost or gross profit. Metrics that cannot be governed from confirmed source data remain unavailable.'}</p><ul>{FINANCIAL_METRICS.map(metric=>{const outcome=outcomes.find(item=>item.key===metric.key);return <li key={metric.key}><strong>{metric.label}:</strong> {outcome?.status==='READY'&&typeof outcome.value==='number'?outcome.value.toLocaleString():outcome?.reason??outcome?.status??'Not available for this prepared version'}<p>{metric.meaning}</p></li>;})}</ul></section>:null}
    <details open aria-label="Finance questions and assumptions"><summary>Review Finance questions and automatic answers</summary>
     <p>Finance answers questions from saved rules and supported evidence. Existing answers are preserved. Unknown business decisions remain unresolved; edit any answer below and save to recalculate.</p>
     {financeQuestions.map(question=><div key={question.key} style={{margin:'16px 0'}}>
