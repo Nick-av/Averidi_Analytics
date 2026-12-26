@@ -55,77 +55,47 @@ export function inferMarketingRelationships(data:DashboardPreparedData,fields:re
 }
 const exclusiveConcepts=new Set<MarketingField['concept']>(['TIME','REVENUE','COST','QUANTITY','MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','IMPRESSIONS','CLICKS','CAMPAIGN','CHANNEL','CUSTOMER','IDENTIFIER','ORDER','INVOICE','LINE_ITEM','PRODUCT','CATEGORY','CUSTOMER_SEGMENT','GEOGRAPHY','STATUS','CURRENCY']);
 type AssignmentEdge={field:string;concept:MarketingField['concept'];score:number;evidence:string};
-/** Maximum-weight one-to-one assignment. Dummy columns allow fields to remain unassigned. */
-function solveMarketingAssignments(fields:MarketingField[],lockedNames:Set<string>,lockedConcepts:Set<MarketingField['concept']>,forbid?:AssignmentEdge){
- // Match Sales' global resolver: every established exclusive role participates
- // as a strong edge regardless of confidence; alternative candidates must meet the
- // same 90-point evidence floor. Only explicit overrides create assignment locks.
- const candidates:AssignmentEdge[]=fields.flatMap(field=>{
-  if(lockedNames.has(field.name))return [];
-  const edges:AssignmentEdge[]=[];
-  if(exclusiveConcepts.has(field.concept)){
-   const numeric=field.dataType==='NUMBER';
-   edges.push({field:field.name,concept:field.concept,score:100+(numeric&&field.concept!=='TIME'?10:0),evidence:'Recognized Marketing role checked against the complete column; global assignment gives this established role priority.'});
+/** Marketing uses the Sales resolver's DP assignment and edge-exclusion margin,
+ * generalized to Marketing's domain concepts. Scores are evidence weights, not probabilities. */
+function solveMarketingAssignments(candidates:AssignmentEdge[],forbid?:AssignmentEdge){
+ const concepts=[...new Set(candidates.map(c=>c.concept))];
+ const columns=[...new Set(candidates.map(c=>c.field))];
+ const bits=new Map(concepts.map((concept,index)=>[concept,1<<index]));
+ let states=new Map<number,{score:number;edges:AssignmentEdge[]}>([[0,{score:0,edges:[]}]]);
+ for(const field of columns){
+  const next=new Map(states);
+  for(const [mask,state] of states)for(const c of candidates.filter(c=>c.field===field&&!(c.field===forbid?.field&&c.concept===forbid.concept))){
+   const bit=bits.get(c.concept)!;if(mask&bit)continue;
+   const key=mask|bit,score=state.score+c.score;
+   if(score>(next.get(key)?.score??-Infinity))next.set(key,{score,edges:[...state.edges,c]});
   }
-  for(const candidate of field.candidates){
-   if(!exclusiveConcepts.has(candidate.concept)||candidate.score<90)continue;
-   edges.push({field:field.name,concept:candidate.concept,score:candidate.score,evidence:candidate.evidence});
-  }
-  return edges.filter(edge=>!lockedConcepts.has(edge.concept)&&!(forbid?.field===edge.field&&forbid.concept===edge.concept));
- });
- const names=[...new Set(candidates.map(candidate=>candidate.field))],concepts=[...new Set(candidates.map(candidate=>candidate.concept))];
- if(!names.length||!concepts.length)return {score:0,edges:[] as AssignmentEdge[]};
- // Hungarian minimization on negative evidence weights; one dummy column per field
- // means a field can remain unmatched without forcing a weak or duplicate assignment.
- const n=names.length,m=concepts.length+n,weights=names.map(name=>Array.from({length:m},(_,j)=>{
-  if(j>=concepts.length)return 0;
-  const matching=candidates.filter(candidate=>candidate.field===name&&candidate.concept===concepts[j]);
-  return matching.length?Math.max(...matching.map(candidate=>candidate.score)):-1000000;
- }));
- const u=Array(n+1).fill(0),v=Array(m+1).fill(0),p=Array(m+1).fill(0),way=Array(m+1).fill(0);
- for(let i=1;i<=n;i++){
-  p[0]=i;let j0=0;const minv=Array(m+1).fill(Infinity),used=Array(m+1).fill(false);
-  do{
-   used[j0]=true;const i0=p[j0];let delta=Infinity,j1=0;
-   for(let j=1;j<=m;j++)if(!used[j]){
-    const cur=-weights[i0-1][j-1]-u[i0]-v[j];
-    if(cur<minv[j]){minv[j]=cur;way[j]=j0;}
-    if(minv[j]<delta){delta=minv[j];j1=j;}
-   }
-   for(let j=0;j<=m;j++){if(used[j]){u[p[j]]+=delta;v[j]-=delta;}else minv[j]-=delta;}
-   j0=j1;
-  }while(p[j0]!==0);
-  do{const j1=way[j0];p[j0]=p[j1];j0=j1;}while(j0!==0);
+  states=next;
  }
- const edges:AssignmentEdge[]=[];
- for(let j=1;j<=m;j++)if(p[j]>0&&j<=concepts.length&&weights[p[j]-1][j-1]>0){
-  const name=names[p[j]-1],concept=concepts[j-1],edge=candidates.find(candidate=>candidate.field===name&&candidate.concept===concept);
-  if(edge)edges.push(edge);
- }
- return {score:edges.reduce((total,edge)=>total+edge.score,0),edges};
+ return [...states.values()].sort((a,b)=>b.score-a.score)[0]??{score:0,edges:[]};
 }
-/** Sales-aligned global assignment: select the maximum-weight mapping, then reject edges whose removal leaves a near-equal solution. */
+/** Sales-equivalent maximum-weight assignment: exclusive concepts have capacity one;
+ * reject chosen edges when excluding one leaves an alternative within 8 points. */
 function resolveMarketingAssignments(fields:MarketingField[],overrides:Record<string,MarketingField['concept']>={}){
- // Only explicit corrections are locks. An automatically recognized exact header can
- // also have confidence 1.0, so confidence alone must never establish a user lock.
- const locked=fields.filter(field=>Object.hasOwn(overrides,field.name)),lockedNames=new Set(locked.map(field=>field.name)),lockedConcepts=new Set(locked.map(field=>overrides[field.name]));
- const best=solveMarketingAssignments(fields,lockedNames,lockedConcepts),ambiguous=new Set<string>(),ambiguityMargins=new Map<string,number>(),selected:AssignmentEdge[]=[];
- for(const edge of best.edges){
-  const alternative=solveMarketingAssignments(fields,lockedNames,lockedConcepts,edge);
-  const margin=best.score-alternative.score;
-  if(margin<8){ambiguous.add(edge.field);ambiguityMargins.set(edge.field,Math.max(0,margin));}
-  else selected.push(edge);
+ const locked=fields.filter(field=>Object.hasOwn(overrides,field.name)&&exclusiveConcepts.has(overrides[field.name]));
+ const lockedNames=new Set(locked.map(field=>field.name)),lockedConcepts=new Set(locked.map(field=>overrides[field.name]));
+ const candidates:AssignmentEdge[]=[];
+ for(const field of fields){
+  if(lockedNames.has(field.name))continue;
+  if(exclusiveConcepts.has(field.concept))candidates.push({field:field.name,concept:field.concept,score:100+(field.dataType==='NUMBER'&&field.concept!=='TIME'?10:0),evidence:'Recognized business role checked against the complete column.'});
+  for(const candidate of field.candidates){
+   if(exclusiveConcepts.has(candidate.concept)&&candidate.score>=90)candidates.push({field:field.name,concept:candidate.concept,score:candidate.score,evidence:candidate.evidence});
+  }
  }
- const usedFields=new Set([...lockedNames,...selected.map(edge=>edge.field)]),usedConcepts=new Set<MarketingField['concept']>([...lockedConcepts,...selected.map(edge=>edge.concept)]);
+ const allowed=candidates.filter(c=>!locked.some(([field,concept])=>field!==c.field&&concept===c.concept)&&!lockedConcepts.has(c.concept));
+ const best=solveMarketingAssignments(allowed),chosen=best.edges.filter(c=>c.score>=90&&(best.score-solveMarketingAssignments(allowed,c).score>=8||locked.some(([field,concept])=>field===c.field&&concept===c.concept)));
  const resolved=fields.map(field=>{
-  if(lockedNames.has(field.name))return field;
-  if(ambiguous.has(field.name))return {...field,confidence:Math.min(field.confidence,.7),evidence:'Competing global field/concept assignments are too close for automatic selection: the best alternative is only '+(ambiguityMargins.get(field.name)??0)+' score point(s) below the best assignment, below the required 8-point margin. Review required. '+field.evidence};
-  const edge=selected.find(item=>item.field===field.name);
-  if(edge)return {...field,concept:edge.concept,confidence:Math.min(edge.score/100,1),evidence:edge.evidence};
-  if(exclusiveConcepts.has(field.concept)&&usedConcepts.has(field.concept)&&!usedFields.has(field.name))return {...field,concept:'UNKNOWN' as const,confidence:0,evidence:'Another column has stronger globally consistent evidence for this canonical concept; review this field as an alternative.'};
-  return field;
+  if(Object.hasOwn(overrides,field.name))return field;
+  const edge=chosen.find(c=>c.field===field.name);
+  if(edge)return {...field,concept:edge.concept,evidence:edge.evidence};
+  const selected=chosen.find(c=>c.concept===field.concept);
+  return selected?{...field,concept:'UNKNOWN' as const,confidence:0,evidence:'Another column supplies this role with stronger validated evidence.'}:field;
  });
- return {fields:resolved,ambiguousFields:[...ambiguous]};
+ return {fields:resolved,ambiguousFields:allowed.filter(c=>c.score>=90&&!chosen.some(s=>s.field===c.field&&s.concept===c.concept)).map(c=>c.field).filter((name,index,list)=>list.indexOf(name)===index&&best.edges.some(edge=>edge.field===name&&best.score-solveMarketingAssignments(allowed,best.edges.find(edge=>edge.field===name)!).score<8))};
 }
 export function inferMarketingSchema(data:DashboardPreparedData,fields:MarketingField[],overrides:Record<string,MarketingField['concept']>={}){
  const assignment=resolveMarketingAssignments(fields,overrides),resolvedFields=assignment.fields;
