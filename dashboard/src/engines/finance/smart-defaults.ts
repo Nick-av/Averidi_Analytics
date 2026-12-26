@@ -2,6 +2,24 @@ import {financeQuestions,type FinanceAnswers,type FinanceAssumption,type Finance
 
 const validGrains=new Set(['RECORD','ORDER','ORDER_ITEM','INVOICE','INVOICE_ITEM','TRANSACTION','CUSTOMER','PRODUCT','DAY','PERIOD']);
 
+type TreatmentKey='refundsIncluded'|'discountsIncluded'|'taxIncluded'|'shippingIncluded';
+
+const TREATMENT_NAME_PATTERNS:Record<TreatmentKey,{included:RegExp;excluded:RegExp;evidence:string}>={
+ refundsIncluded:{included:/(?:after|net_of|including|includes|included|with)_refunds?|refunds?_(?:included|deducted|netted|applied)/,excluded:/(?:before|excluding|excludes|excluded|without|pre)_refunds?|refunds?_(?:excluded|not_included|not_deducted|not_netted|not_applied)/,evidence:'Revenue field name explicitly describes refund treatment'},
+ discountsIncluded:{included:/(?:after|net_of|including|includes|included|with)_discounts?|discounts?_(?:included|deducted|netted|applied)/,excluded:/(?:before|excluding|excludes|excluded|without|pre)_discounts?|discounts?_(?:excluded|not_included|not_deducted|not_netted|not_applied)/,evidence:'Revenue field name explicitly describes discount treatment'},
+ taxIncluded:{included:/(?:including|includes|included|with)_tax|tax_(?:included|inclusive)/,excluded:/(?:excluding|excludes|excluded|without|before)_tax|tax_(?:excluded|exclusive|not_included)/,evidence:'Revenue field name explicitly describes tax treatment'},
+ shippingIncluded:{included:/(?:including|includes|included|with)_shipping|shipping_(?:included|charged|added)/,excluded:/(?:excluding|excludes|excluded|without|before)_shipping|shipping_(?:excluded|not_included)/,evidence:'Revenue field name explicitly describes shipping treatment'}
+};
+
+function inferExplicitTreatment(fieldName:string,key:TreatmentKey):{value:boolean;evidence:string}|null{
+ const normalized=fieldName.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+ const patterns=TREATMENT_NAME_PATTERNS[key];
+ const included=patterns.included.test(normalized);
+ const excluded=patterns.excluded.test(normalized);
+ if(included===excluded)return null;
+ return {value:included,evidence:patterns.evidence+' ('+fieldName+')'};
+}
+
 function isKnownAnswer(key:FinanceRuleKey,value:unknown):value is FinanceRuleValue {
  if(value===undefined||value===null||value==='')return false;
  if(key==='grain')return typeof value==='string'&&value!=='RECORD';
@@ -21,6 +39,7 @@ export function suggestfinanceAnswers(existing:Record<string,unknown>|null|undef
   if(old!==undefined&&(old===null||typeof old==='string'||typeof old==='boolean')){add(q.key,old as FinanceRuleValue,'Preserved from the saved Finance rules',false);continue;}
   if(q.key==='grain'&&context.grainSuggestion&&validGrains.has(context.grainSuggestion.kind)&&context.grainSuggestion.kind!=='RECORD'&&context.grainSuggestion.confidence>=0.8){add(q.key,context.grainSuggestion.kind,'Prepared-data grain suggestion; confidence '+context.grainSuggestion.confidence,true);continue;}
   if(q.key==='revenueBasis'&&context.revenueField){const name=context.revenueField.toLowerCase();if(/(^|[_ -])net([_ -]|$)/.test(name)){add(q.key,'NET','Revenue field name explicitly indicates net',true);continue;}if(/(^|[_ -])gross([_ -]|$)/.test(name)){add(q.key,'GROSS','Revenue field name explicitly indicates gross',true);continue;}}
+  if((q.key==='refundsIncluded'||q.key==='discountsIncluded'||q.key==='taxIncluded'||q.key==='shippingIncluded')&&context.revenueField){const treatment=inferExplicitTreatment(context.revenueField,q.key);if(treatment){add(q.key,treatment.value,treatment.evidence,true);continue;}}
   if(q.key==='costBasis'&&context.costField&&/cogs|cost_of_goods_sold|cost_of_sales/i.test(context.costField)){add(q.key,'COGS','Cost field name explicitly identifies cost of goods sold',true);continue;}
   // Unknowns are deliberately omitted: they are unresolved, not inferred answers.
  }
