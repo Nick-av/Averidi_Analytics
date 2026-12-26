@@ -146,7 +146,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
       }
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
-     else if(result?.templateUnavailable){setConfirmed(false);setMessage('The prepared version does not contain enough reliable evidence for the required financial metrics. The results explain which inputs could not be inferred from the source data.');}
+     else if(result?.templateUnavailable)setMessage('The prepared version does not contain enough reliable evidence for the required financial metrics. The results explain which inputs could not be inferred from the source data.');
      else setMessage('Finance analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
      return;
     }
