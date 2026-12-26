@@ -9,21 +9,9 @@ import DashboardSetupFrame from '../studio/DashboardSetupFrame';
 type FinanceOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
 type FinanceAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:FinanceOutcome[]}|null;
 type FinanceJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
-type FinanceDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null};
-const FINANCE_FIELD_CONCEPTS=["REVENUE","COST","QUANTITY","ORDER","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","GEOGRAPHY","STATUS","IGNORE"] as const;
-const FINANCE_RULE_FIELDS=[
- {key:"grain",label:"What does one row represent?",choices:["RECORD","ORDER","ORDER_ITEM","INVOICE","INVOICE_ITEM","TRANSACTION","CUSTOMER","PRODUCT","DAY","PERIOD"]},
- {key:"currencyMode",label:"Currency structure",choices:["SINGLE","MULTI","UNSPECIFIED"]},
- {key:"revenueBasis",label:"Revenue basis",choices:["NET","GROSS","UNKNOWN"]},
- {key:"costBasis",label:"Cost basis",choices:["COGS","UNKNOWN"]},
- {key:"refundsIncluded",label:"Are refunds already reflected in revenue?",choices:["true","false","unknown"]},
- {key:"discountsIncluded",label:"Are discounts already reflected in revenue?",choices:["true","false","unknown"]},
- {key:"taxIncluded",label:"Is tax included in revenue?",choices:["true","false","unknown"]},
- {key:"shippingIncluded",label:"Is shipping included in revenue?",choices:["true","false","unknown"]},
- {key:"cancellationTreatment",label:"How are cancelled orders treated?",choices:["UNKNOWN","ALREADY_EXCLUDED","EXCLUDE_ROWS"]},
- {key:"returnTreatment",label:"How are returned units treated?",choices:["UNKNOWN","ALREADY_NETTED","DEDUCT_RETURNED_UNITS"]},
- {key:"rowAmountsConfirmed",label:"For line-level data, are monetary amounts recorded separately on each line?",choices:["true","false"]},
-] as const;
+type FinanceDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null;grainSuggestion:{kind:string;confidence:number;evidence:string[];confirmationRequired:true}|null};
+const FINANCE_CONCEPTS=new Set(["REVENUE","COST","QUANTITY","ORDER","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","GEOGRAPHY","STATUS","REFUND","DISCOUNT","RETURN_QUANTITY","IDENTIFIER","IGNORE"]);
+const ROW_GRAINS=new Set(["RECORD","ORDER","ORDER_ITEM","INVOICE","INVOICE_ITEM","TRANSACTION","CUSTOMER","PRODUCT","DAY","PERIOD"]);
 type FinancialSetupProps={
  workspaceId:string;
  onExit:()=>void;
@@ -34,10 +22,10 @@ type FinancialSetupProps={
 };
 
 const FINANCIAL_METRICS=[
- {key:'REVENUE',label:'Net revenue',meaning:'Customer-confirmed net revenue, using the saved revenue basis.'},
- {key:'COST',label:'Cost of goods sold',meaning:'Source-confirmed cost values using the saved cost basis.'},
- {key:'PROFIT',label:'Gross profit',meaning:'Governed revenue minus confirmed cost of goods sold.'},
- {key:'GROSS_MARGIN',label:'Gross margin',meaning:'Gross profit divided by governed revenue.'},
+ {key:'REVENUE',label:'Revenue',meaning:'Revenue calculated when the source supports a reliable definition.'},
+ {key:'COST',label:'Cost',meaning:'Cost calculated when the source supports a reliable definition.'},
+ {key:'PROFIT',label:'Gross profit',meaning:'Revenue minus cost of goods sold when both inputs are reliable.'},
+ {key:'GROSS_MARGIN',label:'Gross margin',meaning:'Gross profit divided by revenue when both inputs are reliable.'}
 ] as const;
 
 export default function FinancialSetup({workspaceId,onExit,onCreated,handoffDatasetId,handoffVersionId,autoStart=false}:FinancialSetupProps){
@@ -52,11 +40,9 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
  const [started,setStarted]=useState(false);
  const [retryNonce,setRetryNonce]=useState(0);
  const [datasetInfo,setDatasetInfo]=useState<FinanceDatasetInfo|null>(null);
- const [fieldChoices,setFieldChoices]=useState<Record<string,string>>({});
- const [ruleChoices,setRuleChoices]=useState<Record<string,string>>({});
  const [confirmationLoading,setConfirmationLoading]=useState(false);
- const [confirming,setConfirming]=useState(false);
  const [confirmed,setConfirmed]=useState(false);
+ const autoConfiguredVersion=useRef<string|null>(null);
  const deliveredView=useRef<string|null>(null);
  const onCreatedRef=useRef(onCreated);
  onCreatedRef.current=onCreated;
@@ -72,68 +58,47 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     const found=data.datasets.find(item=>item.id===handoffDatasetId);
     if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Finance dataset version is no longer active. Return to Studio and select the current prepared version.');
     setDatasetInfo(found);
-    setFieldChoices(Object.fromEntries(found.confirmedMappings.map(item=>[item.sourceField,item.canonicalConcept])));
-    const rules=found.metricRules??{};
-    const value=(key:string)=>rules[key];
-
-    setRuleChoices({
-     grain:value('grain')&&value('grain')!=='RECORD'?String(value('grain')):'',
-     currencyMode:value('currencyMode')==='SINGLE'||value('currencyMode')==='MULTI'?String(value('currencyMode')):'',
-     revenueBasis:value('revenueBasis')==='NET'||value('revenueBasis')==='GROSS'?String(value('revenueBasis')):'',
-     costBasis:value('costBasis')==='COGS'?'COGS':'',
-     refundsIncluded:value('refundsIncluded')===null||value('refundsIncluded')===undefined?'':String(value('refundsIncluded')),
-     discountsIncluded:value('discountsIncluded')===null||value('discountsIncluded')===undefined?'':String(value('discountsIncluded')),
-     taxIncluded:value('taxIncluded')===null||value('taxIncluded')===undefined?'':String(value('taxIncluded')),
-     shippingIncluded:value('shippingIncluded')===null||value('shippingIncluded')===undefined?'':String(value('shippingIncluded')),
-     cancellationTreatment:value('cancellationTreatment')==='ALREADY_EXCLUDED'||value('cancellationTreatment')==='EXCLUDE_ROWS'?String(value('cancellationTreatment')):'',
-     returnTreatment:value('returnTreatment')==='ALREADY_NETTED'||value('returnTreatment')==='DEDUCT_RETURNED_UNITS'?String(value('returnTreatment')):'',
-     rowAmountsConfirmed:value('rowAmountsConfirmed')===true?'true':'',
-     currency:value('currencyMode')==='SINGLE'?String(value('currency')??''):''
+    const configKey=handoffDatasetId+':'+handoffVersionId;
+    if(autoConfiguredVersion.current===configKey)return;
+    autoConfiguredVersion.current=configKey;
+    const mappings=found.suggestedMappings.flatMap(mapping=>{
+     const existing=found.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept;
+     const concept=existing&&FINANCE_CONCEPTS.has(existing)?existing:FINANCE_CONCEPTS.has(mapping.proposedConcept)?mapping.proposedConcept:null;
+     return concept?[{sourceField:mapping.sourceField,canonicalConcept:concept}]:[];
     });
+    if(!mappings.length)throw new Error('Finance could not identify supported fields in this prepared dataset. The source file needs recognizable column names or values.');
+    const revenueName=(mappings.find(item=>item.canonicalConcept==='REVENUE')?.sourceField??'').toLowerCase().replace(/[^a-z0-9]+/g,'_');
+    const costName=(mappings.find(item=>item.canonicalConcept==='COST')?.sourceField??'').toLowerCase().replace(/[^a-z0-9]+/g,'_');
+    const suggestedGrain=found.grainSuggestion?.kind??'';
+    const grain=ROW_GRAINS.has(suggestedGrain)&&suggestedGrain!=='UNDETERMINED'?suggestedGrain:'RECORD';
+    const previous=found.metricRules??{};
+    const inferredRules={
+     versionId:handoffVersionId,grain,currency:null,currencyMode:'UNSPECIFIED',
+     revenueBasis:/net/.test(revenueName)?'NET':/gross/.test(revenueName)?'GROSS':'UNKNOWN',
+     costBasis:/cogs|cost_of_goods_sold|cost_of_sales/.test(costName)?'COGS':'UNKNOWN',
+     refundsIncluded:typeof previous.refundsIncluded==='boolean'?previous.refundsIncluded:null,
+     discountsIncluded:typeof previous.discountsIncluded==='boolean'?previous.discountsIncluded:null,
+     taxIncluded:typeof previous.taxIncluded==='boolean'?previous.taxIncluded:null,
+     shippingIncluded:typeof previous.shippingIncluded==='boolean'?previous.shippingIncluded:null,
+     cancellationTreatment:previous.cancellationTreatment==='ALREADY_EXCLUDED'||previous.cancellationTreatment==='EXCLUDE_ROWS'?previous.cancellationTreatment:'UNKNOWN',
+     returnTreatment:previous.returnTreatment==='ALREADY_NETTED'||previous.returnTreatment==='DEDUCT_RETURNED_UNITS'?previous.returnTreatment:'UNKNOWN',
+     rowAmountsConfirmed:previous.rowAmountsConfirmed===true,
+     ...(previous.units&&typeof previous.units==='object'?{units:previous.units}:{}),
+     ...(typeof previous.timezone==='string'&&previous.timezone.trim()?{timezone:previous.timezone.trim()}:{})
+    };
+    const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,mappings})});
+    if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Finance version changed. Return to Studio and select the current version.':'Finance could not save inferred field meanings.');
+    const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(inferredRules)});
+    if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Finance version changed. Return to Studio and select the current version.':'Finance could not save inferred calculation rules.');
+    setDatasetInfo({...found,confirmedMappings:mappings,metricRules:inferredRules});
+    setConfirmed(true);
+    setMessage('Finance is analyzing the prepared data. Metrics that cannot be established reliably from the source will be explained in the results.');
    })
    .catch(error=>{if(active)setMessage(error instanceof Error?error.message:'Unable to load Finance confirmations.');})
    .finally(()=>{if(active)setConfirmationLoading(false);});
   return()=>{active=false;};
  },[api,autoStart,handoffDatasetId,handoffVersionId]);
 
-
-  async function confirmFinancialDetails(){
-   if(!canAnalyze||confirming||!datasetInfo||!handoffDatasetId||!handoffVersionId)return;
-   if(datasetInfo.latestVersionId!==handoffVersionId){setMessage('The prepared Finance version changed. Return to Studio and select the current version.');return;}
-   const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
-    const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept;
-    return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
-   });
-   if(!mappings.some(mapping=>mapping.canonicalConcept==='REVENUE')||!mappings.some(mapping=>mapping.canonicalConcept==='COST')||mappings.find(mapping=>mapping.canonicalConcept==='REVENUE')?.sourceField===mappings.find(mapping=>mapping.canonicalConcept==='COST')?.sourceField){setMessage('Confirm separate source columns for Revenue and Cost of goods sold before starting Finance analysis.');return;}
-   const required=['grain','currencyMode','revenueBasis','costBasis','refundsIncluded','discountsIncluded','taxIncluded','shippingIncluded','cancellationTreatment','returnTreatment','rowAmountsConfirmed'];
-   if(required.some(key=>!String(ruleChoices[key]??'').trim())){setMessage('Complete the Finance calculation questions before starting analysis.');return;}
-   const currencyMode=ruleChoices.currencyMode;
-   const currency=currencyMode==='SINGLE'?String(ruleChoices.currency??'').trim().toUpperCase():null;
-   if(currencyMode==='SINGLE'&&!/^[A-Z]{3}$/.test(currency??'')){setMessage('Enter the three-letter currency code for this single-currency dataset.');return;}
-   const booleanChoice=(value:string)=>value==='unknown'?null:value==='true';
-   const existing=datasetInfo.metricRules??{};
-   const metricRules={
-    versionId:handoffVersionId,grain:ruleChoices.grain,
-    currency,currencyMode,revenueBasis:ruleChoices.revenueBasis,costBasis:ruleChoices.costBasis,
-    refundsIncluded:booleanChoice(ruleChoices.refundsIncluded),discountsIncluded:booleanChoice(ruleChoices.discountsIncluded),
-    taxIncluded:booleanChoice(ruleChoices.taxIncluded),shippingIncluded:booleanChoice(ruleChoices.shippingIncluded),
-    cancellationTreatment:ruleChoices.cancellationTreatment,returnTreatment:ruleChoices.returnTreatment,
-    rowAmountsConfirmed:ruleChoices.rowAmountsConfirmed==='true',
-    ...(existing.units&&typeof existing.units==='object'?{units:existing.units}:{}),
-    ...(typeof existing.timezone==='string'&&existing.timezone.trim()?{timezone:existing.timezone.trim()}:{})
-   };
-   setConfirming(true);setMessage('');
-   try{
-    const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,mappings})});
-    if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Finance version changed. Reload the dataset before confirming fields.':'Finance column meanings could not be saved.');
-    const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(metricRules)});
-    if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Finance version changed. Reload the dataset before confirming calculations.':'Finance calculation details could not be saved.');
-    setDatasetInfo({...datasetInfo,confirmedMappings:mappings,metricRules});
-    setConfirmed(true);
-    setMessage('Finance field meanings and calculation details saved. Starting analysis for this prepared version…');
-   }catch(error){setMessage(error instanceof Error?error.message:'Unable to save Finance confirmations.');}
-   finally{setConfirming(false);}
-  }
 
  useEffect(()=>{
   let active=true;
@@ -181,12 +146,12 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
       }
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
-     else if(result?.templateUnavailable){setConfirmed(false);setMessage('The prepared version does not yet have enough confirmed financial metrics for this dashboard. Review revenue, cost of goods sold, currency and financial treatment in the Finance confirmations above.');}
+     else if(result?.templateUnavailable){setConfirmed(false);setMessage('The prepared version does not contain enough reliable evidence for the required financial metrics. The results explain which inputs could not be inferred from the source data.');}
      else setMessage('Finance analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
      return;
     }
     if(['FAILED','CANCELLED'].includes(currentJob?.status??'')){
-     setMessage('Finance analysis did not finish successfully. Review the prepared version and Finance confirmations here before retrying.');
+     setMessage('Finance analysis did not finish successfully. Review the source-data and analysis status before retrying.');
      return;
     }
     setMessage('Waiting for the Finance analysis job to become available…');
@@ -222,20 +187,8 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
  const ready=new Set(outcomes.filter(item=>item.status==='READY').map(item=>item.key));
  const primaryReady=['REVENUE','COST','PROFIT'].filter(key=>ready.has(key));
  const financeReady=primaryReady.length>=2;
- return <DashboardSetupFrame title="Finance dashboard" description="Analyze revenue, cost and profitability only from confirmed financial meanings and the exact prepared dataset version." objective="Finance" currentStep={job?.result?.viewId?5:analysis?4:3} actions={<><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
-  {autoStart&&handoffDatasetId&&handoffVersionId&&!confirmed?<section className="av-card" aria-label="Finance field and calculation confirmations" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
-   <h2>Confirm Finance fields and calculations</h2>
-   <p>Finance identifies the revenue, cost, date and dimension fields for this prepared version. Confirm the actual meanings and financial treatment here. Unconfirmed assumptions remain unavailable to calculations.</p>
-   {confirmationLoading?<p role="status">Loading prepared Finance data…</p>:null}
-   {datasetInfo?<>
-    <h3>Column meanings</h3>
-    {datasetInfo.suggestedMappings.map(mapping=><label key={mapping.sourceField} style={{display:'block',marginTop:10}}><strong>{mapping.sourceField}</strong><small style={{display:'block'}}>Suggested: {mapping.proposedConcept}</small><select aria-label={'Finance meaning of '+mapping.sourceField} value={fieldChoices[mapping.sourceField]??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setFieldChoices(current=>({...current,[mapping.sourceField]:event.target.value}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Choose a meaning</option>{FINANCE_FIELD_CONCEPTS.map(concept=><option key={concept} value={concept}>{concept==='IGNORE'?'Do not use for financial metrics':concept}</option>)}</select></label>)}
-    <h3 style={{marginTop:20}}>Financial calculation questions</h3>
-    {FINANCE_RULE_FIELDS.map(field=><label key={field.key} style={{display:'block',marginTop:12}}>{field.label}<select aria-label={field.label} value={ruleChoices[field.key]??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setRuleChoices(current=>({...current,[field.key]:event.target.value}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Select an answer</option>{field.choices.map(choice=><option key={choice} value={choice}>{choice==='true'?'Yes':choice==='false'?'No':choice==='unknown'?'Not confirmed':choice.replaceAll('_',' ')}</option>)}</select></label>)}
-    {ruleChoices.currencyMode==='SINGLE'?<label style={{display:'block',marginTop:12}}>Three-letter currency code<input maxLength={3} placeholder="USD" value={ruleChoices.currency??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setRuleChoices(current=>({...current,currency:event.target.value.toUpperCase()}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}/></label>:null}
-    <button type="button" disabled={!canAnalyze||confirming||confirmationLoading||!datasetInfo} onClick={()=>void confirmFinancialDetails()} style={{marginTop:18}}>{confirming?'Saving Finance confirmations…':'Confirm Finance details and start analysis'}</button>
-   </>:null}
-  </section>:null}
+ return <DashboardSetupFrame title="Finance dashboard" description="Analyze the prepared dataset automatically and explain any financial metrics the available evidence cannot support." objective="Finance" currentStep={job?.result?.viewId?5:analysis?4:3} actions={<><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
+  {autoStart&&handoffDatasetId&&handoffVersionId&&!confirmed?<section className="av-card" aria-label="Automatic Finance interpretation" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}><h2>Interpreting your data</h2><p>Finance is identifying field meanings and deriving calculation rules from the prepared dataset. No questionnaire is required. Metrics that cannot be established reliably will be marked unavailable with an explanation.</p>{confirmationLoading?<p role="status">Inspecting prepared data and saving inferred meanings…</p>:null}</section>:null}
   <section className="av-card" aria-live="polite" aria-label="Finance preparation status" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Prepare your Finance dashboard</h2>
    <p>Studio owns upload, cleaning and prepared-version creation. Finance consumes only the handed-off dataset and version; it does not upload or clean the file again.</p>
@@ -247,7 +200,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
    {job?<p>Analysis job status: <strong>{job.status}</strong>{typeof job.progress==='number'?' · '+job.progress+'%':''}</p>:null}
    {analysis?<p>Analysis status: <strong>{analysis.status}</strong>{analysis.quality?.status?' · data quality: '+analysis.quality.status:''}</p>:null}
    {analysis?<section aria-label="Finance metric readiness"><h3>Finance metric readiness</h3><p>{financeReady?'At least two primary financial metrics are ready for template eligibility.':'The Finance template requires at least two supported primary metrics: revenue, cost and gross profit. Metrics that cannot be governed from confirmed source data remain unavailable.'}</p><ul>{FINANCIAL_METRICS.map(metric=>{const outcome=outcomes.find(item=>item.key===metric.key);return <li key={metric.key}><strong>{metric.label}:</strong> {outcome?.status==='READY'&&typeof outcome.value==='number'?outcome.value.toLocaleString():outcome?.reason??outcome?.status??'Not available for this prepared version'}<p>{metric.meaning}</p></li>;})}</ul></section>:null}
-   <details><summary>Financial calculation requirements</summary><ul><li>Revenue basis must be explicitly confirmed as net or gross; the system does not guess.</li><li>Refund, discount, tax, shipping, cancellation and return treatment must reflect the saved business rules.</li><li>Cost basis must be confirmed as cost of goods sold (COGS) before gross profit or gross margin is interpreted.</li><li>Currency must be confirmed as single-currency for monetary metrics; mixed or unspecified currency is not silently combined.</li><li>Gross profit is governed revenue minus confirmed COGS; gross margin is gross profit divided by governed revenue.</li></ul></details>
+   <details><summary>How Finance derives results</summary><ul><li>Field meanings and row-grain suggestions are inferred from the prepared data and its profile.</li><li>Financial rules are inferred only when the source provides recognizable evidence; unknown treatments are not silently assumed.</li><li>Metrics that need information the file does not establish are marked unavailable with an explanation.</li><li>Gross profit and gross margin are shown only when revenue and cost inputs support those calculations.</li></ul></details>
    {started&&confirmed&&job?.status==='COMPLETED'&&!job.result?.viewId&&canAnalyze?<button type="button" disabled={busy} onClick={()=>{setJob(null);setAnalysis(null);setMessage('Retrying Finance analysis for the same prepared version…');setRetryNonce(value=>value+1);}}>Retry Finance analysis</button>:null}
   </section>
  </DashboardSetupFrame>;
