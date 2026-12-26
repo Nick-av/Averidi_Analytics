@@ -7,9 +7,9 @@ export function suggestoperationsAnswers(existing:Record<string,unknown>|null|un
  const assumptions:OperationsAssumption[]=[];
  for(const question of operationsQuestions){
   const value=saved[question.key];
-  if(value!==undefined&&(value===null||typeof value==='boolean')){
-   if(typeof value==='boolean')answers[question.key]=value;
-   assumptions.push({key:question.key,label:question.label,value:typeof value==='boolean'?(value?'Yes':'No'):'Unresolved',evidence:'Preserved from the saved Operations rules.',inferred:false});
+  if(value!==undefined&&(value===null||typeof value==='string'||typeof value==='boolean')){
+   answers[question.key]=value;
+   assumptions.push({key:question.key,label:question.label,value:typeof value==='boolean'?(value?'Yes':'No'):value===null||value===''?'Unresolved':String(value),evidence:'Preserved from the saved Operations rules.',inferred:false});
   }else{
    assumptions.push({key:question.key,label:question.label,value:'Unresolved',evidence:'The prepared data does not establish this business rule. Confirm it explicitly; no answer has been guessed.',inferred:false});
   }
