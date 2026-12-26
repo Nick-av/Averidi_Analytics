@@ -30,3 +30,11 @@ export function suggestfinanceAnswers(existing:Record<string,unknown>|null|undef
  }
  return {answers,assumptions};
 }
+
+export function requiredFinanceQuestions(mappedConcepts:ReadonlySet<string>,rules:Record<string,unknown>):string[]{
+ const required:string[]=[];
+ if(mappedConcepts.has('REVENUE')&&rules.revenueBasis==='UNKNOWN')required.push('revenueBasis');
+ if(mappedConcepts.has('COST')&&rules.costBasis==='UNKNOWN')required.push('costBasis');
+ if((rules.grain==='RECORD'||rules.grain==='ORDER'||rules.grain==='INVOICE')&&rules.rowAmountsConfirmed!==true)required.push('rowAmountsConfirmed');
+ return required;
+}
