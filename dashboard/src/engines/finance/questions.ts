@@ -15,10 +15,19 @@ export const financeQuestions:readonly FinanceQuestion[]=[
  {key:'returnTreatment',label:'How are returns treated?',detail:'Do not assume returned quantities or values are already netted.',kind:'choice',options:[{value:'UNKNOWN',label:'Unknown — not established by the data'},{value:'ALREADY_NETTED',label:'Already netted from recorded amounts'},{value:'DEDUCT_RETURNED_UNITS',label:'Deduct returned units'}]},
  {key:'rowAmountsConfirmed',label:'Are row amounts valid for aggregation at the inferred row grain?',detail:'Confirm only when repeated document totals will not be double-counted.',kind:'boolean'}
 ];
+export function financeAnswerIsResolved(key:FinanceRuleKey,value:unknown):boolean{
+ if(value===undefined||value===null||value==='')return false;
+ if(key==='grain')return typeof value==='string'&&value!=='RECORD';
+ if(key==='revenueBasis')return value==='NET'||value==='GROSS';
+ if(key==='costBasis')return value==='COGS';
+ if(key==='cancellationTreatment')return value==='ALREADY_EXCLUDED'||value==='EXCLUDE_ROWS';
+ if(key==='returnTreatment')return value==='ALREADY_NETTED'||value==='DEDUCT_RETURNED_UNITS';
+ return typeof value==='boolean';
+}
 export function requiredFinanceQuestions(mappedConcepts:ReadonlySet<string>,rules:Record<string,unknown>):string[]{
  const required:string[]=[];
- if(mappedConcepts.has('REVENUE')&&rules.revenueBasis!=='NET'&&rules.revenueBasis!=='GROSS')required.push('revenueBasis');
- if(mappedConcepts.has('COST')&&rules.costBasis!=='COGS')required.push('costBasis');
+ if(mappedConcepts.has('REVENUE')&&!financeAnswerIsResolved('revenueBasis',rules.revenueBasis))required.push('revenueBasis');
+ if(mappedConcepts.has('COST')&&!financeAnswerIsResolved('costBasis',rules.costBasis))required.push('costBasis');
  const grain=typeof rules.grain==='string'?rules.grain:'RECORD';
  if((grain==='RECORD'||grain==='ORDER'||grain==='INVOICE')&&rules.rowAmountsConfirmed!==true)required.push('rowAmountsConfirmed');
  return required;
