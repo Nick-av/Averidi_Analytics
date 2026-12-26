@@ -75,7 +75,7 @@ function solveMarketingAssignments(candidates:AssignmentEdge[],forbid?:Assignmen
 }
 /** Sales-equivalent maximum-weight assignment: exclusive concepts have capacity one;
  * reject chosen edges when excluding one leaves an alternative within 8 points. */
-function resolveMarketingAssignments(fields:MarketingField[],overrides:Record<string,MarketingField['concept']>={}){
+function resolveMarketingAssignments(data:DashboardPreparedData,fields:MarketingField[],overrides:Record<string,MarketingField['concept']>={}){
  const locked=Object.entries(overrides).filter(([,concept])=>exclusiveConcepts.has(concept));
  const lockedNames=new Set(locked.map(([field])=>field));
  const candidates:AssignmentEdge[]=[];
@@ -108,7 +108,7 @@ function resolveMarketingAssignments(fields:MarketingField[],overrides:Record<st
  return {fields:resolved,ambiguousFields};
 }
 export function inferMarketingSchema(data:DashboardPreparedData,fields:MarketingField[],overrides:Record<string,MarketingField['concept']>={}){
- const assignment=resolveMarketingAssignments(fields,overrides),resolvedFields=assignment.fields;
+ const assignment=resolveMarketingAssignments(data,fields,overrides),resolvedFields=assignment.fields;
  const profiles=profileMarketingFields(data,resolvedFields),grainKeys=discoverMarketingGrainKeys(data,resolvedFields),warnings:string[]=[],ambiguousFields:string[]=[...assignment.ambiguousFields];
  for(const concept of ['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','IMPRESSIONS','CLICKS'] as const){
   const matches=resolvedFields.filter(field=>field.concept===concept);
