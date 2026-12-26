@@ -90,7 +90,12 @@ function resolveMarketingAssignments(fields:MarketingField[],overrides:Record<st
  const best=solveMarketingAssignments(allowed);
  const marginFor=(edge:AssignmentEdge)=>best.score-solveMarketingAssignments(allowed,edge).score;
  const chosen=best.edges.filter(c=>c.score>=90&&(marginFor(c)>=8||locked.some(([field,concept])=>field===c.field&&concept===c.concept)));
- const ambiguousFields=best.edges.filter(c=>c.score>=90&&marginFor(c)<8).map(c=>c.field);
+ const ambiguousFields=[...new Set([
+  ...best.edges.filter(c=>c.score>=90&&marginFor(c)<8).map(c=>c.field),
+  ...[...new Set(allowed.filter(c=>c.score>=90).map(c=>c.concept))]
+   .filter(concept=>allowed.some(c=>c.concept===concept)&&!chosen.some(c=>c.concept===concept)&&!(concept==='TIME'&&Object.values(overrides).includes('TIME')))
+   .flatMap(concept=>allowed.filter(c=>c.concept===concept&&c.score>=90).map(c=>c.field))
+ ])];
  const resolved=fields.map(field=>{
   if(Object.hasOwn(overrides,field.name))return field;
   const edge=chosen.find(c=>c.field===field.name);
@@ -98,6 +103,8 @@ function resolveMarketingAssignments(fields:MarketingField[],overrides:Record<st
   const selected=chosen.find(c=>c.concept===field.concept);
   return selected?{...field,concept:'UNKNOWN' as const,evidence:'Another column supplies this role with stronger validated evidence.'}:field;
  });
+ const dateCandidates=allowed.filter(c=>c.concept==='TIME').map(c=>c.field);
+ if(!chosen.some(c=>c.concept==='TIME')&&dateCandidates.length>1&&!Object.values(overrides).includes('TIME'))for(const field of resolved)if(dateCandidates.includes(field.name)&&!Object.hasOwn(overrides,field.name))field.concept='TIME';
  return {fields:resolved,ambiguousFields};
 }
 export function inferMarketingSchema(data:DashboardPreparedData,fields:MarketingField[],overrides:Record<string,MarketingField['concept']>={}){
