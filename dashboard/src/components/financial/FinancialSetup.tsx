@@ -53,7 +53,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
   setConfirmationLoading(true);
   dashboardAuthenticatedFetch(api+'/datasets',{cache:'no-store'})
    .then(async response=>{if(!response.ok)throw new Error('Unable to load the prepared dataset details for Finance confirmation.');return response.json() as Promise<{datasets:FinanceDatasetInfo[]}>;})
-   .then(data=>{
+   .then(async data=>{
     if(!active)return;
     const found=data.datasets.find(item=>item.id===handoffDatasetId);
     if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Finance dataset version is no longer active. Return to Studio and select the current prepared version.');
@@ -73,9 +73,9 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     const grain=ROW_GRAINS.has(suggestedGrain)&&suggestedGrain!=='UNDETERMINED'?suggestedGrain:'RECORD';
     const previous=found.metricRules??{};
     const inferredRules={
-     versionId:handoffVersionId,grain,currency:null,currencyMode:'UNSPECIFIED',
-     revenueBasis:/net/.test(revenueName)?'NET':/gross/.test(revenueName)?'GROSS':'UNKNOWN',
-     costBasis:/cogs|cost_of_goods_sold|cost_of_sales/.test(costName)?'COGS':'UNKNOWN',
+     versionId:handoffVersionId,grain,currency:typeof previous.currency==='string'&&/^[A-Z]{3}$/.test(previous.currency)?previous.currency:null,currencyMode:previous.currencyMode==='SINGLE'||previous.currencyMode==='MULTI'?previous.currencyMode:'UNSPECIFIED',
+     revenueBasis:previous.revenueBasis==='NET'||previous.revenueBasis==='GROSS'?previous.revenueBasis:/net/.test(revenueName)?'NET':/gross/.test(revenueName)?'GROSS':'UNKNOWN',
+     costBasis:previous.costBasis==='COGS'?'COGS':/cogs|cost_of_goods_sold|cost_of_sales/.test(costName)?'COGS':'UNKNOWN',
      refundsIncluded:typeof previous.refundsIncluded==='boolean'?previous.refundsIncluded:null,
      discountsIncluded:typeof previous.discountsIncluded==='boolean'?previous.discountsIncluded:null,
      taxIncluded:typeof previous.taxIncluded==='boolean'?previous.taxIncluded:null,
@@ -94,7 +94,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     setConfirmed(true);
     setMessage('Finance is analyzing the prepared data. Metrics that cannot be established reliably from the source will be explained in the results.');
    })
-   .catch(error=>{if(active)setMessage(error instanceof Error?error.message:'Unable to load Finance confirmations.');})
+   .catch(error=>{autoConfiguredVersion.current=null;if(active)setMessage(error instanceof Error?error.message:'Unable to infer Finance rules from the prepared dataset.');})
    .finally(()=>{if(active)setConfirmationLoading(false);});
   return()=>{active=false;};
  },[api,autoStart,handoffDatasetId,handoffVersionId]);
