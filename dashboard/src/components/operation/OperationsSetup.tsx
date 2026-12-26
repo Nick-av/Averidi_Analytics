@@ -70,7 +70,8 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      if(allMapped&&mappings.length){
       autoConfiguredVersion.current=configKey;
       const currentRules=found.metricRules??{versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
-      const rules={...currentRules,versionId:handoffVersionId,...Object.fromEntries(OPERATIONS_RULE_FIELDS.map(field=>[field.key,typeof suggestions.answers[field.key]==='boolean'?suggestions.answers[field.key]:undefined]))};
+      const suggestedRuleEntries=OPERATIONS_RULE_FIELDS.flatMap(field=>{const value=suggestions.answers[field.key];return value===undefined?[]:[[field.key,value]];});
+      const rules={...currentRules,versionId:handoffVersionId,...Object.fromEntries(suggestedRuleEntries)};
       const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,mappings})});
       if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not save suggested field meanings.');
       const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(rules)});
