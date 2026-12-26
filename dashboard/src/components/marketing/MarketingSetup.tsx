@@ -6,11 +6,11 @@ import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
 import {MARKETING_AUTO_MAPPING_CONFIDENCE,MARKETING_FIELD_CONCEPTS} from '../../engines/marketing/contracts';
-import {MARKETING_RULE_FIELDS} from '../../engines/marketing/questions';
+import {marketingQuestions,suggestmarketingAnswers,type MarketingAssumption} from '../../engines/marketing/questions';
 
 type MarketingOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
 type MarketingAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:MarketingOutcome[]}|null;
-type MarketingJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
+type MarketingJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;requiredQuestionsUnanswered?:string[];upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
 type MarketingDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string;confidence?:number;evidence?:string}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null};
 type MarketingIdentification={interpretation:{fields:{name:string;concept:string;confidence:number;evidence:string}[];confirmedMappings:{sourceField:string;canonicalConcept:string;confidence:number;evidence:string}[];ambiguousFields:string[];warnings:string[];relationships:{from:string;relation:string;to:string;evidence:string;confidence:number}[];grainKeys:{fields:string[];unique:boolean;confidence:number;evidence:string}[]}};
 type MarketingSetupProps={
@@ -48,6 +48,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  const [identification,setIdentification]=useState<MarketingIdentification['interpretation']|null>(null);
  const [fieldChoices,setFieldChoices]=useState<Record<string,string>>({});
  const [ruleChoices,setRuleChoices]=useState<Record<string,string>>({});
+ const [marketingAssumptions,setMarketingAssumptions]=useState<MarketingAssumption[]>([]);
  const [confirmationLoading,setConfirmationLoading]=useState(false);
  const [confirming,setConfirming]=useState(false);
  const [confirmed,setConfirmed]=useState(false);
@@ -75,11 +76,11 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     const safeExisting=found.confirmedMappings.filter(item=>[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].includes(item.canonicalConcept as never));
     setFieldChoices(Object.fromEntries([...safeExisting.map(item=>[item.sourceField,item.canonicalConcept]),...identified.interpretation.confirmedMappings.filter(item=>item.confidence>=MARKETING_AUTO_MAPPING_CONFIDENCE&&!identified.interpretation.ambiguousFields.includes(item.sourceField)).map(item=>[item.sourceField,item.canonicalConcept])]));
     const savedRules=found.metricRules??{};
+    const suggestions=suggestmarketingAnswers(savedRules,{fields:identified.interpretation.fields});
+    setMarketingAssumptions(suggestions.assumptions);
     setRuleChoices({
-     ...Object.fromEntries(MARKETING_RULE_FIELDS.map(field=>{const value=savedRules[field.key];return [field.key,typeof value==='boolean'?String(value):typeof value==='string'?value:''];})),
-     currencyMode:typeof savedRules.currencyMode==='string'&&savedRules.currencyMode!=='UNSPECIFIED'?savedRules.currencyMode:'',
-     currency:typeof savedRules.currency==='string'?savedRules.currency:'',
-     revenueBasis:typeof savedRules.revenueBasis==='string'&&savedRules.revenueBasis!=='UNKNOWN'?savedRules.revenueBasis:''
+     ...Object.fromEntries(marketingQuestions.map(question=>{const value=suggestions.answers[question.key];return [question.key,value===null||value===undefined?'':String(value)];})),
+     currency:typeof savedRules.currency==='string'?savedRules.currency:''
     });
    })
    .catch(error=>{if(active)setMessage(error instanceof Error?error.message:'Unable to load Marketing confirmations.');})
@@ -133,7 +134,8 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
       }
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
-     else if(result?.templateUnavailable){setConfirmed(false);setMessage('The prepared version does not yet contain the confirmed Marketing metrics required by this dashboard. Review Marketing attribution, spend duplication, acquisition and any required currency details here.');}
+     else if(result?.requiredQuestionsUnanswered?.length){setConfirmed(false);const labels=result.requiredQuestionsUnanswered.map(key=>marketingQuestions.find(question=>question.key===key)?.label??key);setMessage('Analysis completed, but dashboard creation needs these Marketing answers: '+labels.join('; ')+'. Review the questions below and confirm again to recalculate.');}
+     else if(result?.templateUnavailable){setConfirmed(false);setMessage('The prepared version does not yet contain the confirmed Marketing metrics required by this dashboard. Review the unresolved Marketing rules and metric readiness below.');}
      else setMessage('Marketing analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
      return;
     }
@@ -173,9 +175,6 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  async function confirmDomainDetails(){
   if(!canAnalyze||confirming||!datasetInfo||!handoffDatasetId||!handoffVersionId)return;
   if(datasetInfo.latestVersionId!==handoffVersionId){setMessage('The prepared Marketing version changed. Return to Studio and select the current version.');return;}
-  const missingRule=MARKETING_RULE_FIELDS.find(field=>!String(ruleChoices[field.key]??'').trim());
-  if(missingRule){setMessage('Complete all Marketing-specific confirmations before starting analysis.');return;}
-  if(!ruleChoices.currencyMode||!ruleChoices.revenueBasis){setMessage('Confirm the Marketing currency structure and source-reported revenue basis before starting analysis.');return;}
   const currency=ruleChoices.currencyMode==='SINGLE'?String(ruleChoices.currency??'').trim().toUpperCase():null;
   if(ruleChoices.currencyMode==='SINGLE'&&!/^[A-Z]{3}$/.test(currency??'')){setMessage('Enter the three-letter currency code for this single-currency Marketing dataset.');return;}
   const currentRules=datasetInfo.metricRules??{versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
@@ -192,10 +191,11 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
    }
    const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
     ...currentRules,versionId:handoffVersionId,
-    marketingAttribution:ruleChoices.marketingAttribution,
-    currencyMode:ruleChoices.currencyMode,currency,revenueBasis:ruleChoices.revenueBasis,
-    marketingAcquisitionsConfirmed:ruleChoices.marketingAcquisitionsConfirmed==='true',
-    marketingSpendDeduplicated:ruleChoices.marketingSpendDeduplicated==='true'
+    marketingAttribution:ruleChoices.marketingAttribution==='SOURCE_REPORTED'?'SOURCE_REPORTED':'UNCONFIRMED',
+    currencyMode:ruleChoices.currencyMode==='SINGLE'?'SINGLE':ruleChoices.currencyMode==='MULTI'?'MULTI':'UNSPECIFIED',currency,
+    revenueBasis:ruleChoices.revenueBasis==='NET'||ruleChoices.revenueBasis==='GROSS'?ruleChoices.revenueBasis:'UNKNOWN',
+    marketingAcquisitionsConfirmed:ruleChoices.marketingAcquisitionsConfirmed===''?undefined:ruleChoices.marketingAcquisitionsConfirmed==='true',
+    marketingSpendDeduplicated:ruleChoices.marketingSpendDeduplicated===''?undefined:ruleChoices.marketingSpendDeduplicated==='true'
    })});
    if(!response.ok)throw new Error(response.status===409?'The prepared Marketing version changed. Return to Studio and reload the dataset.':'Marketing business rules could not be saved.');
    setConfirmed(true);setMessage('Marketing field meanings and business rules saved. Starting Marketing analysis for this prepared version…');
@@ -219,11 +219,15 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     {identification?.grainKeys.length?<details><summary>Observed row-grain candidates</summary><ul>{identification.grainKeys.map((key,index)=><li key={index}><strong>{key.fields.join(' + ')}</strong> — distinct across all prepared rows · confidence {Math.round(key.confidence*100)}%. {key.evidence}</li>)}</ul><p>These candidates describe observed uniqueness in this prepared version; they do not independently prove the business meaning of a key.</p></details>:null}
     <h3>Column meanings</h3>
     {datasetInfo.suggestedMappings.filter(mapping=>mapping.proposedConcept!=='UNKNOWN'||mapping.confidence>0).map(mapping=><label key={mapping.sourceField} style={{display:'block',marginTop:10}}><strong>{mapping.sourceField}</strong><small style={{display:'block'}}>Engine suggestion: {mapping.proposedConcept} · confidence {Math.round((mapping.confidence??0)*100)}%</small>{mapping.evidence?<small style={{display:'block',color:'#526273'}}>{mapping.evidence}</small>:null}<select aria-label={'Marketing meaning of '+mapping.sourceField} value={fieldChoices[mapping.sourceField]??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setFieldChoices(current=>({...current,[mapping.sourceField]:event.target.value}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Choose a meaning</option>{[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].map(concept=><option key={concept} value={concept}>{concept==='IGNORE'?'Do not use for business metrics':concept}</option>)}</select></label>)}
-    <h3 style={{marginTop:20}}>Marketing business questions</h3>
-    {MARKETING_RULE_FIELDS.map(field=><label key={field.key} style={{display:'block',marginTop:12}}>{field.label}<select aria-label={field.label} value={ruleChoices[field.key]??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setRuleChoices(current=>({...current,[field.key]:event.target.value}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Select an answer</option>{field.choices.map(choice=><option key={choice} value={choice}>{choice==='true'?'Yes':choice==='false'?'No':choice.replaceAll('_',' ')}</option>)}</select></label>)}
-    <label style={{display:'block',marginTop:12}}>Currency structure<select aria-label="Marketing currency structure" value={ruleChoices.currencyMode??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setRuleChoices(current=>({...current,currencyMode:event.target.value,currency:event.target.value==='SINGLE'?current.currency??'':''}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Select an answer</option><option value="SINGLE">One currency throughout</option><option value="MULTI">Multiple currencies</option><option value="UNSPECIFIED">Not confirmed</option></select></label>
+    <h3 style={{marginTop:20}}>Marketing business questions and automatic answers</h3>
+    <p>Answers are suggested only when saved rules or explicit evidence support them. Uncertain decisions remain unresolved; required answers are checked before dashboard creation.</p>
+    {marketingQuestions.map(question=><div key={question.key} style={{display:'block',marginTop:12}}>
+     <label htmlFor={'marketing-rule-'+question.key}>{question.label}</label>
+     <small style={{display:'block',color:'#526273'}}>{question.detail}</small>
+     {question.kind==='choice'?<select id={'marketing-rule-'+question.key} aria-label={question.label} value={ruleChoices[question.key]??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>{setRuleChoices(current=>({...current,[question.key]:event.target.value}));setMarketingAssumptions(current=>current.map(item=>item.key===question.key?{...item,evidence:'Edited by you; confirm to apply this answer.',inferred:false}:item));}} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Unresolved — needs evidence or review</option>{(question.options??[]).map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>:<select id={'marketing-rule-'+question.key} aria-label={question.label} value={ruleChoices[question.key]??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>{setRuleChoices(current=>({...current,[question.key]:event.target.value}));setMarketingAssumptions(current=>current.map(item=>item.key===question.key?{...item,evidence:'Edited by you; confirm to apply this answer.',inferred:false}:item));}} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Unresolved — needs evidence or review</option><option value="true">Yes</option><option value="false">No</option></select>}
+     <small style={{display:'block',marginTop:4,color:'#526273'}}>{marketingAssumptions.find(item=>item.key===question.key)?.evidence??'No inference evidence recorded.'}</small>
+    </div>)}
     {ruleChoices.currencyMode==='SINGLE'?<label style={{display:'block',marginTop:12}}>Three-letter currency code<input maxLength={3} placeholder="USD" value={ruleChoices.currency??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setRuleChoices(current=>({...current,currency:event.target.value.toUpperCase()}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}/></label>:null}
-    <label style={{display:'block',marginTop:12}}>Source-reported revenue basis<select aria-label="Marketing revenue basis" value={ruleChoices.revenueBasis??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setRuleChoices(current=>({...current,revenueBasis:event.target.value}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Select an answer</option><option value="NET">Net revenue</option><option value="GROSS">Gross revenue</option><option value="UNKNOWN">Not confirmed</option></select></label>
     <button type="button" disabled={!canAnalyze||confirming||confirmationLoading||!datasetInfo} onClick={()=>void confirmDomainDetails()} style={{marginTop:18}}>{confirming?'Saving Marketing confirmations…':'Confirm Marketing details and start analysis'}</button>
    </>:null}
   </section>:null}
