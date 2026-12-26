@@ -57,9 +57,23 @@ const exclusiveConcepts=new Set<MarketingField['concept']>(['TIME','REVENUE','CO
 type AssignmentEdge={field:string;concept:MarketingField['concept'];score:number;evidence:string};
 /** Maximum-weight one-to-one assignment. Dummy columns allow fields to remain unassigned. */
 function solveMarketingAssignments(fields:MarketingField[],lockedNames:Set<string>,lockedConcepts:Set<MarketingField['concept']>,forbid?:AssignmentEdge){
- const candidates:AssignmentEdge[]=fields.flatMap(field=>field.candidates
-  .filter(candidate=>exclusiveConcepts.has(candidate.concept)&&candidate.score>=90&&!lockedNames.has(field.name)&&!lockedConcepts.has(candidate.concept)&&!(forbid?.field===field.name&&forbid.concept===candidate.concept))
-  .map(candidate=>({field:field.name,concept:candidate.concept,score:candidate.score,evidence:candidate.evidence})));
+ // Match Sales' global resolver: established role evidence participates as a strong
+ // edge, while alternative candidates must meet the same 90-point evidence floor.
+ // Marketing's confidence is a probability-like gate, not a user lock; only explicit
+ // overrides are locked by resolveMarketingAssignments.
+ const candidates:AssignmentEdge[]=fields.flatMap(field=>{
+  if(lockedNames.has(field.name))return [];
+  const edges:AssignmentEdge[]=[];
+  if(exclusiveConcepts.has(field.concept)&&field.confidence>=0.9){
+   const numeric=field.dataType==='NUMBER';
+   edges.push({field:field.name,concept:field.concept,score:100+(numeric&&field.concept!=='TIME'?10:0),evidence:'Recognized Marketing role checked against the complete column; global assignment gives this established role priority.'});
+  }
+  for(const candidate of field.candidates){
+   if(!exclusiveConcepts.has(candidate.concept)||candidate.score<90)continue;
+   edges.push({field:field.name,concept:candidate.concept,score:candidate.score,evidence:candidate.evidence});
+  }
+  return edges.filter(edge=>!lockedConcepts.has(edge.concept)&&!(forbid?.field===edge.field&&forbid.concept===edge.concept));
+ });
  const names=[...new Set(candidates.map(candidate=>candidate.field))],concepts=[...new Set(candidates.map(candidate=>candidate.concept))];
  if(!names.length||!concepts.length)return {score:0,edges:[] as AssignmentEdge[]};
  // Hungarian minimization on negative evidence weights; one dummy column per field
