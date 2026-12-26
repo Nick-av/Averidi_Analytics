@@ -5,7 +5,7 @@ import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fet
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
-import {financeQuestions,requiredFinanceQuestions,type FinanceAnswers,type FinanceAssumption} from '../../engines/finance/questions';
+import {financeQuestions,financeAnswerIsResolved,requiredFinanceQuestions,type FinanceAnswers,type FinanceAssumption} from '../../engines/finance/questions';
 import {suggestfinanceAnswers} from '../../engines/finance/smart-defaults';
 
 type FinanceOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
@@ -48,6 +48,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
  const [savingAnswers,setSavingAnswers]=useState(false);
  const autoConfiguredVersion=useRef<string|null>(null);
  const deliveredView=useRef<string|null>(null);
+ const autoSuggestionRounds=useRef<Map<string,number>>(new Map());
  const onCreatedRef=useRef(onCreated);
  onCreatedRef.current=onCreated;
 
@@ -243,13 +244,48 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
   return()=>{active=false;if(timer)clearTimeout(timer);};
  },[api,autoStart,canAnalyze,canCreate,handoffDatasetId,handoffVersionId,retryNonce,confirmed]);
 
+
+ useEffect(()=>{
+  if(!autoStart||!confirmed||busy||job?.status!=='COMPLETED'||job.result?.viewId||!analysis||analysis.status!=='READY'||!handoffDatasetId||!handoffVersionId||!canAnalyze)return;
+  const key=handoffDatasetId+':'+handoffVersionId;
+  const rounds=autoSuggestionRounds.current.get(key)??0;
+  if(rounds>=3)return;
+  let active=true;
+  (async()=>{
+   try{
+    const response=await dashboardAuthenticatedFetch(api+'/datasets',{cache:'no-store'});
+    if(!response.ok)throw new Error('Unable to reload Finance rules for automatic suggestions.');
+    const body=await response.json() as {datasets:FinanceDatasetInfo[]};
+    const dataset=body.datasets.find(item=>item.id===handoffDatasetId);
+    if(!dataset||dataset.latestVersionId!==handoffVersionId)throw new Error('The prepared Finance version changed. Return to Studio and select the current version.');
+    const mappings=new Set(dataset.confirmedMappings.map(item=>item.canonicalConcept));
+    const rules=dataset.metricRules??{};
+    const revenueField=dataset.confirmedMappings.find(item=>item.canonicalConcept==='REVENUE')?.sourceField;
+    const costField=dataset.confirmedMappings.find(item=>item.canonicalConcept==='COST')?.sourceField;
+    const suggestion=suggestfinanceAnswers(rules,{revenueField,costField});
+    const inferred=Object.fromEntries(Object.entries(suggestion.answers).filter(([key,value])=>value!==null&&!financeAnswerIsResolved(key as keyof FinanceAnswers,value)?false:suggestion.assumptions.some(item=>item.key===key&&item.inferred)));
+    const eligible=Object.fromEntries(Object.entries(inferred).filter(([key,value])=>!financeAnswerIsResolved(key as keyof FinanceAnswers,rules[key])&&financeAnswerIsResolved(key as keyof FinanceAnswers,value)));
+    if(!Object.keys(eligible).length)return;
+    autoSuggestionRounds.current.set(key,rounds+1);
+    setFinanceAnswers(current=>({...current,...eligible}));
+    setFinanceAssumptions(current=>[...current.filter(item=>!Object.keys(eligible).includes(item.key)),...suggestion.assumptions.filter(item=>Object.keys(eligible).includes(item.key))]);
+    const saved=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...rules,...eligible,versionId:handoffVersionId})});
+    if(!saved.ok)throw new Error('Finance could not save automatic suggestions for this prepared version.');
+    if(!active)return;
+    setConfirmed(false);setJob(null);setAnalysis(null);setRetryNonce(value=>value+1);setConfirmed(true);
+    setMessage('Finance applied evidence-backed suggestions and is recalculating the same prepared version.');
+   }catch(error){if(active)setMessage(error instanceof Error?error.message:'Unable to apply Finance suggestions.');}
+  })();
+  return()=>{active=false;};
+ },[api,autoStart,analysis,busy,canAnalyze,confirmed,handoffDatasetId,handoffVersionId,job]);
+
  const outcomes=analysis?.outcomes??[];
  const ready=new Set(outcomes.filter(item=>item.status==='READY').map(item=>item.key));
  const primaryReady=outcomes.filter(item=>['REVENUE','COST','PROFIT'].includes(item.key)&&item.status==='READY'&&typeof item.value==='number'&&Number.isFinite(item.value));
  const financeReady=primaryReady.length>=1&&analysis?.quality?.status==='PASS';
  const requiredFinanceKeys=new Set<string>(job?.result?.requiredQuestionsUnanswered??[]);
- if(ready.has('REVENUE')&&financeAnswers.revenueBasis!=='NET'&&financeAnswers.revenueBasis!=='GROSS')requiredFinanceKeys.add('revenueBasis');
- if(ready.has('COST')&&financeAnswers.costBasis!=='COGS')requiredFinanceKeys.add('costBasis');
+ if(ready.has('REVENUE')&&!financeAnswerIsResolved('revenueBasis',financeAnswers.revenueBasis))requiredFinanceKeys.add('revenueBasis');
+ if(ready.has('COST')&&!financeAnswerIsResolved('costBasis',financeAnswers.costBasis))requiredFinanceKeys.add('costBasis');
  if(['RECORD','ORDER','INVOICE'].includes(String(financeAnswers.grain??'RECORD'))&&financeAnswers.rowAmountsConfirmed!==true)requiredFinanceKeys.add('rowAmountsConfirmed');
  return <DashboardSetupFrame title="Finance dashboard" description="Analyze the prepared dataset automatically and explain any financial metrics the available evidence cannot support." objective="Finance" currentStep={job?.result?.viewId?5:analysis?4:3} actions={<><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
   {autoStart&&handoffDatasetId&&handoffVersionId&&!confirmed?<section className="av-card" aria-label="Automatic Finance interpretation" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}><h2>Interpreting your data</h2><p>Finance is identifying field meanings and deriving calculation rules from the prepared dataset. No questionnaire is required. Metrics that cannot be established reliably will be marked unavailable with an explanation.</p>{confirmationLoading?<p role="status">Inspecting prepared data and saving inferred meanings…</p>:null}</section>:null}
@@ -269,7 +305,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     {financeQuestions.map(question=><div key={question.key} style={{margin:'16px 0'}}>
      <label htmlFor={'finance-rule-'+question.key}><strong>{question.label}</strong>{requiredFinanceKeys.has(question.key)?<strong> — Required for dashboard creation</strong>:null}</label>
      <p>{question.detail}</p>
-     {question.kind==='choice'?<select id={'finance-rule-'+question.key} value={String(financeAnswers[question.key]??'')} disabled={savingAnswers||busy} onChange={event=>{setFinanceAnswers(current=>({...current,[question.key]:event.target.value||null}));setFinanceAssumptions(current=>current.map(item=>item.key===question.key?{...item,value:question.options?.find(option=>option.value===event.target.value)?.label??'Unknown',evidence:'Edited by you; save to apply this answer.',inferred:false}:item));}}><option value="">Unresolved</option>{(question.options??[]).map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>:<select id={'finance-rule-'+question.key} value={financeAnswers[question.key]===true?'true':financeAnswers[question.key]===false?'false':''} disabled={savingAnswers||busy} onChange={event=>{setFinanceAnswers(current=>({...current,[question.key]:event.target.value===''?null:event.target.value==='true'}));setFinanceAssumptions(current=>current.map(item=>item.key===question.key?{...item,value:event.target.value===''?'Unknown':event.target.value==='true'?'Yes':'No',evidence:'Edited by you; save to apply this answer.',inferred:false}:item));}}><option value="">Unknown — needs evidence or review</option><option value="true">Yes</option><option value="false">No</option></select>}
+     {question.kind==='choice'?<select id={'finance-rule-'+question.key} value={String(financeAnswers[question.key]??'')} disabled={savingAnswers||busy} onChange={event=>{setFinanceAnswers(current=>({...current,[question.key]:event.target.value||null}));setFinanceAssumptions(current=>{const next:FinanceAssumption={key:question.key,label:question.label,value:question.options?.find(option=>option.value===event.target.value)?.label??'Unknown',evidence:'Edited by you; save to apply this answer.',inferred:false};return current.some(item=>item.key===question.key)?current.map(item=>item.key===question.key?next:item):[...current,next];});}}><option value="">Unresolved</option>{(question.options??[]).map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>:<select id={'finance-rule-'+question.key} value={financeAnswers[question.key]===true?'true':financeAnswers[question.key]===false?'false':''} disabled={savingAnswers||busy} onChange={event=>{setFinanceAnswers(current=>({...current,[question.key]:event.target.value===''?null:event.target.value==='true'}));setFinanceAssumptions(current=>{const next:FinanceAssumption={key:question.key,label:question.label,value:event.target.value===''?'Unknown':event.target.value==='true'?'Yes':'No',evidence:'Edited by you; save to apply this answer.',inferred:false};return current.some(item=>item.key===question.key)?current.map(item=>item.key===question.key?next:item):[...current,next];});}}><option value="">Unknown — needs evidence or review</option><option value="true">Yes</option><option value="false">No</option></select>}
      <p><small>{financeAssumptions.find(item=>item.key===question.key)?.evidence??'No inference evidence recorded.'}</small></p>
     </div>)}
     <button type="button" disabled={savingAnswers||busy||!canAnalyze||!handoffDatasetId||!handoffVersionId} onClick={async()=>{setSavingAnswers(true);setMessage('Saving Finance answers and recalculating…');try{const datasetsResponse=await dashboardAuthenticatedFetch(api+'/datasets',{cache:'no-store'});if(!datasetsResponse.ok)throw new Error('Unable to reload saved Finance rules before updating answers.');const datasetsBody=await datasetsResponse.json() as {datasets:FinanceDatasetInfo[]};const savedRules=datasetsBody.datasets.find(item=>item.id===handoffDatasetId)?.metricRules??{};const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId!)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...savedRules,versionId:handoffVersionId,grain:financeAnswers.grain??'RECORD',revenueBasis:financeAnswers.revenueBasis==='NET'||financeAnswers.revenueBasis==='GROSS'?financeAnswers.revenueBasis:'UNKNOWN',costBasis:financeAnswers.costBasis==='COGS'?'COGS':'UNKNOWN',refundsIncluded:typeof financeAnswers.refundsIncluded==='boolean'?financeAnswers.refundsIncluded:null,discountsIncluded:typeof financeAnswers.discountsIncluded==='boolean'?financeAnswers.discountsIncluded:null,taxIncluded:typeof financeAnswers.taxIncluded==='boolean'?financeAnswers.taxIncluded:null,shippingIncluded:typeof financeAnswers.shippingIncluded==='boolean'?financeAnswers.shippingIncluded:null,cancellationTreatment:['ALREADY_EXCLUDED','EXCLUDE_ROWS'].includes(String(financeAnswers.cancellationTreatment))?financeAnswers.cancellationTreatment:'UNKNOWN',returnTreatment:['ALREADY_NETTED','DEDUCT_RETURNED_UNITS'].includes(String(financeAnswers.returnTreatment))?financeAnswers.returnTreatment:'UNKNOWN',rowAmountsConfirmed:typeof financeAnswers.rowAmountsConfirmed==='boolean'?financeAnswers.rowAmountsConfirmed:undefined})});if(!response.ok)throw new Error('Finance could not save these answers. Review the current prepared version and try again.');setConfirmed(false);setJob(null);setAnalysis(null);setRetryNonce(value=>value+1);setConfirmed(true);setMessage('Finance answers saved. Recalculating against the same prepared version.');}catch(error){setMessage(error instanceof Error?error.message:'Unable to save Finance answers.');}finally{setSavingAnswers(false);}}}>Save answers and recalculate</button>
