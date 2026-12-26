@@ -82,11 +82,14 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
      const answer=suggestions.answers;
      const inferredCurrencyMode=answer.currencyMode==='SINGLE'?'SINGLE':answer.currencyMode==='MULTI'?'MULTI':'UNSPECIFIED';
      const inferredCurrency=inferredCurrencyMode==='SINGLE'&&typeof baseRules.currency==='string'&&/^[A-Z]{3}$/.test(baseRules.currency)?baseRules.currency:null;
-     const inferredRules={...baseRules,versionId:handoffVersionId,currencyMode:inferredCurrencyMode,currency:inferredCurrency,
-      marketingAttribution:answer.marketingAttribution==='SOURCE_REPORTED'?'SOURCE_REPORTED':'UNCONFIRMED',
-      revenueBasis:answer.revenueBasis==='NET'||answer.revenueBasis==='GROSS'?answer.revenueBasis:'UNKNOWN',
-      marketingAcquisitionsConfirmed:typeof answer.marketingAcquisitionsConfirmed==='boolean'?answer.marketingAcquisitionsConfirmed:undefined,
-      marketingSpendDeduplicated:typeof answer.marketingSpendDeduplicated==='boolean'?answer.marketingSpendDeduplicated:undefined};
+     // Explicitly saved values, including unresolved sentinels/null, take precedence over suggestions.
+     const keepSaved=(key:string,suggested:unknown)=>baseRules[key]!==undefined?baseRules[key]:suggested;
+     const inferredRules={...baseRules,versionId:handoffVersionId,
+      currencyMode:keepSaved('currencyMode',inferredCurrencyMode),currency:keepSaved('currency',inferredCurrency),
+      marketingAttribution:keepSaved('marketingAttribution',answer.marketingAttribution==='SOURCE_REPORTED'?'SOURCE_REPORTED':'UNCONFIRMED'),
+      revenueBasis:keepSaved('revenueBasis',answer.revenueBasis==='NET'||answer.revenueBasis==='GROSS'?answer.revenueBasis:'UNKNOWN'),
+      marketingAcquisitionsConfirmed:keepSaved('marketingAcquisitionsConfirmed',typeof answer.marketingAcquisitionsConfirmed==='boolean'?answer.marketingAcquisitionsConfirmed:undefined),
+      marketingSpendDeduplicated:keepSaved('marketingSpendDeduplicated',typeof answer.marketingSpendDeduplicated==='boolean'?answer.marketingSpendDeduplicated:undefined)};
      const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,mappings})});
      if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not save suggested field meanings.');
      const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(inferredRules)});
