@@ -76,8 +76,8 @@ function solveMarketingAssignments(candidates:AssignmentEdge[],forbid?:Assignmen
 /** Sales-equivalent maximum-weight assignment: exclusive concepts have capacity one;
  * reject chosen edges when excluding one leaves an alternative within 8 points. */
 function resolveMarketingAssignments(fields:MarketingField[],overrides:Record<string,MarketingField['concept']>={}){
- const locked=fields.filter(field=>Object.hasOwn(overrides,field.name)&&exclusiveConcepts.has(overrides[field.name]));
- const lockedNames=new Set(locked.map(field=>field.name)),lockedConcepts=new Set(locked.map(field=>overrides[field.name]));
+ const locked=Object.entries(overrides).filter(([,concept])=>exclusiveConcepts.has(concept));
+ const lockedNames=new Set(locked.map(([field])=>field)),lockedConcepts=new Set(locked.map(([,concept])=>concept));
  const candidates:AssignmentEdge[]=[];
  for(const field of fields){
   if(lockedNames.has(field.name))continue;
@@ -87,7 +87,10 @@ function resolveMarketingAssignments(fields:MarketingField[],overrides:Record<st
   }
  }
  const allowed=candidates.filter(c=>!locked.some(([field,concept])=>field!==c.field&&concept===c.concept)&&!lockedConcepts.has(c.concept));
- const best=solveMarketingAssignments(allowed),chosen=best.edges.filter(c=>c.score>=90&&(best.score-solveMarketingAssignments(allowed,c).score>=8||locked.some(([field,concept])=>field===c.field&&concept===c.concept)));
+ const best=solveMarketingAssignments(allowed);
+ const margins=new Map(best.edges.map(edge=>[edge.field,best.score-solveMarketingAssignments(allowed,edge).score]));
+ const chosen=best.edges.filter(c=>c.score>=90&&((margins.get(c.field)??0)>=8||locked.some(([field,concept])=>field===c.field&&concept===c.concept)));
+ const ambiguousFields=best.edges.filter(c=>c.score>=90&&(margins.get(c.field)??0)<8).map(c=>c.field);
  const resolved=fields.map(field=>{
   if(Object.hasOwn(overrides,field.name))return field;
   const edge=chosen.find(c=>c.field===field.name);
@@ -95,7 +98,7 @@ function resolveMarketingAssignments(fields:MarketingField[],overrides:Record<st
   const selected=chosen.find(c=>c.concept===field.concept);
   return selected?{...field,concept:'UNKNOWN' as const,confidence:0,evidence:'Another column supplies this role with stronger validated evidence.'}:field;
  });
- return {fields:resolved,ambiguousFields:allowed.filter(c=>c.score>=90&&!chosen.some(s=>s.field===c.field&&s.concept===c.concept)).map(c=>c.field).filter((name,index,list)=>list.indexOf(name)===index&&best.edges.some(edge=>edge.field===name&&best.score-solveMarketingAssignments(allowed,best.edges.find(edge=>edge.field===name)!).score<8))};
+ return {fields:resolved,ambiguousFields};
 }
 export function inferMarketingSchema(data:DashboardPreparedData,fields:MarketingField[],overrides:Record<string,MarketingField['concept']>={}){
  const assignment=resolveMarketingAssignments(fields,overrides),resolvedFields=assignment.fields;
