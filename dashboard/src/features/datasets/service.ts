@@ -107,6 +107,53 @@ export async function createWorkspaceDataset(actor: VerifiedDashboardActor, work
   return {ok:true as const,dataset};
 }
 
+function invalidateDependentMetricRules(value:unknown,changedFields:Set<string>,changedConcepts:Set<string>){
+  const parsed=metricRulesSchema.safeParse(value);
+  if(!parsed.success)return value;
+  const next:Record<string,unknown>={...parsed.data};
+  const has=(...concepts:string[])=>concepts.some(concept=>changedConcepts.has(concept));
+  const clear=(...keys:string[])=>keys.forEach(key=>{delete next[key];});
+  const units={...(parsed.data.units??{})};
+  for(const field of changedFields)delete units[field];
+  if(Object.keys(units).length)next.units=units;else delete next.units;
+
+  const identityChanged=has('ORDER','INVOICE','LINE_ITEM','TRANSACTION','IDENTIFIER','TIME','PERIOD','DAY','CUSTOMER','PRODUCT');
+  const measureChanged=has('REVENUE','GROSS','COST','UNIT_COST','PRICE','PROFIT','QUANTITY','REFUND','DISCOUNT','RETURN_QUANTITY','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY','TAX','SHIPPING','MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','INVENTORY_ON_HAND','INVENTORY_DEMAND','INVENTORY_COGS','INVENTORY_VALUE','INVENTORY_AVG_VALUE','OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED');
+  if(identityChanged)next.grain='RECORD';
+  if(measureChanged)next.rowAmountsConfirmed=false;
+
+  const monetaryChanged=has('REVENUE','GROSS','COST','UNIT_COST','PRICE','PROFIT','QUANTITY','REFUND','DISCOUNT','RETURN_QUANTITY','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY','TAX','SHIPPING','MARKETING_SPEND','ATTRIBUTED_REVENUE');
+  if(has('CURRENCY')||monetaryChanged){next.currency=null;next.currencyMode='UNSPECIFIED';}
+  if(has('REVENUE','GROSS','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','REFUND','DISCOUNT','TAX','SHIPPING'))next.revenueBasis='UNKNOWN';
+  if(has('COST','UNIT_COST','PROFIT'))next.costBasis='UNKNOWN';
+  if(has('REFUND','REFUND_ELIGIBLE_SALES'))next.refundsIncluded=null;
+  if(has('DISCOUNT','PRE_DISCOUNT_SALES'))next.discountsIncluded=null;
+  if(has('TAX'))next.taxIncluded=null;
+  if(has('SHIPPING'))next.shippingIncluded=null;
+  if(has('REFUND','RETURN_QUANTITY'))next.returnTreatment='UNKNOWN';
+  if(has('ORDER','INVOICE','LINE_ITEM','TRANSACTION','IDENTIFIER','TIME','PERIOD','DAY','CUSTOMER'))clear('customerHistoryConfirmed','salesHistoryConfirmed');
+  if(has('SALES_REPRESENTATIVE'))clear('salesRepresentativeAttributionConfirmed');
+  if(has('SALES_OPPORTUNITY_ID','SALES_OPPORTUNITY_OPENED','SALES_OPPORTUNITY_CLOSED','SALES_OPPORTUNITY_STAGE','SALES_OPPORTUNITY_QUALIFIED','SALES_OPEN_PIPELINE_VALUE'))clear('salesOpportunityCohortConfirmed','salesPipelineSnapshotConfirmed','salesCycleBasisConfirmed');
+  if(has('REVENUE','GROSS','COST','UNIT_COST','PRICE','PROFIT','QUANTITY','TIME','PERIOD','DAY'))clear('salesPlanningBasisConfirmed','salesPriceVolumeBasisConfirmed','salesForecastBasisConfirmed','salesVolatilityPeriodConfirmed','salesGrowthContributionBasisConfirmed');
+  if(has('REFUND','REFUND_ELIGIBLE_SALES'))clear('salesRefundBasisConfirmed');
+  if(has('RETURN_QUANTITY','GROSS_SOLD_QUANTITY'))clear('salesReturnBasisConfirmed');
+  if(has('DISCOUNT','PRE_DISCOUNT_SALES'))clear('salesDiscountBasisConfirmed');
+
+  const marketingChanged=has('CAMPAIGN','CHANNEL','CUSTOMER','MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE');
+  if(marketingChanged)next.marketingAttribution='UNCONFIRMED';
+  if(has('MARKETING_SPEND'))clear('marketingSpendDeduplicated');
+  if(has('MARKETING_ACQUISITIONS','CUSTOMER','MARKETING_CONVERSIONS'))clear('marketingAcquisitionsConfirmed');
+
+  const inventoryChanged=[...changedConcepts].some(concept=>concept.startsWith('INVENTORY_'))||has('PRODUCT','TIME','PERIOD','DAY');
+  if(inventoryChanged)clear('inventorySnapshotConfirmed','inventorySnapshotUniqueProducts','inventoryTurnoverPeriodConfirmed');
+  const operationsChanged=[...changedConcepts].some(concept=>concept.startsWith('OPERATIONS_'))||has('TIME','PERIOD','DAY');
+  if(operationsChanged)clear('operationsPeriodConfirmed');
+  if(has('OPERATIONS_HOURS'))clear('operationsHoursBasisConfirmed');
+  if(has('OPERATIONS_CYCLE_HOURS'))clear('operationsCycleTimeBasisConfirmed');
+  if(has('OPERATIONS_ERRORS','OPERATIONS_INSPECTED'))clear('operationsErrorsAreDefectiveUnits');
+  return next;
+}
+
 /**
  * Persist explicit field choices on the immutable dataset version's metadata.
  * Confirmation of field meaning alone must not activate business metrics:
@@ -143,13 +190,36 @@ export async function confirmWorkspaceDatasetFields(
     }):[];
     const validated=validateFieldConfirmations(parsed.data,names);
     if(!validated)return {ok:false as const,error:"INVALID_CONFIRMATION" as const};
-    const retained={...original,confirmedMappings:validated.mappings.map(mapping=>({
+    const nextMappings=validated.mappings.map(mapping=>({
       sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,
       status:"CONFIRMED",role:mapping.canonicalConcept==="IGNORE"?"IGNORE":"DIMENSION",
-    })),confirmationRequired:true};
-    await tx.dashboardDatasetVersion.update({
-      where:{id:latest.id},data:{semantics:retained as Prisma.InputJsonValue,semanticRevision:{increment:1}},
-    });
+    }));
+    const oldMappings=Array.isArray(original.confirmedMappings)?original.confirmedMappings.flatMap((entry:unknown)=>{
+      if(!entry||typeof entry!=="object"||Array.isArray(entry))return [];
+      const mapping=entry as Record<string,unknown>;
+      return typeof mapping.sourceField==="string"&&typeof mapping.canonicalConcept==="string"
+        ?[{sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:mapping.status,role:mapping.role}]:[];
+    }):[];
+    const oldByField=new Map(oldMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
+    const nextByField=new Map(nextMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
+    const changedFields=new Set([...oldByField.keys(),...nextByField.keys()].filter(field=>oldByField.get(field)!==nextByField.get(field)));
+    const changedConcepts=new Set<string>();
+    for(const field of changedFields){
+      const previous=oldByField.get(field),next=nextByField.get(field);
+      if(previous)changedConcepts.add(previous);
+      if(next)changedConcepts.add(next);
+    }
+    const previouslyConfirmed=oldMappings.length===nextMappings.length&&oldMappings.every(mapping=>
+      nextByField.get(mapping.sourceField)===mapping.canonicalConcept&&mapping.status==="CONFIRMED"&&mapping.role===(mapping.canonicalConcept==="IGNORE"?"IGNORE":"DIMENSION"));
+    const shouldWrite=changedFields.size>0||original.confirmationRequired!==true||!previouslyConfirmed;
+    if(shouldWrite){
+      const priorRules=original.metricRules;
+      const metricRules=changedFields.size?invalidateDependentMetricRules(priorRules,changedFields,changedConcepts):priorRules;
+      const retained={...original,...(metricRules!==undefined?{metricRules}:{}),confirmedMappings:nextMappings,confirmationRequired:true};
+      await tx.dashboardDatasetVersion.update({
+        where:{id:latest.id},data:{semantics:retained as Prisma.InputJsonValue,semanticRevision:{increment:1}},
+      });
+    }
     return {ok:true as const,versionId:latest.id,mappingCount:validated.mappings.length,metricConfirmationRequired:true as const};
   },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
 }
