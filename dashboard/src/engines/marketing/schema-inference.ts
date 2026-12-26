@@ -92,18 +92,21 @@ function solveMarketingAssignments(fields:MarketingField[],lockedNames:Set<strin
  return {score:edges.reduce((total,edge)=>total+edge.score,0),edges};
 }
 /** Sales-aligned global assignment: select the maximum-weight mapping, then reject edges whose removal leaves a near-equal solution. */
-function resolveMarketingAssignments(fields:MarketingField[]){
- const locked=fields.filter(field=>field.confidence===1),lockedNames=new Set(locked.map(field=>field.name)),lockedConcepts=new Set(locked.map(field=>field.concept));
- const best=solveMarketingAssignments(fields,lockedNames,lockedConcepts),ambiguous=new Set<string>(),selected:AssignmentEdge[]=[];
+function resolveMarketingAssignments(fields:MarketingField[],overrides:Record<string,MarketingField['concept']>={}){
+ // Only explicit corrections are locks. An automatically recognized exact header can
+ // also have confidence 1.0, so confidence alone must never establish a user lock.
+ const locked=fields.filter(field=>Object.hasOwn(overrides,field.name)),lockedNames=new Set(locked.map(field=>field.name)),lockedConcepts=new Set(locked.map(field=>overrides[field.name]));
+ const best=solveMarketingAssignments(fields,lockedNames,lockedConcepts),ambiguous=new Set<string>(),ambiguityMargins=new Map<string,number>(),selected:AssignmentEdge[]=[];
  for(const edge of best.edges){
   const alternative=solveMarketingAssignments(fields,lockedNames,lockedConcepts,edge);
-  if(best.score-alternative.score<8)ambiguous.add(edge.field);
+  const margin=best.score-alternative.score;
+  if(margin<8){ambiguous.add(edge.field);ambiguityMargins.set(edge.field,Math.max(0,margin));}
   else selected.push(edge);
  }
  const usedFields=new Set([...lockedNames,...selected.map(edge=>edge.field)]),usedConcepts=new Set<MarketingField['concept']>([...lockedConcepts,...selected.map(edge=>edge.concept)]);
  const resolved=fields.map(field=>{
   if(lockedNames.has(field.name))return field;
-  if(ambiguous.has(field.name))return {...field,confidence:Math.min(field.confidence,.7),evidence:'Competing global field/concept assignments are too close for automatic selection. Review required. '+field.evidence};
+  if(ambiguous.has(field.name))return {...field,confidence:Math.min(field.confidence,.7),evidence:'Competing global field/concept assignments are too close for automatic selection: the best alternative is only '+(ambiguityMargins.get(field.name)??0)+' score point(s) below the best assignment, below the required 8-point margin. Review required. '+field.evidence};
   const edge=selected.find(item=>item.field===field.name);
   if(edge)return {...field,concept:edge.concept,confidence:edge.score/100,evidence:edge.evidence};
   if(exclusiveConcepts.has(field.concept)&&usedConcepts.has(field.concept)&&!usedFields.has(field.name))return {...field,concept:'UNKNOWN' as const,confidence:0,evidence:'Another column has stronger globally consistent evidence for this canonical concept; review this field as an alternative.'};
@@ -111,8 +114,8 @@ function resolveMarketingAssignments(fields:MarketingField[]){
  });
  return {fields:resolved,ambiguousFields:[...ambiguous]};
 }
-export function inferMarketingSchema(data:DashboardPreparedData,fields:MarketingField[]){
- const assignment=resolveMarketingAssignments(fields),resolvedFields=assignment.fields;
+export function inferMarketingSchema(data:DashboardPreparedData,fields:MarketingField[],overrides:Record<string,MarketingField['concept']>={}){
+ const assignment=resolveMarketingAssignments(fields,overrides),resolvedFields=assignment.fields;
  const profiles=profileMarketingFields(data,resolvedFields),grainKeys=discoverMarketingGrainKeys(data,resolvedFields),warnings:string[]=[],ambiguousFields:string[]=[...assignment.ambiguousFields];
  for(const concept of ['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','IMPRESSIONS','CLICKS'] as const){
   const matches=resolvedFields.filter(field=>field.concept===concept);
