@@ -13,6 +13,7 @@ import {queueDatasetAlerts} from '../features/monitoring/service';
 import {columnarEnabled,publishColumnarFrame} from '../engines/columnar/engine';
 import {reportDashboardJobProgress} from './job-claim';
 import {requiredMarketingQuestions} from '../engines/marketing/questions';
+import {requiredOperationsQuestions} from '../engines/operation/questions';
 export const datasetAnalysisPayloadSchema=z.object({datasetId:z.string().min(1).max(128),versionId:z.string().min(1).max(128),semanticRevision:z.number().int().nonnegative(),template:z.enum(['SALES','EXECUTIVE','CUSTOMER','FINANCIAL','PRODUCT','MARKETING','OPERATIONS','INVENTORY','CUSTOM']).optional()}).strict();
 export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal?:AbortSignal){
  signal?.throwIfAborted();
@@ -49,8 +50,9 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
    if((rules.grain==='RECORD'||rules.grain==='ORDER'||rules.grain==='INVOICE')&&rules.rowAmountsConfirmed!==true)requiredQuestions.push('rowAmountsConfirmed');
   }
   if(p.template==='MARKETING')requiredQuestions.push(...requiredMarketingQuestions(mappedConcepts,rules as unknown as Record<string,unknown>));
+  if(p.template==='OPERATIONS')requiredQuestions.push(...requiredOperationsQuestions(rules as unknown as Record<string,unknown>));
   const requiredQuestionsUnanswered=[...new Set(requiredQuestions)];
-  const templateUnavailable=Boolean(p.template&&run.status==='READY'&&(!recommendDashboardTemplates(result.outcomes).some(t=>t.key===p.template&&t.available)||(['FINANCIAL','MARKETING'].includes(p.template)&&requiredQuestionsUnanswered.length>0)));
+  const templateUnavailable=Boolean(p.template&&run.status==='READY'&&(!recommendDashboardTemplates(result.outcomes).some(t=>t.key===p.template&&t.available)||(['FINANCIAL','MARKETING','OPERATIONS'].includes(p.template)&&requiredQuestionsUnanswered.length>0)));
   if(p.template&&run.status==='READY'&&!templateUnavailable){
    const definition=validateGovernedDefinition(generateDashboardConfig(p.template,result.outcomes,undefined,false,false,false,result.dimensions.filter(d=>d.role!=='DATE'||Boolean(input.confirmation.metricRules.timezone))),result);
    const usage=await workspaceQuotaUsage(job.workspaceId,tx);
