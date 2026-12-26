@@ -17,17 +17,17 @@ export const confirmedConcepts = [
   'PRODUCT','CUSTOMER','SALES_REPRESENTATIVE','SALES_OPPORTUNITY_OPENED',
   'SALES_OPPORTUNITY_CLOSED','SALES_OPPORTUNITY_ID','SALES_OPPORTUNITY_STAGE',
   'SALES_OPPORTUNITY_QUALIFIED','CUSTOMER_SEGMENT','CATEGORY','SUBCATEGORY',
-  'CHANNEL','GEOGRAPHY','STATUS','CURRENCY','TIME','ORDER','INVOICE',
+  'CHANNEL','GEOGRAPHY','STATUS','TIME','ORDER','INVOICE',
   'LINE_ITEM','TRANSACTION','IDENTIFIER','PRODUCT_NAME','CUSTOMER_NAME',
   'ROW_KIND','SHIP_DATE','SHIP_MODE','GROSS','TAX','SHIPPING','UNIT_COST',
   'PRICE','PROFIT','DISCOUNT_RATE','CUSTOM','CAMPAIGN','CLICKS','IMPRESSIONS',
-  'CLICKS_RATE','RATE','COST','CURRENCY','IGNORE','PERIOD','DAY',
+  'CLICKS_RATE','RATE','IGNORE','PERIOD','DAY',
   'INVOICE_ITEM','ORDER_ITEM'
 ] as const;
 
 const fieldMappingSchema = z.object({
   sourceField: z.string().trim().min(1).max(120),
-  canonicalConcept: z.enum(confirmedConcepts),
+  canonicalConcept: z.enum([...confirmedConcepts,'CURRENCY']),
 }).strict();
 
 export const fieldConfirmationSchema = z.object({
