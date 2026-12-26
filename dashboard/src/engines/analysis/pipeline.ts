@@ -15,7 +15,7 @@ import {calculateDashboardInventoryMetrics} from '../metrics/inventory-metrics';
 import {calculateDashboardMarketingMetrics} from '../metrics/marketing-metrics';
 import {dashboardBusinessDay} from '../metrics/business-period';
 import {metricRulesSchema,metricRulesToEngineSemantics} from '../../features/datasets/metric-rules';
-import {fieldConfirmationSchema} from '../../features/datasets/field-confirmation';
+import {fieldConfirmationSchema} from '../../features/datasets/metric-rules';
 import {comparisonOptionsSchema,resolveComparisonPeriods,type ComparisonPeriods} from '../metrics/comparison-periods';
 
 
