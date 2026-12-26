@@ -5,6 +5,7 @@ import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fet
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
+import {financeQuestions,suggestfinanceAnswers,type FinanceAnswers,type FinanceAssumption} from '../../engines/finance/questions';
 
 type FinanceOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
 type FinanceAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:FinanceOutcome[]}|null;
@@ -41,6 +42,9 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
  const [retryNonce,setRetryNonce]=useState(0);
  const [confirmationLoading,setConfirmationLoading]=useState(false);
  const [confirmed,setConfirmed]=useState(false);
+ const [financeAnswers,setFinanceAnswers]=useState<FinanceAnswers>({});
+ const [financeAssumptions,setFinanceAssumptions]=useState<FinanceAssumption[]>([]);
+ const [savingAnswers,setSavingAnswers]=useState(false);
  const autoConfiguredVersion=useRef<string|null>(null);
  const deliveredView=useRef<string|null>(null);
  const onCreatedRef=useRef(onCreated);
@@ -71,20 +75,24 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     const grain=ROW_GRAINS.has(suggestedGrain)&&suggestedGrain!=='UNDETERMINED'?suggestedGrain:'RECORD';
     const previous=found.metricRules??{};
     const inferredCurrency=previous.currencyMode==='SINGLE'&&typeof previous.currency==='string'&&/^[A-Z]{3}$/.test(previous.currency)?previous.currency:null;
+    const suggestion=suggestfinanceAnswers(previous,{grainSuggestion:found.grainSuggestion,revenueField:mappings.find(item=>item.canonicalConcept==='REVENUE')?.sourceField,costField:mappings.find(item=>item.canonicalConcept==='COST')?.sourceField});
+    const inferredAnswers=suggestion.answers;
     const inferredRules={
-      versionId:handoffVersionId,grain,currency:inferredCurrency,currencyMode:previous.currencyMode==='MULTI'?'MULTI':inferredCurrency?'SINGLE':'UNSPECIFIED',
-     revenueBasis:previous.revenueBasis==='NET'||previous.revenueBasis==='GROSS'?previous.revenueBasis:/net/.test(revenueName)?'NET':/gross/.test(revenueName)?'GROSS':'UNKNOWN',
-     costBasis:previous.costBasis==='COGS'?'COGS':/cogs|cost_of_goods_sold|cost_of_sales/.test(costName)?'COGS':'UNKNOWN',
-     refundsIncluded:typeof previous.refundsIncluded==='boolean'?previous.refundsIncluded:null,
-     discountsIncluded:typeof previous.discountsIncluded==='boolean'?previous.discountsIncluded:null,
-     taxIncluded:typeof previous.taxIncluded==='boolean'?previous.taxIncluded:null,
-     shippingIncluded:typeof previous.shippingIncluded==='boolean'?previous.shippingIncluded:null,
-     cancellationTreatment:previous.cancellationTreatment==='ALREADY_EXCLUDED'||previous.cancellationTreatment==='EXCLUDE_ROWS'?previous.cancellationTreatment:'UNKNOWN',
-     returnTreatment:previous.returnTreatment==='ALREADY_NETTED'||previous.returnTreatment==='DEDUCT_RETURNED_UNITS'?previous.returnTreatment:'UNKNOWN',
-     rowAmountsConfirmed:previous.rowAmountsConfirmed===true,
-     ...(previous.units&&typeof previous.units==='object'?{units:previous.units}:{}),
-     ...(typeof previous.timezone==='string'&&previous.timezone.trim()?{timezone:previous.timezone.trim()}:{})
+      versionId:handoffVersionId,grain:(inferredAnswers.grain as string)||grain,currency:inferredCurrency,currencyMode:previous.currencyMode==='MULTI'?'MULTI':inferredCurrency?'SINGLE':'UNSPECIFIED',
+      revenueBasis:inferredAnswers.revenueBasis==='NET'||inferredAnswers.revenueBasis==='GROSS'?inferredAnswers.revenueBasis:'UNKNOWN',
+      costBasis:inferredAnswers.costBasis==='COGS'?'COGS':'UNKNOWN',
+      refundsIncluded:typeof inferredAnswers.refundsIncluded==='boolean'?inferredAnswers.refundsIncluded:null,
+      discountsIncluded:typeof inferredAnswers.discountsIncluded==='boolean'?inferredAnswers.discountsIncluded:null,
+      taxIncluded:typeof inferredAnswers.taxIncluded==='boolean'?inferredAnswers.taxIncluded:null,
+      shippingIncluded:typeof inferredAnswers.shippingIncluded==='boolean'?inferredAnswers.shippingIncluded:null,
+      cancellationTreatment:['ALREADY_EXCLUDED','EXCLUDE_ROWS'].includes(String(inferredAnswers.cancellationTreatment))?inferredAnswers.cancellationTreatment:'UNKNOWN',
+      returnTreatment:['ALREADY_NETTED','DEDUCT_RETURNED_UNITS'].includes(String(inferredAnswers.returnTreatment))?inferredAnswers.returnTreatment:'UNKNOWN',
+      rowAmountsConfirmed:inferredAnswers.rowAmountsConfirmed===true,
+      ...(previous.units&&typeof previous.units==='object'?{units:previous.units}:{}),
+      ...(typeof previous.timezone==='string'&&previous.timezone.trim()?{timezone:previous.timezone.trim()}:{})
     };
+    setFinanceAnswers(inferredAnswers);
+    setFinanceAssumptions(suggestion.assumptions);
     const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,mappings})});
     if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Finance version changed. Return to Studio and select the current version.':'Finance could not save inferred field meanings.');
     const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(inferredRules)});
@@ -198,6 +206,16 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
    {job?<p>Analysis job status: <strong>{job.status}</strong>{typeof job.progress==='number'?' · '+job.progress+'%':''}</p>:null}
    {analysis?<p>Analysis status: <strong>{analysis.status}</strong>{analysis.quality?.status?' · data quality: '+analysis.quality.status:''}</p>:null}
    {analysis?<section aria-label="Finance metric readiness"><h3>Finance metric readiness</h3><p>{financeReady?'At least two primary financial metrics are ready for template eligibility.':'The Finance template requires at least two supported primary metrics: revenue, cost and gross profit. Metrics that cannot be governed from confirmed source data remain unavailable.'}</p><ul>{FINANCIAL_METRICS.map(metric=>{const outcome=outcomes.find(item=>item.key===metric.key);return <li key={metric.key}><strong>{metric.label}:</strong> {outcome?.status==='READY'&&typeof outcome.value==='number'?outcome.value.toLocaleString():outcome?.reason??outcome?.status??'Not available for this prepared version'}<p>{metric.meaning}</p></li>;})}</ul></section>:null}
+   <details open aria-label="Finance questions and assumptions"><summary>Review Finance questions and automatic answers</summary>
+    <p>Finance answers questions from saved rules and supported evidence. Existing answers are preserved. Unknown business decisions remain unresolved; edit any answer below and save to recalculate.</p>
+    {financeQuestions.map(question=><div key={question.key} style={{margin:'16px 0'}}>
+     <label htmlFor={'finance-rule-'+question.key}><strong>{question.label}</strong></label>
+     <p>{question.detail}</p>
+     {question.kind==='choice'?<select id={'finance-rule-'+question.key} value={String(financeAnswers[question.key]??'')} disabled={savingAnswers||busy} onChange={event=>setFinanceAnswers(current=>({...current,[question.key]:event.target.value||null}))}><option value="">Unresolved</option>{(question.options??[]).map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>:<select id={'finance-rule-'+question.key} value={financeAnswers[question.key]===true?'true':financeAnswers[question.key]===false?'false':''} disabled={savingAnswers||busy} onChange={event=>setFinanceAnswers(current=>({...current,[question.key]:event.target.value===''?null:event.target.value==='true'}))}><option value="">Unknown — needs evidence or review</option><option value="true">Yes</option><option value="false">No</option></select>}
+     <p><small>{financeAssumptions.find(item=>item.key===question.key)?.evidence??'No inference evidence recorded.'}</small></p>
+    </div>)}
+    <button type="button" disabled={savingAnswers||busy||!canAnalyze||!handoffDatasetId||!handoffVersionId} onClick={async()=>{setSavingAnswers(true);setMessage('Saving Finance answers and recalculating…');try{const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId!)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,grain:financeAnswers.grain??'RECORD',revenueBasis:financeAnswers.revenueBasis==='NET'||financeAnswers.revenueBasis==='GROSS'?financeAnswers.revenueBasis:'UNKNOWN',costBasis:financeAnswers.costBasis==='COGS'?'COGS':'UNKNOWN',refundsIncluded:typeof financeAnswers.refundsIncluded==='boolean'?financeAnswers.refundsIncluded:null,discountsIncluded:typeof financeAnswers.discountsIncluded==='boolean'?financeAnswers.discountsIncluded:null,taxIncluded:typeof financeAnswers.taxIncluded==='boolean'?financeAnswers.taxIncluded:null,shippingIncluded:typeof financeAnswers.shippingIncluded==='boolean'?financeAnswers.shippingIncluded:null,cancellationTreatment:['ALREADY_EXCLUDED','EXCLUDE_ROWS'].includes(String(financeAnswers.cancellationTreatment))?financeAnswers.cancellationTreatment:'UNKNOWN',returnTreatment:['ALREADY_NETTED','DEDUCT_RETURNED_UNITS'].includes(String(financeAnswers.returnTreatment))?financeAnswers.returnTreatment:'UNKNOWN',rowAmountsConfirmed:financeAnswers.rowAmountsConfirmed===true})});if(!response.ok)throw new Error('Finance could not save these answers. Review the current prepared version and try again.');setConfirmed(false);setJob(null);setAnalysis(null);setRetryNonce(value=>value+1);setConfirmed(true);setMessage('Finance answers saved. Recalculating against the same prepared version.');}catch(error){setMessage(error instanceof Error?error.message:'Unable to save Finance answers.');}finally{setSavingAnswers(false);}}}>Save answers and recalculate</button>
+   </details>
    <details><summary>How Finance derives results</summary><ul><li>Field meanings and row-grain suggestions are inferred from the prepared data and its profile.</li><li>Financial rules are inferred only when the source provides recognizable evidence; unknown treatments are not silently assumed.</li><li>Metrics that need information the file does not establish are marked unavailable with an explanation.</li><li>Gross profit and gross margin are shown only when revenue and cost inputs support those calculations.</li></ul></details>
    {started&&confirmed&&job?.status==='COMPLETED'&&!job.result?.viewId&&canAnalyze?<button type="button" disabled={busy} onClick={()=>{setJob(null);setAnalysis(null);setMessage('Retrying Finance analysis for the same prepared version…');setRetryNonce(value=>value+1);}}>Retry Finance analysis</button>:null}
   </section>
