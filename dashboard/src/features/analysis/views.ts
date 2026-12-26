@@ -1,4 +1,5 @@
 import {salesViewContext} from '../sales/view-context';
+import {requiredFinanceQuestions} from '../../engines/finance/questions';
 import {salesBreakdownsSchema,salesHierarchy,type SalesBreakdowns} from '../../engines/sales/hierarchy';
 import {setAuditActor} from '../audit/context';
 import {workspaceQuotaUsage} from '../quotas/service';
@@ -42,6 +43,10 @@ export async function generateWorkspaceDashboard(actor:VerifiedDashboardActor,wo
  const p=generateSchema.safeParse(input);if(!p.success)throw Error('INVALID_VIEW');
  const data=await currentAnalysis(workspaceId,p.data.datasetId,p.data.analysisId);
  if('salesProfile' in data&&p.data.template!=='SALES')throw Error('INVALID_VIEW');
+ if(p.data.template==='FINANCIAL'){
+  const mappedConcepts=new Set(data.confirmation.confirmedMappings.map(mapping=>mapping.canonicalConcept));
+  if(requiredFinanceQuestions(mappedConcepts,data.confirmation.metricRules as unknown as Record<string,unknown>).length)throw Error('FINANCE_QUESTIONS_REQUIRED');
+ }
  const definition=generateDashboardConfig(p.data.template,data.result.outcomes,p.data.name,false,false,false,data.result.dimensions.filter(d=>d.role!=='DATE'||Boolean(data.confirmation.metricRules.timezone)));
  return dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
   await assertCurrentAnalysis(tx,workspaceId,data.dataset.id,data.version.id,data.version.semanticRevision);
