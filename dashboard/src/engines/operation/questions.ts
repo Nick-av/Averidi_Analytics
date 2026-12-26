@@ -1,7 +1,7 @@
 /** Operations questions for the prepared dataset handoff. */
 export type OperationsQuestionKey='operationsPeriodConfirmed'|'operationsHoursBasisConfirmed'|'operationsCycleTimeBasisConfirmed'|'operationsErrorsAreDefectiveUnits';
 export type OperationsQuestion={key:OperationsQuestionKey;label:string;detail:string;requiredFor:string};
-export type OperationsAnswers=Partial<Record<OperationsQuestionKey,boolean>>;
+export type OperationsAnswers=Partial<Record<OperationsQuestionKey,boolean|string|null>>;
 export type OperationsAssumption={key:OperationsQuestionKey;label:string;value:string;evidence:string;inferred:boolean};
 
 export const operationsQuestions:readonly OperationsQuestion[]=[
