@@ -63,7 +63,7 @@ const aliases:Partial<Record<MarketingConcept,string[]>> = {
  RATE:['conversion rate','lead conversion rate','click conversion rate','visitor conversion rate','landing page conversion rate','cvr','roas','roi','cac','customer acquisition cost','cost per lead','cpl','cost per click','cpc','cost per thousand impressions','cpm','cost per acquisition','cpa','cost per conversion','cost per install','cost per signup','rate','ctr','engagement rate','bounce rate','click through rate','open rate','email open rate','email click rate','unsubscribe rate','return on ad spend','return on investment']
 };
 const nonAdditive=/\b(rate|ratio|percent|percentage|average|avg|mean|median|margin|roas|roi|cac|cpa|cpc|cpm|cpl|per click|per lead|per acquisition|running|cumulative|rolling|ytd|mtd|qtd)\b/;
-const measureConcepts=new Set<MarketingConcept>(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','REVENUE','COST','QUANTITY','IMPRESSIONS','CLICKS']);
+const measureConcepts=new Set<MarketingConcept>(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','REVENUE','COST','QUANTITY','IMPRESSIONS','CLICKS','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY','REFUND','RETURN_QUANTITY','DISCOUNT','SALES_OPEN_PIPELINE_VALUE']);
 const hasPhrase=(key:string,phrase:string)=>(' '+key+' ').includes(' '+phrase+' ');
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
 
@@ -89,7 +89,7 @@ export function marketingRoleCandidates(data:DashboardPreparedData,field:string)
  const channelValuePattern=/\b(google|meta|facebook|instagram|linkedin|tiktok|pinterest|snapchat|email|organic|paid search|paid social|search|social|affiliate|referral|direct|display|video|sms|push|influencer|cross.network|youtube|bing|newsletter)\b/i;
  const channelValueRatio=presentValues.length?presentValues.filter(value=>typeof value==='string'&&channelValuePattern.test(value.trim())).length/presentValues.length:0;
  const candidates:{concept:MarketingConcept;score:number;evidence:string}[]=[];
- const countConcepts=new Set<MarketingConcept>(['MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','IMPRESSIONS','CLICKS']);
+ const countConcepts=new Set<MarketingConcept>(['MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','IMPRESSIONS','CLICKS','GROSS_SOLD_QUANTITY','RETURN_QUANTITY']);
  const valueEvidence=(concept:MarketingConcept,baseScore:number,baseEvidence:string)=>{
   let score=baseScore;
   const notes:string[]=[];
@@ -123,7 +123,7 @@ export function marketingRoleCandidates(data:DashboardPreparedData,field:string)
     if(distinctRate===1/numericValues.length)score=Math.min(score,89);
     notes.push('The numeric values have very low variation, so the measure interpretation merits review.');
    }
-   if(['MARKETING_SPEND','ATTRIBUTED_REVENUE','REVENUE','COST'].includes(concept)&&numericValues.length){
+   if(['MARKETING_SPEND','ATTRIBUTED_REVENUE','REVENUE','COST','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','REFUND','DISCOUNT','SALES_OPEN_PIPELINE_VALUE'].includes(concept)&&numericValues.length){
     if(decimalRatio>0&&nonNegativeRatio>=0.95)notes.push('Decimal-valued, mostly non-negative observations are compatible with a monetary measure, but cannot distinguish spend, revenue, or cost without header evidence.');
     if(currencyMarkerRatio>=0.2)notes.push('Source values include currency markers; this supports monetary interpretation but does not establish which monetary concept applies.');
     if(negativeRatio>0){
@@ -135,8 +135,8 @@ export function marketingRoleCandidates(data:DashboardPreparedData,field:string)
     if(integerRatio>=0.95)notes.push('Observed quantities are predominantly whole numbers.');
     else if(decimalRatio>=0.05)notes.push('Fractional quantities are present; this can be valid for weights, duration, or other measured units and should be interpreted from the header.');
    }
-   if(!countConcepts.has(concept)&&numericValues.length&&nonNegativeRatio<0.95&&!['MARKETING_SPEND','ATTRIBUTED_REVENUE','REVENUE','COST'].includes(concept))notes.push('Negative values occur; confirm whether they represent valid adjustments or reversals.');
-  }else if(concept==='TIME'){
+   if(!countConcepts.has(concept)&&numericValues.length&&nonNegativeRatio<0.95&&!['MARKETING_SPEND','ATTRIBUTED_REVENUE','REVENUE','COST','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','REFUND','DISCOUNT','SALES_OPEN_PIPELINE_VALUE'].includes(concept))notes.push('Negative values occur; confirm whether they represent valid adjustments or reversals.');
+  }else if(['TIME','SALES_OPPORTUNITY_OPENED','SALES_OPPORTUNITY_CLOSED'].includes(concept)){
    if(dateCoverage>=0.95&&column?.dataType==='DATE')notes.push('Observed values are parseable calendar dates and agree with the inferred DATE type.');
    else if(dateCoverage>=0.9){score-=5;notes.push('Most nonblank values are date-like, but the inferred type is not DATE.');}
    else if(dateCoverage>=0.75){score-=20;notes.push('Date-like values cover only part of the column; manual review is required.');}
