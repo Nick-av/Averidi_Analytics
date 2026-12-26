@@ -12,6 +12,7 @@ import type {DashboardProcessorJob} from './processors';
 import {queueDatasetAlerts} from '../features/monitoring/service';
 import {columnarEnabled,publishColumnarFrame} from '../engines/columnar/engine';
 import {reportDashboardJobProgress} from './job-claim';
+import {requiredMarketingQuestions} from '../engines/marketing/questions';
 export const datasetAnalysisPayloadSchema=z.object({datasetId:z.string().min(1).max(128),versionId:z.string().min(1).max(128),semanticRevision:z.number().int().nonnegative(),template:z.enum(['SALES','EXECUTIVE','CUSTOMER','FINANCIAL','PRODUCT','MARKETING','OPERATIONS','INVENTORY','CUSTOM']).optional()}).strict();
 export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal?:AbortSignal){
  signal?.throwIfAborted();
@@ -47,13 +48,7 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
    if(mappedConcepts.has('COST')&&rules.costBasis==='UNKNOWN')requiredQuestions.push('costBasis');
    if((rules.grain==='RECORD'||rules.grain==='ORDER'||rules.grain==='INVOICE')&&rules.rowAmountsConfirmed!==true)requiredQuestions.push('rowAmountsConfirmed');
   }
-  if(p.template==='MARKETING'){
-   if((mappedConcepts.has('ATTRIBUTED_REVENUE')||mappedConcepts.has('MARKETING_CONVERSIONS'))&&rules.marketingAttribution!=='SOURCE_REPORTED')requiredQuestions.push('marketingAttribution');
-   if(mappedConcepts.has('MARKETING_SPEND')&&rules.marketingSpendDeduplicated===undefined)requiredQuestions.push('marketingSpendDeduplicated');
-   if(mappedConcepts.has('MARKETING_ACQUISITIONS')&&rules.marketingAcquisitionsConfirmed===undefined)requiredQuestions.push('marketingAcquisitionsConfirmed');
-   if((mappedConcepts.has('MARKETING_SPEND')||mappedConcepts.has('REVENUE')||mappedConcepts.has('ATTRIBUTED_REVENUE'))&&rules.currencyMode==='UNSPECIFIED')requiredQuestions.push('currencyMode');
-   if((mappedConcepts.has('REVENUE')||mappedConcepts.has('ATTRIBUTED_REVENUE'))&&rules.revenueBasis==='UNKNOWN')requiredQuestions.push('revenueBasis');
-  }
+  if(p.template==='MARKETING')requiredQuestions.push(...requiredMarketingQuestions(mappedConcepts,rules as unknown as Record<string,unknown>));
   const requiredQuestionsUnanswered=[...new Set(requiredQuestions)];
   const templateUnavailable=Boolean(p.template&&run.status==='READY'&&(!recommendDashboardTemplates(result.outcomes).some(t=>t.key===p.template&&t.available)||(['FINANCIAL','MARKETING'].includes(p.template)&&requiredQuestionsUnanswered.length>0)));
   if(p.template&&run.status==='READY'&&!templateUnavailable){
