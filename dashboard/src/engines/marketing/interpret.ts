@@ -5,7 +5,8 @@ import {identifyMarketingFields} from './recognition';
 import {inferMarketingSchema} from './schema-inference';
 
 const supported=new Set<string>(confirmedConcepts);
-const numericConcepts=new Set<MarketingConcept>(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','REVENUE','COST','QUANTITY','IMPRESSIONS','CLICKS']);
+const numericConcepts=new Set<MarketingConcept>(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','REVENUE','COST','QUANTITY','IMPRESSIONS','CLICKS','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY','REFUND','RETURN_QUANTITY','DISCOUNT','SALES_OPEN_PIPELINE_VALUE']);
+const dateConcepts=new Set<MarketingConcept>(['TIME','SALES_OPPORTUNITY_OPENED','SALES_OPPORTUNITY_CLOSED']);
 const canonicalConcept=(concept:MarketingConcept):MarketingConcept|null=>supported.has(concept)?concept:null;
 
 /** Domain-specific interpretation of the prepared Marketing version; it never changes Studio's data. */
@@ -18,7 +19,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
   const canonical=canonicalConcept(field.concept);
   if(!canonical||field.confidence<MARKETING_AUTO_MAPPING_CONFIDENCE||schema.ambiguousFields.includes(field.name))continue;
   if(numericConcepts.has(field.concept)&&!data.rows.every(row=>typeof row[field.name]==='number'&&Number.isFinite(row[field.name])))continue;
-  if(field.concept==='TIME'&&!data.rows.every(row=>typeof row[field.name]==='string'&&/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(String(row[field.name]))&&!Number.isNaN(Date.parse(String(row[field.name])))))continue;
+  if(dateConcepts.has(field.concept)&&!data.rows.every(row=>typeof row[field.name]==='string'&&/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(String(row[field.name]))&&!Number.isNaN(Date.parse(String(row[field.name])))))continue;
   if(['CUSTOMER','IDENTIFIER','ORDER','INVOICE','LINE_ITEM','PRODUCT','CHANNEL','CATEGORY','CUSTOMER_SEGMENT','GEOGRAPHY','STATUS','CURRENCY'].includes(field.concept)&&!field.complete)continue;
   if(field.concept==='IDENTIFIER'&&!field.unique)continue;
   if((byConcept.get(field.concept)?.length??0)!==1)continue;
