@@ -10,7 +10,7 @@ const canonicalConcept=(concept:MarketingConcept):MarketingConcept|null=>support
 
 /** Domain-specific interpretation of the prepared Marketing version; it never changes Studio's data. */
 export function interpretMarketing(data:DashboardPreparedData,overrides:Record<string,MarketingConcept>={}):MarketingInterpretation{
- const recognizedFields=identifyMarketingFields(data,overrides),schema=inferMarketingSchema(data,recognizedFields),fields=schema.fields,warnings=[...schema.warnings];
+ const recognizedFields=identifyMarketingFields(data,overrides),schema=inferMarketingSchema(data,recognizedFields,overrides),fields=schema.fields,warnings=[...schema.warnings];
  const byConcept=new Map<string,typeof fields>();
  for(const field of fields){const list=byConcept.get(field.concept)??[];list.push(field);byConcept.set(field.concept,list);}
  const confirmedMappings:MarketingInterpretation['confirmedMappings']=[];
