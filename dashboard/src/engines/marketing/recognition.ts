@@ -70,7 +70,8 @@ export function marketingRoleCandidates(data:DashboardPreparedData,field:string)
  const decimalRatio=numericValues.length?numericValues.filter(value=>!Number.isInteger(value)).length/numericValues.length:0;
  const zeroRatio=numericValues.length?numericValues.filter(value=>value===0).length/numericValues.length:0;
  const negativeRatio=numericValues.length?numericValues.filter(value=>value<0).length/numericValues.length:0;
- const currencyMarkerRatio=presentValues.length?presentValues.filter(value=>typeof value==='string'&&/(?:[$£€¥₩₹]|\\b(?:USD|EUR|GBP|JPY|CAD|AUD)\\b)/i.test(value)).length/presentValues.length:0;
+ const rawValues=data.rawRows.map(row=>row[field]);
+ const currencyMarkerRatio=rawValues.length?rawValues.filter(value=>typeof value==='string'&&/(?:[$£€¥₩₹]|\b(?:USD|EUR|GBP|JPY|CAD|AUD)\b)/i.test(value)).length/rawValues.length:0;
  const channelValuePattern=/\b(google|meta|facebook|instagram|linkedin|tiktok|pinterest|snapchat|email|organic|paid search|paid social|search|social|affiliate|referral|direct|display|video|sms|push|influencer|cross.network|youtube|bing|newsletter)\b/i;
  const channelValueRatio=presentValues.length?presentValues.filter(value=>typeof value==='string'&&channelValuePattern.test(value.trim())).length/presentValues.length:0;
  const candidates:{concept:MarketingConcept;score:number;evidence:string}[]=[];
