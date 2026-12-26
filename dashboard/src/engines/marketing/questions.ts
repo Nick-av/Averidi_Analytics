@@ -17,9 +17,9 @@ export const marketingQuestions:readonly MarketingQuestion[]=[
 export function requiredMarketingQuestions(mappedConcepts:ReadonlySet<string>,rules:Record<string,unknown>):MarketingRuleKey[]{
  const required:MarketingRuleKey[]=[];
  if((mappedConcepts.has('ATTRIBUTED_REVENUE')||mappedConcepts.has('MARKETING_CONVERSIONS'))&&rules.marketingAttribution!=='SOURCE_REPORTED')required.push('marketingAttribution');
- if(mappedConcepts.has('MARKETING_SPEND')&&rules.marketingSpendDeduplicated===undefined)required.push('marketingSpendDeduplicated');
- if(mappedConcepts.has('MARKETING_ACQUISITIONS')&&rules.marketingAcquisitionsConfirmed===undefined)required.push('marketingAcquisitionsConfirmed');
- if((mappedConcepts.has('MARKETING_SPEND')||mappedConcepts.has('REVENUE')||mappedConcepts.has('ATTRIBUTED_REVENUE'))&&rules.currencyMode==='UNSPECIFIED')required.push('currencyMode');
- if((mappedConcepts.has('REVENUE')||mappedConcepts.has('ATTRIBUTED_REVENUE'))&&rules.revenueBasis==='UNKNOWN')required.push('revenueBasis');
+ if(mappedConcepts.has('MARKETING_SPEND')&&typeof rules.marketingSpendDeduplicated!=='boolean')required.push('marketingSpendDeduplicated');
+ if(mappedConcepts.has('MARKETING_ACQUISITIONS')&&typeof rules.marketingAcquisitionsConfirmed!=='boolean')required.push('marketingAcquisitionsConfirmed');
+ if((mappedConcepts.has('MARKETING_SPEND')||mappedConcepts.has('REVENUE')||mappedConcepts.has('ATTRIBUTED_REVENUE'))&&rules.currencyMode!=='SINGLE'&&rules.currencyMode!=='MULTI')required.push('currencyMode');
+ if((mappedConcepts.has('REVENUE')||mappedConcepts.has('ATTRIBUTED_REVENUE'))&&rules.revenueBasis!=='NET'&&rules.revenueBasis!=='GROSS')required.push('revenueBasis');
  return [...new Set(required)];
 }
