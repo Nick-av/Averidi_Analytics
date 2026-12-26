@@ -5,7 +5,7 @@ import {setAuditActor} from '../audit/context';
 import {ANALYSIS_ENGINE_VERSION} from "../../engines/analysis/pipeline";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import { validateFieldConfirmations } from "./field-confirmation";
+import { fieldConfirmationSchema, validateFieldConfirmations } from "./field-confirmation";
 import { metricRulesSchema } from "./metric-rules";
 import { dashboardDb } from "../../server/db";
 import { requireWorkspaceRole, type VerifiedDashboardActor } from "../../server/workspace-access";
@@ -169,7 +169,6 @@ export async function confirmWorkspaceDatasetFields(
   // Validate the input shape before any query; field membership is checked below.
   if (!input||typeof input!=="object"||Array.isArray(input))
     return {ok:false as const,error:"INVALID_CONFIRMATION" as const};
-  const {fieldConfirmationSchema}=await import("./field-confirmation");
   const parsed=fieldConfirmationSchema.safeParse(input);
   if(!parsed.success)return {ok:false as const,error:"INVALID_CONFIRMATION" as const};
   return dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
