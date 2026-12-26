@@ -108,6 +108,7 @@ export async function createWorkspaceDataset(actor: VerifiedDashboardActor, work
 }
 
 function invalidateDependentMetricRules(value:unknown,changedFields:Set<string>,changedConcepts:Set<string>){
+  if(value===null||value===undefined)return value;
   const parsed=metricRulesSchema.safeParse(value);
   const source:Record<string,unknown>=parsed.success?parsed.data:
     value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
