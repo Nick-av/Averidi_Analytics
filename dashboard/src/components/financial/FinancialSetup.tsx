@@ -262,9 +262,10 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     const rules=dataset.metricRules??{};
     const revenueField=dataset.confirmedMappings.find(item=>item.canonicalConcept==='REVENUE')?.sourceField;
     const costField=dataset.confirmedMappings.find(item=>item.canonicalConcept==='COST')?.sourceField;
-    const suggestion=suggestfinanceAnswers(rules,{revenueField,costField});
+    const suggestion=suggestfinanceAnswers(rules,{grainSuggestion:dataset.grainSuggestion,revenueField,costField});
+    const required=new Set(requiredFinanceQuestions(mappings,rules));
     const inferred=Object.fromEntries(Object.entries(suggestion.answers).filter(([key,value])=>value!==null&&!financeAnswerIsResolved(key as keyof FinanceAnswers,value)?false:suggestion.assumptions.some(item=>item.key===key&&item.inferred)));
-    const eligible=Object.fromEntries(Object.entries(inferred).filter(([key,value])=>!financeAnswerIsResolved(key as keyof FinanceAnswers,rules[key])&&financeAnswerIsResolved(key as keyof FinanceAnswers,value)));
+    const eligible=Object.fromEntries(Object.entries(inferred).filter(([key,value])=>required.has(key)&&!financeAnswerIsResolved(key as keyof FinanceAnswers,rules[key])&&financeAnswerIsResolved(key as keyof FinanceAnswers,value)));
     if(!Object.keys(eligible).length)return;
     autoSuggestionRounds.current.set(key,rounds+1);
     setFinanceAnswers(current=>({...current,...eligible}));
