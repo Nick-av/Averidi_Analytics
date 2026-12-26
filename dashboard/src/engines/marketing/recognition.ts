@@ -67,6 +67,10 @@ export function marketingRoleCandidates(data:DashboardPreparedData,field:string)
  const integerRatio=numericValues.length?numericValues.filter(value=>Number.isInteger(value)).length/numericValues.length:0;
  const distinct=new Set(presentValues.map(value=>JSON.stringify(value))).size;
  const distinctRate=presentValues.length?distinct/presentValues.length:0;
+ const decimalRatio=numericValues.length?numericValues.filter(value=>!Number.isInteger(value)).length/numericValues.length:0;
+ const zeroRatio=numericValues.length?numericValues.filter(value=>value===0).length/numericValues.length:0;
+ const negativeRatio=numericValues.length?numericValues.filter(value=>value<0).length/numericValues.length:0;
+ const currencyMarkerRatio=presentValues.length?presentValues.filter(value=>typeof value==='string'&&/(?:[$£€¥₩₹]|\\b(?:USD|EUR|GBP|JPY|CAD|AUD)\\b)/i.test(value)).length/presentValues.length:0;
  const channelValuePattern=/\b(google|meta|facebook|instagram|linkedin|tiktok|pinterest|snapchat|email|organic|paid search|paid social|search|social|affiliate|referral|direct|display|video|sms|push|influencer|cross.network|youtube|bing|newsletter)\b/i;
  const channelValueRatio=presentValues.length?presentValues.filter(value=>typeof value==='string'&&channelValuePattern.test(value.trim())).length/presentValues.length:0;
  const candidates:{concept:MarketingConcept;score:number;evidence:string}[]=[];
@@ -95,8 +99,28 @@ export function marketingRoleCandidates(data:DashboardPreparedData,field:string)
     score-=8;score=Math.min(score,89);
     notes.push('Negative values occur in a count-like field; confirm their meaning.');
    }
-   if(numericValues.length>=10&&distinctRate<=0.05){score-=5;notes.push('The numeric values have very low variation, so the measure interpretation merits review.');}
-   if(!countConcepts.has(concept)&&numericValues.length&&nonNegativeRatio<0.95)notes.push('Negative values may be adjustments or reversals; aggregation treatment needs confirmation.');
+   if(countConcepts.has(concept)&&numericValues.length&&zeroRatio===1){
+    score=Math.min(score,89);
+    notes.push('Every observed count is zero; the header supports the role, but the values provide no positive-event evidence.');
+   }
+   if(numericValues.length>=10&&distinctRate<=0.05){
+    score-=5;
+    if(distinctRate===1/numericValues.length)score=Math.min(score,89);
+    notes.push('The numeric values have very low variation, so the measure interpretation merits review.');
+   }
+   if(['MARKETING_SPEND','ATTRIBUTED_REVENUE','REVENUE','COST'].includes(concept)&&numericValues.length){
+    if(decimalRatio>0&&nonNegativeRatio>=0.95)notes.push('Decimal-valued, mostly non-negative observations are compatible with a monetary measure, but cannot distinguish spend, revenue, or cost without header evidence.');
+    if(currencyMarkerRatio>=0.2)notes.push('Source values include currency markers; this supports monetary interpretation but does not establish which monetary concept applies.');
+    if(negativeRatio>0){
+     score-=Math.min(8,Math.ceil(negativeRatio*10));
+     notes.push('Negative monetary values occur; they may represent refunds, credits, adjustments, or reversals and must not be silently treated as ordinary positive amounts.');
+    }
+   }
+   if(concept==='QUANTITY'&&numericValues.length){
+    if(integerRatio>=0.95)notes.push('Observed quantities are predominantly whole numbers.');
+    else if(decimalRatio>=0.05)notes.push('Fractional quantities are present; this can be valid for weights, duration, or other measured units and should be interpreted from the header.');
+   }
+   if(!countConcepts.has(concept)&&numericValues.length&&nonNegativeRatio<0.95&&!['MARKETING_SPEND','ATTRIBUTED_REVENUE','REVENUE','COST'].includes(concept))notes.push('Negative values occur; confirm whether they represent valid adjustments or reversals.');
   }else if(concept==='TIME'){
    if(dateCoverage>=0.95&&column?.dataType==='DATE')notes.push('Observed values are parseable calendar dates and agree with the inferred DATE type.');
    else if(dateCoverage>=0.9){score-=5;notes.push('Most nonblank values are date-like, but the inferred type is not DATE.');}
@@ -123,6 +147,15 @@ export function marketingRoleCandidates(data:DashboardPreparedData,field:string)
    if(concept==='CHANNEL'){
     if(channelValueRatio>=0.25){score=Math.min(100,score+5);notes.push('Observed values include recognizable marketing channels or platforms.');}
     else if(presentValues.length&&presentValues.every(value=>typeof value==='number')){score-=15;notes.push('Values are numeric codes rather than recognizable channel labels; review the code definitions.');}
+    else if(presentValues.length&&distinctRate<=0.02){score=Math.min(score,84);notes.push('The channel candidate has very few distinct observed values relative to row count; confirm that the column is a channel dimension rather than a flag or status.');}
+   }
+   if(concept==='IDENTIFIER'){
+    if(distinctRate>=0.95&&complete){score=Math.min(100,score+5);notes.push('The complete values are nearly all distinct, consistent with an identifier-like field.');}
+    else if(distinctRate<=0.1){score=Math.min(score,84);notes.push('The header suggests an identifier, but low observed cardinality weakens that interpretation.');}
+   }
+   if(['CAMPAIGN','CUSTOMER','PRODUCT','ORDER','INVOICE','LINE_ITEM'].includes(concept)){
+    if(!complete){score=Math.min(score,89);notes.push('Missing values weaken the field’s suitability as a complete business dimension or key.');}
+    if(distinctRate===1&&presentValues.length>1)notes.push('Every observed value is distinct; this may be an entity identifier rather than a reusable descriptive category.');
    }
   }
   if(concept==='ATTRIBUTED_REVENUE'){
