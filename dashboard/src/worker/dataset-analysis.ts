@@ -44,16 +44,11 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
   const rules=input.confirmation.metricRules;
   const mappedConcepts=new Set(input.confirmation.confirmedMappings.map(mapping=>mapping.canonicalConcept));
   const requiredQuestions:string[]=[];
-  if(p.template==='FINANCIAL'){
-   if(mappedConcepts.has('REVENUE')&&rules.revenueBasis==='UNKNOWN')requiredQuestions.push('revenueBasis');
-   if(mappedConcepts.has('COST')&&rules.costBasis==='UNKNOWN')requiredQuestions.push('costBasis');
-   if((rules.grain==='RECORD'||rules.grain==='ORDER'||rules.grain==='INVOICE')&&rules.rowAmountsConfirmed!==true)requiredQuestions.push('rowAmountsConfirmed');
-  }
   if(p.template==='MARKETING')requiredQuestions.push(...requiredMarketingQuestions(mappedConcepts,rules as unknown as Record<string,unknown>));
   if(p.template==='OPERATIONS')requiredQuestions.push(...requiredOperationsQuestions(rules as unknown as Record<string,unknown>));
   const requiredQuestionsUnanswered=[...new Set(requiredQuestions)];
-  const templateUnavailable=Boolean(p.template&&run.status==='READY'&&(!recommendDashboardTemplates(result.outcomes).some(t=>t.key===p.template&&t.available)||(['FINANCIAL','MARKETING','OPERATIONS'].includes(p.template)&&requiredQuestionsUnanswered.length>0)));
-  if(p.template&&run.status==='READY'&&!templateUnavailable){
+  const templateUnavailable=Boolean(p.template&&run.status==='READY'&&(!recommendDashboardTemplates(result.outcomes).some(t=>t.key===p.template&&t.available)||(['MARKETING','OPERATIONS'].includes(p.template)&&requiredQuestionsUnanswered.length>0)));
+  if(p.template&&p.template!=='FINANCIAL'&&run.status==='READY'&&!templateUnavailable){
    const definition=validateGovernedDefinition(generateDashboardConfig(p.template,result.outcomes,undefined,false,false,false,result.dimensions.filter(d=>d.role!=='DATE'||Boolean(input.confirmation.metricRules.timezone))),result);
    const usage=await workspaceQuotaUsage(job.workspaceId,tx);
    const quota=usage.resources.find(x=>x.key==='dashboards');
