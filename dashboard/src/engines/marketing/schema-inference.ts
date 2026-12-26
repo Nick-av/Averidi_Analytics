@@ -55,35 +55,70 @@ export function inferMarketingRelationships(data:DashboardPreparedData,fields:re
 }
 const exclusiveConcepts=new Set<MarketingField['concept']>(['TIME','REVENUE','COST','QUANTITY','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY','REFUND','RETURN_QUANTITY','DISCOUNT','SALES_REPRESENTATIVE','SALES_OPPORTUNITY_ID','SALES_OPPORTUNITY_OPENED','SALES_OPPORTUNITY_CLOSED','SALES_OPPORTUNITY_STAGE','SALES_OPPORTUNITY_QUALIFIED','SALES_OPEN_PIPELINE_VALUE','SUBCATEGORY','MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','IMPRESSIONS','CLICKS','CAMPAIGN','CHANNEL','CUSTOMER','IDENTIFIER','ORDER','INVOICE','LINE_ITEM','PRODUCT','CATEGORY','CUSTOMER_SEGMENT','GEOGRAPHY','STATUS','CURRENCY']);
 type AssignmentEdge={field:string;concept:MarketingField['concept'];score:number;evidence:string};
-/** Marketing uses the Sales resolver's DP assignment and edge-exclusion margin,
- * generalized to Marketing's domain concepts. Scores are evidence weights, not probabilities. */
+/** Maximum-weight bipartite assignment, generalized for Marketing's full concept vocabulary.
+ * Each field and each exclusive concept can be assigned at most once. Dummy columns allow
+ * fields to remain unassigned. Scores are evidence weights, not probabilities. */
 function solveMarketingAssignments(candidates:AssignmentEdge[],forbid?:AssignmentEdge){
+ const fields=[...new Set(candidates.map(c=>c.field))];
  const concepts=[...new Set(candidates.map(c=>c.concept))];
- const columns=[...new Set(candidates.map(c=>c.field))];
- const bits=new Map(concepts.map((concept,index)=>[concept,1<<index]));
- let states=new Map<number,{score:number;edges:AssignmentEdge[]}>([[0,{score:0,edges:[]}]]);
- for(const field of columns){
-  const next=new Map(states);
-  for(const [mask,state] of states)for(const c of candidates.filter(c=>c.field===field&&!(c.field===forbid?.field&&c.concept===forbid.concept))){
-   const bit=bits.get(c.concept)!;if(mask&bit)continue;
-   const key=mask|bit,score=state.score+c.score;
-   if(score>(next.get(key)?.score??-Infinity))next.set(key,{score,edges:[...state.edges,c]});
-  }
-  states=next;
+ if(!fields.length||!concepts.length)return {score:0,edges:[] as AssignmentEdge[]};
+ const edgeByPair=new Map<string,AssignmentEdge>();
+ for(const edge of candidates){
+  const key=JSON.stringify([edge.field,edge.concept]);
+  const current=edgeByPair.get(key);
+  if(!current||edge.score>current.score)edgeByPair.set(key,edge);
  }
- return [...states.values()].sort((a,b)=>b.score-a.score)[0]??{score:0,edges:[]};
+ const rowCount=fields.length,columnCount=concepts.length+fields.length;
+ const maxScore=Math.max(0,...candidates.map(c=>c.score));
+ const forbiddenWeight=-1_000_000;
+ const weights=Array.from({length:rowCount},(_,i)=>Array.from({length:columnCount},(_,j)=>{
+  if(j>=concepts.length)return 0;
+  const edge=edgeByPair.get(JSON.stringify([fields[i],concepts[j]]));
+  if(!edge||(forbid&&edge.field===forbid.field&&edge.concept===forbid.concept))return forbiddenWeight;
+  return edge.score;
+ }));
+ // Hungarian algorithm for minimum-cost rectangular assignment (rows <= columns).
+ // Negated weights turn the requested maximum-weight assignment into minimum cost.
+ const costs=weights.map(row=>row.map(weight=>maxScore-weight));
+ const u=Array(rowCount+1).fill(0),v=Array(columnCount+1).fill(0);
+ const p=Array(columnCount+1).fill(0),way=Array(columnCount+1).fill(0);
+ for(let i=1;i<=rowCount;i++){
+  p[0]=i;
+  let j0=0;
+  const minv=Array(columnCount+1).fill(Infinity),used=Array(columnCount+1).fill(false);
+  do{
+   used[j0]=true;
+   const i0=p[j0];
+   let delta=Infinity,j1=0;
+   for(let j=1;j<=columnCount;j++)if(!used[j]){
+    const cur=costs[i0-1][j-1]-u[i0]-v[j];
+    if(cur<minv[j]){minv[j]=cur;way[j]=j0;}
+    if(minv[j]<delta){delta=minv[j];j1=j;}
+   }
+   for(let j=0;j<=columnCount;j++){
+    if(used[j]){u[p[j]]+=delta;v[j]-=delta;}
+    else minv[j]-=delta;
+   }
+   j0=j1;
+  }while(p[j0]!==0);
+  do{const j1=way[j0];p[j0]=p[j1];j0=j1;}while(j0!==0);
+ }
+ const edges:AssignmentEdge[]=[];
+ for(let j=1;j<=columnCount;j++){
+  if(!p[j]||j-1>=concepts.length)continue;
+  const edge=edgeByPair.get(JSON.stringify([fields[p[j]-1],concepts[j-1]]));
+  if(edge&&!(forbid&&edge.field===forbid.field&&edge.concept===forbid.concept))edges.push(edge);
+ }
+ return {score:edges.reduce((sum,edge)=>sum+edge.score,0),edges};
 }
-/** Sales-equivalent maximum-weight assignment: exclusive concepts have capacity one;
- * reject chosen edges when excluding one leaves an alternative within 8 points. */
+/** Resolve exclusive Marketing roles globally, then measure each selected edge's
+ * importance by solving again with that exact field/concept pair forbidden. */
 function resolveMarketingAssignments(data:DashboardPreparedData,fields:MarketingField[],overrides:Record<string,MarketingField['concept']>={}){
  const locked=Object.entries(overrides).filter(([,concept])=>exclusiveConcepts.has(concept));
- // Every explicit field choice is fixed; exclusive choices also reserve their role.
  const lockedNames=new Set(Object.keys(overrides));
  const candidates:AssignmentEdge[]=[];
  for(const field of fields){
   if(lockedNames.has(field.name))continue;
-  // Keep the recognizer's observed-evidence score. Do not replace it with an
-  // artificial 100-point score merely because this was the field's top role.
   for(const candidate of field.candidates){
    if(exclusiveConcepts.has(candidate.concept)&&candidate.score>=90){
     candidates.push({field:field.name,concept:candidate.concept,score:candidate.score,evidence:candidate.evidence});
@@ -93,27 +128,33 @@ function resolveMarketingAssignments(data:DashboardPreparedData,fields:Marketing
  const allowed=candidates.filter(c=>!locked.some(([field,concept])=>field!==c.field&&concept===c.concept));
  const best=solveMarketingAssignments(allowed);
  const marginFor=(edge:AssignmentEdge)=>best.score-solveMarketingAssignments(allowed,edge).score;
- const chosen=best.edges.filter(c=>c.score>=90&&marginFor(c)>=8);
+ const chosen=best.edges.filter(edge=>edge.score>=90&&marginFor(edge)>=8);
+ const lockedByConcept=new Map<MarketingField['concept'],string[]>();
+ for(const [field,concept] of locked)lockedByConcept.set(concept,[...(lockedByConcept.get(concept)??[]),field]);
+ const conflictingLocked=[...lockedByConcept.entries()].filter(([,names])=>names.length>1);
+ const conflictFields=conflictingLocked.flatMap(([,names])=>names);
  const ambiguousFields=[...new Set([
-  ...best.edges.filter(c=>c.score>=90&&marginFor(c)<8).map(c=>c.field),
-  ...[...new Set(allowed.filter(c=>c.score>=90).map(c=>c.concept))]
-   .filter(concept=>allowed.some(c=>c.concept===concept)&&!chosen.some(c=>c.concept===concept)&&!(concept==='TIME'&&Object.values(overrides).includes('TIME')))
-   .flatMap(concept=>allowed.filter(c=>c.concept===concept&&c.score>=90).map(c=>c.field))
+  ...best.edges.filter(edge=>edge.score>=90&&marginFor(edge)<8).map(edge=>edge.field),
+  ...[...new Set(allowed.filter(edge=>edge.score>=90).map(edge=>edge.concept))]
+   .filter(concept=>!chosen.some(edge=>edge.concept===concept)&&!(concept==='TIME'&&Object.values(overrides).includes('TIME')))
+   .flatMap(concept=>allowed.filter(edge=>edge.concept===concept&&edge.score>=90).map(edge=>edge.field)),
+  ...conflictFields
  ])];
  const resolved=fields.map(field=>{
   if(Object.hasOwn(overrides,field.name))return field;
-  const edge=chosen.find(c=>c.field===field.name);
+  const edge=chosen.find(candidate=>candidate.field===field.name);
   if(edge)return {...field,concept:edge.concept,confidence:edge.score/100,evidence:edge.evidence};
-  const selected=chosen.find(c=>c.concept===field.concept);
+  const selected=chosen.find(candidate=>candidate.concept===field.concept);
   return selected?{...field,concept:'UNKNOWN' as const,evidence:'Another column supplies this role with stronger validated evidence.'}:field;
  });
- const dateCandidates=allowed.filter(c=>c.concept==='TIME').map(c=>c.field);
- if(!chosen.some(c=>c.concept==='TIME')&&dateCandidates.length>1&&!Object.values(overrides).includes('TIME'))for(const field of resolved)if(dateCandidates.includes(field.name)&&!Object.hasOwn(overrides,field.name))field.concept='TIME';
- return {fields:resolved,ambiguousFields};
+ const dateCandidates=allowed.filter(edge=>edge.concept==='TIME').map(edge=>edge.field);
+ if(!chosen.some(edge=>edge.concept==='TIME')&&dateCandidates.length>1&&!Object.values(overrides).includes('TIME'))for(const field of resolved)if(dateCandidates.includes(field.name)&&!Object.hasOwn(overrides,field.name))field.concept='TIME';
+ const warnings=conflictingLocked.map(([concept,names])=>'Conflicting explicit Marketing mappings assign '+concept+' to multiple fields: '+names.join(', ')+'. Resolve the user-selected conflict before using this role.');
+ return {fields:resolved,ambiguousFields,warnings};
 }
 export function inferMarketingSchema(data:DashboardPreparedData,fields:MarketingField[],overrides:Record<string,MarketingField['concept']>={}){
  const assignment=resolveMarketingAssignments(data,fields,overrides),resolvedFields=assignment.fields;
- const profiles=profileMarketingFields(data,resolvedFields),grainKeys=discoverMarketingGrainKeys(data,resolvedFields),warnings:string[]=[],ambiguousFields:string[]=[...assignment.ambiguousFields];
+ const profiles=profileMarketingFields(data,resolvedFields),grainKeys=discoverMarketingGrainKeys(data,resolvedFields),warnings:string[]=[...assignment.warnings],ambiguousFields:string[]=[...assignment.ambiguousFields];
  for(const concept of ['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','IMPRESSIONS','CLICKS'] as const){
   const matches=resolvedFields.filter(field=>field.concept===concept);
   if(matches.length>1){ambiguousFields.push(...matches.map(field=>field.name));warnings.push(`Multiple columns compete for ${concept}: ${matches.map(field=>field.name).join(', ')}.`);}
