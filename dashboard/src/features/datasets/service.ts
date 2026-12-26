@@ -109,11 +109,12 @@ export async function createWorkspaceDataset(actor: VerifiedDashboardActor, work
 
 function invalidateDependentMetricRules(value:unknown,changedFields:Set<string>,changedConcepts:Set<string>){
   const parsed=metricRulesSchema.safeParse(value);
-  if(!parsed.success)return value;
-  const next:Record<string,unknown>={...parsed.data};
+  const source:Record<string,unknown>=parsed.success?parsed.data:
+    value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
+  const next:Record<string,unknown>={...source};
   const has=(...concepts:string[])=>concepts.some(concept=>changedConcepts.has(concept));
   const clear=(...keys:string[])=>keys.forEach(key=>{delete next[key];});
-  const units={...(parsed.data.units??{})};
+  const units={...(source.units&&typeof source.units==="object"&&!Array.isArray(source.units)?source.units as Record<string,unknown>:{})};
   for(const field of changedFields)delete units[field];
   if(Object.keys(units).length)next.units=units;else delete next.units;
 
