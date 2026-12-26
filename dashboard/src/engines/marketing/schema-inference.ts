@@ -57,14 +57,13 @@ const exclusiveConcepts=new Set<MarketingField['concept']>(['TIME','REVENUE','CO
 type AssignmentEdge={field:string;concept:MarketingField['concept'];score:number;evidence:string};
 /** Maximum-weight one-to-one assignment. Dummy columns allow fields to remain unassigned. */
 function solveMarketingAssignments(fields:MarketingField[],lockedNames:Set<string>,lockedConcepts:Set<MarketingField['concept']>,forbid?:AssignmentEdge){
- // Match Sales' global resolver: established role evidence participates as a strong
- // edge, while alternative candidates must meet the same 90-point evidence floor.
- // Marketing's confidence is a probability-like gate, not a user lock; only explicit
- // overrides are locked by resolveMarketingAssignments.
+ // Match Sales' global resolver: every established exclusive role participates
+ // as a strong edge regardless of confidence; alternative candidates must meet the
+ // same 90-point evidence floor. Only explicit overrides create assignment locks.
  const candidates:AssignmentEdge[]=fields.flatMap(field=>{
   if(lockedNames.has(field.name))return [];
   const edges:AssignmentEdge[]=[];
-  if(exclusiveConcepts.has(field.concept)&&field.confidence>=0.9){
+  if(exclusiveConcepts.has(field.concept)){
    const numeric=field.dataType==='NUMBER';
    edges.push({field:field.name,concept:field.concept,score:100+(numeric&&field.concept!=='TIME'?10:0),evidence:'Recognized Marketing role checked against the complete column; global assignment gives this established role priority.'});
   }
@@ -122,7 +121,7 @@ function resolveMarketingAssignments(fields:MarketingField[],overrides:Record<st
   if(lockedNames.has(field.name))return field;
   if(ambiguous.has(field.name))return {...field,confidence:Math.min(field.confidence,.7),evidence:'Competing global field/concept assignments are too close for automatic selection: the best alternative is only '+(ambiguityMargins.get(field.name)??0)+' score point(s) below the best assignment, below the required 8-point margin. Review required. '+field.evidence};
   const edge=selected.find(item=>item.field===field.name);
-  if(edge)return {...field,concept:edge.concept,confidence:edge.score/100,evidence:edge.evidence};
+  if(edge)return {...field,concept:edge.concept,confidence:Math.min(field.confidence,Math.min(edge.score/100,1)),evidence:edge.evidence};
   if(exclusiveConcepts.has(field.concept)&&usedConcepts.has(field.concept)&&!usedFields.has(field.name))return {...field,concept:'UNKNOWN' as const,confidence:0,evidence:'Another column has stronger globally consistent evidence for this canonical concept; review this field as an alternative.'};
   return field;
  });
