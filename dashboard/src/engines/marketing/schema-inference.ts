@@ -143,7 +143,7 @@ function resolveMarketingAssignments(data:DashboardPreparedData,fields:Marketing
  const resolved=fields.map(field=>{
   if(Object.hasOwn(overrides,field.name))return field;
   const edge=chosen.find(candidate=>candidate.field===field.name);
-  if(edge)return {...field,concept:edge.concept,confidence:edge.score/100,evidence:edge.evidence};
+  if(edge)return {...field,concept:edge.concept,confidence:Math.min(1,edge.score/100),evidence:edge.evidence};
   const selected=chosen.find(candidate=>candidate.concept===field.concept);
   return selected?{...field,concept:'UNKNOWN' as const,evidence:'Another column supplies this role with stronger validated evidence.'}:field;
  });
