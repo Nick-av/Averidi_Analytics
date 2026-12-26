@@ -194,7 +194,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
  const ready=new Set(outcomes.filter(item=>item.status==='READY').map(item=>item.key));
  const primaryReady=['REVENUE','COST','PROFIT'].filter(key=>ready.has(key));
  const financeReady=primaryReady.length>=2;
- const requiredFinanceKeys=new Set<string>();
+ const requiredFinanceKeys=new Set<string>(job?.result?.requiredQuestionsUnanswered??[]);
  if(ready.has('REVENUE')&&financeAnswers.revenueBasis!=='NET'&&financeAnswers.revenueBasis!=='GROSS')requiredFinanceKeys.add('revenueBasis');
  if(ready.has('COST')&&financeAnswers.costBasis!=='COGS')requiredFinanceKeys.add('costBasis');
  if(['RECORD','ORDER','INVOICE'].includes(String(financeAnswers.grain??'RECORD'))&&financeAnswers.rowAmountsConfirmed!==true)requiredFinanceKeys.add('rowAmountsConfirmed');
