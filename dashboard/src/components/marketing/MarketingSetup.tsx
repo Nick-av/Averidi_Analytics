@@ -5,8 +5,9 @@ import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fet
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
-import {MARKETING_AUTO_MAPPING_CONFIDENCE,MARKETING_FIELD_CONCEPTS} from '../../engines/marketing/contracts';
-import {marketingQuestions,suggestmarketingAnswers,type MarketingAssumption} from '../../engines/marketing/questions';
+import {MARKETING_AUTO_MAPPING_CONFIDENCE,MARKETING_FIELD_CONCEPTS,MARKETING_BASE_FIELD_CONCEPTS,MARKETING_METRICS} from '../../engines/marketing/contracts';
+import {marketingQuestions,type MarketingAssumption} from '../../engines/marketing/questions';
+import {suggestmarketingAnswers} from '../../engines/marketing/smart-defaults';
 
 type MarketingOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
 type MarketingAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:MarketingOutcome[]}|null;
@@ -21,18 +22,6 @@ type MarketingSetupProps={
  handoffVersionId?:string;
  autoStart?:boolean;
 };
-
-const MARKETING_BASE_FIELD_CONCEPTS=["REVENUE","COST","QUANTITY","ORDER","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","CHANNEL","CUSTOMER_SEGMENT","GEOGRAPHY","STATUS","IDENTIFIER","IGNORE"] as const;
-
-const MARKETING_METRICS=[
- {key:'MARKETING_SPEND',label:'Marketing spend'},
- {key:'ATTRIBUTED_CONVERSIONS',label:'Source-attributed conversions'},
- {key:'ATTRIBUTED_REVENUE',label:'Source-attributed revenue'},
- {key:'MARKETING_CONVERSION_RATE',label:'Conversion rate'},
- {key:'MARKETING_ROAS',label:'Return on ad spend (ROAS)'},
- {key:'MARKETING_ROI',label:'Revenue-based return on investment'},
- {key:'MARKETING_CAC',label:'Customer acquisition cost (CAC)'},
-] as const;
 
 export default function MarketingSetup({workspaceId,onExit,onCreated,handoffDatasetId,handoffVersionId,autoStart=false}:MarketingSetupProps){
  const canAnalyze=useWorkspacePermission('analysis.manage');
