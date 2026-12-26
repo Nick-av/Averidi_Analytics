@@ -221,7 +221,12 @@ export function marketingRoleCandidates(data:DashboardPreparedData,field:string)
   if(/revenue|sales|value/.test(key)&&/campaign|marketing|attribut|conversion/.test(key)&&!nonAdditive.test(key))add('ATTRIBUTED_REVENUE',65,'Marketing-related revenue wording and observed values; attribution still requires source evidence.');
  }
  return candidates.sort((a,b)=>b.score-a.score);
-}present);
+}
+
+export function identifyMarketingFields(data:DashboardPreparedData,overrides:Record<string,MarketingConcept>={}):MarketingField[]{
+ return data.columns.map(column=>{
+  const values=data.rows.map(row=>row[column.name]),presentValues=values.filter(present);
+  const candidates=marketingRoleCandidates(data,column.name),top=candidates[0],second=candidates[1];
   const distinct=new Set(presentValues.map(v=>JSON.stringify(v))).size;
   let concept:MarketingConcept='UNKNOWN',confidence=0,evidence='No Marketing-specific field meaning could be established from the header and observed values.';
   if(top&&top.score/100>=MARKETING_AUTO_MAPPING_CONFIDENCE&&(!second||top.score>second.score)){
