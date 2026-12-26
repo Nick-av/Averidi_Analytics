@@ -11,3 +11,17 @@ export type MarketingInterpretation={
  confirmedMappings:{sourceField:string;canonicalConcept:MarketingConcept;confidence:number;evidence:string}[];
  ambiguousFields:string[];warnings:string[];relationships:MarketingRelationship[];grainKeys:MarketingGrainKey[];
 };
+
+/** Field concepts selectable during Marketing's domain-specific confirmation. */
+export const MARKETING_BASE_FIELD_CONCEPTS=["REVENUE","COST","QUANTITY","ORDER","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","CHANNEL","CUSTOMER_SEGMENT","GEOGRAPHY","STATUS","IDENTIFIER","IGNORE"] as const;
+
+/** Metrics presented by the Marketing dashboard after domain confirmation. */
+export const MARKETING_METRICS=[
+ {key:'MARKETING_SPEND',label:'Marketing spend'},
+ {key:'ATTRIBUTED_CONVERSIONS',label:'Source-attributed conversions'},
+ {key:'ATTRIBUTED_REVENUE',label:'Source-attributed revenue'},
+ {key:'MARKETING_CONVERSION_RATE',label:'Conversion rate'},
+ {key:'MARKETING_ROAS',label:'Return on ad spend (ROAS)'},
+ {key:'MARKETING_ROI',label:'Revenue-based return on investment'},
+ {key:'MARKETING_CAC',label:'Customer acquisition cost (CAC)'},
+] as const;
