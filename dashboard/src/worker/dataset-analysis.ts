@@ -49,10 +49,10 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
   }
   if(p.template==='MARKETING'){
    if((mappedConcepts.has('ATTRIBUTED_REVENUE')||mappedConcepts.has('MARKETING_CONVERSIONS'))&&rules.marketingAttribution!=='SOURCE_REPORTED')requiredQuestions.push('marketingAttribution');
-   if(mappedConcepts.has('MARKETING_SPEND')&&rules.marketingSpendDeduplicated!==true)requiredQuestions.push('marketingSpendDeduplicated');
-   if(mappedConcepts.has('MARKETING_ACQUISITIONS')&&rules.marketingAcquisitionsConfirmed!==true)requiredQuestions.push('marketingAcquisitionsConfirmed');
+   if(mappedConcepts.has('MARKETING_SPEND')&&rules.marketingSpendDeduplicated===undefined)requiredQuestions.push('marketingSpendDeduplicated');
+   if(mappedConcepts.has('MARKETING_ACQUISITIONS')&&rules.marketingAcquisitionsConfirmed===undefined)requiredQuestions.push('marketingAcquisitionsConfirmed');
    if((mappedConcepts.has('MARKETING_SPEND')||mappedConcepts.has('REVENUE')||mappedConcepts.has('ATTRIBUTED_REVENUE'))&&rules.currencyMode==='UNSPECIFIED')requiredQuestions.push('currencyMode');
-   if(mappedConcepts.has('ATTRIBUTED_REVENUE')&&rules.revenueBasis==='UNKNOWN')requiredQuestions.push('revenueBasis');
+   if((mappedConcepts.has('REVENUE')||mappedConcepts.has('ATTRIBUTED_REVENUE'))&&rules.revenueBasis==='UNKNOWN')requiredQuestions.push('revenueBasis');
   }
   const requiredQuestionsUnanswered=[...new Set(requiredQuestions)];
   const templateUnavailable=Boolean(p.template&&run.status==='READY'&&(!recommendDashboardTemplates(result.outcomes).some(t=>t.key===p.template&&t.available)||(['FINANCIAL','MARKETING'].includes(p.template)&&requiredQuestionsUnanswered.length>0)));
