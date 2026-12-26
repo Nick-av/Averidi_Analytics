@@ -5,8 +5,7 @@ import {setAuditActor} from '../audit/context';
 import {ANALYSIS_ENGINE_VERSION} from "../../engines/analysis/pipeline";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import { fieldConfirmationSchema, validateFieldConfirmations } from "./field-confirmation";
-import { metricRulesSchema } from "./metric-rules";
+import { fieldConfirmationSchema, validateFieldConfirmations, metricRulesSchema } from "./metric-rules";
 import { dashboardDb } from "../../server/db";
 import { requireWorkspaceRole, type VerifiedDashboardActor } from "../../server/workspace-access";
 
