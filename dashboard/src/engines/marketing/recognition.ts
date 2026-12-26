@@ -4,32 +4,49 @@ import type {MarketingConcept,MarketingField} from './contracts';
 
 export const marketingName=(name:string)=>name.replace(/([a-z])([A-Z])/g,'$1 $2').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const aliases:Partial<Record<MarketingConcept,string[]>> = {
- MARKETING_SPEND:['marketing spend','spend','ad spend','advertising spend','media spend','paid media spend','campaign spend','ad cost','advertising cost','paid search spend','spend amount','campaign cost','media investment','budget spend'],
- MARKETING_LEADS:['marketing leads','leads','lead count','number of leads','leads generated','qualified leads','mql','marketing qualified leads','sales qualified leads','sql'],
- MARKETING_CONVERSIONS:['marketing conversions','conversions','conversion count','attributed conversions','converted leads','conversion events','purchase conversions'],
- MARKETING_ACQUISITIONS:['marketing acquisitions','acquisitions','acquired customers','attributed new customers','marketing acquired customers','acquired customer count','new customers acquired','customer acquisitions','new customer count'],
- ATTRIBUTED_REVENUE:['attributed revenue','ad attributed revenue','campaign attributed revenue','revenue attributed'],
- REVENUE:['revenue','net sales','gross sales','turnover','sales amount','sales value'],
- COST:['cost','cost of goods sold','cogs','marketing cost','expense'],
- QUANTITY:['quantity','qty','units','unit count'],
- ORDER:['order id','order number','order reference'],
- INVOICE:['invoice id','invoice number','invoice reference'],
- LINE_ITEM:['line item id','line item number','order line id','order line number'],
- PRODUCT:['product id','product name','sku','product','item id','item name'],
- CATEGORY:['category','subcategory','segment','department','brand'],
- CUSTOMER_SEGMENT:['customer segment','customer tier','buyer segment','customer cohort'],
- GEOGRAPHY:['region','country','state','province','city','territory','market'],
- STATUS:['status','campaign status','lead status','conversion status'],
- CURRENCY:['currency','currency code'],
- CAMPAIGN:['campaign','campaign name','campaign id','campaign code','campaign key'],
- CHANNEL:['marketing channel','traffic source','acquisition channel','utm source','utm medium','channel','source medium'],
- TIME:['date','report date','campaign date','event date','conversion date','click date','impression date','transaction date'],
- CUSTOMER:['customer id','client id','buyer id','new customer id','user id','subscriber id'],
- IDENTIFIER:['record id','event id','conversion id','click id','lead id','reference id'],
- IMPRESSIONS:['impressions','ad impressions','impression count'],
- CLICKS:['clicks','ad clicks','click count','link clicks'],
- CLICKS_RATE:['click through rate','click rate'],
- RATE:['conversion rate','cvr','roas','roi','cac','cost per lead','cpl','cpc','cpm','rate','ctr']
+ // Spend and media investment: distinguish actual spend from budgets, targets and unit rates.
+ MARKETING_SPEND:[
+  'marketing spend','marketing expenditure','marketing expense','marketing expenses','spend','ad spend','ads spend','advertising spend','advertisement spend','paid advertising spend','paid media spend','media spend','media cost','ad cost','ads cost','advertising cost','advertising costs','paid media cost','paid search spend','paid social spend','paid search cost','paid social cost','campaign spend','campaign cost','campaign expenditure','media investment','advertising investment','amount spent','total spend','total ad spend','total advertising spend','actual spend','platform spend','google ads spend','meta ads spend','facebook ads spend','instagram ads spend','linkedin ads spend','tiktok ads spend','search ads spend','display ad spend','social ad spend','ppc spend','cpc spend total','marketing spend amount'
+ ],
+ MARKETING_LEADS:[
+  'marketing leads','lead','leads','lead count','lead volume','number of leads','leads generated','generated leads','new leads','total leads','marketing lead count','qualified leads','sales qualified leads','marketing qualified leads','mql','mqls','sql','sqls','inbound leads','outbound leads','prospects generated','lead generation','lead submissions','form submissions','enquiries','inquiries','contact requests','demo requests','demo signups','trial signups','newsletter signups','registrations','sign ups','signups'
+ ],
+ MARKETING_CONVERSIONS:[
+  'marketing conversion','marketing conversions','conversion','conversions','conversion count','conversion volume','number of conversions','total conversions','conversions generated','attributed conversion','attributed conversions','source attributed conversions','ad conversions','ads conversions','campaign conversions','paid conversions','website conversions','online conversions','conversion events','converted leads','lead conversions','purchase conversions','purchase conversion','completed purchases','completed transactions','goal completions','key events','conversion actions','conversion count total'
+ ],
+ MARKETING_ACQUISITIONS:[
+  'marketing acquisition','marketing acquisitions','acquisition','acquisitions','acquired customers','customer acquisitions','customer acquisition count','new customer acquisitions','new customers acquired','new customers','new customer count','number of new customers','customers acquired','acquired users','new users acquired','new users','new user count','first time customers','first-time customers','first purchases','new buyers','new subscribers','new accounts','new installs','app installs','install count','downloads attributed','attributed acquisitions','paid acquisitions','campaign acquisitions'
+ ],
+ ATTRIBUTED_REVENUE:[
+  'attributed revenue','attribution revenue','revenue attributed','attributed sales','sales attributed','ad attributed revenue','ads attributed revenue','advertising attributed revenue','campaign attributed revenue','campaign revenue attributed','marketing attributed revenue','marketing generated revenue','marketing driven revenue','marketing-driven revenue','source attributed revenue','source-attributed revenue','channel attributed revenue','channel-attributed revenue','paid media revenue','paid search revenue','paid social revenue','ad generated revenue','ad-driven revenue','conversion revenue','revenue from conversions','revenue from campaign','revenue from campaigns','revenue by campaign','revenue by channel','tracked revenue','attribution value','conversion value','purchase conversion value'
+ ],
+ REVENUE:['revenue','sales revenue','net sales','gross sales','turnover','sales amount','sales value','total sales','total revenue','gross revenue','net revenue','booked revenue','recognized revenue','transaction revenue'],
+ COST:['cost','cost of goods sold','cogs','marketing cost','marketing costs','expense','expenses','total cost','total costs','unit cost','cost amount'],
+ QUANTITY:['quantity','qty','units','unit count','units sold','volume'],
+ ORDER:['order id','order number','order reference','order key','purchase order id','transaction order id'],
+ INVOICE:['invoice id','invoice number','invoice reference','invoice no'],
+ LINE_ITEM:['line item id','line item number','order line id','order line number','line item key'],
+ PRODUCT:['product id','product name','sku','product','item id','item name','offer','offer name','offer id','plan name','plan id'],
+ CATEGORY:['category','subcategory','segment','department','brand','product category','content category'],
+ CUSTOMER_SEGMENT:['customer segment','customer tier','buyer segment','customer cohort','audience segment','audience group','target audience','customer type'],
+ GEOGRAPHY:['region','country','state','province','city','territory','market','dma','metro area','geographic market','location','country code'],
+ STATUS:['status','campaign status','lead status','conversion status','ad status','delivery status','approval status','lifecycle status','lead stage','funnel stage'],
+ CURRENCY:['currency','currency code','billing currency','account currency','spend currency','revenue currency'],
+ CAMPAIGN:[
+  'campaign','campaign name','campaign id','campaign code','campaign key','campaign identifier','campaign title','campaign reference','campaign number','ad campaign','ad campaign name','ad campaign id','advertising campaign','marketing campaign','campaign group','campaign type','campaign objective','campaign label','utm campaign','utm campaign name','utm campaign id','campaign tag'
+ ],
+ CHANNEL:[
+  'marketing channel','marketing channels','channel','channel name','channel group','channel grouping','traffic source','source of traffic','acquisition channel','customer acquisition channel','marketing source','lead source','conversion source','utm source','utm medium','source medium','traffic medium','medium','paid channel','paid media channel','advertising channel','ad channel','social channel','referral source','referrer','publisher','ad network','media platform','advertising platform','marketing platform','placement','ad placement','distribution channel'
+ ],
+ TIME:[
+  'date','report date','reporting date','date reported','period date','campaign date','event date','conversion date','click date','impression date','lead date','lead created date','lead creation date','acquisition date','customer acquisition date','install date','registration date','signup date','sign up date','purchase date','attribution date','activity date','activity timestamp','event timestamp','timestamp','day','week','month','quarter','year','date time','datetime','created at','conversion time','click timestamp','impression timestamp'
+ ],
+ CUSTOMER:['customer id','client id','buyer id','new customer id','user id','user identifier','subscriber id','account id','contact id','lead customer id','customer number','visitor id','anonymous id','device id','person id','member id'],
+ IDENTIFIER:['record id','event id','conversion id','click id','lead id','reference id','tracking id','touchpoint id','session id','visit id','visitor id','event key','record key','tracking code','anonymous identifier'],
+ IMPRESSIONS:['impression','impressions','ad impression','ad impressions','impression count','impressions served','served impressions','viewable impressions','total impressions','paid impressions','campaign impressions','display impressions','reach impressions'],
+ CLICKS:['click','clicks','ad click','ad clicks','click count','link clicks','outbound clicks','paid clicks','total clicks','campaign clicks','unique clicks','landing page clicks','website clicks'],
+ CLICKS_RATE:['click through rate','click-through rate','click rate','ctr','unique click rate'],
+ RATE:['conversion rate','lead conversion rate','click conversion rate','visitor conversion rate','landing page conversion rate','cvr','roas','roi','cac','customer acquisition cost','cost per lead','cpl','cost per click','cpc','cost per thousand impressions','cpm','cost per acquisition','cpa','cost per conversion','cost per install','cost per signup','rate','ctr','engagement rate','bounce rate','click through rate','open rate','email open rate','email click rate','unsubscribe rate','return on ad spend','return on investment']
 };
 const nonAdditive=/\b(rate|ratio|percent|percentage|average|avg|mean|median|margin|roas|roi|cac|cpa|cpc|cpm|cpl|per click|per lead|per acquisition|running|cumulative|rolling|ytd|mtd|qtd)\b/;
 const measureConcepts=new Set<MarketingConcept>(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','REVENUE','COST','QUANTITY']);
