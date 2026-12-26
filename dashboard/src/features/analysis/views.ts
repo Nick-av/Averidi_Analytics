@@ -46,7 +46,7 @@ export async function generateWorkspaceDashboard(actor:VerifiedDashboardActor,wo
  if(p.data.template==='FINANCIAL'){
   const mappedConcepts=new Set(data.confirmation.confirmedMappings.map(mapping=>mapping.canonicalConcept));
   if(requiredFinanceQuestions(mappedConcepts,data.confirmation.metricRules as unknown as Record<string,unknown>).length)throw Error('FINANCE_QUESTIONS_REQUIRED');
-  const readyPrimaryMetrics=new Set(data.result.outcomes.filter(outcome=>['REVENUE','COST','PROFIT'].includes(outcome.key)&&outcome.status==='READY'&&outcome.value!==null).map(outcome=>outcome.key));
+  const readyPrimaryMetrics=new Set(data.result.outcomes.filter(outcome=>['REVENUE','COST','PROFIT'].includes(outcome.key)&&outcome.status==='READY'&&typeof outcome.value==='number').map(outcome=>outcome.key));
   if(readyPrimaryMetrics.size<2)throw Error('FINANCE_METRICS_NOT_READY');
  }
  const definition=generateDashboardConfig(p.data.template,data.result.outcomes,p.data.name,false,false,false,data.result.dimensions.filter(d=>d.role!=='DATE'||Boolean(data.confirmation.metricRules.timezone)));
