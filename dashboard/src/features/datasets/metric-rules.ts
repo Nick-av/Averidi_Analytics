@@ -3,6 +3,58 @@ import {rowGrains} from "../../engines/understanding/row-grain";
 import { z } from "zod";
 import { UNKNOWN_METRIC_SEMANTICS } from "../../engines/metrics/metric-catalog";
 
+/**
+ * Accepted canonical concepts for explicit field confirmation.
+ * This is validation vocabulary only; domain-specific inference stays in each engine.
+ */
+export const confirmedConcepts = [
+  'REVENUE','COST','QUANTITY','REFUND','DISCOUNT','RETURN_QUANTITY',
+  'PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY',
+  'SALES_OPEN_PIPELINE_VALUE','MARKETING_SPEND','MARKETING_LEADS',
+  'MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE',
+  'INVENTORY_ON_HAND','INVENTORY_DEMAND','INVENTORY_STOCKOUT',
+  'INVENTORY_COGS','INVENTORY_VALUE','INVENTORY_AVG_VALUE',
+  'OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS',
+  'OPERATIONS_ERRORS','OPERATIONS_INSPECTED',
+  'PRODUCT','CUSTOMER','SALES_REPRESENTATIVE','SALES_OPPORTUNITY_OPENED',
+  'SALES_OPPORTUNITY_CLOSED','SALES_OPPORTUNITY_ID','SALES_OPPORTUNITY_STAGE',
+  'SALES_OPPORTUNITY_QUALIFIED','CUSTOMER_SEGMENT','CATEGORY','SUBCATEGORY',
+  'CHANNEL','GEOGRAPHY','STATUS','TIME','ORDER','INVOICE',
+  'LINE_ITEM','TRANSACTION','IDENTIFIER','PRODUCT_NAME','CUSTOMER_NAME',
+  'ROW_KIND','SHIP_DATE','SHIP_MODE','GROSS','TAX','SHIPPING','UNIT_COST',
+  'PRICE','PROFIT','DISCOUNT_RATE','CUSTOM','CAMPAIGN','CLICKS','IMPRESSIONS',
+  'CLICKS_RATE','RATE','IGNORE','PERIOD','DAY','INVOICE_ITEM','ORDER_ITEM'
+] as const;
+
+const fieldMappingSchema = z.object({
+  sourceField: z.string().trim().min(1).max(120),
+  canonicalConcept: z.enum([...confirmedConcepts,'CURRENCY']),
+}).strict();
+
+export const fieldConfirmationSchema = z.object({
+  versionId: z.string().trim().min(1).max(128),
+  mappings: z.array(fieldMappingSchema).min(1).max(100),
+}).strict().superRefine((value,ctx)=>{
+  const seen = new Set<string>();
+  value.mappings.forEach((mapping,index)=>{
+    if(seen.has(mapping.sourceField)){
+      ctx.addIssue({code:'custom',path:['mappings',index,'sourceField'],message:'A source field may only be confirmed once.'});
+    }
+    seen.add(mapping.sourceField);
+  });
+});
+
+export type FieldConfirmationInput = z.infer<typeof fieldConfirmationSchema>;
+
+/** Validate that every submitted source field belongs to the exact prepared version. */
+export function validateFieldConfirmations(input: unknown, availableFields: readonly string[]) {
+  const parsed = fieldConfirmationSchema.safeParse(input);
+  if(!parsed.success)return null;
+  const names = new Set(availableFields);
+  if(parsed.data.mappings.some(mapping=>!names.has(mapping.sourceField)))return null;
+  return {mappings:parsed.data.mappings};
+}
+
 // Independent, version-bound confirmation of business calculation assumptions.
 // Never infer consent from profile confidence or a field-name suggestion.
 const confirmedCalendarDate=(value:string)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const date=new Date(value+'T00:00:00.000Z');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;};
