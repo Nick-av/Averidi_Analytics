@@ -9,7 +9,7 @@ import {financeQuestions,suggestfinanceAnswers,type FinanceAnswers,type FinanceA
 
 type FinanceOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
 type FinanceAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:FinanceOutcome[]}|null;
-type FinanceJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
+type FinanceJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;requiredQuestionsUnanswered?:string[];upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
 type FinanceDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null;grainSuggestion:{kind:string;confidence:number;evidence:string[];confirmationRequired:true}|null};
 const FINANCE_CONCEPTS=new Set(["REVENUE","COST","QUANTITY","ORDER","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","GEOGRAPHY","STATUS","REFUND","DISCOUNT","RETURN_QUANTITY","IDENTIFIER","IGNORE"]);
 const ROW_GRAINS=new Set(["RECORD","ORDER","ORDER_ITEM","INVOICE","INVOICE_ITEM","TRANSACTION","CUSTOMER","PRODUCT","DAY","PERIOD"]);
@@ -72,7 +72,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     const revenueName=(mappings.find(item=>item.canonicalConcept==='REVENUE')?.sourceField??'').toLowerCase().replace(/[^a-z0-9]+/g,'_');
     const costName=(mappings.find(item=>item.canonicalConcept==='COST')?.sourceField??'').toLowerCase().replace(/[^a-z0-9]+/g,'_');
     const suggestedGrain=found.grainSuggestion?.kind??'';
-    const grain=ROW_GRAINS.has(suggestedGrain)&&suggestedGrain!=='UNDETERMINED'?suggestedGrain:'RECORD';
+    const grain=found.grainSuggestion&&found.grainSuggestion.confidence>=0.8&&ROW_GRAINS.has(suggestedGrain)&&suggestedGrain!=='UNDETERMINED'?suggestedGrain:'RECORD';
     const previous=found.metricRules??{};
     const inferredCurrency=previous.currencyMode==='SINGLE'&&typeof previous.currency==='string'&&/^[A-Z]{3}$/.test(previous.currency)?previous.currency:null;
     const suggestion=suggestfinanceAnswers(previous,{grainSuggestion:found.grainSuggestion,revenueField:mappings.find(item=>item.canonicalConcept==='REVENUE')?.sourceField,costField:mappings.find(item=>item.canonicalConcept==='COST')?.sourceField});
@@ -152,6 +152,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
       }
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
+     else if(result?.requiredQuestionsUnanswered?.length){const labels=result.requiredQuestionsUnanswered.map(key=>financeQuestions.find(question=>question.key===key)?.label??key);setMessage('Analysis is complete, but dashboard creation is waiting for required Finance answers: '+labels.join('; ')+'. Review the questions below, save your answers, and Finance will recalculate.');}
      else if(result?.templateUnavailable)setMessage('The prepared version does not contain enough reliable evidence for the required financial metrics. The results explain which inputs could not be inferred from the source data.');
      else setMessage('Finance analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
      return;
