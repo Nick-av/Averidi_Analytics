@@ -83,7 +83,8 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
      const inferredCurrencyMode=answer.currencyMode==='SINGLE'?'SINGLE':answer.currencyMode==='MULTI'?'MULTI':'UNSPECIFIED';
      const inferredCurrency=inferredCurrencyMode==='SINGLE'&&typeof baseRules.currency==='string'&&/^[A-Z]{3}$/.test(baseRules.currency)?baseRules.currency:null;
      // Explicitly saved values, including unresolved sentinels/null, take precedence over suggestions.
-     const keepSaved=(key:string,suggested:unknown)=>baseRules[key]!==undefined?baseRules[key]:suggested;
+     const savedRulesForPreservation=baseRules as Record<string,unknown>;
+     const keepSaved=(key:string,suggested:unknown)=>savedRulesForPreservation[key]!==undefined?savedRulesForPreservation[key]:suggested;
      const inferredRules={...baseRules,versionId:handoffVersionId,
       currencyMode:keepSaved('currencyMode',inferredCurrencyMode),currency:keepSaved('currency',inferredCurrency),
       marketingAttribution:keepSaved('marketingAttribution',answer.marketingAttribution==='SOURCE_REPORTED'?'SOURCE_REPORTED':'UNCONFIRMED'),
