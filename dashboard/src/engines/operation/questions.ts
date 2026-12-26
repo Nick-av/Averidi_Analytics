@@ -1,4 +1,4 @@
-/** Operations questions and answer suggestions for the prepared dataset handoff. */
+/** Operations questions for the prepared dataset handoff. */
 export type OperationsQuestionKey='operationsPeriodConfirmed'|'operationsHoursBasisConfirmed'|'operationsCycleTimeBasisConfirmed'|'operationsErrorsAreDefectiveUnits';
 export type OperationsQuestion={key:OperationsQuestionKey;label:string;detail:string;requiredFor:string};
 export type OperationsAnswers=Partial<Record<OperationsQuestionKey,boolean>>;
@@ -12,23 +12,6 @@ export const operationsQuestions:readonly OperationsQuestion[]=[
 ];
 
 export const OPERATIONS_RULE_FIELDS=operationsQuestions.map(question=>({key:question.key,label:question.label,choices:['true','false'] as const}));
-
-/** Preserve explicit answers. Business-period and unit semantics are never guessed from column names. */
-export function suggestoperationsAnswers(existing:Record<string,unknown>|null|undefined):{answers:OperationsAnswers;assumptions:OperationsAssumption[]}{
- const saved=existing??{};
- const answers:OperationsAnswers={};
- const assumptions:OperationsAssumption[]=[];
- for(const question of operationsQuestions){
-  const value=saved[question.key];
-  if(typeof value==='boolean'){
-   answers[question.key]=value;
-   assumptions.push({key:question.key,label:question.label,value:value?'Yes':'No',evidence:'Preserved from the saved Operations rules.',inferred:false});
-  }else{
-   assumptions.push({key:question.key,label:question.label,value:'Unresolved',evidence:'The prepared data does not establish this business rule. Confirm it explicitly; no answer has been guessed.',inferred:false});
-  }
- }
- return {answers,assumptions};
-}
 
 /** Return only unanswered confirmations. Explicit negative answers remain answers, not missing data. */
 export function requiredOperationsQuestions(rules:Record<string,unknown>):OperationsQuestionKey[]{
