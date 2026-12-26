@@ -49,81 +49,135 @@ const aliases:Partial<Record<MarketingConcept,string[]>> = {
  RATE:['conversion rate','lead conversion rate','click conversion rate','visitor conversion rate','landing page conversion rate','cvr','roas','roi','cac','customer acquisition cost','cost per lead','cpl','cost per click','cpc','cost per thousand impressions','cpm','cost per acquisition','cpa','cost per conversion','cost per install','cost per signup','rate','ctr','engagement rate','bounce rate','click through rate','open rate','email open rate','email click rate','unsubscribe rate','return on ad spend','return on investment']
 };
 const nonAdditive=/\b(rate|ratio|percent|percentage|average|avg|mean|median|margin|roas|roi|cac|cpa|cpc|cpm|cpl|per click|per lead|per acquisition|running|cumulative|rolling|ytd|mtd|qtd)\b/;
-const measureConcepts=new Set<MarketingConcept>(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','REVENUE','COST','QUANTITY']);
+const measureConcepts=new Set<MarketingConcept>(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','REVENUE','COST','QUANTITY','IMPRESSIONS','CLICKS']);
 const hasPhrase=(key:string,phrase:string)=>(' '+key+' ').includes(' '+phrase+' ');
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
-const numericValue=(values:unknown[])=>values.length>0&&values.every(v=>v!==null&&v!==undefined&&typeof v==='number'&&Number.isFinite(v));
-const dateValue=(values:unknown[])=>values.length>0&&values.every(v=>v!==null&&v!==undefined&&(typeof v==='string'||v instanceof Date)&&!Number.isNaN(Date.parse(String(v)))&&/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(String(v)));
+
 const containsAny=(key:string,words:string[])=>key.split(' ').some(token=>words.includes(token));
 
 export function marketingRoleCandidates(data:DashboardPreparedData,field:string):{concept:MarketingConcept;score:number;evidence:string}[]{
  const key=marketingName(field),tokens=key.split(' '),values=data.rows.map(r=>r[field]),presentValues=values.filter(present);
- const numeric=numericValue(values),date=dateValue(values),complete=values.length>0&&presentValues.length===values.length;
- const nonNegative=numeric&&presentValues.every(v=>Number(v)>=0),integer=numeric&&presentValues.every(v=>Number.isInteger(Number(v)));
+ const column=data.columns.find(item=>item.name===field),complete=values.length>0&&presentValues.length===values.length;
+ const numericValues=presentValues.filter((value):value is number=>typeof value==='number'&&Number.isFinite(value));
+ const dateValues=presentValues.filter(value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(value)&&Number.isFinite(Date.parse(value)));
+ const numericCoverage=presentValues.length?numericValues.length/presentValues.length:0;
+ const dateCoverage=presentValues.length?dateValues.length/presentValues.length:0;
+ const numeric=numericCoverage>=0.9;
+ const nonNegativeRatio=numericValues.length?numericValues.filter(value=>value>=0).length/numericValues.length:0;
+ const integerRatio=numericValues.length?numericValues.filter(value=>Number.isInteger(value)).length/numericValues.length:0;
+ const distinct=new Set(presentValues.map(value=>JSON.stringify(value))).size;
+ const distinctRate=presentValues.length?distinct/presentValues.length:0;
+ const channelValuePattern=/\b(google|meta|facebook|instagram|linkedin|tiktok|pinterest|snapchat|email|organic|paid search|paid social|search|social|affiliate|referral|direct|display|video|sms|push|influencer|cross.network|youtube|bing|newsletter)\b/i;
+ const channelValueRatio=presentValues.length?presentValues.filter(value=>typeof value==='string'&&channelValuePattern.test(value.trim())).length/presentValues.length:0;
  const candidates:{concept:MarketingConcept;score:number;evidence:string}[]=[];
- const add=(concept:MarketingConcept,score:number,evidence:string)=>{const prior=candidates.find(c=>c.concept===concept);if(!prior||score>prior.score){if(prior)candidates.splice(candidates.indexOf(prior),1);candidates.push({concept,score,evidence});}};
+ const countConcepts=new Set<MarketingConcept>(['MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','IMPRESSIONS','CLICKS']);
+ const valueEvidence=(concept:MarketingConcept,baseScore:number,baseEvidence:string)=>{
+  let score=baseScore;
+  const notes:string[]=[];
+  const isMeasure=measureConcepts.has(concept)||concept==='IMPRESSIONS'||concept==='CLICKS';
+  if(isMeasure){
+   if(numericCoverage>=0.95&&column?.dataType==='NUMBER')notes.push('Observed nonblank values are numeric and agree with the inferred NUMBER type.');
+   else if(numericCoverage>=0.9){score-=3;notes.push('Most nonblank values are numeric, but the column type or numeric coverage is not fully aligned.');}
+   else if(numericCoverage>=0.75){score-=15;notes.push('Numeric values cover only part of the nonblank column; manual review is required.');}
+   else if(numericCoverage>=0.5){score-=30;notes.push('Many nonblank values are not numeric; the measure interpretation is weak.');}
+   else{score-=40;notes.push('Observed values do not establish a numeric measure.');}
+   if(!complete){
+    const missingRate=values.length?(values.length-presentValues.length)/values.length:1;
+    score-=Math.min(20,Math.ceil(missingRate*40));
+    notes.push('The column is incomplete ('+Math.round((1-missingRate)*100)+'% populated).');
+    if(missingRate>0.1)score=Math.min(score,89);
+   }
+   if(countConcepts.has(concept)&&numericValues.length&&integerRatio<0.95){
+    score-=10;score=Math.min(score,89);
+    notes.push('Some observed values are fractional although this concept normally represents a count.');
+   }
+   if(countConcepts.has(concept)&&numericValues.length&&nonNegativeRatio<0.95){
+    score-=8;score=Math.min(score,89);
+    notes.push('Negative values occur in a count-like field; confirm their meaning.');
+   }
+   if(numericValues.length>=10&&distinctRate<=0.05){score-=5;notes.push('The numeric values have very low variation, so the measure interpretation merits review.');}
+   if(!countConcepts.has(concept)&&numericValues.length&&nonNegativeRatio<0.95)notes.push('Negative values may be adjustments or reversals; aggregation treatment needs confirmation.');
+  }else if(concept==='TIME'){
+   if(dateCoverage>=0.95&&column?.dataType==='DATE')notes.push('Observed values are parseable calendar dates and agree with the inferred DATE type.');
+   else if(dateCoverage>=0.9){score-=5;notes.push('Most nonblank values are date-like, but the inferred type is not DATE.');}
+   else if(dateCoverage>=0.75){score-=20;notes.push('Date-like values cover only part of the column; manual review is required.');}
+   else{score-=40;notes.push('Observed values do not consistently establish a date field.');}
+   if(!complete){
+    const missingRate=values.length?(values.length-presentValues.length)/values.length:1;
+    score-=Math.min(20,Math.ceil(missingRate*40));
+    notes.push('The date column is incomplete ('+Math.round((1-missingRate)*100)+'% populated).');
+    if(missingRate>0.1)score=Math.min(score,89);
+   }
+   const eventWords=['campaign','conversion','click','impression','lead','acquisition','install','registration','signup','purchase','event','activity','session','report','created','touch'];
+   if(!tokens.some(token=>eventWords.includes(token))){
+    score=Math.min(score,75);
+    notes.push('The header is generic date/time wording and does not identify the Marketing event or reporting period.');
+   }
+  }else{
+   if(!presentValues.length){score=Math.min(score,40);notes.push('No observed nonblank values support this interpretation.');}
+   else if(!complete){
+    const missingRate=values.length?(values.length-presentValues.length)/values.length:1;
+    score-=Math.min(15,Math.ceil(missingRate*30));
+    notes.push('The field is incomplete ('+Math.round((1-missingRate)*100)+'% populated).');
+   }
+   if(concept==='CHANNEL'){
+    if(channelValueRatio>=0.25){score=Math.min(100,score+5);notes.push('Observed values include recognizable marketing channels or platforms.');}
+    else if(presentValues.length&&presentValues.every(value=>typeof value==='number')){score-=15;notes.push('Values are numeric codes rather than recognizable channel labels; review the code definitions.');}
+   }
+  }
+  if(concept==='ATTRIBUTED_REVENUE'){
+   const explicitAttribution=/\b(attribut(?:ed|ion)|conversion value|paid (?:media|search|social|campaign|channel) revenue|ad generated revenue|ad driven revenue|marketing generated revenue|marketing driven revenue|revenue from conversions?)\b/.test(key);
+   if(!explicitAttribution){score=Math.min(score,84);notes.push('Numeric values cannot prove marketing attribution; the header does not explicitly establish an attribution basis.');}
+   else notes.push('The header suggests attribution, but observed values alone cannot prove the source attribution method.');
+  }
+  const valueSummary=presentValues.length?'Observed '+presentValues.length+'/'+values.length+' nonblank rows; '+distinct+' distinct value(s) ('+Math.round(distinctRate*100)+'% of nonblank rows).':'No nonblank values were observed.';
+  return {score:Math.max(0,Math.min(100,score)),evidence:[baseEvidence,valueSummary,...notes].join(' ')};
+ };
+ const add=(concept:MarketingConcept,score:number,evidence:string)=>{
+  const assessed=valueEvidence(concept,score,evidence),prior=candidates.find(c=>c.concept===concept);
+  if(!prior||assessed.score>prior.score){if(prior)candidates.splice(candidates.indexOf(prior),1);candidates.push({concept,score:assessed.score,evidence:assessed.evidence});}
+ };
  for(const [concept,phrases] of Object.entries(aliases) as [MarketingConcept,string[]][]){
   for(const phrase of phrases){
    const phraseTokens=phrase.split(' '),exact=key===phrase,contained=hasPhrase(key,phrase),compositional=phraseTokens.length>1&&phraseTokens.every(token=>tokens.includes(token));
    if(!exact&&!contained&&!compositional)continue;
-   if(measureConcepts.has(concept)&&!numeric)continue;
    if(measureConcepts.has(concept)&&nonAdditive.test(key))continue;
-   if(concept==='TIME'&&!date)continue;
    if(['CAMPAIGN','CHANNEL','CUSTOMER','CUSTOMER_SEGMENT','GEOGRAPHY','STATUS','CURRENCY','CATEGORY','PRODUCT','ORDER','INVOICE','LINE_ITEM','IDENTIFIER'].includes(concept)&&!presentValues.length)continue;
    if(concept==='MARKETING_SPEND'&&containsAny(key,['lead','conversion','acquisition','revenue','impression','click','rate','ratio']))continue;
    if(concept==='MARKETING_LEADS'&&containsAny(key,['spend','cost','conversion','acquisition','revenue','impression','click']))continue;
    if(concept==='MARKETING_CONVERSIONS'&&containsAny(key,['spend','cost','lead','acquisition','revenue','impression','click','rate']))continue;
    if(concept==='MARKETING_ACQUISITIONS'&&containsAny(key,['spend','cost','lead','conversion','revenue','impression','click']))continue;
    if(concept==='ATTRIBUTED_REVENUE'&&containsAny(key,['cost','spend','budget','target','forecast']))continue;
-   const score=exact?100:90;
-   let evidence=exact?'Exact field-name match; observed values were checked.':'Semantic phrase match; observed values were checked.';
-   if(!complete)evidence+=' Some values are missing; completeness requires review.';
-   if(measureConcepts.has(concept)){
-    if(nonNegative)evidence+=' Values are non-negative, consistent with this measure.';
-    else evidence+=' Negative values are present; confirm whether they represent adjustments or reversals.';
-    if(['MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','IMPRESSIONS','CLICKS'].includes(concept)&&integer)evidence+=' Values are whole-number counts.';
-    if(['MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','IMPRESSIONS','CLICKS'].includes(concept)&&!integer)evidence+=' Fractional values are unusual for counts and require review.';
-   }
-   if(concept==='TIME'&&complete)evidence+=' Date values are parseable and complete.';
-   add(concept,score,evidence);
+   add(concept,key===phrase?100:90,key===phrase?'Exact field-name match.':'Marketing alias or semantic phrase match.');
   }
  }
- // Interpret common Marketing platform and attribution vocabulary compositionally,
- // including names that do not appear as a single literal alias.
  const has=(...terms:string[])=>terms.every(term=>tokens.includes(term));
  const hasAny=(...terms:string[])=>terms.some(term=>tokens.includes(term));
+ const semanticEvidence='Marketing-specific semantic tokens were evaluated together with observed value properties; header wording alone is not proof of business meaning.';
  const addSemantic=(concept:MarketingConcept,score:number,evidence:string)=>{
-  if(measureConcepts.has(concept)&&!numeric)return;
-  if(measureConcepts.has(concept)&&nonAdditive.test(key))return;
-  if(concept==='TIME'&&!date)return;
   if(!presentValues.length&&['CAMPAIGN','CHANNEL','CUSTOMER','CUSTOMER_SEGMENT','GEOGRAPHY','STATUS','CURRENCY','CATEGORY','PRODUCT','ORDER','INVOICE','LINE_ITEM','IDENTIFIER'].includes(concept))return;
+  if(measureConcepts.has(concept)&&nonAdditive.test(key))return;
   add(concept,score,evidence);
  };
- const semanticEvidence='Marketing-specific semantic tokens and observed value type agree; confirm the source meaning if the header is not explicit.';
  if(has('utm','campaign')||has('ad','campaign')||has('advertising','campaign')||has('marketing','campaign'))addSemantic('CAMPAIGN',90,semanticEvidence);
  if(has('utm','source')||has('utm','medium')||has('traffic','source')||has('acquisition','channel')||has('marketing','channel')||has('ad','platform')||has('media','platform')||has('referral','source'))addSemantic('CHANNEL',90,semanticEvidence);
  if(has('ad','set')||has('adset')||has('ad','group')||has('adgroup')||has('campaign','group')||has('ad','creative')||has('creative','id')||has('creative','name')||has('placement','id')||has('placement','name'))addSemantic('CAMPAIGN',85,semanticEvidence+' The field may represent a campaign sub-entity rather than the campaign itself.');
- if((hasAny('paid','advertising','advertisement','media','marketing','ad','ads')&&hasAny('spend','cost','expenditure','investment','amount'))&& !hasAny('per','cpc','cpm','cpa','cpl','cac','budget','target','forecast'))addSemantic('MARKETING_SPEND',90,semanticEvidence);
+ if((hasAny('paid','advertising','advertisement','media','marketing','ad','ads')&&hasAny('spend','cost','expenditure','investment','amount'))&&!hasAny('per','cpc','cpm','cpa','cpl','cac','budget','target','forecast'))addSemantic('MARKETING_SPEND',90,semanticEvidence);
  if((hasAny('lead','leads','mql','sql','prospect','prospects')&&hasAny('count','volume','generated','generation','submission','submissions','qualified','new','total','number'))||has('form','submission')||has('form','submissions'))addSemantic('MARKETING_LEADS',90,semanticEvidence);
  if(hasAny('conversion','conversions','convert')&&hasAny('count','volume','event','events','action','actions','attributed','completed','total','number'))addSemantic('MARKETING_CONVERSIONS',90,semanticEvidence);
  if(hasAny('acquisition','acquisitions','acquired','install','installs','signup','signups','subscriber')&&hasAny('count','volume','new','total','number','attributed','customer','customers','user','users'))addSemantic('MARKETING_ACQUISITIONS',90,semanticEvidence);
  if(hasAny('attributed','attribution','campaign','channel','source','medium','marketing','paid')&&hasAny('revenue','sales','value')&&!hasAny('cost','spend','budget','target','forecast','rate','ratio'))addSemantic('ATTRIBUTED_REVENUE',90,semanticEvidence+' Attribution is inferred from the header wording, not proven by the values alone.');
  if(hasAny('impression','impressions','click','clicks')&&hasAny('count','volume','total','unique','paid','ad','ads','campaign','link','outbound'))addSemantic(hasAny('impression','impressions')?'IMPRESSIONS':'CLICKS',90,semanticEvidence);
  if(hasAny('date','day','week','month','quarter','year','timestamp','datetime','time')&&hasAny('campaign','conversion','click','impression','lead','acquisition','install','registration','signup','purchase','event','report','activity'))addSemantic('TIME',90,semanticEvidence);
- // Keep contextual guesses below explicit semantic matches, as in Sales recognition.
  if(numeric&&!candidates.some(c=>measureConcepts.has(c.concept))){
-  if(/spend|advert|media|budget|cost/.test(key)&&!nonAdditive.test(key))add('MARKETING_SPEND',65,'Spend-like wording and numeric values; semantic confirmation is required.');
-  if(/lead/.test(key))add('MARKETING_LEADS',65,'Lead-like wording and numeric values; semantic confirmation is required.');
-  if(/conversion|convert/.test(key))add('MARKETING_CONVERSIONS',65,'Conversion-like wording and numeric values; semantic confirmation is required.');
-  if(/acquisition|acquired/.test(key))add('MARKETING_ACQUISITIONS',65,'Acquisition-like wording and numeric values; semantic confirmation is required.');
-  if(/revenue|sales|value/.test(key)&&/campaign|marketing|attribut|conversion/.test(key)&&!nonAdditive.test(key))add('ATTRIBUTED_REVENUE',65,'Marketing-related revenue wording and numeric values; attribution still requires source evidence.');
+  if(/spend|advert|media|budget|cost/.test(key)&&!nonAdditive.test(key)&&!/budget|target|forecast/.test(key))add('MARKETING_SPEND',65,'Spend-like wording and observed values; semantic confirmation is required.');
+  if(/lead/.test(key))add('MARKETING_LEADS',65,'Lead-like wording and observed values; semantic confirmation is required.');
+  if(/conversion|convert/.test(key))add('MARKETING_CONVERSIONS',65,'Conversion-like wording and observed values; semantic confirmation is required.');
+  if(/acquisition|acquired/.test(key))add('MARKETING_ACQUISITIONS',65,'Acquisition-like wording and observed values; semantic confirmation is required.');
+  if(/revenue|sales|value/.test(key)&&/campaign|marketing|attribut|conversion/.test(key)&&!nonAdditive.test(key))add('ATTRIBUTED_REVENUE',65,'Marketing-related revenue wording and observed values; attribution still requires source evidence.');
  }
  return candidates.sort((a,b)=>b.score-a.score);
-}
-
-export function identifyMarketingFields(data:DashboardPreparedData,overrides:Record<string,MarketingConcept>={}):MarketingField[]{
- return data.columns.map(column=>{
-  const candidates=marketingRoleCandidates(data,column.name),top=candidates[0],second=candidates[1],values=data.rows.map(r=>r[column.name]),presentValues=values.filter(present);
+}present);
   const distinct=new Set(presentValues.map(v=>JSON.stringify(v))).size;
   let concept:MarketingConcept='UNKNOWN',confidence=0,evidence='No Marketing-specific field meaning could be established from the header and observed values.';
   if(top&&top.score/100>=MARKETING_AUTO_MAPPING_CONFIDENCE&&(!second||top.score>second.score)){
