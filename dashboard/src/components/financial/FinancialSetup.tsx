@@ -5,7 +5,7 @@ import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fet
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
-import {financeQuestions,suggestfinanceAnswers,type FinanceAnswers,type FinanceAssumption} from '../../engines/finance/questions';
+import {financeQuestions,requiredFinanceQuestions,suggestfinanceAnswers,type FinanceAnswers,type FinanceAssumption} from '../../engines/finance/questions';
 
 type FinanceOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
 type FinanceAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:FinanceOutcome[]}|null;
@@ -131,7 +131,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
 
   async function poll(){
    try{
-    const query=new URLSearchParams({versionId:versionId!,template:'FINANCIAL'});
+    const query=new URLSearchParams({versionId:versionId!});
     const body=await readResponse(await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(datasetId!)+'/analysis?'+query.toString(),{cache:'no-store'}));
     if(!active)return;
     setAnalysis(body.analysis??null);
@@ -150,11 +150,49 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
        setMessage('Finance dashboard created successfully.');
        onCreatedRef.current(result.viewId);
       }
-     }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
-     else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
-     else if(result?.requiredQuestionsUnanswered?.length){const labels=result.requiredQuestionsUnanswered.map(key=>financeQuestions.find(question=>question.key===key)?.label??key);setMessage('Analysis is complete, but dashboard creation is waiting for required Finance answers: '+labels.join('; ')+'. Review the questions below, save your answers, and Finance will recalculate.');}
-     else if(result?.templateUnavailable)setMessage('The prepared version does not contain enough reliable evidence for the required financial metrics. The results explain which inputs could not be inferred from the source data.');
-     else setMessage('Finance analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
+      return;
+     }
+     if(result?.upgradeRequired){setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');return;}
+     if(result?.dashboardLimitReached){setMessage('Analysis completed, but the workspace has reached its dashboard limit.');return;}
+     if(body.analysis?.status!=='READY'){
+      setMessage('Finance analysis is complete, but its quality checks did not produce a READY analysis. Review the analysis status before creating a dashboard.');
+      return;
+     }
+     const datasetsResponse=await dashboardAuthenticatedFetch(api+'/datasets',{cache:'no-store'});
+     if(!datasetsResponse.ok)throw new Error('Unable to load confirmed Finance rules before dashboard creation.');
+     const datasetsBody=await datasetsResponse.json() as {datasets:FinanceDatasetInfo[]};
+     const selectedDataset=datasetsBody.datasets.find(item=>item.id===datasetId);
+     if(!selectedDataset||selectedDataset.latestVersionId!==versionId)throw new Error('The prepared Finance version changed. Return to Studio and select the current version.');
+     const required=requiredFinanceQuestions(new Set(selectedDataset.confirmedMappings.map(mapping=>mapping.canonicalConcept)),(selectedDataset.metricRules??{}) as Record<string,unknown>);
+     if(required.length){
+      setJob(current=>current?{...current,result:{...current.result,requiredQuestionsUnanswered:required}}:current);
+      const labels=required.map(key=>financeQuestions.find(question=>question.key===key)?.label??key);
+      setMessage('Analysis is complete, but dashboard creation is waiting for required Finance answers: '+labels.join('; ')+'. Review the questions below, save your answers, and Finance will recalculate.');
+      return;
+     }
+     const analysisId=typeof body.analysis?.id==='string'?body.analysis.id:null;
+     if(!analysisId)throw new Error('Finance analysis completed without an analysis ID.');
+     const generated=await dashboardAuthenticatedFetch(api+'/views/generate',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({datasetId,analysisId,template:'FINANCIAL'})
+     });
+     const generatedBody=await generated.json().catch(()=>({}));
+     if(!generated.ok){
+      if(generatedBody.error==='FINANCE_QUESTIONS_REQUIRED'){
+       setMessage('Dashboard creation is waiting for required Finance answers. Review the questions below, save your answers, and try again.');
+       return;
+      }
+      throw new Error(customerErrorMessage(typeof generatedBody.error==='string'?generatedBody.error:'',generated.status,'analysis'));
+     }
+     const viewId=typeof generatedBody.view?.id==='string'?generatedBody.view.id:null;
+     if(!viewId)throw new Error('Finance dashboard generation completed without returning a dashboard ID.');
+     setJob(current=>current?{...current,result:{...current.result,viewId}}:current);
+     if(deliveredView.current!==viewId){
+      deliveredView.current=viewId;
+      setMessage('Finance dashboard created successfully.');
+      onCreatedRef.current(viewId);
+     }
      return;
     }
     if(['FAILED','CANCELLED'].includes(currentJob?.status??'')){
@@ -175,7 +213,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     const body=await readResponse(await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(datasetId!)+'/analysis',{
      method:'POST',
      headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({versionId,template:'FINANCIAL'})
+     body:JSON.stringify({versionId})
     }));
     if(!active)return;
     setJob({id:body.jobId,status:body.status});
