@@ -121,7 +121,7 @@ function resolveMarketingAssignments(fields:MarketingField[],overrides:Record<st
   if(lockedNames.has(field.name))return field;
   if(ambiguous.has(field.name))return {...field,confidence:Math.min(field.confidence,.7),evidence:'Competing global field/concept assignments are too close for automatic selection: the best alternative is only '+(ambiguityMargins.get(field.name)??0)+' score point(s) below the best assignment, below the required 8-point margin. Review required. '+field.evidence};
   const edge=selected.find(item=>item.field===field.name);
-  if(edge)return {...field,concept:edge.concept,confidence:Math.min(field.confidence,Math.min(edge.score/100,1)),evidence:edge.evidence};
+  if(edge)return {...field,concept:edge.concept,confidence:Math.min(edge.score/100,1),evidence:edge.evidence};
   if(exclusiveConcepts.has(field.concept)&&usedConcepts.has(field.concept)&&!usedFields.has(field.name))return {...field,concept:'UNKNOWN' as const,confidence:0,evidence:'Another column has stronger globally consistent evidence for this canonical concept; review this field as an alternative.'};
   return field;
  });
