@@ -88,6 +88,28 @@ export function marketingRoleCandidates(data:DashboardPreparedData,field:string)
    add(concept,score,evidence);
   }
  }
+ // Interpret common Marketing platform and attribution vocabulary compositionally,
+ // including names that do not appear as a single literal alias.
+ const has=(...terms:string[])=>terms.every(term=>tokens.includes(term));
+ const hasAny=(...terms:string[])=>terms.some(term=>tokens.includes(term));
+ const addSemantic=(concept:MarketingConcept,score:number,evidence:string)=>{
+  if(measureConcepts.has(concept)&&!numeric)return;
+  if(measureConcepts.has(concept)&&nonAdditive.test(key))return;
+  if(concept==='TIME'&&!date)return;
+  if(!presentValues.length&&['CAMPAIGN','CHANNEL','CUSTOMER','CUSTOMER_SEGMENT','GEOGRAPHY','STATUS','CURRENCY','CATEGORY','PRODUCT','ORDER','INVOICE','LINE_ITEM','IDENTIFIER'].includes(concept))return;
+  add(concept,score,evidence);
+ };
+ const semanticEvidence='Marketing-specific semantic tokens and observed value type agree; confirm the source meaning if the header is not explicit.';
+ if(has('utm','campaign')||has('ad','campaign')||has('advertising','campaign')||has('marketing','campaign'))addSemantic('CAMPAIGN',90,semanticEvidence);
+ if(has('utm','source')||has('utm','medium')||has('traffic','source')||has('acquisition','channel')||has('marketing','channel')||has('ad','platform')||has('media','platform')||has('referral','source'))addSemantic('CHANNEL',90,semanticEvidence);
+ if(has('ad','set')||has('adset')||has('ad','group')||has('adgroup')||has('campaign','group')||has('ad','creative')||has('creative','id')||has('creative','name')||has('placement','id')||has('placement','name'))addSemantic('CAMPAIGN',85,semanticEvidence+' The field may represent a campaign sub-entity rather than the campaign itself.');
+ if((hasAny('paid','advertising','advertisement','media','marketing','ad','ads')&&hasAny('spend','cost','expenditure','investment','amount'))&& !hasAny('per','cpc','cpm','cpa','cpl','cac','budget','target','forecast'))addSemantic('MARKETING_SPEND',90,semanticEvidence);
+ if((hasAny('lead','leads','mql','sql','prospect','prospects')&&hasAny('count','volume','generated','generation','submission','submissions','qualified','new','total','number'))||has('form','submission')||has('form','submissions'))addSemantic('MARKETING_LEADS',90,semanticEvidence);
+ if(hasAny('conversion','conversions','convert')&&hasAny('count','volume','event','events','action','actions','attributed','completed','total','number'))addSemantic('MARKETING_CONVERSIONS',90,semanticEvidence);
+ if(hasAny('acquisition','acquisitions','acquired','install','installs','signup','signups','subscriber')&&hasAny('count','volume','new','total','number','attributed','customer','customers','user','users'))addSemantic('MARKETING_ACQUISITIONS',90,semanticEvidence);
+ if(hasAny('attributed','attribution','campaign','channel','source','medium','marketing','paid')&&hasAny('revenue','sales','value')&&!hasAny('cost','spend','budget','target','forecast','rate','ratio'))addSemantic('ATTRIBUTED_REVENUE',90,semanticEvidence+' Attribution is inferred from the header wording, not proven by the values alone.');
+ if(hasAny('impression','impressions','click','clicks')&&hasAny('count','volume','total','unique','paid','ad','ads','campaign','link','outbound'))addSemantic(hasAny('impression','impressions')?'IMPRESSIONS':'CLICKS',90,semanticEvidence);
+ if(hasAny('date','day','week','month','quarter','year','timestamp','datetime','time')&&hasAny('campaign','conversion','click','impression','lead','acquisition','install','registration','signup','purchase','event','report','activity'))addSemantic('TIME',90,semanticEvidence);
  // Keep contextual guesses below explicit semantic matches, as in Sales recognition.
  if(numeric&&!candidates.some(c=>measureConcepts.has(c.concept))){
   if(/spend|advert|media|budget|cost/.test(key)&&!nonAdditive.test(key))add('MARKETING_SPEND',65,'Spend-like wording and numeric values; semantic confirmation is required.');
