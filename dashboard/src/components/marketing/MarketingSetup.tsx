@@ -78,7 +78,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     const suggestedMappings=identified.interpretation.fields.map(field=>({sourceField:field.name,proposedConcept:field.concept,confidence:field.confidence,evidence:field.evidence}));
     setDatasetInfo({...found,suggestedMappings});
     const safeExisting=found.confirmedMappings.filter(item=>[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].includes(item.canonicalConcept as never));
-    const inferredFieldChoices=Object.fromEntries([...safeExisting.map(item=>[item.sourceField,item.canonicalConcept]),...identified.interpretation.confirmedMappings.filter(item=>item.confidence>=MARKETING_AUTO_MAPPING_CONFIDENCE&&!identified.interpretation.ambiguousFields.includes(item.sourceField)).map(item=>[item.sourceField,item.canonicalConcept])]);
+    const inferredFieldChoices=Object.fromEntries([...identified.interpretation.confirmedMappings.filter(item=>item.confidence>=MARKETING_AUTO_MAPPING_CONFIDENCE&&!identified.interpretation.ambiguousFields.includes(item.sourceField)).map(item=>[item.sourceField,item.canonicalConcept]),...safeExisting.map(item=>[item.sourceField,item.canonicalConcept])]);
     setFieldChoices(inferredFieldChoices);
     const savedRules=found.metricRules??{};
     const suggestions=suggestmarketingAnswers(savedRules,{fields:identified.interpretation.fields});
