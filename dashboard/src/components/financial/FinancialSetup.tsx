@@ -39,7 +39,6 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
  const [busy,setBusy]=useState(false);
  const [started,setStarted]=useState(false);
  const [retryNonce,setRetryNonce]=useState(0);
- const [datasetInfo,setDatasetInfo]=useState<FinanceDatasetInfo|null>(null);
  const [confirmationLoading,setConfirmationLoading]=useState(false);
  const [confirmed,setConfirmed]=useState(false);
  const autoConfiguredVersion=useRef<string|null>(null);
@@ -57,7 +56,6 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     if(!active)return;
     const found=data.datasets.find(item=>item.id===handoffDatasetId);
     if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Finance dataset version is no longer active. Return to Studio and select the current prepared version.');
-    setDatasetInfo(found);
     const configKey=handoffDatasetId+':'+handoffVersionId;
     if(autoConfiguredVersion.current===configKey)return;
     autoConfiguredVersion.current=configKey;
@@ -72,8 +70,9 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     const suggestedGrain=found.grainSuggestion?.kind??'';
     const grain=ROW_GRAINS.has(suggestedGrain)&&suggestedGrain!=='UNDETERMINED'?suggestedGrain:'RECORD';
     const previous=found.metricRules??{};
+    const inferredCurrency=previous.currencyMode==='SINGLE'&&typeof previous.currency==='string'&&/^[A-Z]{3}$/.test(previous.currency)?previous.currency:null;
     const inferredRules={
-     versionId:handoffVersionId,grain,currency:typeof previous.currency==='string'&&/^[A-Z]{3}$/.test(previous.currency)?previous.currency:null,currencyMode:previous.currencyMode==='SINGLE'||previous.currencyMode==='MULTI'?previous.currencyMode:'UNSPECIFIED',
+      versionId:handoffVersionId,grain,currency:inferredCurrency,currencyMode:previous.currencyMode==='MULTI'?'MULTI':inferredCurrency?'SINGLE':'UNSPECIFIED',
      revenueBasis:previous.revenueBasis==='NET'||previous.revenueBasis==='GROSS'?previous.revenueBasis:/net/.test(revenueName)?'NET':/gross/.test(revenueName)?'GROSS':'UNKNOWN',
      costBasis:previous.costBasis==='COGS'?'COGS':/cogs|cost_of_goods_sold|cost_of_sales/.test(costName)?'COGS':'UNKNOWN',
      refundsIncluded:typeof previous.refundsIncluded==='boolean'?previous.refundsIncluded:null,
@@ -90,7 +89,6 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Finance version changed. Return to Studio and select the current version.':'Finance could not save inferred field meanings.');
     const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(inferredRules)});
     if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Finance version changed. Return to Studio and select the current version.':'Finance could not save inferred calculation rules.');
-    setDatasetInfo({...found,confirmedMappings:mappings,metricRules:inferredRules});
     setConfirmed(true);
     setMessage('Finance is analyzing the prepared data. Metrics that cannot be established reliably from the source will be explained in the results.');
    })
