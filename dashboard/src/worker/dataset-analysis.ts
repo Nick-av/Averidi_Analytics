@@ -63,7 +63,7 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
   }
   if(run.status==='READY')await queueDatasetAlerts(tx,job.workspaceId,p.datasetId,run.id);
   await recordWorkerEffect(tx,job,{analysisId:run.id,status:run.status,readyMetrics:result.outcomes.filter(m=>m.status==='READY').length,...(viewId?{viewId}:{}),...(templateUnavailable?{templateUnavailable:true}:{}),...(requiredQuestionsUnanswered.length?{requiredQuestionsUnanswered}:{}),...(upgradeRequired?{upgradeRequired:true}:{}),...(dashboardLimitReached?{dashboardLimitReached:true}:{})},signal);
-  return {run,viewId,templateUnavailable,upgradeRequired,dashboardLimitReached};
+  return {run,viewId,templateUnavailable,requiredQuestionsUnanswered,upgradeRequired,dashboardLimitReached};
  });
- return {analysisId:run.run.id,status:run.run.status,readyMetrics:result.outcomes.filter(m=>m.status==='READY').length,...(run.viewId?{viewId:run.viewId}:{}),...(run.templateUnavailable?{templateUnavailable:true}:{}),...(run.upgradeRequired?{upgradeRequired:true}:{}),...(run.dashboardLimitReached?{dashboardLimitReached:true}:{})};
+ return {analysisId:run.run.id,status:run.run.status,readyMetrics:result.outcomes.filter(m=>m.status==='READY').length,...(run.viewId?{viewId:run.viewId}:{}),...(run.templateUnavailable?{templateUnavailable:true}:{}),...(run.requiredQuestionsUnanswered.length?{requiredQuestionsUnanswered:run.requiredQuestionsUnanswered}:{}),...(run.upgradeRequired?{upgradeRequired:true}:{}),...(run.dashboardLimitReached?{dashboardLimitReached:true}:{})};
 }
