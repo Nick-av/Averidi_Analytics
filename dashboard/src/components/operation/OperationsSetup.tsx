@@ -5,8 +5,9 @@ import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fet
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
-import {OPERATIONS_FIELD_CONCEPTS} from '../../engines/operation/contracts';
-import {OPERATIONS_RULE_FIELDS,operationsQuestions,suggestoperationsAnswers,type OperationsAssumption} from '../../engines/operation/questions';
+import {OPERATIONS_FIELD_CONCEPTS,OPERATIONS_BASE_FIELD_CONCEPTS,OPERATIONS_METRICS} from '../../engines/operation/contracts';
+import {OPERATIONS_RULE_FIELDS,operationsQuestions,type OperationsAssumption} from '../../engines/operation/questions';
+import {suggestoperationsAnswers} from '../../engines/operation/smart-defaults';
 
 type OperationsOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
 type OperationsAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:OperationsOutcome[]}|null;
@@ -20,17 +21,6 @@ type OperationsSetupProps={
  handoffVersionId?:string;
  autoStart?:boolean;
 };
-
-const OPERATIONS_BASE_FIELD_CONCEPTS=["REVENUE","COST","QUANTITY","ORDER","SALES_REPRESENTATIVE","SALES_OPPORTUNITY_OPENED","SALES_OPPORTUNITY_CLOSED","SALES_OPPORTUNITY_ID","SALES_OPPORTUNITY_STAGE","SALES_OPPORTUNITY_QUALIFIED","SALES_OPEN_PIPELINE_VALUE","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","CHANNEL","CUSTOMER_SEGMENT","GEOGRAPHY","STATUS","REFUND","DISCOUNT","RETURN_QUANTITY","PRE_DISCOUNT_SALES","REFUND_ELIGIBLE_SALES","GROSS_SOLD_QUANTITY","INVENTORY_ON_HAND","INVENTORY_DEMAND","INVENTORY_STOCKOUT","INVENTORY_COGS","INVENTORY_AVG_VALUE","INVENTORY_VALUE","IDENTIFIER","IGNORE"] as const;
-
-const OPERATIONS_METRICS=[
- {key:'OPERATIONS_COMPLETED_TOTAL',label:'Completed work'},
- {key:'OPERATIONS_LABOR_HOURS',label:'Labor hours'},
- {key:'OPERATIONS_PRODUCTIVITY',label:'Completed work per labor hour'},
- {key:'OPERATIONS_AVG_CYCLE_HOURS',label:'Average cycle hours'},
- {key:'OPERATIONS_ERRORS_TOTAL',label:'Operational errors'},
- {key:'OPERATIONS_DEFECT_RATE',label:'Defect rate'},
-] as const;
 
 export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDatasetId,handoffVersionId,autoStart=false}:OperationsSetupProps){
  const canAnalyze=useWorkspacePermission('analysis.manage');
