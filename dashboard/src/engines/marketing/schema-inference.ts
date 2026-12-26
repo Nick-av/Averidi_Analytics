@@ -77,19 +77,23 @@ function solveMarketingAssignments(candidates:AssignmentEdge[],forbid?:Assignmen
  * reject chosen edges when excluding one leaves an alternative within 8 points. */
 function resolveMarketingAssignments(data:DashboardPreparedData,fields:MarketingField[],overrides:Record<string,MarketingField['concept']>={}){
  const locked=Object.entries(overrides).filter(([,concept])=>exclusiveConcepts.has(concept));
- const lockedNames=new Set(locked.map(([field])=>field));
+ // Every explicit field choice is fixed; exclusive choices also reserve their role.
+ const lockedNames=new Set(Object.keys(overrides));
  const candidates:AssignmentEdge[]=[];
  for(const field of fields){
   if(lockedNames.has(field.name))continue;
-  if(exclusiveConcepts.has(field.concept))candidates.push({field:field.name,concept:field.concept,score:100+(data.rows.length>0&&data.rows.every(row=>typeof row[field.name]==='number'&&Number.isFinite(row[field.name]))&&field.concept!=='TIME'?10:0),evidence:'Recognized business role checked against the complete column.'});
-  if(field.concept==='UNKNOWN')for(const candidate of field.candidates){
-   if(exclusiveConcepts.has(candidate.concept)&&candidate.score>=90)candidates.push({field:field.name,concept:candidate.concept,score:candidate.score,evidence:candidate.evidence});
+  // Keep the recognizer's observed-evidence score. Do not replace it with an
+  // artificial 100-point score merely because this was the field's top role.
+  for(const candidate of field.candidates){
+   if(exclusiveConcepts.has(candidate.concept)&&candidate.score>=90){
+    candidates.push({field:field.name,concept:candidate.concept,score:candidate.score,evidence:candidate.evidence});
+   }
   }
  }
  const allowed=candidates.filter(c=>!locked.some(([field,concept])=>field!==c.field&&concept===c.concept));
  const best=solveMarketingAssignments(allowed);
  const marginFor=(edge:AssignmentEdge)=>best.score-solveMarketingAssignments(allowed,edge).score;
- const chosen=best.edges.filter(c=>c.score>=90&&(marginFor(c)>=8||locked.some(([field,concept])=>field===c.field&&concept===c.concept)));
+ const chosen=best.edges.filter(c=>c.score>=90&&marginFor(c)>=8);
  const ambiguousFields=[...new Set([
   ...best.edges.filter(c=>c.score>=90&&marginFor(c)<8).map(c=>c.field),
   ...[...new Set(allowed.filter(c=>c.score>=90).map(c=>c.concept))]
@@ -99,7 +103,7 @@ function resolveMarketingAssignments(data:DashboardPreparedData,fields:Marketing
  const resolved=fields.map(field=>{
   if(Object.hasOwn(overrides,field.name))return field;
   const edge=chosen.find(c=>c.field===field.name);
-  if(edge)return {...field,concept:edge.concept,evidence:edge.evidence};
+  if(edge)return {...field,concept:edge.concept,confidence:edge.score/100,evidence:edge.evidence};
   const selected=chosen.find(c=>c.concept===field.concept);
   return selected?{...field,concept:'UNKNOWN' as const,evidence:'Another column supplies this role with stronger validated evidence.'}:field;
  });
