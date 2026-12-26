@@ -15,7 +15,6 @@ export const financeQuestions:readonly FinanceQuestion[]=[
  {key:'returnTreatment',label:'How are returns treated?',detail:'Do not assume returned quantities or values are already netted.',kind:'choice',options:[{value:'UNKNOWN',label:'Unknown — not established by the data'},{value:'ALREADY_NETTED',label:'Already netted from recorded amounts'},{value:'DEDUCT_RETURNED_UNITS',label:'Deduct returned units'}]},
  {key:'rowAmountsConfirmed',label:'Are row amounts valid for aggregation at the inferred row grain?',detail:'Confirm only when repeated document totals will not be double-counted.',kind:'boolean'}
 ];
-const validGrains=new Set(['RECORD','ORDER','ORDER_ITEM','INVOICE','INVOICE_ITEM','TRANSACTION','CUSTOMER','PRODUCT','DAY','PERIOD']);
 export function requiredFinanceQuestions(mappedConcepts:ReadonlySet<string>,rules:Record<string,unknown>):string[]{
  const required:string[]=[];
  if(mappedConcepts.has('REVENUE')&&rules.revenueBasis!=='NET'&&rules.revenueBasis!=='GROSS')required.push('revenueBasis');
