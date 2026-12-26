@@ -127,6 +127,7 @@ export function inferMarketingSchema(data:DashboardPreparedData,fields:Marketing
  if(!oneField(resolvedFields,'ATTRIBUTED_REVENUE'))warnings.push('No unambiguous attributed-revenue field was identified. Generic revenue is not automatically treated as attributed revenue.');
  if(data.rows.length&&!grainKeys.length)warnings.push('No complete unique key was detected among recognized identity and grouping fields; duplicate rows and aggregation grain require review.');
  const relationships=inferMarketingRelationships(data,resolvedFields);
- return {fields:resolvedFields,profiles,grainKeys,ambiguousFields:[...new Set(ambiguousFields)],warnings,relationships};
+ const dateCandidates=resolvedFields.filter(field=>field.concept==='TIME'||assignment.ambiguousFields.includes(field.name)&&field.candidates.some(candidate=>candidate.concept==='TIME')).map(field=>({field:field.name,score:field.confidence,evidence:field.evidence}));
+ return {fields:resolvedFields,profiles,grainKeys,ambiguousFields:[...new Set(ambiguousFields)],dateCandidates,warnings,relationships};
 }
 function oneField(fields:readonly MarketingField[],concept:MarketingField['concept']){return fields.filter(field=>field.concept===concept).length===1;}
