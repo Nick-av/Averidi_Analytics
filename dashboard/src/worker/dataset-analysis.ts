@@ -39,12 +39,12 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
   if(held.count!==1)throw Error('JOB_CANCELLED_OR_LEASE_LOST');
   const run=await tx.dashboardAnalysisRun.upsert({where:{versionId_semanticRevision_engineVersion:{versionId:p.versionId,semanticRevision:p.semanticRevision,engineVersion:ANALYSIS_ENGINE_VERSION}},update:frame?{result:JSON.parse(JSON.stringify(publishedResult)) as Prisma.InputJsonValue}:{},create:{workspaceId:job.workspaceId,datasetId:p.datasetId,versionId:p.versionId,semanticRevision:p.semanticRevision,engineVersion:ANALYSIS_ENGINE_VERSION,sourceChecksum:input.version.checksum,status:result.quality.status==='PASS'?'READY':'BLOCKED',result:JSON.parse(JSON.stringify(publishedResult)) as Prisma.InputJsonValue}});
   let viewId:string|undefined,upgradeRequired=false,dashboardLimitReached=false;
-  const readyMetrics=new Set(result.outcomes.filter(metric=>metric.status==='READY'&&typeof metric.value==='number'&&Number.isFinite(metric.value)).map(metric=>metric.key));
   const rules=input.confirmation.metricRules;
+  const mappedConcepts=new Set(input.confirmation.confirmedMappings.map(mapping=>mapping.canonicalConcept));
   const financeRequiredQuestions:string[]=[];
   if(p.template==='FINANCIAL'){
-   if(readyMetrics.has('REVENUE')&&rules.revenueBasis==='UNKNOWN')financeRequiredQuestions.push('revenueBasis');
-   if(readyMetrics.has('COST')&&rules.costBasis==='UNKNOWN')financeRequiredQuestions.push('costBasis');
+   if(mappedConcepts.has('REVENUE')&&rules.revenueBasis==='UNKNOWN')financeRequiredQuestions.push('revenueBasis');
+   if(mappedConcepts.has('COST')&&rules.costBasis==='UNKNOWN')financeRequiredQuestions.push('costBasis');
    if((rules.grain==='RECORD'||rules.grain==='ORDER'||rules.grain==='INVOICE')&&rules.rowAmountsConfirmed!==true)financeRequiredQuestions.push('rowAmountsConfirmed');
   }
   const requiredQuestionsUnanswered=[...new Set(financeRequiredQuestions)];
