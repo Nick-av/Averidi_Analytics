@@ -42,6 +42,11 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const issues:{code:string;message:string}[]=[];
  const names=new Set(prepared.columns.map(c=>c.name));
  if(!mappings.length||mappings.some(m=>!names.has(m.sourceField)))throw Error('INVALID_CONFIRMED_FIELDS');
+ const mappedFields=new Set(mappings.map(mapping=>mapping.sourceField));
+ const qualityIssues=Array.isArray(prepared.profile?.qualityIssues)?prepared.profile.qualityIssues as Array<Record<string,unknown>>:[];
+ for(const issue of qualityIssues){if(typeof issue.field==='string'&&mappedFields.has(issue.field)&&issue.kind==='INVALID_TYPED_VALUES'&&Number(issue.count)>0)issues.push({code:'INVALID_MAPPED_VALUES',message:`${Number(issue.count)} values in mapped field ${issue.field} could not be safely converted and were retained as missing.`});}
+ const uncertainDates=Array.isArray(prepared.profile?.uncertainDateFields)?prepared.profile.uncertainDateFields:[];
+ if(mappings.some(mapping=>mapping.canonicalConcept==='TIME'&&uncertainDates.includes(mapping.sourceField)))issues.push({code:'AMBIGUOUS_DATE_FORMAT',message:'The mapped date field contains ambiguous date formats. Original values were preserved and date-based analysis is blocked.'});
  const duplicateResolution=prepared.duplicateResolution??(prepared.profile?.duplicateResolution as DashboardPreparedData['duplicateResolution']|undefined);
  if(duplicateResolution?.unresolved)issues.push({code:'DUPLICATE_ROWS_UNRESOLVED',message:`${duplicateResolution.unresolved} duplicate candidates were retained because the source did not prove they were safe to remove.`});
  else if(prepared.duplicateCount&&!duplicateResolution)issues.push({code:'DUPLICATE_ROWS_UNRESOLVED',message:'Duplicate rows have no verified resolution metadata and cannot proceed to calculation.'});
