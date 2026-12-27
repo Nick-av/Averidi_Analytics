@@ -8,11 +8,11 @@ export const analysisQuerySchema=z.object({
 }).strict().superRefine((value,ctx)=>{if(value.comparison&&!value.compare)ctx.addIssue({code:'custom',message:'Enable comparison before choosing comparison options.'});});
 export type AnalysisQuery=z.infer<typeof analysisQuerySchema>;
 
-import {metricRulesSchema,fieldConfirmationSchema,confirmedConcepts} from "../../features/datasets/metric-rules";
+import {metricRulesSchema,fieldConfirmationSchema} from "../../features/datasets/metric-rules";
 
 import {resolveComparisonPeriods} from "../metrics/comparison-periods";
 export const ANALYSIS_ENGINE_VERSION=8;
-export const analysisConfirmationSchema=z.object({salesEngine:salesEngineConfirmationSchema.optional(),confirmedMappings:z.array(fieldConfirmationSchema.shape.mappings.element.extend({canonicalConcept:z.enum([...confirmedConcepts,'CURRENCY']),status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()})).min(1).max(100),metricRules:metricRulesSchema}).passthrough();
+export const analysisConfirmationSchema=z.object({salesEngine:salesEngineConfirmationSchema.optional(),confirmedMappings:z.array(fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()})).min(1).max(100),metricRules:metricRulesSchema}).passthrough();
 export type AnalysisConfirmation=z.infer<typeof analysisConfirmationSchema>;
 export function analysisComparisonPeriods(query:AnalysisQuery){
  if(!query.compare)return null;
