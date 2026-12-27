@@ -13,7 +13,7 @@ import {requireWorkspaceRole,type VerifiedDashboardActor} from '../../server/wor
 import {requireDashboardEntitlement} from '../subscriptions/entitlements';
 import {type DashboardPreparedData} from '../../engines/ingestion/ingest';
 import {loadPreparedDatasetVersion} from '../../engines/ingestion/load-prepared';
-import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,analysisEngineVersionForDashboard,analysisConfirmationSchema,analyzeDashboardData,retainedTextFields,type AnalysisQuery,type DashboardAnalysis} from '../../engines/analysis/pipeline';
+import {ANALYSIS_ENGINE_VERSION,analysisEngineVersionForDashboard,analysisConfirmationSchema,analyzeDashboardData,retainedTextFields,type AnalysisQuery,type DashboardAnalysis} from '../../engines/analysis/pipeline';
 import {columnarEnabled,readColumnarFrame,columnarMetricAnalysis} from '../../engines/columnar/engine';
 
 export async function requireAnalysisAccess(actor:VerifiedDashboardActor,workspaceId:string,role:'EDITOR'|'VIEWER'){
@@ -61,11 +61,11 @@ export async function prepareAnalysisInput(input:Awaited<ReturnType<typeof loadA
 function requireDashboardTemplate(value:string){const allowed=['SALES','EXECUTIVE','CUSTOMER','FINANCIAL','PRODUCT','MARKETING','OPERATIONS','INVENTORY','CUSTOM'] as const;if(!allowed.some(v=>v===value))throw Error('INVALID_VIEW');return value as typeof allowed[number];}
 export async function requestDatasetAnalysis(actor:VerifiedDashboardActor,workspaceId:string,datasetId:string,versionId:string,template?:string){
  await requireAnalysisAccess(actor,workspaceId,'EDITOR');
- const {version}=await loadAnalysisInput(workspaceId,datasetId,versionId);
+ const {dataset,version}=await loadAnalysisInput(workspaceId,datasetId,versionId);
  const selected=template?requireDashboardTemplate(template):undefined;
  if(selected){const {assertCustomPermission}=await import('../permissions/policy');await assertCustomPermission(actor,workspaceId,'views.manage');}
  const payload={datasetId,versionId:version.id,semanticRevision:version.semanticRevision,...(selected?{template:selected}:{})};
- const engineVersion=analysisEngineVersionForDashboard((await dashboardDb.dashboardDataset.findUnique({where:{id:datasetId},select:{dashboardType:true}}))?.dashboardType,selected);
+ const engineVersion=analysisEngineVersionForDashboard(dataset.dashboardType,selected);
  const key=`analysis_${version.id}_${version.semanticRevision}_${engineVersion}${selected?'_auto_'+selected:''}`;
  const job=await auditedWrite(actor,tx=>tx.dashboardJob.upsert({where:{workspaceId_idempotencyKey:{workspaceId,idempotencyKey:key}},update:{},create:{workspaceId,kind:'DATASET_ANALYZE',payload,idempotencyKey:key}}));
  if(['FAILED','CANCELLED'].includes(job.status))await auditedWrite(actor,tx=>tx.dashboardJob.updateMany({where:{id:job.id,workspaceId,status:job.status},data:{status:'QUEUED',attempts:0,cancelRequestedAt:null,finishedAt:null,availableAt:new Date(),lastError:null}}));
@@ -77,10 +77,10 @@ export async function readDatasetAnalysis(actor:VerifiedDashboardActor,workspace
  if(!dataset?.activeVersion)throw Error('DATASET_UNAVAILABLE');
  const v=dataset.activeVersion;
  if(versionId&&versionId!==v.id)throw Error('VERSION_CONFLICT');
+ const selected=template?requireDashboardTemplate(template):undefined;
  const engineVersion=analysisEngineVersionForDashboard(dataset.dashboardType,selected);
  const run=await dashboardDb.dashboardAnalysisRun.findUnique({where:{versionId_semanticRevision_engineVersion:{versionId:v.id,semanticRevision:v.semanticRevision,engineVersion}}});
- const selected=template?requireDashboardTemplate(template):undefined;
- const analysisKey=`analysis_${v.id}_${v.semanticRevision}_${ANALYSIS_ENGINE_VERSION}${selected?'_auto_'+selected:''}`;
+ const analysisKey=`analysis_${v.id}_${v.semanticRevision}_${engineVersion}${selected?'_auto_'+selected:''}`;
  const job=await dashboardDb.dashboardJob.findFirst({where:{workspaceId,idempotencyKey:analysisKey},select:{id:true,status:true,progress:true,result:true,payload:true}});
  const quality=await currentSourceQuality({workspaceId,datasetId,versionId:v.id,status:v.status,profile:v.profile,semanticRevision:v.semanticRevision,checksum:v.checksum,analysisStatus:run?.status});
  const publicResult=run?{...run.result as unknown as DashboardAnalysis}:null;
