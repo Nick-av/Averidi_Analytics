@@ -1,5 +1,6 @@
 import {isSalesEngineVersion,type SalesSnapshot} from '../../engines/sales/contracts';
 import {readFinanceConfiguration} from '../../engines/finance/configuration';
+import {readMarketingConfiguration} from '../../engines/marketing/configuration';
 import {readOperationsConfiguration} from '../../engines/operation/configuration';
 import {workspacePolicy} from '../permissions/policy';
 import {currentSourceQuality} from '../data-model/source-quality-status';
@@ -27,9 +28,11 @@ export async function loadAnalysisInput(workspaceId:string,datasetId:string,vers
  if(versionId&&versionId!==version.id)throw Error('VERSION_CONFLICT');
  const root=version.semantics&&typeof version.semantics==='object'&&!Array.isArray(version.semantics)?version.semantics as Record<string,unknown>:{};
  const finance=dataset.dashboardType==='FINANCIAL'?readFinanceConfiguration(version.semantics):null;
+ const marketing=dataset.dashboardType==='MARKETING'?readMarketingConfiguration(version.semantics):null;
  const operations=dataset.dashboardType==='OPERATIONS'?readOperationsConfiguration(version.semantics):null;
  if(operations&&Array.isArray(operations.confirmedMappings)&&operations.confirmedMappings.length>0&&operations.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
- const domain=finance??operations;
+ if(marketing&&marketing.versionId!==undefined&&marketing.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
+ const domain=finance??marketing??operations;
  const confirmationSource=domain?{...root,
   confirmedMappings:domain.confirmedMappings??root.confirmedMappings,
   metricRules:domain.metricRules??root.metricRules
