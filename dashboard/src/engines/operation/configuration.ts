@@ -1,8 +1,9 @@
-type OperationsConfiguration={confirmedMappings?:unknown;metricRules?:unknown};
+type OperationsConfiguration={versionId?:unknown;confirmedMappings?:unknown;metricRules?:unknown};
 function record(value:unknown):Record<string,unknown>{return value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};}
 export function readOperationsConfiguration(semantics:unknown):OperationsConfiguration{
  const root=record(semantics),nested=record(root.operations);
  return {
+  versionId:nested.versionId,
   // Legacy root mappings were populated by the old generic auto-confirm path.
   // Do not promote them to Operations-confirmed mappings during migration.
   confirmedMappings:nested.confirmedMappings??[],
