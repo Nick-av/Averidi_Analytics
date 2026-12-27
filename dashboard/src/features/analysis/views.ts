@@ -1,5 +1,5 @@
 import {salesViewContext,salesViewCacheIdentity} from '../sales/view-context';
-import {isValidSalesTrendWidget} from '../../engines/sales/dashboard-presentation';
+import {applySalesBreakdowns,isValidSalesTrendWidget} from '../../engines/sales/dashboard-presentation';
 import {validateSalesBreakdownSelection} from '../../engines/sales/hierarchy';
 import {salesPresentationConfig} from '../../engines/sales/dashboard-presentation';
 import {requiredFinanceQuestions} from '../../engines/finance/questions';
@@ -73,9 +73,8 @@ export async function readWorkspaceDashboardData(actor:VerifiedDashboardActor,wo
  let definition=salesPresentationConfig(storedDefinition,data.result.outcomes,data.result.dimensions.filter(d=>d.role!=='DATE'||Boolean(data.confirmation.metricRules.timezone)),generateDashboardConfig);
  const selectedBreakdowns=salesBreakdownsSchema.safeParse(breakdowns);if(!selectedBreakdowns.success)throw Error('INVALID_QUERY');
  if(Object.keys(breakdowns).length){
-  if(definition.template!=='SALES')throw Error('INVALID_QUERY');
   validateSalesBreakdownSelection(data.result.dimensions,breakdowns);
-  definition={...definition,widgets:definition.widgets.map(w=>w.id==='sales-region-map'&&breakdowns.GEOGRAPHY?{...w,dimensionField:breakdowns.GEOGRAPHY}:w.id==='sales-revenue-category'&&breakdowns.CATEGORY?{...w,dimensionField:breakdowns.CATEGORY}:w)};
+  definition=applySalesBreakdowns(definition,breakdowns);
  }
  let cache=null;try{cache=queryCacheSettings();}catch{/* Invalid optional cache configuration never replaces a valid calculation. Readiness reports the configuration failure. */}
  const binding=queryCacheBinding(workspaceId,viewId,{...(definition.template==='SALES'?salesViewCacheIdentity():{}),engine:ANALYSIS_ENGINE_VERSION,viewRevision:view.updatedAt.toISOString(),definition,analysisId:data.run.id,versionId:data.version.id,semanticRevision:data.version.semanticRevision,checksum:data.version.checksum,profiledAt:data.version.profiledAt,confirmation:data.confirmation,
