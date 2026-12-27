@@ -145,7 +145,7 @@ test('Operations optional confirmations are reported only when their supporting 
 });
 
 test('Unconfirmed supporting Operations metrics remain unavailable without blocking primary metric readiness',async()=>{
- const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours,total_cycle_hours,defective_units,inspected_units\\n10,4,20,1,10\\n15,5,30,2,15\\n'),fileName:'operations-optional-support.csv'});
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours,total_cycle_hours,defective_units,inspected_units\n10,4,20,1,10\n15,5,30,2,15\n'),fileName:'operations-optional-support.csv'});
  const confirmation=analysisConfirmationSchema.parse({
   confirmedMappings:[
    {sourceField:'completed_units',canonicalConcept:'OPERATIONS_COMPLETED'},
