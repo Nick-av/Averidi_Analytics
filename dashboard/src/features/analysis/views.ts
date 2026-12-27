@@ -3,7 +3,7 @@ import {isValidSalesTrendWidget} from '../../engines/sales/dashboard-presentatio
 import {validateSalesBreakdownSelection} from '../../engines/sales/hierarchy';
 import {salesPresentationConfig} from '../../engines/sales/dashboard-presentation';
 import {requiredFinanceQuestions} from '../../engines/finance/questions';
-import {salesBreakdownsSchema,salesHierarchy,type SalesBreakdowns} from '../../engines/sales/hierarchy';
+import {salesBreakdownsSchema,type SalesBreakdowns} from '../../engines/sales/hierarchy';
 import {setAuditActor} from '../audit/context';
 import {workspaceQuotaUsage} from '../quotas/service';
 import {authorizedView} from '../sharing/access';
