@@ -52,6 +52,8 @@ test('Operations configuration is namespaced and preserves other dashboard confi
   metricRules:{versionId:'sales-v1',revenueBasis:'NET'},
   marketing:{metricRules:{marketingAttribution:'CONFIRMED'}},
  };
+ assert.deepEqual(readOperationsConfiguration(original).confirmedMappings,[],'legacy generic root mappings must not be trusted as Operations confirmations');
+ assert.deepEqual(readOperationsConfiguration(original).metricRules,original.metricRules,'legacy Operations business answers remain readable');
  const updated=mergeOperationsConfiguration(original,{
   confirmedMappings:[{sourceField:'completed_units',canonicalConcept:'OPERATIONS_COMPLETED'}],
   metricRules:{versionId:'operations-v1',operationsPeriodConfirmed:true},
