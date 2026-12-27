@@ -5,7 +5,7 @@ export type OperationsConcept=typeof OPERATIONS_BASE_FIELD_CONCEPTS[number]|type
 export type OperationsCandidate={concept:OperationsConcept;confidence:number;evidence:string};
 export type OperationsFieldInterpretation={
  name:string;concept:OperationsConcept|'UNKNOWN';dataType:string;confidence:number;evidence:string;
- complete:boolean;distinctCount:number;unique:boolean;examples:string[];
+ complete:boolean;distinctCount:number;unique:boolean;
  candidates:OperationsCandidate[];alternatives:OperationsCandidate[];ambiguous:boolean;
 };
 export type OperationsInterpretation={
@@ -63,6 +63,9 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
   const rawCandidates=headerCandidates(column.name);
   const candidates:OperationsCandidate[]=rawCandidates.map(candidate=>{
    let score=candidate.score,evidence=candidate.reason;
+   if(candidate.concept==='OPERATIONS_CYCLE_HOURS'&&!['total cycle hours','total processing hours','total elapsed hours'].includes(normalize(column.name))){score=Math.min(score,82);evidence+=' This header does not establish a total duration across completed jobs; confirm the aggregation basis.';}
+   if(candidate.concept==='OPERATIONS_COMPLETED'&&['production volume','production quantity'].includes(normalize(column.name))){score=Math.min(score,84);evidence+=' Production volume does not alone establish completed work; confirm the completion basis.';}
+   if(candidate.concept==='OPERATIONS_HOURS'&&['working hours','work hours'].includes(normalize(column.name))){score=Math.min(score,84);evidence+=' The header does not establish that these are labor hours rather than machine or scheduled hours.';}
    if(measureConcepts.has(candidate.concept)){
     if(column.dataType!=='NUMBER'){score=Math.min(score,55);evidence+=' Prepared column type is '+column.dataType+', not NUMBER.';}
     else if(!complete){score=Math.min(score,84);evidence+=' The measure contains missing values.';}
@@ -83,7 +86,7 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
   if(override){
    const evidence='Explicit Operations field correction supplied by the user.';
    const selected:OperationsCandidate={concept:override,confidence:1,evidence};
-   return {name:column.name,concept:override,dataType:column.dataType,confidence:1,evidence,complete,distinctCount,unique,examples:[...new Set(data.rawRows.map(row=>String(row[column.name]??'')).filter(Boolean))].slice(0,3).map(value=>value.slice(0,80)),candidates:[selected,...candidates.filter(item=>item.concept!==override)],alternatives:candidates.filter(item=>item.concept!==override),ambiguous:false};
+   return {name:column.name,concept:override,dataType:column.dataType,confidence:1,evidence,complete,distinctCount,unique,candidates:[selected,...candidates.filter(item=>item.concept!==override)],alternatives:candidates.filter(item=>item.concept!==override),ambiguous:false};
   }
   const best=candidates[0],second=candidates[1];
   const concept=best&&best.confidence>=0.68?best.concept:'UNKNOWN';
