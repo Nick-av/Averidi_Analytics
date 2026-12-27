@@ -74,10 +74,24 @@ export async function loadPreparedDatasetVersion(input:{
    if(!document.corrections.every(validCorrection))throw Error('PREPARED_CORRECTION_ARTIFACT_INVALID');
    correctionLog=document.corrections as NonNullable<DashboardPreparedData['correctionLog']>;
   }
+  let duplicateDecisions:DashboardPreparedData['duplicateDecisions'];
+  const duplicateRef=manifest.artifacts.duplicates;
+  if(duplicateRef){
+   const expectedDuplicateKey=dashboardWorkspaceArtifactKey('processed',dataset.workspaceId,version.id+'-duplicates');
+   const storedDuplicate=artifactSet.duplicates&&typeof artifactSet.duplicates==='object'&&!Array.isArray(artifactSet.duplicates)?artifactSet.duplicates as Record<string,unknown>:null;
+   if(duplicateRef.key!==expectedDuplicateKey||!storedDuplicate||storedDuplicate.key!==duplicateRef.key||storedDuplicate.checksum!==duplicateRef.checksum||storedDuplicate.bytes!==duplicateRef.bytes)throw Error('PREPARED_DUPLICATE_REFERENCE_CONFLICT');
+   const duplicateBytes=await readArtifact(duplicateRef);
+   let duplicateDocument:unknown;try{duplicateDocument=JSON.parse(duplicateBytes.toString('utf8'))}catch{throw Error('PREPARED_DUPLICATE_ARTIFACT_INVALID')}
+   if(!duplicateDocument||typeof duplicateDocument!=='object'||Array.isArray(duplicateDocument))throw Error('PREPARED_DUPLICATE_ARTIFACT_INVALID');
+   const document=duplicateDocument as Record<string,unknown>;
+   if(document.contract!=='averidi.studio.duplicate-decisions'||document.contractVersion!==1||document.sourceVersionId!==version.id||!Array.isArray(document.decisions)||!document.decisions.every((decision:unknown)=>!!decision&&typeof decision==='object'&&!Array.isArray(decision)&&Number.isSafeInteger((decision as Record<string,unknown>).sourceRowIndex)&&typeof (decision as Record<string,unknown>).reason==='string'&&['REMOVED','RETAINED_UNRESOLVED'].includes(String((decision as Record<string,unknown>).decision))))throw Error('PREPARED_DUPLICATE_ARTIFACT_INVALID');
+   duplicateDecisions=document.decisions as NonNullable<DashboardPreparedData['duplicateDecisions']>;
+  }
   let rawRows:unknown,rows:unknown;try{rawRows=JSON.parse(rawBytes.toString('utf8'));rows=JSON.parse(processedBytes.toString('utf8'))}catch{throw Error('PREPARED_ARTIFACT_INVALID')}
   const isRows=(value:unknown):value is DashboardRow[]=>Array.isArray(value)&&value.every(row=>!!row&&typeof row==='object'&&!Array.isArray(row)&&Object.values(row as Record<string,unknown>).every(cell=>cell===null||typeof cell==='string'||typeof cell==='number'||typeof cell==='boolean'));
   if(!isRows(rawRows)||!isRows(rows)||rows.length!==manifest.data.rowCount||rawRows.length<rows.length)throw Error('PREPARED_ARTIFACT_INVALID');
   if(correctionLog?.some(change=>change.recordIndex>=rawRows.length))throw Error('PREPARED_CORRECTION_LINEAGE_INVALID');
+  if(duplicateDecisions?.some(decision=>decision.sourceRowIndex<0||decision.sourceRowIndex>=rawRows.length))throw Error('PREPARED_DUPLICATE_LINEAGE_INVALID');
   if(createHash('sha256').update(JSON.stringify(rows)).digest('hex')!==manifest.data.contentHash)throw Error('PREPARED_CONTENT_HASH_MISMATCH');
   const provenance=manifest.quality.profile.provenance as Record<string,unknown>;
   if(createHash('sha256').update(JSON.stringify(rawRows)).digest('hex')!==provenance.rawContentHash)throw Error('PREPARED_RAW_CONTENT_HASH_MISMATCH');
@@ -90,9 +104,7 @@ export async function loadPreparedDatasetVersion(input:{
    if(!['detected','removed','retained','unresolved','sourceRowCount'].every(key=>Number.isSafeInteger(duplicate[key])&&Number(duplicate[key])>=0)||duplicate.sourceRowCount!==rawRows.length||Number(duplicate.removed)!==Number(duplicate.detected)-Number(duplicate.retained)||Number(duplicate.unresolved)>Number(duplicate.retained)||duplicate.identityField!==null&&typeof duplicate.identityField!=='string')throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
    if(!Array.isArray(duplicate.preparedSourceRowIndexes)||duplicate.preparedSourceRowIndexes.length!==rows.length||duplicate.preparedSourceRowIndexes.some((index:unknown)=>!Number.isSafeInteger(index)||Number(index)<0||Number(index)>=rawRows.length)||new Set(duplicate.preparedSourceRowIndexes).size!==rows.length)throw Error('PREPARED_DUPLICATE_LINEAGE_INVALID');
   }
-  const duplicateDecisions=manifest.quality.profile.duplicateDecisions;
-  if(duplicateDecisions!==undefined&&(!Array.isArray(duplicateDecisions)||!duplicateDecisions.every((decision:unknown)=>!!decision&&typeof decision==='object'&&!Array.isArray(decision)&&Number.isSafeInteger((decision as Record<string,unknown>).sourceRowIndex)&&Number((decision as Record<string,unknown>).sourceRowIndex)>=0&&Number((decision as Record<string,unknown>).sourceRowIndex)<rawRows.length&&['REMOVED','RETAINED_UNRESOLVED'].includes(String((decision as Record<string,unknown>).decision))&&typeof (decision as Record<string,unknown>).reason==='string'&&((decision as Record<string,unknown>).identityField===null||typeof (decision as Record<string,unknown>).identityField==='string'))))throw Error('PREPARED_DUPLICATE_DECISIONS_INVALID');
-  return {rows,rawRows,columns:manifest.data.columns,profile:manifest.quality.profile,preview:rows.slice(0,20),duplicateCount:manifest.quality.duplicateCount,contentHash:manifest.data.contentHash,...(correctionLog?{correctionLog}:{}),...(manifest.quality.profile.duplicateResolution?{duplicateResolution:manifest.quality.profile.duplicateResolution as DashboardPreparedData['duplicateResolution']}:{ }),...(Array.isArray(manifest.quality.profile.duplicateDecisions)?{duplicateDecisions:manifest.quality.profile.duplicateDecisions as DashboardPreparedData['duplicateDecisions']}:{})} satisfies DashboardPreparedData;
+  return {rows,rawRows,columns:manifest.data.columns,profile:manifest.quality.profile,preview:rows.slice(0,20),duplicateCount:manifest.quality.duplicateCount,contentHash:manifest.data.contentHash,...(correctionLog?{correctionLog}:{}),...(manifest.quality.profile.duplicateResolution?{duplicateResolution:manifest.quality.profile.duplicateResolution as DashboardPreparedData['duplicateResolution']}:{ }),...(duplicateDecisions?{duplicateDecisions}:{})} satisfies DashboardPreparedData;
  }
  if(!['CSV','JSON','XLSX'].includes(version.sourceFormat))throw Error('SOURCE_FORMAT_UNAVAILABLE');
  const bytes=await readDashboardObject(version.storageKey);
