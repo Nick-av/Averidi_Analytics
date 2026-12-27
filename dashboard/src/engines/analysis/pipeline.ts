@@ -50,8 +50,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   issues.push({code:"ROW_GRAIN",message:"Confirmed row grain requires complete, unique document/line keys, or one valid business day per row in the confirmed timezone. Review identity fields and grain."});
  const dims=confirmedDimensions(confirmation);
  let rows=selectAnalysisRows(normalized.rows,dims,rules.timezone,filters);
- let resolvedQuery=query;
- const currencyPopulation=resolveSalesCurrencyPopulation(
+  const currencyPopulation=resolveSalesCurrencyPopulation(
   Boolean(confirmation.salesEngine),mappings,rows,historical,rules,filters,query.filters
  );
  rules=currencyPopulation.rules;
