@@ -5,6 +5,7 @@ import type { DashboardRow } from "../ingestion/ingest";
 import {dashboardMetricGovernanceVersion} from "./metric-governance";
 import {projectDashboardBusinessRows} from "./canonical-metric-rows";
 import {dashboardInBusinessPeriod,comparablePeriods} from "./business-period";
+import {evaluateSalesAdjustments} from '../sales/revenue';
 export {comparablePeriods} from "./business-period";
 
 export type MetricKey="SALES_FORECAST_MAE"|"SALES_FORECAST_RMSE"|"SALES_FORECAST_WAPE"|"SALES_FORECAST_GROWTH"|"SALES_COHORT_REVENUE_PER_ACTIVE_CUSTOMER"|"SALES_PRODUCT_MIX_EFFECT"|"SALES_VOLATILITY"|"SALES_GROWTH_CONTRIBUTION"|"SALES_AVG_CYCLE_DAYS"|"SALES_PRICE_EFFECT"|"SALES_VOLUME_EFFECT"|"SALES_CONVERSION_RATE"|"SALES_PIPELINE_COVERAGE"|"SALES_WIN_RATE"|"SALES_PER_REPRESENTATIVE"|"SALES_TARGET_ATTAINMENT"|"SALES_BUDGET_VARIANCE"|"SALES_PER_SELLING_DAY"|"SALES_REVENUE_PER_TRANSACTION"|"SALES_TOP_N_CONCENTRATION"|"SALES_DISCOUNT_RATE"|"SALES_REFUND_RATE"|"SALES_RETURN_RATE"|"SALES_CONTRIBUTION_SHARE"|"SALES_REVENUE_RANK"|"SALES_MTD"|"SALES_QTD"|"SALES_YTD"|"SALES_ROLLING_30D"|"SALES_ROLLING_12M"|"SALES_MOVING_30D_AVERAGE"|"SALES_CUMULATIVE"|"SALES_CAGR"|"SALES_REVENUE_PER_CUSTOMER"|"SALES_UNITS_PER_ORDER"|"NEW_CUSTOMERS"|"REPEAT_CUSTOMERS"|"REPEAT_PURCHASE_RATE"|"RETAINED_CUSTOMERS"|"CUSTOMER_RETENTION_RATE"|"OBSERVED_CUSTOMER_VALUE"|"PRODUCT_REVENUE_SHARE"|"PRODUCT_PROFIT_SHARE"|"OPERATIONS_COMPLETED_TOTAL"|"OPERATIONS_LABOR_HOURS"|"OPERATIONS_PRODUCTIVITY"|"OPERATIONS_AVG_CYCLE_HOURS"|"OPERATIONS_ERRORS_TOTAL"|"OPERATIONS_DEFECT_RATE"|"INVENTORY_STOCK_ON_HAND"|"INVENTORY_STOCKOUT_PRODUCTS"|"INVENTORY_STOCKOUT_RATE"|"INVENTORY_VALUE_TOTAL"|"INVENTORY_TURNOVER"|"INVENTORY_DEMAND_UNITS"|"INVENTORY_REORDER_PRODUCTS"|"INVENTORY_REORDER_GAP"|"MARKETING_SPEND"|"ATTRIBUTED_CONVERSIONS"|"ATTRIBUTED_REVENUE"|"MARKETING_CONVERSION_RATE"|"MARKETING_ROAS"|"MARKETING_ROI"|"MARKETING_CAC"|"REVENUE"|"COST"|"PROFIT"|"GROSS_MARGIN"|"ORDERS"|"CUSTOMERS"|"UNITS"|"AVERAGE_ORDER_VALUE"|"AVERAGE_UNIT_PRICE";
@@ -64,53 +65,16 @@ export function calculateDashboardMetrics(ctx:MetricContext,semantics:MetricSema
   if(definition.requires.includes("REVENUE")&&(semantics.revenueBasis!=="NET"||semantics.refundsIncluded===null||semantics.discountsIncluded===null||semantics.taxIncluded===null||semantics.shippingIncluded===null))return unavailable("Revenue definition and treatment of discounts, refunds, tax, and shipping require confirmation.");
   if(definition.requires.includes("COST")&&semantics.costBasis!=="COGS"&&["PROFIT","GROSS_MARGIN"].includes(definition.key))return unavailable("The cost field must be confirmed as cost of goods sold.");
   if(definition.format==="CURRENCY"&&!ctx.currency)return unavailable("Business currency must be confirmed.");
-  // Refunds already included in NET revenue must never be subtracted twice.
-  // When excluded, only a separately confirmed positive refund amount is safe.
-  const refundMappings=eligibleMetricMappings(ctx.mappings,"REFUND");
-  if(definition.requires.includes("REVENUE")&&semantics.refundsIncluded===false&&refundMappings.length!==1)
-   return unavailable("Revenue excludes refunds. Confirm exactly one refund amount field before calculating net revenue.");
-
-  // Discount deductions use explicitly confirmed positive amount fields.
-  // Never deduct a discount twice if the revenue column already includes it.
-  const discountMappings=eligibleMetricMappings(ctx.mappings,"DISCOUNT");
-  if(definition.requires.includes("REVENUE")&&semantics.discountsIncluded===false&&discountMappings.length!==1)
-   return unavailable("Revenue excludes discounts. Confirm exactly one discount amount field before calculating net revenue.");
-
   // Calculations consume canonical concepts only. Source names remain in lineage.
   const byConcept=new Map(definition.requires.map(concept=>[concept,concept]));
   const sum=(concept:string)=>{const field=byConcept.get(concept);if(!field)return null;let total=0;for(const row of rows){const value=numberAt(row,field);if(value===null)return null;total+=value}return Number.isFinite(total)?total:null};
   const distinct=(concept:string)=>{const field=byConcept.get(concept);if(!field)return null;const ids=new Set<string>();for(const row of rows){const value=row[field];if(value===null||value===undefined||String(value).trim()==="")return null;ids.add(String(value))}return ids.size};
-  // Returns affect net units, not revenue: monetary refunds are governed
-  // separately, so a returned item must never trigger a second refund.
-  const returnMappings=eligibleMetricMappings(ctx.mappings,"RETURN_QUANTITY");
-  const returnPolicy=semantics.returnTreatment??"UNKNOWN";
-  const quantityAffected=definition.requires.includes("QUANTITY");
-  if(quantityAffected&&returnMappings.length>0&&returnPolicy==="UNKNOWN")
-   return unavailable("Confirm whether the quantity field already excludes returned units.");
-  if(quantityAffected&&returnPolicy==="DEDUCT_RETURNED_UNITS"&&returnMappings.length!==1)
-   return unavailable("Confirm exactly one returned-units field before calculating net quantity.");
-  const returned=quantityAffected&&returnPolicy==="DEDUCT_RETURNED_UNITS"
-   ?rows.map(row=>numberAt(row,"RETURN_QUANTITY")):null;
-  if(returned&&returned.some(value=>value===null||value<0||(!semantics.units&& !Number.isInteger(value))))
-   return unavailable("Returned units must be nonnegative whole numbers for every row.");
-  if(returned)lineage.fields.push(returnMappings[0].sourceField);
-  const returnedTotal=returned?returned.reduce<number>((total,value)=>total+(value??0),0):0;
-  const revenueBeforeRefund=sum("REVENUE");
-  const refundValues=semantics.refundsIncluded===false&&definition.requires.includes("REVENUE")
-   ?rows.map(row=>numberAt(row,"REFUND")):null;
-  if(refundValues&&refundValues.some(amount=>amount===null||amount!<0))
-   return unavailable("Refund amounts must be complete, nonnegative values. Confirm the refund field and sign convention.");
-  const refunds=refundValues?refundValues.reduce<number>((total,amount)=>total+(amount??0),0):0;
-  if(refundValues)lineage.fields.push(refundMappings[0].sourceField);
-  const discountValues=semantics.discountsIncluded===false&&definition.requires.includes("REVENUE")
-   ?rows.map(row=>numberAt(row,"DISCOUNT")):null;
-  if(discountValues&&discountValues.some(amount=>amount===null||amount<0))
-   return unavailable("Discount amounts must be complete, nonnegative values. Confirm the discount field and sign convention.");
-  const discounts=discountValues?discountValues.reduce<number>((total,amount)=>total+(amount??0),0):0;
-  if(discountValues)lineage.fields.push(discountMappings[0].sourceField);
-  const revenue=revenueBeforeRefund===null?null:revenueBeforeRefund-refunds-discounts;
-  const cost=sum("COST"),grossUnits=sum("QUANTITY"),units=grossUnits===null?null:grossUnits-returnedTotal;
-  if(returned&&((grossUnits??0)<returnedTotal||units===null||units<0))return unavailable("Returned units exceed confirmed sold units.");
+  const revenueBeforeAdjustments=sum("REVENUE"),grossUnits=sum("QUANTITY");
+  const adjustments=evaluateSalesAdjustments({rows,key:definition.key,requires:definition.requires,mappings:ctx.mappings,semantics,revenue:revenueBeforeAdjustments,units:grossUnits});
+  if(adjustments.reason)return unavailable(adjustments.reason);
+  lineage.fields.push(...adjustments.fields);
+  const revenue=adjustments.revenue,units=adjustments.units;
+  const cost=sum("COST");
   const orders=definition.requires.includes("ORDER")?distinct("ORDER"):null;
   let value:number|null=null;
   switch(definition.key){

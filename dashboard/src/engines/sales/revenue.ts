@@ -97,6 +97,57 @@ export function executeSalesPlan(rows:DashboardRow[],plan:ReturnType<typeof comp
  return {exact:value.toFixed(),value:numeric,unit:plan.units[requested],aggregation:plan.definitions[requested].aggregation};
 }
 
+/** Resolve Sales-only refund, discount, and returned-unit rules for shared metric outcomes. */
+export function evaluateSalesAdjustments(input:{
+ rows:DashboardRow[];
+ key:string;
+ requires:string[];
+ mappings:{sourceField:string;canonicalConcept:string;status:string;role:string;unit?:string|null}[];
+ semantics:{
+  refundsIncluded:boolean|null;discountsIncluded:boolean|null;
+  returnTreatment?:'UNKNOWN'|'ALREADY_NETTED'|'DEDUCT_RETURNED_UNITS';
+  units?:unknown;
+ };
+ revenue:number|null;
+ units:number|null;
+}):{reason:string|null;revenue:number|null;units:number|null;fields:string[]}{
+ const {rows,requires,semantics}=input,fields:string[]=[];
+ let revenue=input.revenue,units=input.units;
+ const eligible=(concept:string)=>input.mappings.filter(m=>m.canonicalConcept===concept&&m.role!=="IGNORE"&&["CONFIRMED","AUTO_CONFIRMED"].includes(m.status));
+ if(requires.includes("REVENUE")){
+  const refundMappings=eligible("REFUND"),discountMappings=eligible("DISCOUNT");
+  if(semantics.refundsIncluded===false&&refundMappings.length!==1)
+   return {reason:"Revenue excludes refunds. Confirm exactly one refund amount field before calculating net revenue.",revenue,units,fields};
+  if(semantics.discountsIncluded===false&&discountMappings.length!==1)
+   return {reason:"Revenue excludes discounts. Confirm exactly one discount amount field before calculating net revenue.",revenue,units,fields};
+  const refundValues=semantics.refundsIncluded===false?rows.map(row=>typeof row.REFUND==="number"&&Number.isFinite(row.REFUND)?row.REFUND:null):null;
+  if(refundValues&&refundValues.some(amount=>amount===null||amount<0))
+   return {reason:"Refund amounts must be complete, nonnegative values. Confirm the refund field and sign convention.",revenue,units,fields};
+  const discountValues=semantics.discountsIncluded===false?rows.map(row=>typeof row.DISCOUNT==="number"&&Number.isFinite(row.DISCOUNT)?row.DISCOUNT:null):null;
+  if(discountValues&&discountValues.some(amount=>amount===null||amount<0))
+   return {reason:"Discount amounts must be complete, nonnegative values. Confirm the discount field and sign convention.",revenue,units,fields};
+  if(refundValues){revenue=revenue===null?null:revenue-refundValues.reduce<number>((total,value)=>total+(value??0),0);fields.push(refundMappings[0].sourceField);}
+  if(discountValues){revenue=revenue===null?null:revenue-discountValues.reduce<number>((total,value)=>total+(value??0),0);fields.push(discountMappings[0].sourceField);}
+ }
+ if(requires.includes("QUANTITY")){
+  const returnMappings=eligible("RETURN_QUANTITY"),policy=semantics.returnTreatment??"UNKNOWN";
+  if(returnMappings.length>0&&policy==="UNKNOWN")
+   return {reason:"Confirm whether the quantity field already excludes returned units.",revenue,units,fields};
+  if(policy==="DEDUCT_RETURNED_UNITS"&&returnMappings.length!==1)
+   return {reason:"Confirm exactly one returned-units field before calculating net quantity.",revenue,units,fields};
+  if(policy==="DEDUCT_RETURNED_UNITS"){
+   const returned=rows.map(row=>typeof row.RETURN_QUANTITY==="number"&&Number.isFinite(row.RETURN_QUANTITY)?row.RETURN_QUANTITY:null);
+   if(returned.some(value=>value===null||value<0||(!semantics.units&&!Number.isInteger(value))))
+    return {reason:"Returned units must be nonnegative whole numbers for every row.",revenue,units,fields};
+   const returnedTotal=returned.reduce<number>((total,value)=>total+(value??0),0);
+   if(units===null||units<returnedTotal||units-returnedTotal<0)
+    return {reason:"Returned units exceed confirmed sold units.",revenue,units,fields};
+   units-=returnedTotal;fields.push(returnMappings[0].sourceField);
+  }
+ }
+ return {reason:null,revenue,units,fields};
+}
+
 /** Sales-owned decimal evaluator injected into the generic metric engine. */
 export function evaluateSalesDecimalMetric(
  rows:DashboardRow[],
