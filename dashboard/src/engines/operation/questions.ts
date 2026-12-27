@@ -23,7 +23,7 @@ export function operationsQuestionFieldContext(
  mappings:readonly {sourceField:string;canonicalConcept:string}[],
 ):string{
  const required:Record<OperationsQuestionKey,string[]>={
-  operationsPeriodConfirmed:['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED'],
+  operationsPeriodConfirmed:['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','OPERATIONS_DOWNTIME','OPERATIONS_DOWNTIME_HOURS','OPERATIONS_CAPACITY'],
   operationsHoursBasisConfirmed:['OPERATIONS_COMPLETED','OPERATIONS_HOURS'],
   operationsCycleTimeBasisConfirmed:['OPERATIONS_COMPLETED','OPERATIONS_CYCLE_HOURS'],
   operationsErrorsAreDefectiveUnits:['OPERATIONS_ERRORS','OPERATIONS_INSPECTED'],
