@@ -33,3 +33,6 @@ export function salesMetricText(metric:{status:string;value:number|null;definiti
  if(metric.status!=='READY'||metric.value===null)return null;
  return new Intl.NumberFormat(locale,metric.definition.format==='PERCENT'?{style:'percent',maximumFractionDigits:2}:metric.definition.format==='CURRENCY'&&currency?{style:'currency',currency}:{maximumFractionDigits:2}).format(metric.value);
 }
+
+/** Sales analysis runs use a domain-owned engine identity range. */
+export function isSalesEngineVersion(engineVersion:number):boolean{return Number.isSafeInteger(engineVersion)&&engineVersion>=SALES_ENGINE_BASE;}
