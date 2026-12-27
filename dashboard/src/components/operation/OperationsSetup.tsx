@@ -13,7 +13,7 @@ import type {OperationsConcept} from '../../engines/operation/interpret';
 type OperationsOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
 type OperationsAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:OperationsOutcome[]}|null;
 type OperationsJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;requiredQuestionsUnanswered?:string[];upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
-type OperationsDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string;confidence:number;evidence:string;confirmationStatus:'AUTO_CONFIRMED'|'USER_CONFIRMED'|'NEEDS_CONFIRMATION';alternatives:{concept:string;confidence:number;evidence:string}[];ambiguous:boolean}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null;operationsMappingsStale?:boolean;operationsRulesStale?:boolean};
+type OperationsDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string;confidence:number;evidence:string;confirmationStatus:'AUTO_CONFIRMED'|'USER_CONFIRMED'|'NEEDS_CONFIRMATION';alternatives:{concept:string;confidence:number;evidence:string}[];ambiguous:boolean}[];confirmedMappings:{sourceField:string;canonicalConcept:string;confirmationSource?:'AUTO'|'USER'}[];metricRules:Record<string,unknown>|null;operationsMappingsStale?:boolean;operationsRulesStale?:boolean};
 type OperationsSetupProps={
  workspaceId:string;
  onExit:()=>void;
@@ -77,9 +77,9 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     const shouldAutoConfigure=autoConfiguredVersion.current!==configKey&&interpretation.autoConfirmedMappings.length>0&&!savedMappingAmbiguous;
     if(hasSavedConfiguration&&!shouldAutoConfigure)setConfirmed(true);
     if(shouldAutoConfigure){
-     const mappingsByField=new Map<string,string>(interpretation.autoConfirmedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
-     for(const mapping of found.confirmedMappings)mappingsByField.set(mapping.sourceField,mapping.canonicalConcept);
-     const mappings=[...mappingsByField].map(([sourceField,canonicalConcept])=>({sourceField,canonicalConcept}));
+     const mappingsByField=new Map<string,{canonicalConcept:string;confirmationSource:'AUTO'|'USER'}>(interpretation.autoConfirmedMappings.map(mapping=>[mapping.sourceField,{canonicalConcept:mapping.canonicalConcept,confirmationSource:'AUTO'}]));
+     for(const mapping of found.confirmedMappings)mappingsByField.set(mapping.sourceField,{canonicalConcept:mapping.canonicalConcept,confirmationSource:mapping.confirmationSource??'USER'});
+     const mappings=[...mappingsByField].map(([sourceField,mapping])=>({sourceField,...mapping}));
      const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',versionId:handoffVersionId,mappings})});
      if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not save high-confidence field interpretations.');
      const refreshedResponse=await dashboardAuthenticatedFetch(api+'/datasets',{cache:'no-store'});
@@ -200,7 +200,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   const defaultRules={versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
   const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
    const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField&&OPERATIONS_ALLOWED_FIELD_CONCEPTS.has(item.canonicalConcept))?.canonicalConcept;
-   return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
+   return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept,confirmationSource:'USER' as const}]:[];
   });
   if(!mappings.some(mapping=>OPERATIONS_FIELD_CONCEPTS.includes(mapping.canonicalConcept as typeof OPERATIONS_FIELD_CONCEPTS[number]))){setMessage('Confirm at least one Operations measure field before starting analysis. Unrelated or ambiguous columns can remain unassigned.');return;}
   const previousByField=new Map(datasetInfo.confirmedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
