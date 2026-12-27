@@ -1,5 +1,4 @@
-import {OPERATIONS_METRIC_DEFINITIONS} from "./metric-catalog";
-export {OPERATIONS_METRIC_DEFINITIONS} from "./metric-catalog";
+import {OPERATIONS_METRIC_DEFINITIONS} from "../operation/metric-definitions";
 import {createHash} from "node:crypto";
 import {projectDashboardBusinessRows} from "./canonical-metric-rows";
 import {eligibleMetricMappings,type MetricContext,type MetricDefinition,type MetricOutcome} from "./metric-engine";
