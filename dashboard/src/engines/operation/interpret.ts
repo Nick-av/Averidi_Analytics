@@ -93,25 +93,31 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
   const ambiguous=Boolean(best&&(second&&best.confidence-second.confidence<0.08));
   return {name:column.name,concept:ambiguous?'UNKNOWN':concept,dataType:column.dataType,confidence:best?.confidence??0,evidence:best?.evidence??'No Operations-specific header or value evidence supports a field meaning.',complete,distinctCount,unique,candidates,alternatives:candidates.slice(1),ambiguous,confirmationStatus:'NEEDS_CONFIRMATION' as const};
  });
- const conceptCounts=new Map<OperationsConcept,number>();
- for(const field of fields)if(field.concept!=='UNKNOWN')conceptCounts.set(field.concept,(conceptCounts.get(field.concept)??0)+1);
+ const conceptGroups=new Map<OperationsConcept,OperationsFieldInterpretation[]>();
+ for(const field of fields)if(field.concept!=='UNKNOWN')conceptGroups.set(field.concept,[...(conceptGroups.get(field.concept)??[]),field]);
  const ambiguousFields=new Set(fields.filter(field=>field.ambiguous).map(field=>field.name));
- for(const field of fields)if(field.concept!=='UNKNOWN'&&(conceptCounts.get(field.concept)??0)>1)ambiguousFields.add(field.name);
+ for(const group of conceptGroups.values())if(group.length>1){
+  const userConfirmed=group.filter(field=>field.confirmationStatus==='USER_CONFIRMED');
+  if(userConfirmed.length===1){for(const field of group)if(field!==userConfirmed[0])ambiguousFields.add(field.name);}
+  else for(const field of group)ambiguousFields.add(field.name);
+ }
  const resolvedFields=fields.map(field=>{
   if(ambiguousFields.has(field.name))return {...field,concept:'UNKNOWN' as const,ambiguous:true,confirmationStatus:'NEEDS_CONFIRMATION' as const,evidence:field.evidence+' Multiple columns compete for this Operations meaning; select the correct field explicitly.'};
   const confirmationStatus=field.confirmationStatus==='USER_CONFIRMED'?'USER_CONFIRMED':field.concept!=='UNKNOWN'&&field.confidence>=0.9?'AUTO_CONFIRMED':'NEEDS_CONFIRMATION';
   return {...field,confirmationStatus};
  });
+ const resolvedConceptCounts=new Map<OperationsConcept,number>();
+ for(const field of resolvedFields)if(field.concept!=='UNKNOWN')resolvedConceptCounts.set(field.concept,(resolvedConceptCounts.get(field.concept)??0)+1);
  const confirmedMappings:OperationsInterpretation['confirmedMappings']=[];
  for(const field of resolvedFields){
   if(field.concept==='UNKNOWN'||field.ambiguous||field.confirmationStatus==='NEEDS_CONFIRMATION')continue;
-  if((conceptCounts.get(field.concept)??0)!==1)continue;
+  if((resolvedConceptCounts.get(field.concept)??0)!==1)continue;
   confirmedMappings.push({sourceField:field.name,canonicalConcept:field.concept,confidence:field.confidence,evidence:field.evidence});
  }
  const warnings:string[]=[];
  if(ambiguousFields.size)warnings.push('Some Operations fields have competing or ambiguous interpretations and require explicit confirmation.');
- if(!fields.some(field=>field.concept==='OPERATIONS_COMPLETED'))warnings.push('No unambiguous completed-work field was identified.');
- if(!fields.some(field=>field.concept==='OPERATIONS_HOURS'))warnings.push('No unambiguous labor-hours field was identified; productivity remains unavailable until a valid field is confirmed.');
+ if(!resolvedFields.some(field=>field.concept==='OPERATIONS_COMPLETED'))warnings.push('No unambiguous completed-work field was identified.');
+ if(!resolvedFields.some(field=>field.concept==='OPERATIONS_HOURS'))warnings.push('No unambiguous labor-hours field was identified; productivity remains unavailable until a valid field is confirmed.');
  const autoConfirmedMappings=confirmedMappings.filter(mapping=>resolvedFields.find(field=>field.name===mapping.sourceField)?.confirmationStatus==='AUTO_CONFIRMED');
  return {version:1,fields:resolvedFields,autoConfirmedMappings,confirmedMappings,ambiguousFields:[...ambiguousFields],warnings};
 }
