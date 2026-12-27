@@ -76,12 +76,13 @@ export async function loadPreparedDatasetVersion(input:{
   }
   let rawRows:unknown,rows:unknown;try{rawRows=JSON.parse(rawBytes.toString('utf8'));rows=JSON.parse(processedBytes.toString('utf8'))}catch{throw Error('PREPARED_ARTIFACT_INVALID')}
   const isRows=(value:unknown):value is DashboardRow[]=>Array.isArray(value)&&value.every(row=>!!row&&typeof row==='object'&&!Array.isArray(row)&&Object.values(row as Record<string,unknown>).every(cell=>cell===null||typeof cell==='string'||typeof cell==='number'||typeof cell==='boolean'));
-  if(!isRows(rawRows)||!isRows(rows)||rows.length!==manifest.data.rowCount||rawRows.length!==manifest.data.rowCount)throw Error('PREPARED_ARTIFACT_INVALID');
+  if(!isRows(rawRows)||!isRows(rows)||rows.length!==manifest.data.rowCount||rawRows.length<rows.length)throw Error('PREPARED_ARTIFACT_INVALID');
   if(createHash('sha256').update(JSON.stringify(rows)).digest('hex')!==manifest.data.contentHash)throw Error('PREPARED_CONTENT_HASH_MISMATCH');
   const provenance=manifest.quality.profile.provenance as Record<string,unknown>;
   if(createHash('sha256').update(JSON.stringify(rawRows)).digest('hex')!==provenance.rawContentHash)throw Error('PREPARED_RAW_CONTENT_HASH_MISMATCH');
+  if(provenance.sourceRowCount!==rawRows.length||!Array.isArray(provenance.preparedSourceRowIndexes)||provenance.preparedSourceRowIndexes.length!==rows.length||provenance.preparedSourceRowIndexes.some((index:unknown)=>!Number.isSafeInteger(index)||Number(index)<0||Number(index)>=rawRows.length)||new Set(provenance.preparedSourceRowIndexes).size!==rows.length)throw Error('PREPARED_ROW_LINEAGE_INVALID');
   if(manifest.data.columns.some(column=>!rows.every(row=>Object.prototype.hasOwnProperty.call(row,column.name))))throw Error('PREPARED_SCHEMA_MISMATCH');
-  return {rows,rawRows,columns:manifest.data.columns,profile:manifest.quality.profile,preview:rows.slice(0,20),duplicateCount:manifest.quality.duplicateCount,contentHash:manifest.data.contentHash,...(correctionLog?{correctionLog}:{})} satisfies DashboardPreparedData;
+  return {rows,rawRows,columns:manifest.data.columns,profile:manifest.quality.profile,preview:rows.slice(0,20),duplicateCount:manifest.quality.duplicateCount,contentHash:manifest.data.contentHash,...(correctionLog?{correctionLog}:{}),...(manifest.quality.profile.duplicateResolution?{duplicateResolution:manifest.quality.profile.duplicateResolution as DashboardPreparedData['duplicateResolution']}:{})} satisfies DashboardPreparedData;
  }
  if(!['CSV','JSON','XLSX'].includes(version.sourceFormat))throw Error('SOURCE_FORMAT_UNAVAILABLE');
  const bytes=await readDashboardObject(version.storageKey);
