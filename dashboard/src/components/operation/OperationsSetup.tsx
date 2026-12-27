@@ -87,9 +87,16 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      const refreshedDataset=refreshedData.datasets.find(item=>item.id===handoffDatasetId);
      if(!refreshedDataset||refreshedDataset.latestVersionId!==handoffVersionId)throw new Error('The prepared Operations version changed. Return to Studio and reload the dataset.');
      const currentRules=refreshedDataset.metricRules??{versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
-     const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',rules:{...currentRules,versionId:handoffVersionId}})});
+     const operationsMappingChanged=found.operationsMappingsStale===true||interpretation.autoConfirmedMappings.some(mapping=>OPERATIONS_FIELD_CONCEPTS.includes(mapping.canonicalConcept as typeof OPERATIONS_FIELD_CONCEPTS[number]));
+     const rules={...currentRules,versionId:handoffVersionId,...(operationsMappingChanged?{operationsPeriodConfirmed:undefined,operationsHoursBasisConfirmed:undefined,operationsCycleTimeBasisConfirmed:undefined,operationsErrorsAreDefectiveUnits:undefined}:{})};
+     const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',rules})});
      if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not load saved business rules.');
-     setDatasetInfo({...refreshedDataset,suggestedMappings:operationsFields,confirmedMappings:mappings,metricRules:currentRules,operationsMappingsStale:false});
+     if(operationsMappingChanged){
+      const keys=['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits'];
+      setRuleChoices(current=>({...current,...Object.fromEntries(keys.map(key=>[key,'']))}));
+      setAssumptions(current=>current.map(item=>keys.includes(item.key)?{...item,value:'Unresolved',evidence:'Operations field mappings changed; reconfirm this assumption.',inferred:false}:item));
+     }
+     setDatasetInfo({...refreshedDataset,suggestedMappings:operationsFields,confirmedMappings:mappings,metricRules:rules,operationsMappingsStale:false});
      autoConfiguredVersion.current=configKey;
      setConfirmed(true);
      setMessage('High-confidence Operations field interpretations saved. Ambiguous fields remain unconfirmed for review.');
@@ -203,6 +210,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    if(next)changedConcepts.add(next);
   }
   const affectedQuestions=new Set<string>();
+  if(datasetInfo.operationsMappingsStale)for(const key of ['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits'])affectedQuestions.add(key);
   const operationsMeasures=['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED'];
   if(changedConcepts.has('TIME')||operationsMeasures.some(concept=>changedConcepts.has(concept)))affectedQuestions.add('operationsPeriodConfirmed');
   if(changedConcepts.has('OPERATIONS_COMPLETED')||changedConcepts.has('OPERATIONS_HOURS'))affectedQuestions.add('operationsHoursBasisConfirmed');
