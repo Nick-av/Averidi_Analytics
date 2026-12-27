@@ -29,7 +29,7 @@ const aliases:Partial<Record<OperationsConcept,string[]>>={
  CUSTOMER:['customer id','client id'],GEOGRAPHY:['site','facility','plant','location','region','country'],
  STATUS:['operation status','job status','task status','production status','work status'],
  IDENTIFIER:['record id','row id','operation id','machine id','batch id','lot id','employee id','operator id','workstation id','id'],
- REVENUE:['revenue','sales amount','net sales'],COST:['cost','total cost','cogs'],QUANTITY:['quantity','qty','units'],CURRENCY:['currency','currency code']
+ REVENUE:['revenue','sales amount','net sales'],COST:['cost','total cost','cogs'],QUANTITY:['quantity','qty','units']
 };
 const measureConcepts=new Set<OperationsConcept>(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','REVENUE','COST','QUANTITY']);
 const countConcepts=new Set<OperationsConcept>(['OPERATIONS_COMPLETED','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','QUANTITY']);
