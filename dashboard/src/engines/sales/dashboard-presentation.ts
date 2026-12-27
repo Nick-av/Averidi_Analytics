@@ -1,5 +1,39 @@
 import type {MetricOutcome} from "../metrics/metric-engine";
-import {generateDashboardConfig,type DashboardConfig} from "../generation/dashboard-templates";
+import {generateDashboardConfig,type DashboardConfig,type DashboardWidget} from "../generation/dashboard-templates";
+import type {MetricKey,MetricOutcome} from "../metrics/metric-engine";
+import {METRIC_DEFINITIONS,SALES_EXTENDED_DEFINITIONS,CUSTOMER_PRODUCT_METRICS,MARKETING_METRIC_DEFINITIONS,INVENTORY_METRIC_DEFINITIONS,OPERATIONS_METRIC_DEFINITIONS} from "../metrics/metric-catalog";
+
+/** Sales-owned default dashboard layout; only confirmed metrics and dimensions are eligible. */
+export function generateSalesDashboardConfig(metrics:MetricOutcome[],name:string|undefined,defaultName:string,ready:ReadonlySet<MetricKey>,confirmedDimensions:readonly {field:string;role:'DATE'|'DIMENSION';concept?:string}[]):DashboardConfig{
+ const definitions=[...METRIC_DEFINITIONS,...SALES_EXTENDED_DEFINITIONS,...CUSTOMER_PRODUCT_METRICS,...MARKETING_METRIC_DEFINITIONS,...INVENTORY_METRIC_DEFINITIONS,...OPERATIONS_METRIC_DEFINITIONS];
+ const salesKeys:MetricKey[]=["REVENUE","PROFIT","GROSS_MARGIN","ORDERS","CUSTOMERS","AVERAGE_ORDER_VALUE"];
+ const keys=salesKeys.filter(k=>ready.has(k)).slice(0,30);
+ const groupable=(d:{field:string})=>!/(^|[\\s_-])(id|ids|reference|ref|uuid|guid|sku|code|line reference|number)$/i.test(d.field.trim());
+ const salesTrend=ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="TIME"&&d.role==="DATE"):undefined;
+ const salesCategory=ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="CATEGORY"&&d.role==="DIMENSION"&&groupable(d)):undefined;
+ const salesSubcategory=ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="SUBCATEGORY"&&d.role==="DIMENSION"&&groupable(d)):undefined;
+ const salesSegment=ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="CUSTOMER_SEGMENT"&&d.role==="DIMENSION"&&groupable(d)):undefined;
+ const salesCustomer=ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="CUSTOMER"&&d.role==="DIMENSION"):undefined;
+ const salesProduct=ready.has("REVENUE")?(confirmedDimensions.find(d=>d.concept==="PRODUCT"&&d.role==="DIMENSION"&&groupable(d))??confirmedDimensions.find(d=>d.concept==="PRODUCT"&&d.role==="DIMENSION")):undefined;
+ const salesRegion=ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="GEOGRAPHY"&&d.role==="DIMENSION"&&groupable(d)):undefined;
+ const salesHeatmap=ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="TIME"&&d.role==="DATE"):undefined;
+ const chartCount=[salesCategory,salesTrend,salesSubcategory,salesSegment,salesCustomer,salesProduct,salesRegion,salesHeatmap].filter(Boolean).length;
+ const selectedKeys=keys.slice(0,30-chartCount);
+ const widgets:DashboardWidget[]=selectedKeys.map((key,index)=>({id:"metric-"+key.toLowerCase(),kind:"KPI",metricKey:key,title:({REVENUE:"Total Sales",PROFIT:"Profit",GROSS_MARGIN:"Profit Margin",ORDERS:"Orders",CUSTOMERS:"Customers",AVERAGE_ORDER_VALUE:"Average Order Value"} as Partial<Record<MetricKey,string>>)[key]??definitions.find(m=>m.key===key)!.label,visible:true,order:index}));
+ if(salesTrend)widgets.push({id:"sales-profit-trend",kind:"SALES_TREND",metricKey:"REVENUE",...(ready.has("PROFIT")?{secondaryMetricKey:"PROFIT" as MetricKey}:{}),title:ready.has("PROFIT")?"Sales and Profit Trend":"Sales Trend",visible:true,order:widgets.length,dimensionField:salesTrend.field});
+ if(salesCategory)widgets.push({id:"sales-revenue-category",kind:"DONUT",metricKey:"REVENUE",title:"Sales by Category",visible:true,order:widgets.length,dimensionField:salesCategory.field});
+ if(salesSubcategory)widgets.push({id:"sales-top-subcategories",kind:"HORIZONTAL_BAR",metricKey:"REVENUE",title:"Top 5 Sub-Categories by Sales",visible:true,order:widgets.length,dimensionField:salesSubcategory.field});
+ if(salesSegment)widgets.push({id:"sales-segment-performance",kind:"TABLE",metricKey:"REVENUE",title:"Customer Segment Performance",visible:true,order:widgets.length,dimensionField:salesSegment.field});
+ if(salesRegion)widgets.push({id:"sales-region-map",kind:"BAR",metricKey:"REVENUE",title:"Sales by Region",visible:true,order:widgets.length,dimensionField:salesRegion.field});
+ if(salesHeatmap)widgets.push({id:"sales-order-date-heatmap",kind:"TABLE",metricKey:"REVENUE",title:"Sales by Order Date",visible:true,order:widgets.length,dimensionField:salesHeatmap.field});
+ if(salesCustomer)widgets.push({id:"sales-top-customers",kind:"TABLE",metricKey:"REVENUE",title:"Top 5 Customers by Sales",visible:true,order:widgets.length,dimensionField:salesCustomer.field});
+ if(salesProduct)widgets.push({id:"sales-top-products",kind:"TABLE",metricKey:ready.has("PROFIT")?"PROFIT":"REVENUE",title:ready.has("PROFIT")?"Top 5 Products by Profit":"Top 5 Products by Sales",visible:true,order:widgets.length,dimensionField:salesProduct.field});
+ const metricOrder:MetricKey[]=["REVENUE","PROFIT","GROSS_MARGIN","ORDERS","CUSTOMERS","AVERAGE_ORDER_VALUE"];
+ const panelOrder=["sales-profit-trend","sales-revenue-category","sales-top-subcategories","sales-region-map","sales-segment-performance","sales-order-date-heatmap","sales-top-customers","sales-top-products"];
+ const order=(w:DashboardWidget)=>w.kind==="KPI"?metricOrder.indexOf(w.metricKey):6+panelOrder.indexOf(w.id);
+ widgets.sort((left,right)=>order(left)-order(right)).forEach((widget,index)=>widget.order=index);
+ return {schemaVersion:1,template:"SALES",templateVersion:1,name:name?.trim().slice(0,120)||defaultName,widgets};
+}
 
 /** Canonical Sales panels replace obsolete visual layouts while retaining saved extra widgets for exports/tools. */
 export function salesPresentationConfig(stored:DashboardConfig,metrics:MetricOutcome[],dimensions:readonly {field:string;role:'DATE'|'DIMENSION';concept?:string}[]):DashboardConfig{

@@ -1,5 +1,6 @@
 import type {MetricKey,MetricOutcome} from "../metrics/metric-engine";
-import {METRIC_DEFINITIONS,SALES_EXTENDED_DEFINITIONS,CUSTOMER_PRODUCT_METRICS,OPERATIONS_METRIC_DEFINITIONS,INVENTORY_METRIC_DEFINITIONS,MARKETING_METRIC_DEFINITIONS} from "../metrics/metric-catalog";
+import {METRIC_DEFINITIONS,CUSTOMER_PRODUCT_METRICS,OPERATIONS_METRIC_DEFINITIONS,INVENTORY_METRIC_DEFINITIONS,MARKETING_METRIC_DEFINITIONS} from "../metrics/metric-catalog";
+import {generateSalesDashboardConfig} from "../sales/dashboard-presentation";
 export type DashboardTemplateKey="SALES"|"EXECUTIVE"|"CUSTOMER"|"FINANCIAL"|"PRODUCT"|"MARKETING"|"OPERATIONS"|"INVENTORY"|"CUSTOM";
 export type DashboardWidgetKind="KPI"|"BAR"|"LINE"|"TABLE"|"HORIZONTAL_BAR"|"DONUT"|"SALES_TREND";
 export type DashboardWidget={id:string;kind:DashboardWidgetKind;metricKey:MetricKey;secondaryMetricKey?:MetricKey;title:string;visible:boolean;order:number;dimensionField?:string};
@@ -39,42 +40,12 @@ export function generateDashboardConfig(template:DashboardTemplateKey,metrics:Me
  if(!recommendation?.available)throw new Error("Dashboard template is not compatible with confirmed data.");
  const ready=confirmedDashboardMetricKeys(metrics);
  const definitions=[...METRIC_DEFINITIONS,...SALES_EXTENDED_DEFINITIONS,...CUSTOMER_PRODUCT_METRICS,...MARKETING_METRIC_DEFINITIONS,...INVENTORY_METRIC_DEFINITIONS,...OPERATIONS_METRIC_DEFINITIONS];
+ if(template==="SALES")return generateSalesDashboardConfig(metrics,name,selected.name,ready,confirmedDimensions);
  const productField=template==='PRODUCT'?metrics.find(m=>m.key==='PRODUCT_REVENUE_SHARE'&&m.status==='READY')?.lineage.fields[0]:undefined;
- // Sales starts with core KPIs, then includes supported extended metrics up to the
- // established 30-widget dashboard limit. Unsupported metrics are never fabricated.
- // Keep the default Sales executive row to the six reference metrics. Advanced
- // confirmed metrics remain available through the existing Add widget flow.
- const salesKeys:MetricKey[]=["REVENUE","PROFIT","GROSS_MARGIN","ORDERS","CUSTOMERS","AVERAGE_ORDER_VALUE"];
- const candidateKeys=template==="SALES"?salesKeys:[...selected.primary,...selected.supporting];
+ const candidateKeys=[...selected.primary,...selected.supporting];
  const keys=(template==="CUSTOM"?definitions.map(m=>m.key).filter(k=>ready.has(k)).slice(0,3):candidateKeys.filter(k=>ready.has(k)||template==="CUSTOMER"&&metrics.some(m=>m.key===k&&m.requiresPeriod===true))).filter((key,index,all)=>all.indexOf(key)===index).slice(0,30);
- // Identifier-like columns (order lines, references, SKUs) are never used for category, region or segment charts.
- const groupable=(d:{field:string})=>!/(^|[\s_-])(id|ids|reference|ref|uuid|guid|sku|code|line reference|number)$/i.test(d.field.trim());
- // Sales trend and top products work from sales alone when the file has no cost or profit.
- const salesTrend=template==="SALES"&&ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="TIME"&&d.role==="DATE"):undefined;
- const salesCategory=template==="SALES"&&ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="CATEGORY"&&d.role==="DIMENSION"&&groupable(d)):undefined;
- const salesSubcategory=template==="SALES"&&ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="SUBCATEGORY"&&d.role==="DIMENSION"&&groupable(d)):undefined;
- const salesSegment=template==="SALES"&&ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="CUSTOMER_SEGMENT"&&d.role==="DIMENSION"&&groupable(d)):undefined;
- const salesCustomer=template==="SALES"&&ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="CUSTOMER"&&d.role==="DIMENSION"):undefined;
- const salesProduct=template==="SALES"&&ready.has("REVENUE")?(confirmedDimensions.find(d=>d.concept==="PRODUCT"&&d.role==="DIMENSION"&&groupable(d))??confirmedDimensions.find(d=>d.concept==="PRODUCT"&&d.role==="DIMENSION")):undefined;
- const salesRegion=template==="SALES"&&ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="GEOGRAPHY"&&d.role==="DIMENSION"&&groupable(d)):undefined;
- const salesHeatmap=template==="SALES"&&ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="TIME"&&d.role==="DATE"):undefined;
- const chartCount=[salesCategory,salesTrend,salesSubcategory,salesSegment,salesCustomer,salesProduct,salesRegion,salesHeatmap].filter(Boolean).length;
- const selectedKeys=keys.slice(0,30-chartCount);
- const widgets:DashboardWidget[]=selectedKeys.map((key,index)=>({id:"metric-"+key.toLowerCase(),kind:productField?"BAR":"KPI",dimensionField:productField,metricKey:key,title:(template==="SALES"?({REVENUE:"Total Sales",PROFIT:"Profit",GROSS_MARGIN:"Profit Margin",ORDERS:"Orders",CUSTOMERS:"Customers",AVERAGE_ORDER_VALUE:"Average Order Value"} as Partial<Record<MetricKey,string>>)[key]:undefined)??(definitions.find(m=>m.key===key)!.label+(productField?" by product":"")),visible:true,order:index}));
- if(salesTrend)widgets.push({id:"sales-profit-trend",kind:"SALES_TREND",metricKey:"REVENUE",...(ready.has("PROFIT")?{secondaryMetricKey:"PROFIT" as MetricKey}:{}),title:ready.has("PROFIT")?"Sales and Profit Trend":"Sales Trend",visible:true,order:widgets.length,dimensionField:salesTrend.field});
- if(salesCategory)widgets.push({id:"sales-revenue-category",kind:"DONUT",metricKey:"REVENUE",title:"Sales by Category",visible:true,order:widgets.length,dimensionField:salesCategory.field});
- if(salesSubcategory)widgets.push({id:"sales-top-subcategories",kind:"HORIZONTAL_BAR",metricKey:"REVENUE",title:"Top 5 Sub-Categories by Sales",visible:true,order:widgets.length,dimensionField:salesSubcategory.field});
- if(salesSegment)widgets.push({id:"sales-segment-performance",kind:"TABLE",metricKey:"REVENUE",title:"Customer Segment Performance",visible:true,order:widgets.length,dimensionField:salesSegment.field});
- if(salesRegion)widgets.push({id:"sales-region-map",kind:"BAR",metricKey:"REVENUE",title:"Sales by Region",visible:true,order:widgets.length,dimensionField:salesRegion.field});
- if(salesHeatmap)widgets.push({id:"sales-order-date-heatmap",kind:"TABLE",metricKey:"REVENUE",title:"Sales by Order Date",visible:true,order:widgets.length,dimensionField:salesHeatmap.field});
- if(salesCustomer)widgets.push({id:"sales-top-customers",kind:"TABLE",metricKey:"REVENUE",title:"Top 5 Customers by Sales",visible:true,order:widgets.length,dimensionField:salesCustomer.field});
- if(salesProduct)widgets.push({id:"sales-top-products",kind:"TABLE",metricKey:ready.has("PROFIT")?"PROFIT":"REVENUE",title:ready.has("PROFIT")?"Top 5 Products by Profit":"Top 5 Products by Sales",visible:true,order:widgets.length,dimensionField:salesProduct.field});
- if(template==="SALES"){
-  const metricOrder:MetricKey[]=["REVENUE","PROFIT","GROSS_MARGIN","ORDERS","CUSTOMERS","AVERAGE_ORDER_VALUE"];
-  const panelOrder=["sales-profit-trend","sales-revenue-category","sales-top-subcategories","sales-region-map","sales-segment-performance","sales-order-date-heatmap","sales-top-customers","sales-top-products"];
-  const order=(w:DashboardWidget)=>w.kind==="KPI"?metricOrder.indexOf(w.metricKey):6+panelOrder.indexOf(w.id);
-  widgets.sort((left,right)=>order(left)-order(right)).forEach((widget,index)=>widget.order=index);
- }
+ const selectedKeys=keys.slice(0,30);
+ const widgets:DashboardWidget[]=selectedKeys.map((key,index)=>({id:"metric-"+key.toLowerCase(),kind:productField?"BAR":"KPI",dimensionField:productField,metricKey:key,title:definitions.find(m=>m.key===key)!.label+(productField?" by product":""),visible:true,order:index}));
  return {schemaVersion:1,template,templateVersion:1,name:name?.trim().slice(0,120)||selected.name,widgets};
 }
 export function customizeDashboardConfig(original:DashboardConfig,input:{widgets?:Array<{id:string;visible?:boolean;order?:number;title?:string}>;name?:string;sectionTitles?:Partial<Record<DashboardSectionKey,string>>}):DashboardConfig{
