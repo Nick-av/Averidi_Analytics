@@ -218,7 +218,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    const refreshedDataset=refreshedData.datasets.find(item=>item.id===handoffDatasetId);
    if(!refreshedDataset||refreshedDataset.latestVersionId!==handoffVersionId)throw new Error('The prepared Operations version changed. Return to Studio and reload the dataset.');
    const currentRules=refreshedDataset.metricRules??defaultRules;
-   setDatasetInfo({...refreshedDataset,confirmedMappings:mappings,metricRules:currentRules,operationsMappingsStale:false});
+   setDatasetInfo({...refreshedDataset,suggestedMappings:datasetInfo.suggestedMappings,confirmedMappings:mappings,metricRules:currentRules,operationsMappingsStale:false});
    if(affectedQuestions.size){
     setRuleChoices(current=>({...current,...Object.fromEntries([...affectedQuestions].map(key=>[key,'']))}));
     setAssumptions(current=>current.map(item=>affectedQuestions.has(item.key)?{...item,value:'Unresolved',evidence:'The supporting Operations field mapping changed. Confirm this assumption again.',inferred:false}:item));
