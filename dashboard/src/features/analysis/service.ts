@@ -1,5 +1,4 @@
-import {SALES_ENGINE_BASE,salesSnapshotSchema,type SalesSnapshot} from '../../engines/sales/contracts';
-import {projectSalesData} from '../../engines/sales/interpret';
+import {isSalesEngineVersion,type SalesSnapshot} from '../../engines/sales/contracts';
 import {workspacePolicy} from '../permissions/policy';
 import {currentSourceQuality} from '../data-model/source-quality-status';
 import {redactSourceQuality} from '../data-model/source-quality';
@@ -45,7 +44,9 @@ export async function prepareAnalysisInput(input:Awaited<ReturnType<typeof loadA
  const originalTextFields=Array.isArray(importSummary.preserveTextFields)?importSummary.preserveTextFields.filter((value):value is string=>typeof value==='string'):[];
  const preservation=[...new Set([...originalTextFields,...retainedTextFields(confirmation)])].filter(name=>name!==input.salesProfile?.projection.lineKey?.field);
  const prepared=await loadPreparedDatasetVersion({dataset,version,preserveTextFields:preservation,excludeField:input.salesProfile?.projection.lineKey?.field});
- return input.salesProfile?projectSalesData(prepared,input.salesProfile.projection):prepared;
+ if(!input.salesProfile)return prepared;
+ const {prepareSalesProjection}=await import('../sales/preparation');
+ return prepareSalesProjection(prepared,input.salesProfile);
 }
 function requireDashboardTemplate(value:string){const allowed=['SALES','EXECUTIVE','CUSTOMER','FINANCIAL','PRODUCT','MARKETING','OPERATIONS','INVENTORY','CUSTOM'] as const;if(!allowed.some(v=>v===value))throw Error('INVALID_VIEW');return value as typeof allowed[number];}
 export async function requestDatasetAnalysis(actor:VerifiedDashboardActor,workspaceId:string,datasetId:string,versionId:string,template?:string){
@@ -77,13 +78,9 @@ export async function readDatasetAnalysis(actor:VerifiedDashboardActor,workspace
 export async function currentAnalysis(workspaceId:string,datasetId:string,analysisId:string){
  const run=await dashboardDb.dashboardAnalysisRun.findFirst({where:{id:analysisId,workspaceId,datasetId,status:'READY'}});
  if(!run)throw Error('STALE_ANALYSIS');
- if(run.engineVersion>=SALES_ENGINE_BASE){
-  const profile=salesSnapshotSchema.safeParse((run.result as Record<string,unknown>)?.salesProfile);
-  if(!profile.success)throw Error('STALE_ANALYSIS');
-  const {salesAnalysisInput}=await import('../sales/preparation');
-  const input=await salesAnalysisInput(workspaceId,datasetId,run.versionId,profile.data.confirmation);
-  if(run.semanticRevision!==input.version.semanticRevision||run.sourceChecksum!==input.version.checksum||profile.data.confirmation.metricRules.versionId!==run.versionId)throw Error('STALE_ANALYSIS');
-  return {...input,salesProfile:profile.data,run,result:run.result as unknown as DashboardAnalysis};
+ if(isSalesEngineVersion(run.engineVersion)){
+  const {loadCurrentSalesAnalysis}=await import('../sales/preparation');
+  return loadCurrentSalesAnalysis(workspaceId,datasetId,run as {id:string;versionId:string;semanticRevision:number;sourceChecksum:string;engineVersion:number;result:unknown});
  }
  const input=await loadAnalysisInput(workspaceId,datasetId);
  if(run.engineVersion!==ANALYSIS_ENGINE_VERSION||run.versionId!==input.version.id||run.semanticRevision!==input.version.semanticRevision||run.sourceChecksum!==input.version.checksum)throw Error('STALE_ANALYSIS');
