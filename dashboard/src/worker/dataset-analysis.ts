@@ -26,8 +26,8 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
  const prepared=await prepareAnalysisInput(input);
  signal?.throwIfAborted();
  await reportDashboardJobProgress(job.id,job.leaseToken,35);
- const financeOwned=p.template==='FINANCIAL'||input.dataset.dashboardType==='FINANCIAL';
- const operationsOwned=p.template==='OPERATIONS'||input.dataset.dashboardType==='OPERATIONS';
+ const financeOwned=input.dataset.dashboardType?input.dataset.dashboardType==='FINANCIAL':p.template==='FINANCIAL';
+ const operationsOwned=input.dataset.dashboardType?input.dataset.dashboardType==='OPERATIONS':p.template==='OPERATIONS';
  const analysisEngineVersion=operationsOwned?OPERATIONS_ANALYSIS_ENGINE_VERSION:ANALYSIS_ENGINE_VERSION;
  const baseResult=analyzeDashboardData(prepared,p.versionId,input.confirmation,undefined,undefined,financeOwned?'FINANCE':operationsOwned?'OPERATIONS':'ALL');
  const result=financeOwned?{...baseResult,outcomes:[...baseResult.outcomes.filter(metric=>!['REVENUE','COST','PROFIT','GROSS_MARGIN'].includes(metric.key)),...calculateFinanceMetrics(prepared,p.versionId,input.confirmation,baseResult.quality.status)]}:baseResult;
