@@ -70,7 +70,7 @@ export async function loadPreparedDatasetVersion(input:{
    const document=correctionDocument as Record<string,unknown>;
    if(document.contract!=='averidi.studio.preparation-corrections'||document.contractVersion!==1||document.sourceVersionId!==version.id||
       document.rawContentHash!==createHash('sha256').update(rawBytes).digest('hex')||document.processedContentHash!==createHash('sha256').update(processedBytes).digest('hex')||!Array.isArray(document.corrections))throw Error('PREPARED_CORRECTION_ARTIFACT_INVALID');
-   const validCorrection=(value:unknown)=>!!value&&typeof value==='object'&&!Array.isArray(value)&&Number.isSafeInteger((value as Record<string,unknown>).recordIndex)&&Number((value as Record<string,unknown>).recordIndex)>=0&&typeof (value as Record<string,unknown>).field==='string'&&['BLANK_NORMALIZED','TYPE_CONVERTED','TYPE_INVALIDATED'].includes(String((value as Record<string,unknown>).kind))&&['NUMBER','DATE','BOOLEAN','TEXT'].includes(String((value as Record<string,unknown>).dataType));
+   const validCorrection=(value:unknown)=>!!value&&typeof value==='object'&&!Array.isArray(value)&&Number.isSafeInteger((value as Record<string,unknown>).recordIndex)&&Number((value as Record<string,unknown>).recordIndex)>=0&&typeof (value as Record<string,unknown>).field==='string'&&['BLANK_NORMALIZED','TEXT_TRIMMED','TYPE_CONVERTED','TYPE_INVALIDATED'].includes(String((value as Record<string,unknown>).kind))&&['NUMBER','DATE','BOOLEAN','TEXT'].includes(String((value as Record<string,unknown>).dataType));
    if(!document.corrections.every(validCorrection))throw Error('PREPARED_CORRECTION_ARTIFACT_INVALID');
    correctionLog=document.corrections as NonNullable<DashboardPreparedData['correctionLog']>;
   }
