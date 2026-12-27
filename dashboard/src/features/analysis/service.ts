@@ -109,7 +109,7 @@ export async function calculateAnalysisQuery(actor:VerifiedDashboardActor,worksp
  // read: DuckDB owns the derived core expression values.
  const reuseUnfiltered=columnarEnabled()&&input.result.frame?.formatVersion===3&&
   query.filters.length===0&&!query.compare&&!query.comparison;
- if(input.dataset.dashboardType==='OPERATIONS'){
+ if(input.dataset.dashboardType==='OPERATIONS'||input.run.engineVersion===OPERATIONS_ANALYSIS_ENGINE_VERSION){
   const result=analyzeDashboardData(prepared,input.version.id,input.confirmation,query,undefined,'OPERATIONS');
   return {...input,prepared,result};
  }
