@@ -64,7 +64,7 @@ test("unanswered CAC acquisition confirmation remains optional and CAC stays unc
  const concepts=new Set(c.confirmedMappings.map(mapping=>mapping.canonicalConcept));
  assert.equal(requiredMarketingQuestions(concepts,c.metricRules).includes("marketingAcquisitionsConfirmed"),false);
  assert.deepEqual(optionalMarketingQuestions(concepts,c.metricRules),["marketingAcquisitionsConfirmed"]);
- const data="campaign,spend,leads,conversions,attributed,new_customers\\nSearch,100,20,4,400,3\\nSocial,50,10,2,100,2\\n";
+ const data="campaign,spend,leads,conversions,attributed,new_customers\nSearch,100,20,4,400,3\nSocial,50,10,2,100,2\n";
  const result=await run(c,data);
  const cac=result.outcomes.find(metric=>metric.key==="MARKETING_CAC");
  assert.equal(cac?.status,"NEEDS_CONFIRMATION");
