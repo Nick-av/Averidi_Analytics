@@ -60,15 +60,18 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  filters=currencyPopulation.filters;
  const resolvedQuery={...query,filters:currencyPopulation.queryFilters};
  const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,sourceRows:prepared.rows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
- const calculate=(subset:DashboardRow[])=>calculateDashboardMetrics({arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,rows:subset,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters},metricRulesToEngineSemantics(rules));
+ const calculate=(subset:DashboardRow[],appliedFilters=filters,calculationRules=rules)=>calculateDashboardMetrics({arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,rows:subset,mappings,grain:calculationRules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:calculationRules.currency,currencyMode:calculationRules.currencyMode,timezone:calculationRules.timezone,appliedFilters},metricRulesToEngineSemantics(calculationRules));
  const metricsContext={arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
- // Sales charts need governed core metrics, not a fresh full-history forecast/CRM run for every customer or month.
- // Default scope is unchanged for every other caller/template.
+ // Sales owns chart result shaping and comparison. The shared pipeline supplies only governed core calculations.
  if(scope==='SALES_CHART'){
   return salesChartAnalysisResult({
    outcomes:calculate(rows),rowCount:rows.length,quantityUnit:normalized.units.get('QUANTITY'),
    periods,filters:resolvedQuery.filters,
-   priorOutcomes:filters=>analyzeDashboardData(prepared,versionId,confirmation,{filters,compare:false},historyRows,scope).outcomes,
+   priorOutcomes:requestedFilters=>{
+    const priorRows=selectAnalysisRows(normalized.rows,dims,rules.timezone,requestedFilters);
+    const priorPopulation=resolveSalesAnalysisPopulation(Boolean(confirmation.salesEngine),mappings,priorRows,historical,rules,requestedFilters,requestedFilters);
+    return calculate(priorRows,priorPopulation.filters,priorPopulation.rules);
+   },
    engineVersion:ANALYSIS_ENGINE_VERSION,quality,dimensions:dims
   });
  }
