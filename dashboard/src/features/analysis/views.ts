@@ -82,7 +82,7 @@ export async function readWorkspaceDashboardData(actor:VerifiedDashboardActor,wo
    engineVersion:data.result.frame.engineVersion}:null:'disabled'},query.data);
  let result:ViewData|null=null;
  if(cache){const value=await readQueryCache(binding,cache).catch(()=>null);
-  const envelope=z.object({analysisId:z.literal(view.analysisId),versionId:z.literal(data.version.id),sourceChecksum:z.literal(data.version.checksum),calculatedAt:z.literal(data.run.createdAt.toISOString()),analysis:z.object({engineVersion:z.literal(ANALYSIS_ENGINE_VERSION),outcomes:z.array(z.unknown()).min(1)}).passthrough(),widgets:z.array(z.unknown()).max(30)}).passthrough().safeParse(value);
+  const envelope=z.object({analysisId:z.literal(view.analysisId),versionId:z.literal(data.version.id),sourceChecksum:z.literal(data.version.checksum),calculatedAt:z.literal(data.run.createdAt.toISOString()),analysis:z.object({engineVersion:z.literal(data.run.engineVersion),outcomes:z.array(z.unknown()).min(1)}).passthrough(),widgets:z.array(z.unknown()).max(30)}).passthrough().safeParse(value);
   if(envelope.success&&(definition.template!=='SALES'||envelope.data.salesContext&&typeof envelope.data.salesContext==='object'))result={...envelope.data,calculatedAt:new Date(envelope.data.calculatedAt)} as ViewData;
  }
  if(!result){
