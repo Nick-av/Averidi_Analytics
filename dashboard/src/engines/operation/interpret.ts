@@ -1,6 +1,7 @@
 import type {DashboardPreparedData} from '../ingestion/ingest';
 import {OPERATIONS_BASE_FIELD_CONCEPTS,OPERATIONS_FIELD_CONCEPTS} from './contracts';
 
+export const OPERATIONS_AUTO_CONFIRM_THRESHOLD=0.9;
 export type OperationsConcept=typeof OPERATIONS_BASE_FIELD_CONCEPTS[number]|typeof OPERATIONS_FIELD_CONCEPTS[number];
 export type OperationsCandidate={concept:OperationsConcept;confidence:number;evidence:string};
 export type OperationsFieldInterpretation={
@@ -105,7 +106,7 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
  }
  const resolvedFields=fields.map(field=>{
   if(ambiguousFields.has(field.name))return {...field,concept:'UNKNOWN' as const,ambiguous:true,confirmationStatus:'NEEDS_CONFIRMATION' as const,evidence:field.evidence+' Multiple columns compete for this Operations meaning; select the correct field explicitly.'};
-  const confirmationStatus=field.confirmationStatus==='USER_CONFIRMED'?'USER_CONFIRMED':field.concept!=='UNKNOWN'&&field.confidence>=0.9?'AUTO_CONFIRMED':'NEEDS_CONFIRMATION';
+  const confirmationStatus=field.confirmationStatus==='USER_CONFIRMED'?'USER_CONFIRMED':field.concept!=='UNKNOWN'&&field.confidence>=OPERATIONS_AUTO_CONFIRM_THRESHOLD?'AUTO_CONFIRMED':'NEEDS_CONFIRMATION';
   return {...field,confirmationStatus};
  });
  const resolvedConceptCounts=new Map<OperationsConcept,number>();
