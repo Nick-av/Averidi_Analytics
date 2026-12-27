@@ -161,10 +161,19 @@ function invalidateDependentMetricRules(value:unknown,changedFields:Set<string>,
   if(inventoryChanged)clear('inventorySnapshotConfirmed','inventorySnapshotUniqueProducts','inventoryTurnoverPeriodConfirmed');
   const operationsChanged=[...changedConcepts].some(concept=>concept.startsWith('OPERATIONS_'))||has('TIME','PERIOD','DAY');
   if(operationsChanged)clear('operationsPeriodConfirmed');
-  if(has('OPERATIONS_HOURS'))clear('operationsHoursBasisConfirmed');
-  if(has('OPERATIONS_CYCLE_HOURS'))clear('operationsCycleTimeBasisConfirmed');
+  if(has('OPERATIONS_HOURS','OPERATIONS_COMPLETED'))clear('operationsHoursBasisConfirmed');
+  if(has('OPERATIONS_CYCLE_HOURS','OPERATIONS_COMPLETED'))clear('operationsCycleTimeBasisConfirmed');
   if(has('OPERATIONS_ERRORS','OPERATIONS_INSPECTED'))clear('operationsErrorsAreDefectiveUnits');
   return next;
+}
+function invalidateOperationsQuestions(value:unknown){
+ if(!value||typeof value!=="object"||Array.isArray(value))return value;
+ const next={...(value as Record<string,unknown>)};
+ delete next.operationsPeriodConfirmed;
+ delete next.operationsHoursBasisConfirmed;
+ delete next.operationsCycleTimeBasisConfirmed;
+ delete next.operationsErrorsAreDefectiveUnits;
+ return next;
 }
 
 /**
@@ -237,7 +246,8 @@ export async function confirmWorkspaceDatasetFields(
     const shouldWrite=changedFields.size>0||operationsVersionChanged||(financeScope?(!hasFinanceConfiguration||!previouslyConfirmed):operationsScope?(!hasOperationsConfiguration||!previouslyConfirmed):(original.confirmationRequired!==true||!previouslyConfirmed));
     if(shouldWrite){
       const priorRules=financeScope?financeConfig.metricRules:operationsScope?operationsConfig.metricRules:original.metricRules;
-      const metricRules=changedFields.size?invalidateDependentMetricRules(priorRules,changedFields,changedConcepts):priorRules;
+      const invalidatedRules=changedFields.size?invalidateDependentMetricRules(priorRules,changedFields,changedConcepts):priorRules;
+      const metricRules=operationsScope&&operationsVersionChanged?invalidateOperationsQuestions(invalidatedRules):invalidatedRules;
       const retained=financeScope
         ?mergeFinanceConfiguration(original,{confirmedMappings:nextMappings,...(metricRules!==undefined?{metricRules}:{})})
         :operationsScope
