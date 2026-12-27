@@ -31,7 +31,7 @@ const measures=new Set(['REVENUE','GROSS','COST','QUANTITY','TAX','SHIPPING',...
 const dimensions=new Set(['PRODUCT','CUSTOMER',...salesDimensionConcepts,'CUSTOMER_SEGMENT','CATEGORY','SUBCATEGORY','CHANNEL','GEOGRAPHY','STATUS','CURRENCY','TIME']);
 export function confirmedDimensions(confirmation:AnalysisConfirmation){return confirmation.confirmedMappings.filter(m=>dimensions.has(m.canonicalConcept)).map(m=>({field:m.sourceField,concept:m.canonicalConcept,role:m.canonicalConcept==='TIME'?'DATE' as const:'DIMENSION' as const}));}
 export function retainedTextFields(confirmation:AnalysisConfirmation){return confirmation.confirmedMappings.filter(m=>!measures.has(m.canonicalConcept)&&m.canonicalConcept!=='IGNORE'&&m.canonicalConcept!=='TIME').map(m=>m.sourceField);}
-export type DashboardAnalysis={frame?:import('../columnar/engine').ColumnarFrame;engineVersion:number;quality:{status:'FAIL'|'PASS';issues:{code:string;message:string}[];sourceRows:number;selectedRows:number;duplicateRows:number};outcomes:MetricOutcome[];dimensions:ReturnType<typeof confirmedDimensions>;comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null;comparisonPeriods?:ComparisonPeriods};
+export type DashboardAnalysis={frame?:import('../columnar/engine').ColumnarFrame;engineVersion:number;quality:{status:'FAIL'|'PASS';issues:{code:string;message:string}[];warnings:{code:string;message:string}[];sourceRows:number;selectedRows:number;duplicateRows:number};outcomes:MetricOutcome[];dimensions:ReturnType<typeof confirmedDimensions>;comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null;comparisonPeriods?:ComparisonPeriods};
 export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,query:AnalysisQuery={filters:[],compare:false},historyRows:DashboardRow[]=prepared.rows,scope:'ALL'|'SALES_CHART'|'FINANCE'|'OPERATIONS'='ALL'):DashboardAnalysis{
  const mappings=confirmation.confirmedMappings.map(m=>({...m,status:'CONFIRMED',role:m.canonicalConcept==='IGNORE'?'IGNORE':measures.has(m.canonicalConcept)?'MEASURE':'DIMENSION'}));
  let rules=confirmation.metricRules;
@@ -42,11 +42,11 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const issues:{code:string;message:string}[]=[];
  const names=new Set(prepared.columns.map(c=>c.name));
  if(!mappings.length||mappings.some(m=>!names.has(m.sourceField)))throw Error('INVALID_CONFIRMED_FIELDS');
- const mappedFields=new Set(mappings.map(mapping=>mapping.sourceField));
+ const warnings:{code:string;message:string}[]=[];
  const qualityIssues=Array.isArray(prepared.profile?.qualityIssues)?prepared.profile.qualityIssues as Array<Record<string,unknown>>:[];
- for(const issue of qualityIssues){if(typeof issue.field==='string'&&mappedFields.has(issue.field)&&issue.kind==='INVALID_TYPED_VALUES'&&Number(issue.count)>0)issues.push({code:'INVALID_MAPPED_VALUES',message:`${Number(issue.count)} values in mapped field ${issue.field} could not be safely converted and were retained as missing.`});}
+ for(const issue of qualityIssues){if(issue.kind==='INVALID_TYPED_VALUES'&&typeof issue.field==='string'&&Number(issue.count)>0)warnings.push({code:'INVALID_TYPED_VALUES',message:`${Number(issue.count)} values in ${issue.field} could not be safely converted and were retained as missing.`});}
  const uncertainDates=Array.isArray(prepared.profile?.uncertainDateFields)?prepared.profile.uncertainDateFields:[];
- if(mappings.some(mapping=>mapping.canonicalConcept==='TIME'&&uncertainDates.includes(mapping.sourceField)))issues.push({code:'AMBIGUOUS_DATE_FORMAT',message:'The mapped date field contains ambiguous date formats. Original values were preserved and date-based analysis is blocked.'});
+ for(const field of uncertainDates)if(typeof field==='string')warnings.push({code:'AMBIGUOUS_DATE_FORMAT',message:`Date format in ${field} is ambiguous; original values were preserved as text.`});
  const duplicateResolution=prepared.duplicateResolution??(prepared.profile?.duplicateResolution as DashboardPreparedData['duplicateResolution']|undefined);
  if(duplicateResolution?.unresolved)issues.push({code:'DUPLICATE_ROWS_UNRESOLVED',message:`${duplicateResolution.unresolved} duplicate candidates were retained because the source did not prove they were safe to remove.`});
  else if(prepared.duplicateCount&&!duplicateResolution)issues.push({code:'DUPLICATE_ROWS_UNRESOLVED',message:'Duplicate rows have no verified resolution metadata and cannot proceed to calculation.'});
@@ -69,7 +69,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  historical=population.historical;
  filters=population.filters;
  const resolvedQuery={...query,filters:population.queryFilters};
- const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,sourceRows:prepared.rawRows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
+ const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,warnings,sourceRows:prepared.rawRows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
  const calculate=(subset:DashboardRow[],appliedFilters=filters,calculationRules=rules)=>calculateDashboardMetrics({decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows:subset,mappings,grain:calculationRules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:calculationRules.currency,currencyMode:calculationRules.currencyMode,timezone:calculationRules.timezone,appliedFilters},metricRulesToEngineSemantics(calculationRules));
  const metricsContext={arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
  if(scope==='FINANCE')return {engineVersion:ANALYSIS_ENGINE_VERSION,quality,outcomes:[],dimensions:dims,comparison:null};
