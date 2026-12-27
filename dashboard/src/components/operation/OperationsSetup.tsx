@@ -213,7 +213,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   }
   const affectedQuestions=new Set<string>();
   if(datasetInfo.operationsMappingsStale||datasetInfo.operationsRulesStale)for(const key of ['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits'])affectedQuestions.add(key);
-  const operationsMeasures=['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','OPERATIONS_DOWNTIME_HOURS','OPERATIONS_CAPACITY'];
+  const operationsMeasures=['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','OPERATIONS_DOWNTIME','OPERATIONS_DOWNTIME_HOURS','OPERATIONS_CAPACITY'];
   if(changedConcepts.has('TIME')||operationsMeasures.some(concept=>changedConcepts.has(concept)))affectedQuestions.add('operationsPeriodConfirmed');
   if(changedConcepts.has('OPERATIONS_COMPLETED')||changedConcepts.has('OPERATIONS_HOURS'))affectedQuestions.add('operationsHoursBasisConfirmed');
   if(changedConcepts.has('OPERATIONS_COMPLETED')||changedConcepts.has('OPERATIONS_CYCLE_HOURS'))affectedQuestions.add('operationsCycleTimeBasisConfirmed');
