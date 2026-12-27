@@ -244,7 +244,8 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
   // Resolve only exact repeats carrying a dedicated row/transaction identity.
   // Order and invoice identifiers are deliberately excluded: repeated document
   // identifiers commonly represent legitimate line items or split transactions.
-  const identityColumn=columns.find(column=>/^(?:record|row|line[ _-]?item|entry)[ _-]?(?:id|key)$/i.test(column.name))?.name??null;
+  const identityCandidates=columns.filter(column=>/^(?:record|row|line[ _-]?item|entry)[ _-]?(?:id|key)$/i.test(column.name));
+  const identityColumn=identityCandidates.length===1?identityCandidates[0].name:null;
   const exactSeen=new Set<string>();let duplicateCount=0,removedDuplicates=0,unresolvedDuplicates=0,identityConflicts=0;
   const identityRows=new Map<string,string>();
   const keepIndexes:number[]=[];
@@ -298,7 +299,7 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
   const provenance={rawContentHash,processedContentHash:contentHash,sourceRowCount:rawRows.length,preparedSourceRowIndexes:keepIndexes,conversionSummary:conversions,correctionCount:correctionLog.length,correctionLogVersion:1};
   const emptyColumns=headers.filter(field=>rawRows.every(row=>isMissingCell(row[field])));
   const qualityIssues=[...invalidConversions].filter(([,issue])=>issue.count>0).map(([field,issue])=>({field,kind:"INVALID_TYPED_VALUES",count:issue.count,examples:issue.examples}));
-  return {rows,rawRows,columns,profile:{rowCount:rows.length,columnCount:columns.length,exactDuplicateRowsRetained:duplicateResolution.retained,duplicateResolution,duplicateDecisions,emptyColumns,fields,provenance,uncertainDateFields:uncertainDates,qualityIssues},preview:rows.slice(0,DASHBOARD_PREVIEW_ROWS),duplicateCount,contentHash,correctionLog,duplicateResolution,duplicateDecisions};
+  return {rows,rawRows,columns,profile:{rowCount:rows.length,columnCount:columns.length,exactDuplicateRowsRetained:duplicateResolution.retained,duplicateResolution,emptyColumns,fields,provenance,uncertainDateFields:uncertainDates,qualityIssues},preview:rows.slice(0,DASHBOARD_PREVIEW_ROWS),duplicateCount,contentHash,correctionLog,duplicateResolution,duplicateDecisions};
 }
 
 export function prepareDashboardRows(input:unknown,preserveTextFields:readonly string[]|"ALL"=[]):DashboardPreparedData{
