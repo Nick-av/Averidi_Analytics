@@ -82,12 +82,13 @@ export function isPreparedDatasetManifest(value: unknown): value is ReturnType<t
       ["NUMBER", "DATE", "BOOLEAN", "TEXT"].includes(column.dataType)) ||
       new Set(item.data.columns.map((column: any) => column.name)).size !== item.data.columns.length) return false;
   if (!item.quality || !Number.isSafeInteger(item.quality.duplicateCount) || item.quality.duplicateCount < 0 ||
-      item.quality.duplicateCount >= item.data.rowCount ||
+      item.quality.duplicateCount >= Number(item.quality.profile?.provenance?.sourceRowCount ?? item.data.rowCount) ||
       !item.quality.profile || typeof item.quality.profile !== "object" || Array.isArray(item.quality.profile) ||
       item.quality.profile.rowCount !== item.data.rowCount || item.quality.profile.columnCount !== item.data.columns.length) return false;
   const provenance = item.quality.profile.provenance;
   if (!provenance || typeof provenance !== "object" || Array.isArray(provenance) ||
       typeof provenance.rawContentHash !== "string" || !/^[a-f0-9]{64}$/i.test(provenance.rawContentHash)) return false;
+  if(provenance.sourceRowCount!==undefined&&(!Number.isSafeInteger(provenance.sourceRowCount)||provenance.sourceRowCount<item.data.rowCount||!Array.isArray(provenance.preparedSourceRowIndexes)||provenance.preparedSourceRowIndexes.length!==item.data.rowCount||provenance.preparedSourceRowIndexes.some((index:any)=>!Number.isSafeInteger(index)||index<0||index>=provenance.sourceRowCount)||new Set(provenance.preparedSourceRowIndexes).size!==item.data.rowCount))return false;
   if (!item.artifacts || !["raw", "processed"].every((name: string) => {
     const artifact = item.artifacts[name];
     return artifact && typeof artifact.key === "string" && artifact.key.length > 0 &&
