@@ -77,7 +77,7 @@ export async function readWorkspaceDashboardData(actor:VerifiedDashboardActor,wo
   definition=applySalesBreakdowns(definition,breakdowns);
  }
  let cache=null;try{cache=queryCacheSettings();}catch{/* Invalid optional cache configuration never replaces a valid calculation. Readiness reports the configuration failure. */}
- const binding=queryCacheBinding(workspaceId,viewId,{...(definition.template==='SALES'?salesViewCacheIdentity():{}),engine:ANALYSIS_ENGINE_VERSION,viewRevision:view.updatedAt.toISOString(),definition,analysisId:data.run.id,versionId:data.version.id,semanticRevision:data.version.semanticRevision,checksum:data.version.checksum,profiledAt:data.version.profiledAt,confirmation:data.confirmation,
+ const binding=queryCacheBinding(workspaceId,viewId,{...(definition.template==='SALES'?salesViewCacheIdentity():{}),engine:data.run.engineVersion,viewRevision:view.updatedAt.toISOString(),definition,analysisId:data.run.id,versionId:data.version.id,semanticRevision:data.version.semanticRevision,checksum:data.version.checksum,profiledAt:data.version.profiledAt,confirmation:data.confirmation,
   columnar:columnarEnabled()?data.result.frame?.formatVersion===3?{formatVersion:3,
    artifactChecksum:data.result.frame.artifactChecksum,projection:data.result.frame.projection,
    engineVersion:data.result.frame.engineVersion}:null:'disabled'},query.data);
