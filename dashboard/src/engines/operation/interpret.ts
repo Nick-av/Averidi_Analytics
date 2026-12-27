@@ -91,7 +91,7 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
   const best=candidates[0],second=candidates[1];
   const concept=best&&best.confidence>=0.68?best.concept:'UNKNOWN';
   const ambiguous=Boolean(best&&(second&&best.confidence-second.confidence<0.08));
-  return {name:column.name,concept:ambiguous?'UNKNOWN':concept,dataType:column.dataType,confidence:best?.confidence??0,evidence:best?.evidence??'No Operations-specific header or value evidence supports a field meaning.',complete,distinctCount,unique,examples:[...new Set(data.rawRows.map(row=>String(row[column.name]??'')).filter(Boolean))].slice(0,3).map(value=>value.slice(0,80)),candidates,alternatives:candidates.slice(1),ambiguous};
+  return {name:column.name,concept:ambiguous?'UNKNOWN':concept,dataType:column.dataType,confidence:best?.confidence??0,evidence:best?.evidence??'No Operations-specific header or value evidence supports a field meaning.',complete,distinctCount,unique,candidates,alternatives:candidates.slice(1),ambiguous,confirmationStatus:'NEEDS_CONFIRMATION' as const};
  });
  const conceptCounts=new Map<OperationsConcept,number>();
  for(const field of fields)if(field.concept!=='UNKNOWN')conceptCounts.set(field.concept,(conceptCounts.get(field.concept)??0)+1);
