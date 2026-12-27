@@ -6,6 +6,7 @@ export {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 import {normalizeBusinessUnits,canonicalUnit} from '../metrics/units';
 import {calculateCustomerProductMetrics} from '../metrics/customer-product-metrics';
 import {calculateSalesExtendedMetrics,resolveSalesCurrencyPopulation,salesExtendedMetricOptions} from '../metrics/sales-extended-metrics';
+import {salesMeasureConcepts,salesDimensionConcepts} from '../sales/metric-rules';
 import {z} from 'zod';
 import {newRowGrainValid} from '../understanding/row-grain';
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
@@ -24,8 +25,8 @@ import {comparisonOptionsSchema,resolveComparisonPeriods,type ComparisonPeriods}
 
 
 
-const measures=new Set(['REVENUE','COST','QUANTITY','REFUND','DISCOUNT','RETURN_QUANTITY','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY','SALES_OPEN_PIPELINE_VALUE','MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','INVENTORY_ON_HAND','INVENTORY_DEMAND','INVENTORY_STOCKOUT','INVENTORY_COGS','INVENTORY_VALUE','INVENTORY_AVG_VALUE','OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED']);
-const dimensions=new Set(['PRODUCT','CUSTOMER','SALES_REPRESENTATIVE','SALES_OPPORTUNITY_OPENED','SALES_OPPORTUNITY_CLOSED','SALES_OPPORTUNITY_ID','SALES_OPPORTUNITY_STAGE','SALES_OPPORTUNITY_QUALIFIED','CUSTOMER_SEGMENT','CATEGORY','SUBCATEGORY','CHANNEL','GEOGRAPHY','STATUS','CURRENCY','TIME']);
+const measures=new Set(['REVENUE','COST','QUANTITY','REFUND','DISCOUNT','RETURN_QUANTITY','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY',...salesMeasureConcepts,'MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','INVENTORY_ON_HAND','INVENTORY_DEMAND','INVENTORY_STOCKOUT','INVENTORY_COGS','INVENTORY_VALUE','INVENTORY_AVG_VALUE','OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED']);
+const dimensions=new Set(['PRODUCT','CUSTOMER',...salesDimensionConcepts,'CUSTOMER_SEGMENT','CATEGORY','SUBCATEGORY','CHANNEL','GEOGRAPHY','STATUS','CURRENCY','TIME']);
 export function confirmedDimensions(confirmation:AnalysisConfirmation){return confirmation.confirmedMappings.filter(m=>dimensions.has(m.canonicalConcept)).map(m=>({field:m.sourceField,concept:m.canonicalConcept,role:m.canonicalConcept==='TIME'?'DATE' as const:'DIMENSION' as const}));}
 export function retainedTextFields(confirmation:AnalysisConfirmation){return confirmation.confirmedMappings.filter(m=>!measures.has(m.canonicalConcept)&&m.canonicalConcept!=='IGNORE'&&m.canonicalConcept!=='TIME').map(m=>m.sourceField);}
 export type DashboardAnalysis={frame?:import('../columnar/engine').ColumnarFrame;engineVersion:number;quality:{status:'FAIL'|'PASS';issues:{code:string;message:string}[];sourceRows:number;selectedRows:number;duplicateRows:number};outcomes:MetricOutcome[];dimensions:ReturnType<typeof confirmedDimensions>;comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null;comparisonPeriods?:ComparisonPeriods};

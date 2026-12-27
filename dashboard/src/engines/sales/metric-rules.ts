@@ -7,6 +7,9 @@ export const salesConfirmedConcepts = [
  'SALES_OPPORTUNITY_QUALIFIED'
 ] as const;
 
+export const salesMeasureConcepts = ['SALES_OPEN_PIPELINE_VALUE'] as const;
+export const salesDimensionConcepts = ['SALES_REPRESENTATIVE','SALES_OPPORTUNITY_OPENED','SALES_OPPORTUNITY_CLOSED','SALES_OPPORTUNITY_ID','SALES_OPPORTUNITY_STAGE','SALES_OPPORTUNITY_QUALIFIED'] as const;
+
 export const salesEngineConfirmationSchema=z.object({version:z.union([z.literal(2),z.literal(3)]),arithmetic:z.literal('DECIMAL')}).strict();
 
 const confirmedCalendarDate=(value:string)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const date=new Date(value+'T00:00:00.000Z');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;};
