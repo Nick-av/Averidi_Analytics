@@ -7,7 +7,7 @@ import {z} from 'zod';
 import {Prisma} from '@prisma/client';
 import {dashboardDb} from '../server/db';
 import {loadAnalysisInput,prepareAnalysisInput,assertCurrentAnalysis} from '../features/analysis/service';
-import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,analyzeDashboardData} from '../engines/analysis/pipeline';
+import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,FINANCE_ANALYSIS_ENGINE_VERSION,MARKETING_ANALYSIS_ENGINE_VERSION,analyzeDashboardData} from '../engines/analysis/pipeline';
 import type {DashboardProcessorJob} from './processors';
 import {queueDatasetAlerts} from '../features/monitoring/service';
 import {columnarEnabled,publishColumnarFrame} from '../engines/columnar/engine';
@@ -27,16 +27,17 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
  signal?.throwIfAborted();
  await reportDashboardJobProgress(job.id,job.leaseToken,35);
  const financeOwned=input.dataset.dashboardType?input.dataset.dashboardType==='FINANCIAL':p.template==='FINANCIAL';
+ const marketingOwned=input.dataset.dashboardType?input.dataset.dashboardType==='MARKETING':p.template==='MARKETING';
  const operationsOwned=input.dataset.dashboardType?input.dataset.dashboardType==='OPERATIONS':p.template==='OPERATIONS';
- const analysisEngineVersion=operationsOwned?OPERATIONS_ANALYSIS_ENGINE_VERSION:ANALYSIS_ENGINE_VERSION;
- const baseResult=analyzeDashboardData(prepared,p.versionId,input.confirmation,undefined,undefined,financeOwned?'FINANCE':operationsOwned?'OPERATIONS':'ALL');
+ const analysisEngineVersion=financeOwned?FINANCE_ANALYSIS_ENGINE_VERSION:marketingOwned?MARKETING_ANALYSIS_ENGINE_VERSION:operationsOwned?OPERATIONS_ANALYSIS_ENGINE_VERSION:ANALYSIS_ENGINE_VERSION;
+ const baseResult=analyzeDashboardData(prepared,p.versionId,input.confirmation,undefined,undefined,financeOwned?'FINANCE':marketingOwned?'MARKETING':operationsOwned?'OPERATIONS':'ALL');
  const result=financeOwned?{...baseResult,outcomes:[...baseResult.outcomes.filter(metric=>!['REVENUE','COST','PROFIT','GROSS_MARGIN'].includes(metric.key)),...calculateFinanceMetrics(prepared,p.versionId,input.confirmation,baseResult.quality.status)]}:baseResult;
  signal?.throwIfAborted();
  await reportDashboardJobProgress(job.id,job.leaseToken,75);
  // Frames are published by the existing worker, never by read-only requests.
  // The same guarded database transaction below prevents stale revisions being attached.
  const frame=columnarEnabled()&&!financeOwned&&!operationsOwned?await publishColumnarFrame({workspaceId:job.workspaceId,datasetId:p.datasetId,versionId:p.versionId,
-  semanticRevision:p.semanticRevision,sourceChecksum:input.version.checksum,prepared,confirmation:input.confirmation,signal}):undefined;
+  semanticRevision:p.semanticRevision,engineVersion:analysisEngineVersion,sourceChecksum:input.version.checksum,prepared,confirmation:input.confirmation,signal}):undefined;
  signal?.throwIfAborted();
  const publishedResult={...result,...(frame?{frame}:{})};
  if(p.template)await reportDashboardJobProgress(job.id,job.leaseToken,85);
