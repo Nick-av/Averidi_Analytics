@@ -60,7 +60,7 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const confirmedMappings=recorded.flatMap((entry:unknown)=>{
       if(!entry||typeof entry!=="object"||Array.isArray(entry))return [];
       const row=entry as Record<string,unknown>;
-      return typeof row.sourceField==="string"&&typeof row.canonicalConcept==="string"?[{sourceField:row.sourceField,canonicalConcept:row.canonicalConcept}]:[];
+      return typeof row.sourceField==="string"&&typeof row.canonicalConcept==="string"?[{sourceField:row.sourceField,canonicalConcept:row.canonicalConcept,...(row.confirmationSource==='AUTO'||row.confirmationSource==='USER'?{confirmationSource:row.confirmationSource}:{})}]:[];
     });
     const rulesValue=domainConfig?domainConfig.metricRules:semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"metricRules" in semantics?semantics.metricRules:undefined;
     const metricRules=rulesValue!==undefined?metricRulesSchema.safeParse(rulesValue):null;
@@ -221,6 +221,7 @@ export async function confirmWorkspaceDatasetFields(
     const nextMappings=validated.mappings.map(mapping=>({
       sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,
       status:"CONFIRMED",role:mapping.canonicalConcept==="IGNORE"?"IGNORE":"DIMENSION",
+      ...(mapping.confirmationSource?{confirmationSource:mapping.confirmationSource}:{}),
     }));
     const financeConfig=readFinanceConfiguration(original);
     const operationsConfig=readOperationsConfiguration(original);
@@ -230,7 +231,7 @@ export async function confirmWorkspaceDatasetFields(
       if(!entry||typeof entry!=="object"||Array.isArray(entry))return [];
       const mapping=entry as Record<string,unknown>;
       return typeof mapping.sourceField==="string"&&typeof mapping.canonicalConcept==="string"
-        ?[{sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:mapping.status,role:mapping.role}]:[];
+        ?[{sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:mapping.status,role:mapping.role,confirmationSource:mapping.confirmationSource}]:[];
     }):[];
     const oldByField=new Map(oldMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
     const nextByField=new Map(nextMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
@@ -241,8 +242,10 @@ export async function confirmWorkspaceDatasetFields(
       if(previous)changedConcepts.add(previous);
       if(next)changedConcepts.add(next);
     }
-    const previouslyConfirmed=oldMappings.length===nextMappings.length&&oldMappings.every(mapping=>
-      nextByField.get(mapping.sourceField)===mapping.canonicalConcept&&mapping.status==="CONFIRMED"&&mapping.role===(mapping.canonicalConcept==="IGNORE"?"IGNORE":"DIMENSION"));
+    const previouslyConfirmed=oldMappings.length===nextMappings.length&&oldMappings.every(mapping=>{
+      const next=nextMappings.find(item=>item.sourceField===mapping.sourceField);
+      return nextByField.get(mapping.sourceField)===mapping.canonicalConcept&&mapping.status==="CONFIRMED"&&mapping.role===(mapping.canonicalConcept==="IGNORE"?"IGNORE":"DIMENSION")&&mapping.confirmationSource===next?.confirmationSource;
+    });
     const hasFinanceConfiguration=Boolean(original.finance&&typeof original.finance==="object"&&!Array.isArray(original.finance));
     const hasOperationsConfiguration=Boolean(original.operations&&typeof original.operations==="object"&&!Array.isArray(original.operations));
     const shouldWrite=changedFields.size>0||operationsVersionChanged||(financeScope?(!hasFinanceConfiguration||!previouslyConfirmed):operationsScope?(!hasOperationsConfiguration||!previouslyConfirmed):(original.confirmationRequired!==true||!previouslyConfirmed));
