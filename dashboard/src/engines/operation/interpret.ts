@@ -63,6 +63,8 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
   const rawCandidates=headerCandidates(column.name);
   const candidates:OperationsCandidate[]=rawCandidates.map(candidate=>{
    let score=candidate.score,evidence=candidate.reason;
+   if(['REVENUE','COST','QUANTITY'].includes(candidate.concept)){score=Math.min(score,84);evidence+=' This general field meaning is not specific enough to auto-confirm for Operations.';}
+   if(candidate.concept==='GEOGRAPHY'&&normalize(column.name)==='location'){score=Math.min(score,84);evidence+=' Location does not establish whether the value is a plant, machine, region or reporting site.';}
    if(candidate.concept==='OPERATIONS_CYCLE_HOURS'&&!['total cycle hours','total processing hours','total elapsed hours'].includes(normalize(column.name))){score=Math.min(score,82);evidence+=' This header does not establish a total duration across completed jobs; confirm the aggregation basis.';}
    if(candidate.concept==='OPERATIONS_COMPLETED'&&['production volume','production quantity'].includes(normalize(column.name))){score=Math.min(score,84);evidence+=' Production volume does not alone establish completed work; confirm the completion basis.';}
    if(candidate.concept==='OPERATIONS_HOURS'&&['working hours','work hours'].includes(normalize(column.name))){score=Math.min(score,84);evidence+=' The header does not establish that these are labor hours rather than machine or scheduled hours.';}
