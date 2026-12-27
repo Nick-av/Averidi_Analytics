@@ -29,6 +29,12 @@ test("identical rows without a dedicated row identity are retained and flagged",
  assert.equal(result.duplicateResolution?.removed,0);
  assert.equal(result.duplicateResolution?.unresolved,1);
 });
+test("repeated transaction identifiers are not treated as unique row identity",()=>{
+ const result=prepareDashboardRows([{transaction_id:"T1",sku:"A",quantity:1},{transaction_id:"T1",sku:"A",quantity:1}]);
+ assert.equal(result.rows.length,2);
+ assert.equal(result.duplicateResolution?.removed,0);
+ assert.equal(result.duplicateResolution?.unresolved,1);
+});
 test("same row identity with different values is retained as unresolved",()=>{
  const result=prepareDashboardRows([{transaction_id:"T1",amount:12},{transaction_id:"T1",amount:15}]);
  assert.equal(result.rows.length,2);
