@@ -110,3 +110,12 @@ test("campaign grouping calculates separate ROI without averaging aggregate rati
  const campaign=display.widgets.at(-1)?.series??[];
  assert.deepEqual(campaign.map(p=>[p.label,p.value]),[["Search",3],["Social",1]]);
 });
+
+test("Marketing calculation scope returns only Marketing-owned metrics",async()=>{
+ const c=analysisConfirmationSchema.parse(confirmed);
+ const prepared=await prepareDashboardFile({bytes:Buffer.from(csv),fileName:"marketing.csv",preserveTextFields:retainedTextFields(c)});
+ const result=analyzeDashboardData(prepared,"marketing-v1",c,{filters:[],compare:false},prepared.rows,"MARKETING");
+ assert.ok(result.outcomes.length>0);
+ assert.ok(result.outcomes.every(metric=>metric.key.startsWith("MARKETING_")||metric.key.startsWith("ATTRIBUTED_")));
+ assert.equal(result.outcomes.some(metric=>["REVENUE","COST","PROFIT","GROSS_MARGIN"].includes(metric.key)),false);
+});
