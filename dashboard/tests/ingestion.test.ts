@@ -10,6 +10,13 @@ test("ingestion normalizes independent source rows", () => {
   assert.equal(result.columns.length,2);
 });
 
+test("outer whitespace is trimmed automatically and the original value is retained in provenance",()=>{
+ const result=prepareDashboardRows([{record_id:" R1 ",description:"  Blue  Widget  ",amount:" 1,250 "}]);
+ assert.equal(result.rows[0].record_id,"R1");
+ assert.equal(result.rows[0].description,"Blue  Widget");
+ assert.equal(result.rawRows[0].description,"  Blue  Widget  ");
+ assert.ok(result.correctionLog?.some(change=>change.kind==='TEXT_TRIMMED'&&change.field==='description'));
+});
 test("safe exact duplicate rows with dedicated transaction identity are removed while raw rows remain preserved",()=>{
  const result=prepareDashboardRows([{record_id:"T1",amount:12},{transaction_id:"T1",amount:12},{transaction_id:"T2",amount:12}]);
  assert.equal(result.rows.length,2);
