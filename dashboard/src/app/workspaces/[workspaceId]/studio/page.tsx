@@ -31,7 +31,7 @@ type Widget=DashboardWidget;
 type Definition=DashboardConfig;
 type View = {id:string; name:string; datasetId:string; analysisId:string|null; canEdit?:boolean; definition:Definition; updatedAt:string};
 type Dataset = {dashboardType?:string|null;id:string;name:string;status:string;latestVersionId:string|null;pendingVersionId?:string|null};
-type DatasetPreview={columns:{name:string;dataType:string}[];preview:Record<string,unknown>[];rowCount:number;duplicateCount:number;profile?:{fields?:Record<string,{missingRate?:number;uniqueRate?:number}>;uncertainDateFields?:string[]}};
+type DatasetPreview={columns:{name:string;dataType:string}[];preview:Record<string,unknown>[];rowCount:number;duplicateCount:number;profile?:{fields?:Record<string,{missingRate?:number;uniqueRate?:number}>;uncertainDateFields?:string[];duplicateResolution?:{detected:number;removed:number;retained:number;unresolved:number};qualityIssues?:Array<{field?:string;kind?:string;count?:number}>}};
 const uploadErrors:Record<string,string>={
  FILE_REQUIRED:"Select one CSV, JSON, or Excel file.",
  INVALID_FILE_SIZE:"The file is empty or exceeds the configured file-size limit.",
@@ -597,7 +597,9 @@ export default function DashboardStudioPage() {
         </div>
         </fieldset>
         {uploadPreview?<section aria-label="File preview">
-          <p><strong>{uploadPreview.rowCount}</strong> rows, <strong>{uploadPreview.columns.length}</strong> fields, <strong>{uploadPreview.duplicateCount}</strong> identical duplicate rows.</p>
+          <p><strong>{uploadPreview.rowCount}</strong> source rows, <strong>{uploadPreview.columns.length}</strong> fields, <strong>{uploadPreview.duplicateCount}</strong> exact duplicate candidates.</p>
+          {uploadPreview.profile?.duplicateResolution?<p role="status">Automatic duplicate assessment: {uploadPreview.profile.duplicateResolution.removed} safely removed, {uploadPreview.profile.duplicateResolution.retained} retained, {uploadPreview.profile.duplicateResolution.unresolved} unresolved.</p>:null}
+          {uploadPreview.profile?.qualityIssues?.length?<p role="note">Automatic quality checks identified {uploadPreview.profile.qualityIssues.reduce((total,issue)=>total+(issue.count??0),0)} values requiring attention across {uploadPreview.profile.qualityIssues.length} fields. Original values are preserved; unsafe conversions are not used in analysis.</p>:null}
           <p>Averidi detected your field types automatically. You can upload without reviewing individual columns.</p>
           <p role="status">{uploadPreview.columns.filter(column=>column.dataType==="TEXT").length} text, {uploadPreview.columns.filter(column=>column.dataType==="DATE").length} date, {uploadPreview.columns.filter(column=>column.dataType==="NUMBER").length} number, and {uploadPreview.columns.filter(column=>column.dataType==="BOOLEAN").length} boolean fields recognized.</p>
           <details><summary>Advanced: change how a field is interpreted</summary>
