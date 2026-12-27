@@ -30,7 +30,7 @@ test('Ambiguous duplicate candidates are not silently confirmed',async()=>{
 
 
 test('An explicit Operations correction takes priority over competing automatic candidates',async()=>{
- const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,units_completed,labor_hours\\n10,10,4\\n15,15,5\\n'),fileName:'operations-user-priority.csv'});
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,units_completed,labor_hours\n10,10,4\n15,15,5\n'),fileName:'operations-user-priority.csv'});
  const result=interpretOperations(prepared,{completed_units:'OPERATIONS_COMPLETED'});
  assert.equal(result.fields.find(field=>field.name==='completed_units')?.confirmationStatus,'USER_CONFIRMED');
  assert.equal(result.fields.find(field=>field.name==='units_completed')?.confirmationStatus,'NEEDS_CONFIRMATION');
