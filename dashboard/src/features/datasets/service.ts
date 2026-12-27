@@ -40,7 +40,7 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const operationsConfig=dataset.dashboardType==="OPERATIONS"?readOperationsConfiguration(semantics):null;
     const operationsMappingsStale=Boolean(operationsConfig&&Array.isArray(operationsConfig.confirmedMappings)&&operationsConfig.confirmedMappings.length>0&&operationsConfig.versionId!==latest?.id);
     const operationsRules=operationsConfig?metricRulesSchema.safeParse(operationsConfig.metricRules):null;
-    const operationsRulesStale=Boolean(operationsRules?.success&&operationsRules.data.versionId!==latest?.id);
+    const operationsRulesStale=Boolean(operationsRules&&operationsRules.success&&operationsRules.data.versionId!==latest?.id);
     const domainConfig=financeConfig??operationsConfig;
     const confirmed=domainConfig
       ?!operationsMappingsStale&&!operationsRulesStale&&Array.isArray(domainConfig.confirmedMappings)&&domainConfig.confirmedMappings.length>0&&metricRulesSchema.safeParse(domainConfig.metricRules).success
