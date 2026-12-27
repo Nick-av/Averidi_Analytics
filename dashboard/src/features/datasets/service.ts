@@ -293,7 +293,7 @@ export async function confirmWorkspaceDatasetMetricRules(
     const operationsConfig=readOperationsConfiguration(original);
     if(operationsScope&&operationsConfig.versionId!==parsed.data.versionId)return {ok:false as const,error:'INVALID_RULES' as const};
     const mappings=(financeScope?financeConfig.confirmedMappings:operationsScope?operationsConfig.confirmedMappings:original.confirmedMappings) as {sourceField:string;canonicalConcept:string}[]|undefined??[];
-    try{normalizeBusinessUnits([],mappings,parsed.data.units);}catch{return {ok:false as const,error:'INVALID_RULES' as const};}
+    if(!operationsScope)try{normalizeBusinessUnits([],mappings,parsed.data.units);}catch{return {ok:false as const,error:'INVALID_RULES' as const};}
     const retained=financeScope
       ?mergeFinanceConfiguration(original,{...financeConfig,metricRules:parsed.data})
       :operationsScope
