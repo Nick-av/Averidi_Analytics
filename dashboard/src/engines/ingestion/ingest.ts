@@ -256,7 +256,7 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
       if(prior!==undefined){unresolvedDuplicates++;keepIndexes.push(index);continue;}
       identityRows.set(id,signature);
     }
-    if(exactDuplicate&&!identityColumn)unresolvedDuplicates++;
+    if(exactDuplicate&&(identity===null||identity===undefined||String(identity).trim()===''))unresolvedDuplicates++;
     keepIndexes.push(index);
   }
   const duplicateResolution={detected:duplicateCount,removed:removedDuplicates,retained:duplicateCount-removedDuplicates,unresolved:unresolvedDuplicates,identityField:identityColumn,sourceRowCount:rawRows.length,preparedSourceRowIndexes:keepIndexes};
@@ -293,8 +293,9 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
     return {field:column.name,type:column.dataType,converted,invalidated};
   }).filter(column=>column.converted>0||column.invalidated>0);
   const provenance={rawContentHash,processedContentHash:contentHash,sourceRowCount:rawRows.length,preparedSourceRowIndexes:keepIndexes,conversionSummary:conversions,correctionCount:correctionLog.length,correctionLogVersion:1};
+  const emptyColumns=headers.filter(field=>rawRows.every(row=>isMissingCell(row[field])));
   const qualityIssues=[...invalidConversions].filter(([,issue])=>issue.count>0).map(([field,issue])=>({field,kind:"INVALID_TYPED_VALUES",count:issue.count,examples:issue.examples}));
-  return {rows,rawRows,columns,profile:{rowCount:rows.length,columnCount:columns.length,exactDuplicateRowsRetained:duplicateResolution.retained,duplicateResolution,fields,provenance,uncertainDateFields:uncertainDates,qualityIssues},preview:rows.slice(0,DASHBOARD_PREVIEW_ROWS),duplicateCount,contentHash,correctionLog,duplicateResolution};
+  return {rows,rawRows,columns,profile:{rowCount:rows.length,columnCount:columns.length,exactDuplicateRowsRetained:duplicateResolution.retained,duplicateResolution,emptyColumns,fields,provenance,uncertainDateFields:uncertainDates,qualityIssues},preview:rows.slice(0,DASHBOARD_PREVIEW_ROWS),duplicateCount,contentHash,correctionLog,duplicateResolution};
 }
 
 export function prepareDashboardRows(input:unknown,preserveTextFields:readonly string[]|"ALL"=[]):DashboardPreparedData{
