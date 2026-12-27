@@ -127,3 +127,39 @@ test('Operations analysis scope returns Operations-owned metrics without other d
  assert.equal(result.outcomes.some(outcome=>outcome.key==='REVENUE'),false);
  assert.ok(result.dimensions.some(dimension=>dimension.field==='category'));
 });
+
+
+import {requiredOperationsQuestions,optionalOperationsQuestions} from '../src/engines/operation/questions';
+
+test('Operations primary confirmations gate generation while supporting confirmations remain optional',()=>{
+ const mapped=new Set(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED']);
+ assert.deepEqual(requiredOperationsQuestions({}),['operationsPeriodConfirmed','operationsHoursBasisConfirmed']);
+ assert.deepEqual(optionalOperationsQuestions(mapped,{}),['operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits']);
+});
+
+test('Operations optional confirmations are reported only when their supporting fields are mapped',()=>{
+ const mapped=new Set(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS']);
+ assert.deepEqual(optionalOperationsQuestions(mapped,{}),['operationsCycleTimeBasisConfirmed']);
+ assert.deepEqual(optionalOperationsQuestions(mapped,{operationsCycleTimeBasisConfirmed:false}),[]);
+ assert.deepEqual(requiredOperationsQuestions({operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true}),[]);
+});
+
+test('Unconfirmed supporting Operations metrics remain unavailable without blocking primary metric readiness',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours,total_cycle_hours,defective_units,inspected_units\\n10,4,20,1,10\\n15,5,30,2,15\\n'),fileName:'operations-optional-support.csv'});
+ const confirmation=analysisConfirmationSchema.parse({
+  confirmedMappings:[
+   {sourceField:'completed_units',canonicalConcept:'OPERATIONS_COMPLETED'},
+   {sourceField:'labor_hours',canonicalConcept:'OPERATIONS_HOURS'},
+   {sourceField:'total_cycle_hours',canonicalConcept:'OPERATIONS_CYCLE_HOURS'},
+   {sourceField:'defective_units',canonicalConcept:'OPERATIONS_ERRORS'},
+   {sourceField:'inspected_units',canonicalConcept:'OPERATIONS_INSPECTED'},
+  ],
+  metricRules:{versionId:'operations-optional-v1',grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false,operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true},
+ });
+ const result=analyzeDashboardData(prepared,'operations-optional-v1',confirmation,undefined,undefined,'OPERATIONS');
+ const byKey=new Map(result.outcomes.map(outcome=>[outcome.key,outcome]));
+ assert.equal(byKey.get('OPERATIONS_COMPLETED_TOTAL')?.status,'READY');
+ assert.equal(byKey.get('OPERATIONS_PRODUCTIVITY')?.status,'READY');
+ assert.equal(byKey.get('OPERATIONS_AVG_CYCLE_HOURS')?.status,'NEEDS_CONFIRMATION');
+ assert.equal(byKey.get('OPERATIONS_DEFECT_RATE')?.status,'NEEDS_CONFIRMATION');
+});
