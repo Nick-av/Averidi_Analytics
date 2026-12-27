@@ -13,7 +13,7 @@ import type {OperationsConcept} from '../../engines/operation/interpret';
 type OperationsOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
 type OperationsAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:OperationsOutcome[]}|null;
 type OperationsJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;requiredQuestionsUnanswered?:string[];upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
-type OperationsDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string;confidence:number;evidence:string;confirmationStatus:'AUTO_CONFIRMED'|'USER_CONFIRMED'|'NEEDS_CONFIRMATION';alternatives:{concept:string;confidence:number;evidence:string}[];ambiguous:boolean}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null};
+type OperationsDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string;confidence:number;evidence:string;confirmationStatus:'AUTO_CONFIRMED'|'USER_CONFIRMED'|'NEEDS_CONFIRMATION';alternatives:{concept:string;confidence:number;evidence:string}[];ambiguous:boolean}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null;operationsMappingsStale?:boolean};
 type OperationsSetupProps={
  workspaceId:string;
  onExit:()=>void;
@@ -72,7 +72,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     setAssumptions(suggestions.assumptions);
     setRuleChoices(Object.fromEntries(OPERATIONS_RULE_FIELDS.map(field=>{const value=suggestions.answers[field.key];return [field.key,typeof value==='boolean'?String(value):''];})));
     const configKey=handoffDatasetId+':'+handoffVersionId;
-    const savedMappingAmbiguous=found.confirmedMappings.some(mapping=>interpretation.ambiguousFields.includes(mapping.sourceField));
+    const savedMappingAmbiguous=found.operationsMappingsStale===true||found.confirmedMappings.some(mapping=>interpretation.ambiguousFields.includes(mapping.sourceField));
     const hasSavedConfiguration=found.confirmedMappings.length>0&&Boolean(found.metricRules)&&!savedMappingAmbiguous;
     if(hasSavedConfiguration)setConfirmed(true);
     if(autoConfiguredVersion.current!==configKey&&interpretation.autoConfirmedMappings.length&&!savedMappingAmbiguous){
