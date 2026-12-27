@@ -17,3 +17,19 @@ export const OPERATIONS_RULE_FIELDS=operationsQuestions.map(question=>({key:ques
 export function requiredOperationsQuestions(rules:Record<string,unknown>):OperationsQuestionKey[]{
  return operationsQuestions.filter(question=>typeof rules[question.key]!=='boolean').map(question=>question.key);
 }
+/** Show which independently interpreted Operations fields support each business confirmation. */
+export function operationsQuestionFieldContext(
+ key:OperationsQuestionKey,
+ mappings:readonly {sourceField:string;canonicalConcept:string}[],
+):string{
+ const required:Record<OperationsQuestionKey,string[]>={
+  operationsPeriodConfirmed:['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED'],
+  operationsHoursBasisConfirmed:['OPERATIONS_COMPLETED','OPERATIONS_HOURS'],
+  operationsCycleTimeBasisConfirmed:['OPERATIONS_COMPLETED','OPERATIONS_CYCLE_HOURS'],
+  operationsErrorsAreDefectiveUnits:['OPERATIONS_ERRORS','OPERATIONS_INSPECTED'],
+ };
+ const relevant=mappings.filter(mapping=>required[key].includes(mapping.canonicalConcept));
+ return relevant.length
+  ?'Interpreted supporting fields: '+relevant.map(mapping=>mapping.sourceField+' ('+mapping.canonicalConcept+')').join(', ')+'.'
+  :'No supporting Operations fields are currently mapped for this confirmation.';
+}
