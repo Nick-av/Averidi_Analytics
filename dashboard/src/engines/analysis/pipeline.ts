@@ -5,7 +5,7 @@ import {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 export {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 import {normalizeBusinessUnits,canonicalUnit} from '../metrics/units';
 import {calculateCustomerProductMetrics} from '../metrics/customer-product-metrics';
-import {calculateSalesExtendedMetrics,resolveSalesCurrencyPopulation,salesExtendedMetricOptions,salesChartResult} from '../metrics/sales-extended-metrics';
+import {calculateSalesExtendedMetrics,resolveSalesCurrencyPopulation,salesExtendedMetricOptions,salesChartResult} from '../sales/custom-measures';
 import {salesMeasureConcepts,salesDimensionConcepts} from '../sales/metric-rules';
 import {z} from 'zod';
 import {newRowGrainValid} from '../understanding/row-grain';

@@ -1,4 +1,4 @@
-import {compileSalesPlan,executeSalesPlan} from './sales-calculation-plan';
+import {compileSalesPlan,executeSalesPlan} from '../sales/revenue';
 import {METRIC_DEFINITIONS,UNKNOWN_METRIC_SEMANTICS} from "./metric-catalog";
 export {METRIC_DEFINITIONS,UNKNOWN_METRIC_SEMANTICS} from "./metric-catalog";
 import {enforceDashboardQueryLimits,enforceDashboardQueryFilterBounds,DASHBOARD_QUERY_LIMITS} from "./query-limits";
