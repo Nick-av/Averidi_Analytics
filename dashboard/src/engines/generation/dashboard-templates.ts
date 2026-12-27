@@ -1,5 +1,7 @@
 import type {MetricKey,MetricOutcome} from "../metrics/metric-engine";
-import {METRIC_DEFINITIONS,CUSTOMER_PRODUCT_METRICS,OPERATIONS_METRIC_DEFINITIONS,INVENTORY_METRIC_DEFINITIONS,MARKETING_METRIC_DEFINITIONS} from "../metrics/metric-catalog";
+import {METRIC_DEFINITIONS,CUSTOMER_PRODUCT_METRICS,INVENTORY_METRIC_DEFINITIONS} from "../metrics/metric-catalog";
+import {MARKETING_METRIC_DEFINITIONS} from "../marketing/metric-definitions";
+import {OPERATIONS_METRIC_DEFINITIONS} from "../operation/metric-definitions";
 import {generateSalesDashboardConfig} from "../sales/dashboard-presentation";
 export type DashboardTemplateKey="SALES"|"EXECUTIVE"|"CUSTOMER"|"FINANCIAL"|"PRODUCT"|"MARKETING"|"OPERATIONS"|"INVENTORY"|"CUSTOM";
 export type DashboardWidgetKind="KPI"|"BAR"|"LINE"|"TABLE"|"HORIZONTAL_BAR"|"DONUT"|"SALES_TREND";
