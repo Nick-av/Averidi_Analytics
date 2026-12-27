@@ -10,6 +10,7 @@ test('Operations interpreter identifies high-confidence operational measures fro
  const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours,total_cycle_hours,defective_units,inspected_units,production_date,work_order_id,work_center\n10,4,20,1,10,2026-12-01,WO-1,Assembly\n15,5,30,2,15,2026-12-02,WO-2,Assembly\n'),fileName:'operations.csv'});
  const result=interpretOperations(prepared);
  assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='completed_units')?.canonicalConcept,'OPERATIONS_COMPLETED');
+ assert.equal(result.fields.find(field=>field.name==='completed_units')?.confirmationStatus,'AUTO_CONFIRMED');
  assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='labor_hours')?.canonicalConcept,'OPERATIONS_HOURS');
  assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='total_cycle_hours')?.canonicalConcept,'OPERATIONS_CYCLE_HOURS');
  assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='defective_units')?.canonicalConcept,'OPERATIONS_ERRORS');
@@ -33,6 +34,7 @@ test('Generic hours and average cycle-time wording remain below auto-confirm thr
  assert.equal(result.autoConfirmedMappings.some(mapping=>mapping.sourceField==='hours'),false);
  assert.equal(result.autoConfirmedMappings.some(mapping=>mapping.sourceField==='cycle_hours'),false);
  assert.ok((result.fields.find(field=>field.name==='hours')?.confidence??1)<0.9);
+ assert.equal(result.fields.find(field=>field.name==='hours')?.confirmationStatus,'NEEDS_CONFIRMATION');
  assert.ok((result.fields.find(field=>field.name==='cycle_hours')?.confidence??1)<0.9);
 });
 
@@ -41,6 +43,7 @@ test('Explicit Operations field corrections are retained with correction evidenc
  const result=interpretOperations(prepared,{output:'OPERATIONS_COMPLETED',worker_time:'OPERATIONS_HOURS'});
  assert.deepEqual(result.autoConfirmedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]),[['output','OPERATIONS_COMPLETED'],['worker_time','OPERATIONS_HOURS']]);
  assert.ok(result.fields.find(field=>field.name==='output')?.evidence.includes('Explicit Operations field correction'));
+ assert.equal(result.fields.find(field=>field.name==='output')?.confirmationStatus,'USER_CONFIRMED');
 });
 
 test('Operations configuration is namespaced and preserves other dashboard configuration',()=>{
