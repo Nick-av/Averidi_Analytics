@@ -12,7 +12,7 @@ import type {DashboardProcessorJob} from './processors';
 import {queueDatasetAlerts} from '../features/monitoring/service';
 import {columnarEnabled,publishColumnarFrame} from '../engines/columnar/engine';
 import {reportDashboardJobProgress} from './job-claim';
-import {requiredMarketingQuestions} from '../engines/marketing/questions';
+import {requiredMarketingQuestions,optionalMarketingQuestions} from '../engines/marketing/questions';
 import {requiredOperationsQuestions} from '../engines/operation/questions';
 import {calculateFinanceMetrics} from '../engines/finance/metrics';
 export const datasetAnalysisPayloadSchema=z.object({datasetId:z.string().min(1).max(128),versionId:z.string().min(1).max(128),semanticRevision:z.number().int().nonnegative(),template:z.enum(['SALES','EXECUTIVE','CUSTOMER','FINANCIAL','PRODUCT','MARKETING','OPERATIONS','INVENTORY','CUSTOM']).optional()}).strict();
@@ -49,7 +49,11 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
   const rules=input.confirmation.metricRules;
   const mappedConcepts=new Set(input.confirmation.confirmedMappings.map(mapping=>mapping.canonicalConcept));
   const requiredQuestions:string[]=[];
-  if(p.template==='MARKETING')requiredQuestions.push(...requiredMarketingQuestions(mappedConcepts,rules as unknown as Record<string,unknown>));
+  const optionalQuestionsUnanswered:string[]=[];
+  if(p.template==='MARKETING'){
+   requiredQuestions.push(...requiredMarketingQuestions(mappedConcepts,rules as unknown as Record<string,unknown>));
+   optionalQuestionsUnanswered.push(...optionalMarketingQuestions(mappedConcepts,rules as unknown as Record<string,unknown>));
+  }
   if(p.template==='OPERATIONS')requiredQuestions.push(...requiredOperationsQuestions(rules as unknown as Record<string,unknown>));
   const requiredQuestionsUnanswered=[...new Set(requiredQuestions)];
   const templateUnavailable=Boolean(p.template&&run.status==='READY'&&(!recommendDashboardTemplates(result.outcomes).some(t=>t.key===p.template&&t.available)||(['MARKETING','OPERATIONS'].includes(p.template)&&requiredQuestionsUnanswered.length>0)));
@@ -66,8 +70,8 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
    }
   }
   if(run.status==='READY')await queueDatasetAlerts(tx,job.workspaceId,p.datasetId,run.id);
-  await recordWorkerEffect(tx,job,{analysisId:run.id,status:run.status,readyMetrics:result.outcomes.filter(m=>m.status==='READY').length,...(viewId?{viewId}:{}),...(templateUnavailable?{templateUnavailable:true}:{}),...(requiredQuestionsUnanswered.length?{requiredQuestionsUnanswered}:{}),...(upgradeRequired?{upgradeRequired:true}:{}),...(dashboardLimitReached?{dashboardLimitReached:true}:{})},signal);
+  await recordWorkerEffect(tx,job,{analysisId:run.id,status:run.status,readyMetrics:result.outcomes.filter(m=>m.status==='READY').length,...(viewId?{viewId}:{}),...(templateUnavailable?{templateUnavailable:true}:{}),...(requiredQuestionsUnanswered.length?{requiredQuestionsUnanswered}:{}),...(optionalQuestionsUnanswered.length?{optionalQuestionsUnanswered}:{}),...(upgradeRequired?{upgradeRequired:true}:{}),...(dashboardLimitReached?{dashboardLimitReached:true}:{})},signal);
   return {run,viewId,templateUnavailable,requiredQuestionsUnanswered,upgradeRequired,dashboardLimitReached};
  });
- return {analysisId:run.run.id,status:run.run.status,readyMetrics:result.outcomes.filter(m=>m.status==='READY').length,...(run.viewId?{viewId:run.viewId}:{}),...(run.templateUnavailable?{templateUnavailable:true}:{}),...(run.requiredQuestionsUnanswered.length?{requiredQuestionsUnanswered:run.requiredQuestionsUnanswered}:{}),...(run.upgradeRequired?{upgradeRequired:true}:{}),...(run.dashboardLimitReached?{dashboardLimitReached:true}:{})};
+ return {analysisId:run.run.id,status:run.run.status,readyMetrics:result.outcomes.filter(m=>m.status==='READY').length,...(run.viewId?{viewId:run.viewId}:{}),...(run.templateUnavailable?{templateUnavailable:true}:{}),...(run.requiredQuestionsUnanswered.length?{requiredQuestionsUnanswered:run.requiredQuestionsUnanswered}:{}),...(run.optionalQuestionsUnanswered.length?{optionalQuestionsUnanswered:run.optionalQuestionsUnanswered}:{}),...(run.upgradeRequired?{upgradeRequired:true}:{}),...(run.dashboardLimitReached?{dashboardLimitReached:true}:{})};
 }
