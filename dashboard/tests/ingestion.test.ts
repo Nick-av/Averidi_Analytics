@@ -11,7 +11,7 @@ test("ingestion normalizes independent source rows", () => {
 });
 
 test("safe exact duplicate rows with dedicated transaction identity are removed while raw rows remain preserved",()=>{
- const result=prepareDashboardRows([{transaction_id:"T1",amount:12},{transaction_id:"T1",amount:12},{transaction_id:"T2",amount:12}]);
+ const result=prepareDashboardRows([{record_id:"T1",amount:12},{transaction_id:"T1",amount:12},{transaction_id:"T2",amount:12}]);
  assert.equal(result.rows.length,2);
  assert.equal(result.rawRows.length,3);
  assert.deepEqual(result.duplicateResolution,{detected:1,removed:1,retained:0,unresolved:0,identityField:"transaction_id",sourceRowCount:3,preparedSourceRowIndexes:[0,2]});
