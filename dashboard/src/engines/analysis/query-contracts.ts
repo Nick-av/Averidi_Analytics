@@ -1,5 +1,6 @@
 import {z} from "zod";
 import {comparisonOptionsSchema} from "../metrics/comparison-periods";
+import {salesEngineConfirmationSchema} from "../sales/metric-rules";
 export const analysisQuerySchema=z.object({
  filters:z.array(z.object({type:z.enum(['CATEGORY','DATE_RANGE','MISSING']),field:z.string().min(1).max(120),value:z.string().max(512),end:z.string().max(512).optional()}).strict().refine(filter=>filter.type!=='MISSING'||filter.value===''&&filter.end===undefined,'Missing-value filters cannot specify a category or end date.')).max(12).default([]),
  compare:z.boolean().default(false),
@@ -11,7 +12,7 @@ import {metricRulesSchema,fieldConfirmationSchema,confirmedConcepts} from "../..
 
 import {resolveComparisonPeriods} from "../metrics/comparison-periods";
 export const ANALYSIS_ENGINE_VERSION=8;
-export const analysisConfirmationSchema=z.object({salesEngine:z.object({version:z.union([z.literal(2),z.literal(3)]),arithmetic:z.literal('DECIMAL')}).strict().optional(),confirmedMappings:z.array(fieldConfirmationSchema.shape.mappings.element.extend({canonicalConcept:z.enum([...confirmedConcepts,'CURRENCY']),status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()})).min(1).max(100),metricRules:metricRulesSchema}).passthrough();
+export const analysisConfirmationSchema=z.object({salesEngine:salesEngineConfirmationSchema.optional(),confirmedMappings:z.array(fieldConfirmationSchema.shape.mappings.element.extend({canonicalConcept:z.enum([...confirmedConcepts,'CURRENCY']),status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()})).min(1).max(100),metricRules:metricRulesSchema}).passthrough();
 export type AnalysisConfirmation=z.infer<typeof analysisConfirmationSchema>;
 export function analysisComparisonPeriods(query:AnalysisQuery){
  if(!query.compare)return null;

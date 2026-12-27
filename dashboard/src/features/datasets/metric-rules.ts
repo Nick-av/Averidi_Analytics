@@ -2,6 +2,7 @@ import {unitRulesSchema} from '../../engines/metrics/units';
 import {rowGrains} from "../../engines/understanding/row-grain";
 import { z } from "zod";
 import { UNKNOWN_METRIC_SEMANTICS } from "../../engines/metrics/metric-catalog";
+import {salesConfirmedConcepts,salesMetricRulesShape,addSalesMetricRuleIssues} from '../../engines/sales/metric-rules';
 
 /**
  * Accepted canonical concepts for explicit field confirmation.
@@ -10,15 +11,13 @@ import { UNKNOWN_METRIC_SEMANTICS } from "../../engines/metrics/metric-catalog";
 export const confirmedConcepts = [
   'REVENUE','COST','QUANTITY','REFUND','DISCOUNT','RETURN_QUANTITY',
   'PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY',
-  'SALES_OPEN_PIPELINE_VALUE','MARKETING_SPEND','MARKETING_LEADS',
+  ...salesConfirmedConcepts,'MARKETING_SPEND','MARKETING_LEADS',
   'MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE',
   'INVENTORY_ON_HAND','INVENTORY_DEMAND','INVENTORY_STOCKOUT',
   'INVENTORY_COGS','INVENTORY_VALUE','INVENTORY_AVG_VALUE',
   'OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS',
   'OPERATIONS_ERRORS','OPERATIONS_INSPECTED',
-  'PRODUCT','CUSTOMER','SALES_REPRESENTATIVE','SALES_OPPORTUNITY_OPENED',
-  'SALES_OPPORTUNITY_CLOSED','SALES_OPPORTUNITY_ID','SALES_OPPORTUNITY_STAGE',
-  'SALES_OPPORTUNITY_QUALIFIED','CUSTOMER_SEGMENT','CATEGORY','SUBCATEGORY',
+  'PRODUCT','CUSTOMER','CUSTOMER_SEGMENT','CATEGORY','SUBCATEGORY',
   'CHANNEL','GEOGRAPHY','STATUS','TIME','ORDER','INVOICE',
   'LINE_ITEM','TRANSACTION','IDENTIFIER','PRODUCT_NAME','CUSTOMER_NAME',
   'ROW_KIND','SHIP_DATE','SHIP_MODE','GROSS','TAX','SHIPPING','UNIT_COST',
@@ -57,37 +56,14 @@ export function validateFieldConfirmations(input: unknown, availableFields: read
 
 // Independent, version-bound confirmation of business calculation assumptions.
 // Never infer consent from profile confidence or a field-name suggestion.
-const confirmedCalendarDate=(value:string)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const date=new Date(value+'T00:00:00.000Z');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;};
 export const metricRulesSchema = z.object({
   versionId: z.string().min(1).max(128),
   timezone: z.string().min(1).max(80).refine(value=>{try{new Intl.DateTimeFormat("en-US",{timeZone:value});return true;}catch{return false;}},"Invalid business timezone").nullable().optional(),
   grain: z.enum(rowGrains),
+  ...salesMetricRulesShape,
   rowAmountsConfirmed:z.boolean().optional(),
   units:unitRulesSchema.optional(),
   customerHistoryConfirmed:z.boolean().optional(),
-  salesHistoryConfirmed:z.boolean().optional(),
-  salesTargetAmount:z.number().finite().positive().optional(),
-  salesBudgetAmount:z.number().finite().min(0).optional(),
-  salesEligibleSellingDays:z.number().int().min(1).max(366).optional(),
-  salesPlanningPeriodStart:z.string().refine(confirmedCalendarDate,'Invalid calendar start date').optional(),
-  salesPlanningPeriodEnd:z.string().refine(confirmedCalendarDate,'Invalid calendar end date').optional(),
-  salesPlanningBasisConfirmed:z.boolean().optional(),
-  salesRepresentativeAttributionConfirmed:z.boolean().optional(),
-  salesOpportunityCohortConfirmed:z.boolean().optional(),
-  salesPipelineSnapshotConfirmed:z.boolean().optional(),
-  salesCycleBasisConfirmed:z.boolean().optional(),
-  salesPriceVolumeBasisConfirmed:z.boolean().optional(),
-  salesForecastBasisConfirmed:z.boolean().optional(),
-  salesForecastSeasonDays:z.number().int().min(1).max(366).optional(),
-  salesForecastHorizonDays:z.number().int().min(1).max(366).optional(),
-  salesCohortMonth:z.string().refine(value=>/^\d{4}-(0[1-9]|1[0-2])$/.test(value)||/^\\d{4}-(0[1-9]|1[0-2])$/.test(value),'Use YYYY-MM').optional(),
-  salesVolatilityPeriodConfirmed:z.boolean().optional(),
-  salesGrowthContributionBasisConfirmed:z.boolean().optional(),
-  salesTopN:z.number().int().min(1).max(100).optional(),
-  salesConcentrationConcept:z.enum(['CUSTOMER','PRODUCT','CHANNEL','GEOGRAPHY','CATEGORY']).optional(),
-  salesRefundBasisConfirmed:z.boolean().optional(),
-  salesReturnBasisConfirmed:z.boolean().optional(),
-  salesDiscountBasisConfirmed:z.boolean().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).nullable(),
   currencyMode: z.enum(["SINGLE","MULTI","UNSPECIFIED"]),
   revenueBasis: z.enum(["NET","GROSS","UNKNOWN"]),
@@ -112,7 +88,7 @@ export const metricRulesSchema = z.object({
   operationsCycleTimeBasisConfirmed:z.boolean().optional(),
   operationsErrorsAreDefectiveUnits:z.boolean().optional(),
 }).strict().superRefine((value,ctx)=>{
-  if(value.salesPlanningPeriodStart&&value.salesPlanningPeriodEnd&&value.salesPlanningPeriodStart>value.salesPlanningPeriodEnd)ctx.addIssue({code:'custom',message:'Sales planning end must not precede start.'});
+  addSalesMetricRuleIssues(value,ctx);
   if(value.currencyMode==="SINGLE"&&!value.currency)ctx.addIssue({code:"custom",message:"A single-currency dataset requires a currency."});
   if(value.currencyMode!=="SINGLE"&&value.currency)ctx.addIssue({code:"custom",message:"Currency may only be set for confirmed single-currency data."});
 });
