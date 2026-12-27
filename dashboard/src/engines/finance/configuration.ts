@@ -5,7 +5,7 @@ function record(value:unknown):Record<string,unknown>{return value&&typeof value
 export function readFinanceConfiguration(semantics:unknown):FinanceConfiguration{
  const root=record(semantics);
  const scoped=record(root.finance);
- if(Object.keys(scoped).length)return scoped as FinanceConfiguration;
+ if(Object.keys(scoped).length)return {...scoped,confirmedMappings:scoped.confirmedMappings??root.confirmedMappings,metricRules:scoped.metricRules??root.metricRules} as FinanceConfiguration;
  return {confirmedMappings:root.confirmedMappings,metricRules:root.metricRules};
 }
 
