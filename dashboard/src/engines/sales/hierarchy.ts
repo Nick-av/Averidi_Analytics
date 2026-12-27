@@ -3,6 +3,11 @@ import type {DashboardRow} from '../ingestion/ingest';
 export const salesBreakdownsSchema=z.object({GEOGRAPHY:z.string().max(120).optional(),CATEGORY:z.string().max(120).optional()}).strict();
 export type SalesBreakdowns=z.infer<typeof salesBreakdownsSchema>;
 export type SalesHierarchy={GEOGRAPHY:{field:string;label:string;next?:string}[];CATEGORY:{field:string;label:string;next?:string}[]};
+/** Validate selected Sales hierarchy breakdowns against confirmed Sales dimensions. */
+export function validateSalesBreakdownSelection(dimensions:readonly {field:string;concept:string;role:string}[],breakdowns:SalesBreakdowns):void{
+ const levels=salesHierarchy(dimensions);
+ for(const concept of ['GEOGRAPHY','CATEGORY'] as const){const field=breakdowns[concept];if(field&&!levels[concept].some(level=>level.field===field))throw Error('INVALID_WIDGET_DIMENSION');}
+}
 /** A name proposes a level; every source row must establish its parent relation. */
 export function salesHierarchy(dimensions:readonly {field:string;concept:string;role:string}[],rows:readonly DashboardRow[]=[]):SalesHierarchy{
  const rank=(field:string)=>/country|国|pays|pa[ií]s/i.test(field)?0:/region|territory|地域/i.test(field)?1:/state|province|都道府県/i.test(field)?2:/city|town/i.test(field)?3:4;
