@@ -15,7 +15,8 @@ export const ANALYSIS_ENGINE_VERSION=8;
 /** Operations has an independent calculation scope and versioned analysis identity. */
 export const OPERATIONS_ANALYSIS_ENGINE_VERSION=ANALYSIS_ENGINE_VERSION*100+2;
 export function analysisEngineVersionForDashboard(dashboardType?:string|null,template?:string){
- return dashboardType==='OPERATIONS'||template==='OPERATIONS'?OPERATIONS_ANALYSIS_ENGINE_VERSION:ANALYSIS_ENGINE_VERSION;
+ if(dashboardType)return dashboardType==='OPERATIONS'?OPERATIONS_ANALYSIS_ENGINE_VERSION:ANALYSIS_ENGINE_VERSION;
+ return template==='OPERATIONS'?OPERATIONS_ANALYSIS_ENGINE_VERSION:ANALYSIS_ENGINE_VERSION;
 }
 export const analysisConfirmationSchema=z.object({salesEngine:salesEngineConfirmationSchema.optional(),confirmedMappings:z.array(fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()})).min(1).max(100),metricRules:metricRulesSchema}).passthrough();
 export type AnalysisConfirmation=z.infer<typeof analysisConfirmationSchema>;
