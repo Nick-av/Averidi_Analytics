@@ -1,0 +1,90 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareDashboardFile} from '../src/engines/ingestion/ingest';
+import {interpretOperations} from '../src/engines/operation/interpret';
+import {mergeOperationsConfiguration,readOperationsConfiguration} from '../src/engines/operation/configuration';
+import {analysisConfirmationSchema} from '../src/engines/analysis/query-contracts';
+import {analyzeDashboardData} from '../src/engines/analysis/pipeline';
+
+test('Operations interpreter identifies high-confidence operational measures from prepared values',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours,total_cycle_hours,defective_units,inspected_units,production_date,work_order_id,work_center\n10,4,20,1,10,2026-12-01,WO-1,Assembly\n15,5,30,2,15,2026-12-02,WO-2,Assembly\n'),fileName:'operations.csv'});
+ const result=interpretOperations(prepared);
+ assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='completed_units')?.canonicalConcept,'OPERATIONS_COMPLETED');
+ assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='labor_hours')?.canonicalConcept,'OPERATIONS_HOURS');
+ assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='total_cycle_hours')?.canonicalConcept,'OPERATIONS_CYCLE_HOURS');
+ assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='defective_units')?.canonicalConcept,'OPERATIONS_ERRORS');
+ assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='inspected_units')?.canonicalConcept,'OPERATIONS_INSPECTED');
+ assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='production_date')?.canonicalConcept,'TIME');
+ assert.ok(result.fields.find(field=>field.name==='work_order_id')?.candidates.some(candidate=>candidate.concept==='ORDER'));
+ assert.ok(result.fields.find(field=>field.name==='work_center')?.candidates.some(candidate=>candidate.concept==='CATEGORY'));
+});
+
+test('Ambiguous duplicate candidates are not silently confirmed',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,units_completed,labor_hours\n10,10,4\n15,15,5\n'),fileName:'operations-ambiguous.csv'});
+ const result=interpretOperations(prepared);
+ assert.ok(result.ambiguousFields.includes('completed_units'));
+ assert.ok(result.ambiguousFields.includes('units_completed'));
+ assert.equal(result.autoConfirmedMappings.some(mapping=>mapping.canonicalConcept==='OPERATIONS_COMPLETED'),false);
+});
+
+test('Generic hours and average cycle-time wording remain below auto-confirm threshold',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('hours,cycle_hours,completed_units\n8,2,10\n9,3,12\n'),fileName:'operations-generic.csv'});
+ const result=interpretOperations(prepared);
+ assert.equal(result.autoConfirmedMappings.some(mapping=>mapping.sourceField==='hours'),false);
+ assert.equal(result.autoConfirmedMappings.some(mapping=>mapping.sourceField==='cycle_hours'),false);
+ assert.ok((result.fields.find(field=>field.name==='hours')?.confidence??1)<0.9);
+ assert.ok((result.fields.find(field=>field.name==='cycle_hours')?.confidence??1)<0.9);
+});
+
+test('Explicit Operations field corrections are retained with correction evidence',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('output,worker_time\n10,4\n15,5\n'),fileName:'operations-correction.csv'});
+ const result=interpretOperations(prepared,{output:'OPERATIONS_COMPLETED',worker_time:'OPERATIONS_HOURS'});
+ assert.deepEqual(result.autoConfirmedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]),[['output','OPERATIONS_COMPLETED'],['worker_time','OPERATIONS_HOURS']]);
+ assert.ok(result.fields.find(field=>field.name==='output')?.evidence.includes('Explicit Operations field correction'));
+});
+
+test('Operations configuration is namespaced and preserves other dashboard configuration',()=>{
+ const original={
+  confirmedMappings:[{sourceField:'sales_amount',canonicalConcept:'REVENUE'}],
+  metricRules:{versionId:'sales-v1',revenueBasis:'NET'},
+  marketing:{metricRules:{marketingAttribution:'CONFIRMED'}},
+ };
+ const updated=mergeOperationsConfiguration(original,{
+  confirmedMappings:[{sourceField:'completed_units',canonicalConcept:'OPERATIONS_COMPLETED'}],
+  metricRules:{versionId:'operations-v1',operationsPeriodConfirmed:true},
+ });
+ assert.deepEqual(updated.confirmedMappings,original.confirmedMappings);
+ assert.deepEqual(updated.metricRules,original.metricRules);
+ assert.deepEqual(updated.marketing,original.marketing);
+ assert.deepEqual(readOperationsConfiguration(updated).confirmedMappings,[{sourceField:'completed_units',canonicalConcept:'OPERATIONS_COMPLETED'}]);
+ assert.deepEqual(readOperationsConfiguration(updated).metricRules,{versionId:'operations-v1',operationsPeriodConfirmed:true});
+});
+
+test('Operations analysis scope returns Operations-owned metrics without other dashboard calculations',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours,revenue,category\n10,4,100,Assembly\n15,5,150,Packaging\n'),fileName:'operations-scope.csv'});
+ const confirmation=analysisConfirmationSchema.parse({
+  confirmedMappings:[
+   {sourceField:'completed_units',canonicalConcept:'OPERATIONS_COMPLETED'},
+   {sourceField:'labor_hours',canonicalConcept:'OPERATIONS_HOURS'},
+   {sourceField:'revenue',canonicalConcept:'REVENUE'},
+   {sourceField:'category',canonicalConcept:'CATEGORY'},
+  ],
+  metricRules:{
+   versionId:'operations-v1',grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',
+   revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,
+   taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',
+   rowAmountsConfirmed:false,operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true,
+  },
+ });
+ const result=analyzeDashboardData(prepared,'operations-v1',confirmation,undefined,undefined,'OPERATIONS');
+ assert.equal(result.quality.status,'PASS');
+ assert.deepEqual(result.outcomes.map(outcome=>outcome.key),[
+  'OPERATIONS_COMPLETED_TOTAL','OPERATIONS_LABOR_HOURS','OPERATIONS_PRODUCTIVITY',
+  'OPERATIONS_AVG_CYCLE_HOURS','OPERATIONS_ERRORS_TOTAL','OPERATIONS_DEFECT_RATE',
+ ]);
+ assert.equal(result.outcomes.find(outcome=>outcome.key==='OPERATIONS_COMPLETED_TOTAL')?.value,25);
+ assert.equal(result.outcomes.find(outcome=>outcome.key==='OPERATIONS_LABOR_HOURS')?.value,9);
+ assert.equal(result.outcomes.find(outcome=>outcome.key==='OPERATIONS_PRODUCTIVITY')?.value,25/9);
+ assert.equal(result.outcomes.some(outcome=>outcome.key==='REVENUE'),false);
+ assert.ok(result.dimensions.some(dimension=>dimension.field==='category'));
+});
