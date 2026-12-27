@@ -7,6 +7,8 @@ import {salesHierarchy,type SalesBreakdowns} from '../../engines/sales/hierarchy
 import {salesFilterOptions,salesDateExtent} from '../../engines/visualization/widgets';
 import {calculateSalesCustomMeasures,salesCustomQueryData,salesDocumentMeasures} from '../../engines/sales/custom-measures';
 /** Shared-by-view calculation metadata. Actor identity is never placed in this cache. */
+/** Sales cache identity version is owned beside Sales view-context semantics. */
+export function salesViewCacheIdentity(){return {salesContextVersion:3 as const};}
 export function salesViewContext(prepared:DashboardPreparedData,confirmation:AnalysisConfirmation,profile:SalesSnapshot|undefined,analysis:DashboardAnalysis,query:AnalysisQuery,breakdowns:SalesBreakdowns){
  const selected=analysis.dimensions.map(d=>({...d}));
  for(const concept of ['GEOGRAPHY','CATEGORY'] as const){const field=breakdowns[concept];if(field){const at=selected.findIndex(d=>d.field===field);if(at>=0){const [d]=selected.splice(at,1);selected.unshift({...d,concept});}}}
