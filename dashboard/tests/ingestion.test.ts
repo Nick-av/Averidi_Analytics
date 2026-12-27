@@ -42,6 +42,16 @@ test("same row identity with different values is retained as unresolved",()=>{
  assert.equal(result.duplicateResolution?.unresolved,1);
 });
 
+test("empty columns and invalid typed values are classified without fabricating values",()=>{
+ const result=prepareDashboardRows([{record_id:"R1",amount:"12" ,unused:""},{record_id:"R2",amount:"not-a-number",unused:""}]);
+ assert.deepEqual(result.profile.emptyColumns,["unused"]);
+ assert.equal(result.rows[1].amount,null);
+ const issue=(result.profile.qualityIssues as Array<{field:string;kind:string;count:number}>).find(item=>item.field==="amount");
+ assert.equal(issue?.kind,"INVALID_TYPED_VALUES");
+ assert.equal(issue?.count,1);
+ assert.equal(result.rawRows[1].amount,"not-a-number");
+});
+
 test("ingestion rejects an empty dataset", () => {
   assert.throws(() => prepareDashboardRows([]), DashboardIngestValidationError);
 });
