@@ -87,7 +87,7 @@ export async function loadPreparedDatasetVersion(input:{
   if(duplicateResolution!==undefined){
    if(!duplicateResolution||typeof duplicateResolution!=='object'||Array.isArray(duplicateResolution))throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
    const duplicate=duplicateResolution as Record<string,unknown>;
-   if(!['detected','removed','retained','unresolved','sourceRowCount'].every(key=>Number.isSafeInteger(duplicate[key])&&Number(duplicate[key])>=0)||duplicate.sourceRowCount!==rawRows.length||duplicate.removed!==(duplicate.detected as number)-(duplicate.retained as number)||duplicate.unresolved!>(duplicate.retained as number)||duplicate.identityField!==null&&typeof duplicate.identityField!=='string')throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
+   if(!['detected','removed','retained','unresolved','sourceRowCount'].every(key=>Number.isSafeInteger(duplicate[key])&&Number(duplicate[key])>=0)||duplicate.sourceRowCount!==rawRows.length||Number(duplicate.removed)!==Number(duplicate.detected)-Number(duplicate.retained)||Number(duplicate.unresolved)>Number(duplicate.retained)||duplicate.identityField!==null&&typeof duplicate.identityField!=='string')throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
    if(!Array.isArray(duplicate.preparedSourceRowIndexes)||duplicate.preparedSourceRowIndexes.length!==rows.length||duplicate.preparedSourceRowIndexes.some((index:unknown)=>!Number.isSafeInteger(index)||Number(index)<0||Number(index)>=rawRows.length)||new Set(duplicate.preparedSourceRowIndexes).size!==rows.length)throw Error('PREPARED_DUPLICATE_LINEAGE_INVALID');
   }
   const duplicateDecisions=manifest.quality.profile.duplicateDecisions;
