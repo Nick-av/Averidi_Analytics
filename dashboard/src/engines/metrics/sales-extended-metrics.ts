@@ -396,3 +396,32 @@ export function calculateSalesExtendedMetrics(ctx:MetricContext,semantics:Metric
   return metric(def,result);
  });
 }
+
+/** Sales-only confirmation rules are interpreted here, not in the shared analysis pipeline. */
+type SalesCurrencyRules={currency:string|null;currencyMode:'SINGLE'|'MULTI'|'UNSPECIFIED'};
+type SalesCurrencyFilter={type:'CATEGORY'|'DATE_RANGE'|'MISSING';field:string;value:string;end?:string};
+export function resolveSalesCurrencyPopulation<Rules extends SalesCurrencyRules,Row extends Record<string,unknown>,Mapping extends {sourceField:string;canonicalConcept:string},Filter extends SalesCurrencyFilter>(
+ enabled:boolean,mappings:readonly Mapping[],rows:readonly Row[],allHistory:Row[],rules:Rules,filters:Filter[],queryFilters:Filter[]
+):{rules:Rules;historical:Row[];filters:Filter[];queryFilters:Filter[]}{
+ let nextRules=rules,nextHistory=allHistory,nextFilters=filters,nextQueryFilters=queryFilters;
+ if(enabled){
+  const currencyFields=mappings.filter(mapping=>mapping.canonicalConcept==='CURRENCY');
+  if(currencyFields.length===1&&rows.length){
+   const field=currencyFields[0].sourceField,values=[...new Set(rows.map(row=>String(row[field]??'').trim().toUpperCase()))];
+   if(values.length===1&&/^[A-Z]{3}$/.test(values[0])&&Intl.supportedValuesOf('currency').includes(values[0])){
+    nextRules={...rules,currency:values[0],currencyMode:'SINGLE'} as Rules;
+    nextHistory=allHistory.filter(row=>String(row[field]??'').trim().toUpperCase()===values[0]);
+    if(rules.currencyMode==='MULTI'&&!filters.some(filter=>filter.field===field)){
+     const currencyFilter={type:'CATEGORY',field,value:values[0]} as Filter;
+     nextFilters=[...filters,currencyFilter];nextQueryFilters=[...queryFilters,currencyFilter];
+    }
+   }else nextRules={...rules,currency:null,currencyMode:'MULTI'} as Rules;
+  }
+ }
+ return {rules:nextRules,historical:nextHistory,filters:nextFilters,queryFilters:nextQueryFilters};
+}
+
+/** Keep Sales metric-rule projection in the Sales metric module. */
+export function salesExtendedMetricOptions(rules:{salesTopN?:number;salesConcentrationConcept?:'CUSTOMER'|'PRODUCT'|'CHANNEL'|'GEOGRAPHY'|'CATEGORY';salesDiscountBasisConfirmed?:boolean;salesRefundBasisConfirmed?:boolean;salesReturnBasisConfirmed?:boolean;salesTargetAmount?:number;salesBudgetAmount?:number;salesEligibleSellingDays?:number;salesPlanningPeriodStart?:string;salesPlanningPeriodEnd?:string;salesPlanningBasisConfirmed?:boolean;salesRepresentativeAttributionConfirmed?:boolean;salesOpportunityCohortConfirmed?:boolean;salesPipelineSnapshotConfirmed?:boolean;salesCycleBasisConfirmed?:boolean;salesPriceVolumeBasisConfirmed?:boolean;salesVolatilityPeriodConfirmed?:boolean;salesGrowthContributionBasisConfirmed?:boolean;salesForecastBasisConfirmed?:boolean;salesForecastSeasonDays?:number;salesForecastHorizonDays?:number;salesCohortMonth?:string}){
+ return {salesTopN:rules.salesTopN,salesConcentrationConcept:rules.salesConcentrationConcept,salesDiscountBasisConfirmed:rules.salesDiscountBasisConfirmed,salesRefundBasisConfirmed:rules.salesRefundBasisConfirmed,salesReturnBasisConfirmed:rules.salesReturnBasisConfirmed,salesTargetAmount:rules.salesTargetAmount,salesBudgetAmount:rules.salesBudgetAmount,salesEligibleSellingDays:rules.salesEligibleSellingDays,salesPlanningPeriodStart:rules.salesPlanningPeriodStart,salesPlanningPeriodEnd:rules.salesPlanningPeriodEnd,salesPlanningBasisConfirmed:rules.salesPlanningBasisConfirmed,salesRepresentativeAttributionConfirmed:rules.salesRepresentativeAttributionConfirmed,salesOpportunityCohortConfirmed:rules.salesOpportunityCohortConfirmed,salesPipelineSnapshotConfirmed:rules.salesPipelineSnapshotConfirmed,salesCycleBasisConfirmed:rules.salesCycleBasisConfirmed,salesPriceVolumeBasisConfirmed:rules.salesPriceVolumeBasisConfirmed,salesVolatilityPeriodConfirmed:rules.salesVolatilityPeriodConfirmed,salesGrowthContributionBasisConfirmed:rules.salesGrowthContributionBasisConfirmed,salesForecastBasisConfirmed:rules.salesForecastBasisConfirmed,salesForecastSeasonDays:rules.salesForecastSeasonDays,salesForecastHorizonDays:rules.salesForecastHorizonDays,salesCohortMonth:rules.salesCohortMonth};
+}

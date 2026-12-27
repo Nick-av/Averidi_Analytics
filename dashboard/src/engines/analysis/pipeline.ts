@@ -5,7 +5,7 @@ import {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 export {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 import {normalizeBusinessUnits,canonicalUnit} from '../metrics/units';
 import {calculateCustomerProductMetrics} from '../metrics/customer-product-metrics';
-import {calculateSalesExtendedMetrics} from '../metrics/sales-extended-metrics';
+import {calculateSalesExtendedMetrics,resolveSalesCurrencyPopulation,salesExtendedMetricOptions} from '../metrics/sales-extended-metrics';
 import {z} from 'zod';
 import {newRowGrainValid} from '../understanding/row-grain';
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
@@ -51,21 +51,13 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const dims=confirmedDimensions(confirmation);
  let rows=selectAnalysisRows(normalized.rows,dims,rules.timezone,filters);
  let resolvedQuery=query;
- // A selected single-currency population can be measured safely without
- // converting another currency. Bind history and comparison to that same code.
- if(confirmation.salesEngine){
-  const currencyFields=mappings.filter(m=>m.canonicalConcept==='CURRENCY');
-  if(currencyFields.length===1&&rows.length){
-   const field=currencyFields[0].sourceField,values=[...new Set(rows.map(row=>String(row[field]??'').trim().toUpperCase()))];
-   if(values.length===1&&/^[A-Z]{3}$/.test(values[0])&&Intl.supportedValuesOf('currency').includes(values[0])){
-    rules={...rules,currency:values[0],currencyMode:'SINGLE'};
-    historical=historical.filter(row=>String(row[field]??'').trim().toUpperCase()===values[0]);
-    if(confirmation.metricRules.currencyMode==='MULTI'&&!filters.some(f=>f.field===field)){
-     const currencyFilter={type:'CATEGORY' as const,field,value:values[0]};filters=[...filters,currencyFilter];resolvedQuery={...query,filters:[...query.filters,currencyFilter]};
-    }
-   }else rules={...rules,currency:null,currencyMode:'MULTI'};
-  }
- }
+ const currencyPopulation=resolveSalesCurrencyPopulation(
+  Boolean(confirmation.salesEngine),mappings,rows,historical,rules,filters,query.filters
+ );
+ rules=currencyPopulation.rules;
+ historical=currencyPopulation.historical;
+ filters=currencyPopulation.filters;
+ const resolvedQuery={...query,filters:currencyPopulation.queryFilters};
  const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,sourceRows:prepared.rows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
  const calculate=(subset:DashboardRow[])=>calculateDashboardMetrics({arithmetic:confirmation.salesEngine?.arithmetic,rows:subset,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters},metricRulesToEngineSemantics(rules));
  const metricsContext={arithmetic:confirmation.salesEngine?.arithmetic,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
@@ -85,7 +77,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const totalFilters=filters.filter(f=>!mappings.some(m=>m.sourceField===f.field&&m.canonicalConcept==='PRODUCT'));
  const totals=historical.filter(row=>totalFilters.every(f=>f.type==='DATE_RANGE'?Boolean(f.end&&rules.timezone&&dashboardBusinessDay(row[f.field],rules.timezone)!>=f.value&&dashboardBusinessDay(row[f.field],rules.timezone)!<=f.end):f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value));
  const behavior=calculateCustomerProductMetrics(metricsContext,metricRulesToEngineSemantics(rules),historical,totals,rules.customerHistoryConfirmed===true,normalized.rows.filter(row=>filters.filter(f=>f.type!=='DATE_RANGE').every(f=>f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value)));
- const sales=calculateSalesExtendedMetrics(metricsContext,metricRulesToEngineSemantics(rules),historical,rules.salesHistoryConfirmed===true,{salesTopN:rules.salesTopN,salesConcentrationConcept:rules.salesConcentrationConcept,salesDiscountBasisConfirmed:rules.salesDiscountBasisConfirmed,salesRefundBasisConfirmed:rules.salesRefundBasisConfirmed,salesReturnBasisConfirmed:rules.salesReturnBasisConfirmed,salesTargetAmount:rules.salesTargetAmount,salesBudgetAmount:rules.salesBudgetAmount,salesEligibleSellingDays:rules.salesEligibleSellingDays,salesPlanningPeriodStart:rules.salesPlanningPeriodStart,salesPlanningPeriodEnd:rules.salesPlanningPeriodEnd,salesPlanningBasisConfirmed:rules.salesPlanningBasisConfirmed,salesRepresentativeAttributionConfirmed:rules.salesRepresentativeAttributionConfirmed,salesOpportunityCohortConfirmed:rules.salesOpportunityCohortConfirmed,salesPipelineSnapshotConfirmed:rules.salesPipelineSnapshotConfirmed,salesCycleBasisConfirmed:rules.salesCycleBasisConfirmed,salesPriceVolumeBasisConfirmed:rules.salesPriceVolumeBasisConfirmed,salesVolatilityPeriodConfirmed:rules.salesVolatilityPeriodConfirmed,salesGrowthContributionBasisConfirmed:rules.salesGrowthContributionBasisConfirmed,salesForecastBasisConfirmed:rules.salesForecastBasisConfirmed,salesForecastSeasonDays:rules.salesForecastSeasonDays,salesForecastHorizonDays:rules.salesForecastHorizonDays,salesCohortMonth:rules.salesCohortMonth});
+ const sales=calculateSalesExtendedMetrics(metricsContext,metricRulesToEngineSemantics(rules),historical,rules.salesHistoryConfirmed===true,salesExtendedMetricOptions(rules));
  const outcomes=[...calculate(rows),...marketing,...inventory,...operations,...behavior,...sales].map(m=>rows.length?m:{...m,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'});
  let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
  if(periods){
