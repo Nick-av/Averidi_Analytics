@@ -1,4 +1,4 @@
-import {generateDashboardConfig,type DashboardConfig,type DashboardWidget} from "../generation/dashboard-templates";
+import type {DashboardConfig,DashboardWidget} from "../generation/dashboard-templates";
 import type {MetricKey,MetricOutcome} from "../metrics/metric-engine";
 import {METRIC_DEFINITIONS,CUSTOMER_PRODUCT_METRICS,MARKETING_METRIC_DEFINITIONS,INVENTORY_METRIC_DEFINITIONS,OPERATIONS_METRIC_DEFINITIONS} from "../metrics/metric-catalog";
 import {SALES_EXTENDED_DEFINITIONS} from "../metrics/sales-extended-metrics";
@@ -36,9 +36,9 @@ export function generateSalesDashboardConfig(name:string|undefined,defaultName:s
 }
 
 /** Canonical Sales panels replace obsolete visual layouts while retaining saved extra widgets for exports/tools. */
-export function salesPresentationConfig(stored:DashboardConfig,metrics:MetricOutcome[],dimensions:readonly {field:string;role:'DATE'|'DIMENSION';concept?:string}[]):DashboardConfig{
+export function salesPresentationConfig(stored:DashboardConfig,metrics:MetricOutcome[],dimensions:readonly {field:string;role:'DATE'|'DIMENSION';concept?:string}[],generateCanonical:(template:'SALES',metrics:MetricOutcome[],name?:string,marketingReady?:boolean,operationsReady?:boolean,inventoryReady?:boolean,confirmedDimensions?:readonly {field:string;role:'DATE'|'DIMENSION';concept?:string}[])=>DashboardConfig):DashboardConfig{
  if(stored.template!=='SALES')return stored;
- const canonical=generateDashboardConfig('SALES',metrics,stored.name,false,false,false,dimensions);
+ const canonical=generateCanonical('SALES',metrics,stored.name,false,false,false,dimensions);
  const ids=new Set(canonical.widgets.map(widget=>widget.id));
  const extras=stored.widgets.filter(widget=>!ids.has(widget.id));
  return {...canonical,widgets:[...canonical.widgets,...extras].slice(0,30).map((widget,order)=>({...widget,order}))};

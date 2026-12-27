@@ -69,7 +69,7 @@ export async function readWorkspaceDashboardData(actor:VerifiedDashboardActor,wo
  const data=await currentAnalysis(workspaceId,view.datasetId,view.analysisId);
  const storedDefinition=validateGovernedDefinition(view.definition,data.result);
  // Sales uses the approved fixed presentation even for previously saved layouts.
- let definition=salesPresentationConfig(storedDefinition,data.result.outcomes,data.result.dimensions.filter(d=>d.role!=='DATE'||Boolean(data.confirmation.metricRules.timezone)));
+ let definition=salesPresentationConfig(storedDefinition,data.result.outcomes,data.result.dimensions.filter(d=>d.role!=='DATE'||Boolean(data.confirmation.metricRules.timezone)),generateDashboardConfig);
  const selectedBreakdowns=salesBreakdownsSchema.safeParse(breakdowns);if(!selectedBreakdowns.success)throw Error('INVALID_QUERY');
  if(Object.keys(breakdowns).length){
   if(definition.template!=='SALES')throw Error('INVALID_QUERY');
