@@ -1,4 +1,4 @@
-import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
+import type {DashboardPreparedData} from '../ingestion/ingest';
 import {OPERATIONS_BASE_FIELD_CONCEPTS,OPERATIONS_FIELD_CONCEPTS} from './contracts';
 
 export type OperationsConcept=typeof OPERATIONS_BASE_FIELD_CONCEPTS[number]|typeof OPERATIONS_FIELD_CONCEPTS[number];
@@ -28,7 +28,8 @@ const aliases:Partial<Record<OperationsConcept,string[]>>={
  PRODUCT:['product id','sku','item code','product code'],CATEGORY:['operation type','process','department','work center','production line','machine group','shift','team','work category'],
  CUSTOMER:['customer id','client id'],GEOGRAPHY:['site','facility','plant','location','region','country'],
  STATUS:['operation status','job status','task status','production status','work status'],
- IDENTIFIER:['record id','row id','operation id','machine id','batch id','lot id','employee id','operator id','workstation id','id']
+ IDENTIFIER:['record id','row id','operation id','machine id','batch id','lot id','employee id','operator id','workstation id','id'],
+ REVENUE:['revenue','sales amount','net sales'],COST:['cost','total cost','cogs'],QUANTITY:['quantity','qty','units'],CURRENCY:['currency','currency code']
 };
 const measureConcepts=new Set<OperationsConcept>(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','REVENUE','COST','QUANTITY']);
 const countConcepts=new Set<OperationsConcept>(['OPERATIONS_COMPLETED','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','QUANTITY']);
@@ -77,7 +78,8 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
    if(['ORDER','INVOICE','LINE_ITEM','PRODUCT','CUSTOMER','CATEGORY','GEOGRAPHY','STATUS'].includes(candidate.concept)&&!complete){score=Math.min(score,84);evidence+=' The dimension contains missing values.';}
    return {concept:candidate.concept,confidence:Math.max(0,Math.min(1,score/100)),evidence};
   });
-  const override=Object.hasOwn(overrides,column.name)?overrides[column.name]:undefined;
+  const allowedConcepts=new Set<string>([...OPERATIONS_BASE_FIELD_CONCEPTS,...OPERATIONS_FIELD_CONCEPTS]);
+  const override=Object.hasOwn(overrides,column.name)&&allowedConcepts.has(String(overrides[column.name]))?overrides[column.name]:undefined;
   if(override){
    const evidence='Explicit Operations field correction supplied by the user.';
    const selected:OperationsCandidate={concept:override,confidence:1,evidence};
@@ -92,8 +94,9 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
  for(const field of fields)if(field.concept!=='UNKNOWN')conceptCounts.set(field.concept,(conceptCounts.get(field.concept)??0)+1);
  const ambiguousFields=new Set(fields.filter(field=>field.ambiguous).map(field=>field.name));
  for(const field of fields)if(field.concept!=='UNKNOWN'&&(conceptCounts.get(field.concept)??0)>1)ambiguousFields.add(field.name);
+ const resolvedFields=fields.map(field=>ambiguousFields.has(field.name)?{...field,concept:'UNKNOWN' as const,ambiguous:true,evidence:field.evidence+' Multiple columns compete for this Operations meaning; select the correct field explicitly.'}:field);
  const confirmedMappings:OperationsInterpretation['confirmedMappings']=[];
- for(const field of fields){
+ for(const field of resolvedFields){
   if(field.concept==='UNKNOWN'||field.ambiguous||ambiguousFields.has(field.name)||field.confidence<0.9)continue;
   if((conceptCounts.get(field.concept)??0)!==1)continue;
   confirmedMappings.push({sourceField:field.name,canonicalConcept:field.concept,confidence:field.confidence,evidence:field.evidence});
@@ -103,5 +106,5 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
  if(!fields.some(field=>field.concept==='OPERATIONS_COMPLETED'))warnings.push('No unambiguous completed-work field was identified.');
  if(!fields.some(field=>field.concept==='OPERATIONS_HOURS'))warnings.push('No unambiguous labor-hours field was identified; productivity remains unavailable until a valid field is confirmed.');
  const autoConfirmedMappings=confirmedMappings;
- return {version:1,fields,autoConfirmedMappings,confirmedMappings,ambiguousFields:[...ambiguousFields],warnings};
+ return {version:1,fields:resolvedFields,autoConfirmedMappings,confirmedMappings,ambiguousFields:[...ambiguousFields],warnings};
 }
