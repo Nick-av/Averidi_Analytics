@@ -8,7 +8,7 @@ import {fieldConfirmationSchema} from '../src/features/datasets/metric-rules';
 import {analyzeDashboardData,OPERATIONS_ANALYSIS_ENGINE_VERSION} from '../src/engines/analysis/pipeline';
 
 test('Operations interpreter identifies high-confidence operational measures from prepared values',async()=>{
- const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours,total_cycle_hours,defective_units,inspected_units,production_date,work_order_id,work_center,downtime_hours,production_capacity\n10,4,20,1,10,2026-12-01,WO-1,Assembly,2,100\n15,5,30,2,15,2026-12-02,WO-2,Assembly,3,120\n'),fileName:'operations.csv'});
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours,total_cycle_hours,defective_units,inspected_units,production_date,work_order_id,work_center,downtime_hours,downtime,production_capacity\n10,4,20,1,10,2026-12-01,WO-1,Assembly,2,2,100\n15,5,30,2,15,2026-12-02,WO-2,Assembly,3,3,120\n'),fileName:'operations.csv'});
  const result=interpretOperations(prepared);
  assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='completed_units')?.canonicalConcept,'OPERATIONS_COMPLETED');
  assert.equal(result.fields.find(field=>field.name==='completed_units')?.confirmationStatus,'AUTO_CONFIRMED');
@@ -20,8 +20,9 @@ test('Operations interpreter identifies high-confidence operational measures fro
  assert.ok(result.fields.find(field=>field.name==='work_order_id')?.candidates.some(candidate=>candidate.concept==='ORDER'));
  assert.ok(result.fields.find(field=>field.name==='work_center')?.candidates.some(candidate=>candidate.concept==='CATEGORY'));
  assert.ok(result.fields.find(field=>field.name==='downtime_hours')?.candidates.some(candidate=>candidate.concept==='OPERATIONS_DOWNTIME_HOURS'));
+ assert.ok(result.fields.find(field=>field.name==='downtime')?.candidates.some(candidate=>candidate.concept==='OPERATIONS_DOWNTIME'));
  assert.ok(result.fields.find(field=>field.name==='production_capacity')?.candidates.some(candidate=>candidate.concept==='OPERATIONS_CAPACITY'));
- assert.equal(result.autoConfirmedMappings.some(mapping=>['OPERATIONS_DOWNTIME_HOURS','OPERATIONS_CAPACITY'].includes(mapping.canonicalConcept)),false);
+ assert.equal(result.autoConfirmedMappings.some(mapping=>['OPERATIONS_DOWNTIME','OPERATIONS_DOWNTIME_HOURS','OPERATIONS_CAPACITY'].includes(mapping.canonicalConcept)),false);
 });
 
 test('Ambiguous duplicate candidates are not silently confirmed',async()=>{
