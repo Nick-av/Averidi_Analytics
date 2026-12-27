@@ -554,6 +554,18 @@ export function resolveSalesAnalysisPopulation<
  return resolveSalesCurrencyPopulation(enabled,mappings,rows,allHistory,rules,filters,queryFilters);
 }
 
+/** Sales-owned analysis population preparation. Shared row selection remains generic;
+ * this entry point composes it with Sales currency-population policy. */
+export function prepareSalesAnalysisPopulation<Rules extends SalesCurrencyRules,Mapping extends {sourceField:string;canonicalConcept:string},Filter extends SalesCurrencyFilter>(input:{
+ enabled:boolean;mappings:Mapping[];normalizedRows:DashboardRow[];
+ dimensions:readonly {field:string;role:'DATE'|'DIMENSION'}[];timezone:string|null|undefined;
+ historical:DashboardRow[];rules:Rules;filters:Filter[];queryFilters:Filter[];
+}){
+ const rows=selectAnalysisRows(input.normalizedRows,input.dimensions,input.timezone,input.filters as AnalysisQuery['filters']);
+ const population=resolveSalesAnalysisPopulation(input.enabled,input.mappings,rows,input.historical,input.rules,input.filters,input.queryFilters);
+ return {rows,...population};
+}
+
 /** Sales-owned chart shaping and comparison entry point; shared analysis supplies prior outcomes. */
 export function salesChartAnalysisResult<Rules extends SalesCurrencyRules,Mapping extends {sourceField:string;canonicalConcept:string},Filter extends SalesCurrencyFilter>(input:{
  outcomes:MetricOutcome[];rowCount:number;quantityUnit:string|undefined;
