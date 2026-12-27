@@ -72,16 +72,17 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     setAssumptions(suggestions.assumptions);
     setRuleChoices(Object.fromEntries(OPERATIONS_RULE_FIELDS.map(field=>{const value=suggestions.answers[field.key];return [field.key,typeof value==='boolean'?String(value):''];})));
     const configKey=handoffDatasetId+':'+handoffVersionId;
-    const hasSavedConfiguration=found.confirmedMappings.length>0&&Boolean(found.metricRules);
+    const savedMappingAmbiguous=found.confirmedMappings.some(mapping=>interpretation.ambiguousFields.includes(mapping.sourceField));
+    const hasSavedConfiguration=found.confirmedMappings.length>0&&Boolean(found.metricRules)&&!savedMappingAmbiguous;
     if(hasSavedConfiguration)setConfirmed(true);
-    if(autoConfiguredVersion.current!==configKey&&interpretation.autoConfirmedMappings.length){
-     autoConfiguredVersion.current=configKey;
+    if(autoConfiguredVersion.current!==configKey&&interpretation.autoConfirmedMappings.length&&!savedMappingAmbiguous){
      const mappings=interpretation.autoConfirmedMappings.map(mapping=>({sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept}));
      const currentRules=found.metricRules??{versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
      const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',versionId:handoffVersionId,mappings})});
      if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not save high-confidence field interpretations.');
      const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',rules:{...currentRules,versionId:handoffVersionId}})});
      if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not load saved business rules.');
+     autoConfiguredVersion.current=configKey;
      setConfirmed(true);
      setMessage('High-confidence Operations field interpretations saved. Ambiguous fields remain unconfirmed for review.');
     }else if(interpretation.warnings.length){
