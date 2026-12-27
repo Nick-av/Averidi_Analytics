@@ -6,6 +6,12 @@ import {SALES_EXTENDED_DEFINITIONS} from "../metrics/sales-extended-metrics";
 const salesKpiKeys:MetricKey[]=["REVENUE","PROFIT","GROSS_MARGIN","ORDERS","CUSTOMERS","AVERAGE_ORDER_VALUE"];
 const salesTemplatePrimaryKeys:MetricKey[]=["REVENUE","ORDERS"];
 
+/** Validate Sales-only trend semantics without embedding Sales rules in the saved-view service. */
+export function isValidSalesTrendWidget(widget:{kind:string;metricKey:string;secondaryMetricKey?:string},template:string,outcomes:readonly MetricOutcome[]):boolean{
+ if(widget.kind!=="SALES_TREND")return true;
+ return template==="SALES"&&widget.metricKey==="REVENUE"&&(widget.secondaryMetricKey===undefined||(widget.secondaryMetricKey==="PROFIT"&&outcomes.some(metric=>metric.key==="PROFIT"&&metric.status==="READY"&&metric.value!==null)));
+}
+
 /** Sales-owned template eligibility and KPI selection. */
 export function salesDashboardMetricSelection(ready:ReadonlySet<MetricKey>){
  return {supported:salesTemplatePrimaryKeys.filter(key=>ready.has(key)),missing:salesTemplatePrimaryKeys.filter(key=>!ready.has(key)),available:salesTemplatePrimaryKeys.some(key=>ready.has(key))};
