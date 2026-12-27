@@ -9,8 +9,7 @@ import {salesConfirmedConcepts,salesMetricRulesShape,addSalesMetricRuleIssues} f
  * This is validation vocabulary only; domain-specific inference stays in each engine.
  */
 export const confirmedConcepts = [
-  'REVENUE','COST','QUANTITY','REFUND','DISCOUNT','RETURN_QUANTITY',
-  'PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY',
+  'REVENUE','COST','QUANTITY',
   ...salesConfirmedConcepts,'MARKETING_SPEND','MARKETING_LEADS',
   'MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE',
   'INVENTORY_ON_HAND','INVENTORY_DEMAND','INVENTORY_STOCKOUT',
