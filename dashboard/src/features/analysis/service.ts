@@ -13,7 +13,7 @@ import {requireWorkspaceRole,type VerifiedDashboardActor} from '../../server/wor
 import {requireDashboardEntitlement} from '../subscriptions/entitlements';
 import {type DashboardPreparedData} from '../../engines/ingestion/ingest';
 import {loadPreparedDatasetVersion} from '../../engines/ingestion/load-prepared';
-import {ANALYSIS_ENGINE_VERSION,analysisConfirmationSchema,analyzeDashboardData,retainedTextFields,type AnalysisQuery,type DashboardAnalysis} from '../../engines/analysis/pipeline';
+import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,analysisEngineVersionForDashboard,analysisConfirmationSchema,analyzeDashboardData,retainedTextFields,type AnalysisQuery,type DashboardAnalysis} from '../../engines/analysis/pipeline';
 import {columnarEnabled,readColumnarFrame,columnarMetricAnalysis} from '../../engines/columnar/engine';
 
 export async function requireAnalysisAccess(actor:VerifiedDashboardActor,workspaceId:string,role:'EDITOR'|'VIEWER'){
@@ -65,7 +65,8 @@ export async function requestDatasetAnalysis(actor:VerifiedDashboardActor,worksp
  const selected=template?requireDashboardTemplate(template):undefined;
  if(selected){const {assertCustomPermission}=await import('../permissions/policy');await assertCustomPermission(actor,workspaceId,'views.manage');}
  const payload={datasetId,versionId:version.id,semanticRevision:version.semanticRevision,...(selected?{template:selected}:{})};
- const key=`analysis_${version.id}_${version.semanticRevision}_${ANALYSIS_ENGINE_VERSION}${selected?'_auto_'+selected:''}`;
+ const engineVersion=analysisEngineVersionForDashboard((await dashboardDb.dashboardDataset.findUnique({where:{id:datasetId},select:{dashboardType:true}}))?.dashboardType,selected);
+ const key=`analysis_${version.id}_${version.semanticRevision}_${engineVersion}${selected?'_auto_'+selected:''}`;
  const job=await auditedWrite(actor,tx=>tx.dashboardJob.upsert({where:{workspaceId_idempotencyKey:{workspaceId,idempotencyKey:key}},update:{},create:{workspaceId,kind:'DATASET_ANALYZE',payload,idempotencyKey:key}}));
  if(['FAILED','CANCELLED'].includes(job.status))await auditedWrite(actor,tx=>tx.dashboardJob.updateMany({where:{id:job.id,workspaceId,status:job.status},data:{status:'QUEUED',attempts:0,cancelRequestedAt:null,finishedAt:null,availableAt:new Date(),lastError:null}}));
  return {jobId:job.id,status:job.status};
@@ -76,7 +77,8 @@ export async function readDatasetAnalysis(actor:VerifiedDashboardActor,workspace
  if(!dataset?.activeVersion)throw Error('DATASET_UNAVAILABLE');
  const v=dataset.activeVersion;
  if(versionId&&versionId!==v.id)throw Error('VERSION_CONFLICT');
- const run=await dashboardDb.dashboardAnalysisRun.findUnique({where:{versionId_semanticRevision_engineVersion:{versionId:v.id,semanticRevision:v.semanticRevision,engineVersion:ANALYSIS_ENGINE_VERSION}}});
+ const engineVersion=analysisEngineVersionForDashboard(dataset.dashboardType,selected);
+ const run=await dashboardDb.dashboardAnalysisRun.findUnique({where:{versionId_semanticRevision_engineVersion:{versionId:v.id,semanticRevision:v.semanticRevision,engineVersion}}});
  const selected=template?requireDashboardTemplate(template):undefined;
  const analysisKey=`analysis_${v.id}_${v.semanticRevision}_${ANALYSIS_ENGINE_VERSION}${selected?'_auto_'+selected:''}`;
  const job=await dashboardDb.dashboardJob.findFirst({where:{workspaceId,idempotencyKey:analysisKey},select:{id:true,status:true,progress:true,result:true,payload:true}});
@@ -93,7 +95,7 @@ export async function currentAnalysis(workspaceId:string,datasetId:string,analys
   return loadCurrentSalesAnalysis(workspaceId,datasetId,run as {id:string;versionId:string;semanticRevision:number;sourceChecksum:string;engineVersion:number;result:unknown});
  }
  const input=await loadAnalysisInput(workspaceId,datasetId);
- if(run.engineVersion!==ANALYSIS_ENGINE_VERSION||run.versionId!==input.version.id||run.semanticRevision!==input.version.semanticRevision||run.sourceChecksum!==input.version.checksum)throw Error('STALE_ANALYSIS');
+ if(run.engineVersion!==analysisEngineVersionForDashboard(input.dataset.dashboardType)||run.versionId!==input.version.id||run.semanticRevision!==input.version.semanticRevision||run.sourceChecksum!==input.version.checksum)throw Error('STALE_ANALYSIS');
  return {...input,run,result:run.result as unknown as DashboardAnalysis};
 }
 export async function calculateAnalysisQuery(actor:VerifiedDashboardActor,workspaceId:string,datasetId:string,analysisId:string,query:AnalysisQuery){
