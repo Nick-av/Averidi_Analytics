@@ -1,4 +1,4 @@
-import {confirmedConcepts} from "./field-confirmation";
+import {confirmedConcepts} from "./metric-rules";
 import type { DashboardPreparedData } from "../../engines/ingestion/ingest";
 import { inferSemanticModel, inferBusinessOntology, inferPeriodMode } from "../../engines/understanding/semantic-inference";
 
