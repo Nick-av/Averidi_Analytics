@@ -227,8 +227,12 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    const refreshedData=await refreshedResponse.json() as {datasets:OperationsDatasetInfo[]};
    const refreshedDataset=refreshedData.datasets.find(item=>item.id===handoffDatasetId);
    if(!refreshedDataset||refreshedDataset.latestVersionId!==handoffVersionId)throw new Error('The prepared Operations version changed. Return to Studio and reload the dataset.');
+   const interpretationRefreshResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/operations-interpretation?versionId='+encodeURIComponent(handoffVersionId),{cache:'no-store'});
+   if(!interpretationRefreshResponse.ok)throw new Error('Operations could not reload its corrected field interpretations.');
+   const interpretationRefreshBody=await interpretationRefreshResponse.json() as {interpretation:{fields:{name:string;concept:string;confidence:number;evidence:string;confirmationStatus:'AUTO_CONFIRMED'|'USER_CONFIRMED'|'NEEDS_CONFIRMATION';alternatives:{concept:string;confidence:number;evidence:string}[];ambiguous:boolean}[]}};
+   const refreshedFields=interpretationRefreshBody.interpretation.fields.map(field=>({sourceField:field.name,proposedConcept:field.concept,confidence:field.confidence,evidence:field.evidence,confirmationStatus:field.confirmationStatus,alternatives:field.alternatives,ambiguous:field.ambiguous}));
    const currentRules=refreshedDataset.operationsRulesStale?defaultRules:refreshedDataset.metricRules??defaultRules;
-   setDatasetInfo({...refreshedDataset,suggestedMappings:datasetInfo.suggestedMappings,confirmedMappings:mappings,metricRules:currentRules,operationsMappingsStale:false,operationsRulesStale:false});
+   setDatasetInfo({...refreshedDataset,suggestedMappings:refreshedFields,confirmedMappings:mappings,metricRules:currentRules,operationsMappingsStale:false,operationsRulesStale:false});
    if(affectedQuestions.size){
     setRuleChoices(current=>({...current,...Object.fromEntries([...affectedQuestions].map(key=>[key,'']))}));
     setAssumptions(current=>current.map(item=>affectedQuestions.has(item.key)?{...item,value:'Unresolved',evidence:'The supporting Operations field mapping changed. Confirm this assumption again.',inferred:false}:item));
