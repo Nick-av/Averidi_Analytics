@@ -2,6 +2,7 @@ import ExcelJS from "exceljs-hardened";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { prepareDashboardRows, prepareDashboardFile, DashboardIngestValidationError } from "../src/engines/ingestion/ingest";
+import { createPreparedDatasetManifest, isPreparedDatasetManifest } from "../src/engines/ingestion/prepared-manifest";
 
 test("ingestion normalizes independent source rows", () => {
   const result = prepareDashboardRows([{Order:"A1",Revenue:125},{Order:"A2",Revenue:75}]);
@@ -50,6 +51,15 @@ test("empty columns and invalid typed values are classified without fabricating 
  assert.equal(issue?.kind,"INVALID_TYPED_VALUES");
  assert.equal(issue?.count,1);
  assert.equal(result.rawRows[9].amount,"not-a-number");
+});
+
+test("prepared manifest accepts source-preserving duplicate resolution metadata",()=>{
+ const ref={key:"artifact",checksum:"a".repeat(64),bytes:10};
+ const manifest=createPreparedDatasetManifest({workspaceId:"w",datasetId:"d",versionId:"v",source:{format:"CSV",checksum:"b".repeat(64),sizeBytes:"100",worksheetName:null},rowCount:2,columns:[{name:"record_id",dataType:"TEXT"},{name:"amount",dataType:"NUMBER"}],contentHash:"c".repeat(64),qualityProfile:{rowCount:2,columnCount:2,duplicateResolution:{detected:1,removed:1,retained:0,unresolved:0,identityField:"record_id",sourceRowCount:3},provenance:{rawContentHash:"d".repeat(64),sourceRowCount:3,preparedSourceRowIndexes:[0,2]}},duplicateCount:1,artifacts:{raw:ref,processed:ref,duplicates:ref}});
+ assert.equal(isPreparedDatasetManifest(manifest),true);
+ const invalid=JSON.parse(JSON.stringify(manifest));
+ invalid.quality.profile.provenance.preparedSourceRowIndexes=[0,0];
+ assert.equal(isPreparedDatasetManifest(invalid),false);
 });
 
 test("ingestion rejects an empty dataset", () => {
