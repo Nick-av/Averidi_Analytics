@@ -45,17 +45,20 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
   const processedBytes=Buffer.from(JSON.stringify(prepared.rows));
   const correctionArtifactKey=dashboardWorkspaceArtifactKey("processed",job.workspaceId,versionId+"-corrections");
   const correctionBytes=Buffer.from(JSON.stringify({contract:"averidi.studio.preparation-corrections",contractVersion:1,sourceVersionId:versionId,rawContentHash:createHash("sha256").update(rawBytes).digest("hex"),processedContentHash:createHash("sha256").update(processedBytes).digest("hex"),corrections:prepared.correctionLog??[]}));
+  const duplicateArtifactKey=dashboardWorkspaceArtifactKey("processed",job.workspaceId,versionId+"-duplicates");
+  const duplicateBytes=Buffer.from(JSON.stringify({contract:"averidi.studio.duplicate-decisions",contractVersion:1,sourceVersionId:versionId,decisions:prepared.duplicateDecisions??[]}));
   const artifacts={
     raw:{key:rawArtifactKey,checksum:createHash("sha256").update(rawBytes).digest("hex"),bytes:rawBytes.length},
     processed:{key:processedArtifactKey,checksum:createHash("sha256").update(processedBytes).digest("hex"),bytes:processedBytes.length},
     corrections:{key:correctionArtifactKey,checksum:createHash("sha256").update(correctionBytes).digest("hex"),bytes:correctionBytes.length},
+    duplicates:{key:duplicateArtifactKey,checksum:createHash("sha256").update(duplicateBytes).digest("hex"),bytes:duplicateBytes.length},
   };
   const manifestArtifactKey=dashboardWorkspaceArtifactKey("processed",job.workspaceId,versionId+"-manifest");
   const manifest=createPreparedDatasetManifest({
     workspaceId:job.workspaceId,datasetId,versionId,
     source:{format:payload.data.format.toUpperCase(),checksum:version.checksum,sizeBytes:version.fileSize.toString(),worksheetName:payload.data.worksheetName??null},
     rowCount:prepared.rows.length,columns:prepared.columns,contentHash:prepared.contentHash,
-    qualityProfile:prepared.profile,duplicateCount:prepared.duplicateCount,
+    qualityProfile:Object.fromEntries(Object.entries(prepared.profile).filter(([key])=>key!=="duplicateDecisions")),duplicateCount:prepared.duplicateCount,
     artifacts,
   });
   const manifestBytes=Buffer.from(JSON.stringify(manifest));
@@ -64,12 +67,12 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
   // Enable only definition-independent counts on a source-record basis.
   // Financial treatment, currency, timezone and document-line amounts remain unknown.
   const autoRules=safeObservedRecordRules(versionId,prepared,understanding.confirmedMappings);
-  const result={rowCount:prepared.rows.length,sourceRowCount:prepared.rawRows.length,profiled:true,requiresMetricConfirmation:true,duplicateResolution:prepared.duplicateResolution??null,qualityIssueCount:Array.isArray(prepared.profile.qualityIssues)?prepared.profile.qualityIssues.length:0,...(refresh?{refreshExecutionId:refresh.executionId}:{})};
+  const result={rowCount:prepared.rows.length,sourceRowCount:prepared.rawRows.length,profiled:true,requiresMetricConfirmation:true,duplicateResolution:prepared.duplicateResolution?{detected:prepared.duplicateResolution.detected,removed:prepared.duplicateResolution.removed,retained:prepared.duplicateResolution.retained,unresolved:prepared.duplicateResolution.unresolved,identityField:prepared.duplicateResolution.identityField}:null,qualityIssueCount:Array.isArray(prepared.profile.qualityIssues)?prepared.profile.qualityIssues.length:0,...(refresh?{refreshExecutionId:refresh.executionId}:{})};
   if(!understanding.confirmationRequired)throw new Error("Unconfirmed semantic mappings must not be activated.");
   signal?.throwIfAborted();
   // Write before version activation. Abandoned artifacts remain unreferenced
   // and are handled by the existing grace-period storage lifecycle.
-  for(const [key,value] of [[rawArtifactKey,rawBytes],[processedArtifactKey,processedBytes],[correctionArtifactKey,correctionBytes],[manifestArtifactKey,manifestBytes]] as const){
+  for(const [key,value] of [[rawArtifactKey,rawBytes],[processedArtifactKey,processedBytes],[correctionArtifactKey,correctionBytes],[duplicateArtifactKey,duplicateBytes],[manifestArtifactKey,manifestBytes]] as const){
     try{await writeDashboardObject(key,value);}
     catch(error){
       // Immutable writes are retry-safe only when the existing artifact matches.
@@ -103,7 +106,7 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
     if(updated.count!==1)throw new Error("Dataset changed while profiling.");
     const versionUpdated=await tx.dashboardDatasetVersion.updateMany({
       where:{id:versionId,datasetId,status:"PENDING"},
-      data:{sourceFormat:payload.data.format.toUpperCase(),sourceWorksheetName:payload.data.worksheetName??null,status:"READY",rowCount:prepared.rows.length,profile:{...prepared.profile,artifacts} as Prisma.InputJsonValue,semantics:JSON.parse(JSON.stringify({fields:understanding.fields,ontology:understanding.ontology,periodMode:understanding.periodMode,confirmedMappings:understanding.confirmedMappings,...(autoRules?{metricRules:autoRules,autoRuleScope:"OBSERVED_RECORD_COUNTS_ONLY"}:{}),confirmationRequired:true})) as Prisma.InputJsonValue,profiledAt:new Date()},
+      data:{sourceFormat:payload.data.format.toUpperCase(),sourceWorksheetName:payload.data.worksheetName??null,status:"READY",rowCount:prepared.rows.length,profile:{...Object.fromEntries(Object.entries(prepared.profile).filter(([key])=>key!=="duplicateDecisions")),artifacts} as Prisma.InputJsonValue,semantics:JSON.parse(JSON.stringify({fields:understanding.fields,ontology:understanding.ontology,periodMode:understanding.periodMode,confirmedMappings:understanding.confirmedMappings,...(autoRules?{metricRules:autoRules,autoRuleScope:"OBSERVED_RECORD_COUNTS_ONLY"}:{}),confirmationRequired:true})) as Prisma.InputJsonValue,profiledAt:new Date()},
     });
     if(versionUpdated.count!==1)throw new Error("VERSION_NO_LONGER_PENDING");
     if(version.dataset.sourceId){
