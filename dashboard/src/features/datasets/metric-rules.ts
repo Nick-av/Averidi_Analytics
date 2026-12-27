@@ -27,6 +27,7 @@ export const confirmedConcepts = [
 const fieldMappingSchema = z.object({
   sourceField: z.string().trim().min(1).max(120),
   canonicalConcept: z.enum([...confirmedConcepts,'CURRENCY']),
+  confirmationSource:z.enum(['AUTO','USER']).optional(),
 }).strict();
 
 export const fieldConfirmationSchema = z.object({
