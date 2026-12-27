@@ -188,29 +188,57 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
  async function confirmDomainDetails(){
   if(!canAnalyze||confirming||!datasetInfo||!handoffDatasetId||!handoffVersionId)return;
   if(datasetInfo.latestVersionId!==handoffVersionId){setMessage('The prepared Operations version changed. Return to Studio and select the current version.');return;}
-  const currentRules=datasetInfo.metricRules??{versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
-   const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
-    const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField&&OPERATIONS_ALLOWED_FIELD_CONCEPTS.has(item.canonicalConcept))?.canonicalConcept;
-    return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
-   });
-   if(!mappings.some(mapping=>OPERATIONS_FIELD_CONCEPTS.includes(mapping.canonicalConcept as typeof OPERATIONS_FIELD_CONCEPTS[number]))){setMessage('Confirm at least one Operations measure field before starting analysis. Unrelated or ambiguous columns can remain unassigned.');return;}
-   setConfirming(true);setMessage('');
-   try{
-    const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',versionId:handoffVersionId,mappings})});
-    if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations field meanings could not be saved.');
-   const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',rules:{
+  const defaultRules={versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
+  const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
+   const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField&&OPERATIONS_ALLOWED_FIELD_CONCEPTS.has(item.canonicalConcept))?.canonicalConcept;
+   return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
+  });
+  if(!mappings.some(mapping=>OPERATIONS_FIELD_CONCEPTS.includes(mapping.canonicalConcept as typeof OPERATIONS_FIELD_CONCEPTS[number]))){setMessage('Confirm at least one Operations measure field before starting analysis. Unrelated or ambiguous columns can remain unassigned.');return;}
+  const previousByField=new Map(datasetInfo.confirmedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
+  const nextByField=new Map(mappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
+  const changedConcepts=new Set<string>();
+  for(const field of new Set([...previousByField.keys(),...nextByField.keys()]))if(previousByField.get(field)!==nextByField.get(field)){
+   const previous=previousByField.get(field),next=nextByField.get(field);
+   if(previous)changedConcepts.add(previous);
+   if(next)changedConcepts.add(next);
+  }
+  const affectedQuestions=new Set<string>();
+  const operationsMeasures=['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED'];
+  if(changedConcepts.has('TIME')||operationsMeasures.some(concept=>changedConcepts.has(concept)))affectedQuestions.add('operationsPeriodConfirmed');
+  if(changedConcepts.has('OPERATIONS_COMPLETED')||changedConcepts.has('OPERATIONS_HOURS'))affectedQuestions.add('operationsHoursBasisConfirmed');
+  if(changedConcepts.has('OPERATIONS_COMPLETED')||changedConcepts.has('OPERATIONS_CYCLE_HOURS'))affectedQuestions.add('operationsCycleTimeBasisConfirmed');
+  if(changedConcepts.has('OPERATIONS_ERRORS')||changedConcepts.has('OPERATIONS_INSPECTED'))affectedQuestions.add('operationsErrorsAreDefectiveUnits');
+  setConfirming(true);setConfirmed(false);setMessage('');
+  try{
+   const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',versionId:handoffVersionId,mappings})});
+   if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations field meanings could not be saved.');
+   const refreshedResponse=await dashboardAuthenticatedFetch(api+'/datasets',{cache:'no-store'});
+   if(!refreshedResponse.ok)throw new Error('Operations could not reload its saved confirmations after field interpretation.');
+   const refreshedData=await refreshedResponse.json() as {datasets:OperationsDatasetInfo[]};
+   const refreshedDataset=refreshedData.datasets.find(item=>item.id===handoffDatasetId);
+   if(!refreshedDataset||refreshedDataset.latestVersionId!==handoffVersionId)throw new Error('The prepared Operations version changed. Return to Studio and reload the dataset.');
+   const currentRules=refreshedDataset.metricRules??defaultRules;
+   setDatasetInfo({...refreshedDataset,confirmedMappings:mappings,metricRules:currentRules,operationsMappingsStale:false});
+   if(affectedQuestions.size){
+    setRuleChoices(current=>({...current,...Object.fromEntries([...affectedQuestions].map(key=>[key,'']))}));
+    setAssumptions(current=>current.map(item=>affectedQuestions.has(item.key)?{...item,value:'Unresolved',evidence:'The supporting Operations field mapping changed. Confirm this assumption again.',inferred:false}:item));
+    setMessage('Operations field meanings were updated. Dependent business confirmations were invalidated; review those questions and save again before analysis.');
+    return;
+   }
+   const rules={
     ...currentRules,versionId:handoffVersionId,
     operationsPeriodConfirmed:ruleChoices.operationsPeriodConfirmed===''?undefined:ruleChoices.operationsPeriodConfirmed==='true',
     operationsHoursBasisConfirmed:ruleChoices.operationsHoursBasisConfirmed===''?undefined:ruleChoices.operationsHoursBasisConfirmed==='true',
     operationsCycleTimeBasisConfirmed:ruleChoices.operationsCycleTimeBasisConfirmed===''?undefined:ruleChoices.operationsCycleTimeBasisConfirmed==='true',
     operationsErrorsAreDefectiveUnits:ruleChoices.operationsErrorsAreDefectiveUnits===''?undefined:ruleChoices.operationsErrorsAreDefectiveUnits==='true'
-   }})});
+   };
+   const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',rules})});
    if(!response.ok)throw new Error(response.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations business rules could not be saved.');
+   setDatasetInfo(current=>current?{...current,metricRules:rules}:current);
    setConfirmed(true);setRetryNonce(value=>value+1);setMessage('Operations field meanings and business answers saved. Recalculating analysis for this prepared version…');
   }catch(error){setMessage(error instanceof Error?error.message:'Unable to save Operations confirmations.');}
   finally{setConfirming(false);}
  }
-
  const outcomes=analysis?.outcomes??[];
  const ready=new Set(outcomes.filter(item=>item.status==='READY').map(item=>item.key));
  const operationsReady=ready.has('OPERATIONS_COMPLETED_TOTAL')&&ready.has('OPERATIONS_PRODUCTIVITY');
