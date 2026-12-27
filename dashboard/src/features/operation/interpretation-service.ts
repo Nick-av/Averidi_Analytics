@@ -21,11 +21,15 @@ export async function getOperationsDatasetInterpretation(actor:VerifiedDashboard
  const configuration=readOperationsConfiguration((await dashboardDb.dashboardDatasetVersion.findUnique({where:{id:version.id},select:{semantics:true}}))?.semantics);
  const saved=configuration.versionId===version.id&&Array.isArray(configuration.confirmedMappings)?configuration.confirmedMappings:[];
  const overrides:Record<string,OperationsConcept>={};
+ const overrideSources:Record<string,'AUTO'|'USER'>={};
  for(const item of saved){
   if(!item||typeof item!=='object'||Array.isArray(item))continue;
   const mapping=item as Record<string,unknown>;
-  if(typeof mapping.sourceField==='string'&&typeof mapping.canonicalConcept==='string')overrides[mapping.sourceField]=mapping.canonicalConcept as OperationsConcept;
+  if(typeof mapping.sourceField==='string'&&typeof mapping.canonicalConcept==='string'){
+   overrides[mapping.sourceField]=mapping.canonicalConcept as OperationsConcept;
+   overrideSources[mapping.sourceField]=mapping.confirmationSource==='AUTO'?'AUTO':'USER';
+  }
  }
- const interpretation=interpretOperations(prepared,overrides);
+ const interpretation=interpretOperations(prepared,overrides,overrideSources);
  return {ok:true as const,versionId,interpretation};
 }
