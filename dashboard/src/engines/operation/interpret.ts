@@ -57,7 +57,7 @@ function headerCandidates(name:string):Array<{concept:OperationsConcept;score:nu
 }
 
 /** Interpret the prepared Operations dataset independently; never changes source or prepared rows. */
-export function interpretOperations(data:DashboardPreparedData,overrides:Record<string,OperationsConcept>={}):OperationsInterpretation{
+export function interpretOperations(data:DashboardPreparedData,overrides:Record<string,OperationsConcept>={},overrideSources:Record<string,'AUTO'|'USER'>={}):OperationsInterpretation{
  const fields:OperationsFieldInterpretation[]=data.columns.map(column=>{
   const values=data.rows.map(row=>row[column.name]),nonblank=values.filter(present),complete=values.length>0&&nonblank.length===values.length;
   const distinctCount=new Set(nonblank.map(value=>JSON.stringify(value))).size,unique=complete&&distinctCount===values.length;
@@ -87,9 +87,10 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
   const allowedConcepts=new Set<string>([...OPERATIONS_BASE_FIELD_CONCEPTS,...OPERATIONS_FIELD_CONCEPTS]);
   const override=Object.hasOwn(overrides,column.name)&&allowedConcepts.has(String(overrides[column.name]))?overrides[column.name]:undefined;
   if(override){
-   const evidence='Explicit Operations field correction supplied by the user.';
+   const confirmationSource=overrideSources[column.name]??'USER';
+   const evidence=confirmationSource==='AUTO'?'Previously auto-confirmed Operations field interpretation.':'Explicit Operations field correction supplied by the user.';
    const selected:OperationsCandidate={concept:override,confidence:1,evidence};
-   return {name:column.name,concept:override,dataType:column.dataType,confidence:1,evidence,confirmationStatus:'USER_CONFIRMED' as const,complete,distinctCount,unique,candidates:[selected,...candidates.filter(item=>item.concept!==override)],alternatives:candidates.filter(item=>item.concept!==override),ambiguous:false};
+   return {name:column.name,concept:override,dataType:column.dataType,confidence:1,evidence,confirmationStatus:confirmationSource==='AUTO'?'AUTO_CONFIRMED' as const:'USER_CONFIRMED' as const,complete,distinctCount,unique,candidates:[selected,...candidates.filter(item=>item.concept!==override)],alternatives:candidates.filter(item=>item.concept!==override),ambiguous:false};
   }
   const best=candidates[0],second=candidates[1];
   const concept=best&&best.confidence>=0.68?best.concept:'UNKNOWN';
@@ -121,6 +122,7 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
  if(ambiguousFields.size)warnings.push('Some Operations fields have competing or ambiguous interpretations and require explicit confirmation.');
  if(!resolvedFields.some(field=>field.concept==='OPERATIONS_COMPLETED'))warnings.push('No unambiguous completed-work field was identified.');
  if(!resolvedFields.some(field=>field.concept==='OPERATIONS_HOURS'))warnings.push('No unambiguous labor-hours field was identified; productivity remains unavailable until a valid field is confirmed.');
- const autoConfirmedMappings=confirmedMappings.filter(mapping=>resolvedFields.find(field=>field.name===mapping.sourceField)?.confirmationStatus==='AUTO_CONFIRMED');
+ const persistedFields=new Set(Object.keys(overrides));
+ const autoConfirmedMappings=confirmedMappings.filter(mapping=>resolvedFields.find(field=>field.name===mapping.sourceField)?.confirmationStatus==='AUTO_CONFIRMED'&&!persistedFields.has(mapping.sourceField));
  return {version:1,fields:resolvedFields,autoConfirmedMappings,confirmedMappings,ambiguousFields:[...ambiguousFields],warnings};
 }
