@@ -8,6 +8,7 @@ import {auditedWrite} from '../audit/service';
 import {assertCustomPermission} from '../permissions/policy';
 import {requireAnalysisAccess,prepareAnalysisInput,assertCurrentAnalysis} from '../analysis/service';
 import type {VerifiedDashboardActor} from '../../server/workspace-access';
+import type {DashboardPreparedData} from '../../engines/ingestion/ingest';
 import {interpretSales,projectSalesData,identifySalesFields} from '../../engines/sales/interpret';
 import {SALES_ENGINE_BASE,isSalesEngineVersion,salesAnswersSchema,salesSnapshotSchema,type SalesSnapshot} from '../../engines/sales/contracts';
 import {analyzeDashboardData,type AnalysisConfirmation} from '../../engines/analysis/pipeline';
