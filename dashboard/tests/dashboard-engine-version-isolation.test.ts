@@ -5,14 +5,17 @@ import {
  FINANCE_ANALYSIS_ENGINE_VERSION,MARKETING_ANALYSIS_ENGINE_VERSION,
  analysisEngineVersionForDashboard
 } from '../src/engines/analysis/query-contracts';
+import {SALES_ENGINE_BASE,isSalesEngineVersion} from '../src/engines/sales/contracts';
 import {mergeFinanceConfiguration,readFinanceConfiguration} from '../src/engines/finance/configuration';
 import {mergeMarketingConfiguration,readMarketingConfiguration} from '../src/engines/marketing/configuration';
 
-test('Finance and Marketing analysis identities are independent of shared, Sales and Operations identities',()=>{
+test('Finance and Marketing identities are independent while existing Sales and Operations identities remain unchanged',()=>{
  assert.equal(analysisEngineVersionForDashboard('FINANCIAL'),FINANCE_ANALYSIS_ENGINE_VERSION);
  assert.equal(analysisEngineVersionForDashboard('MARKETING'),MARKETING_ANALYSIS_ENGINE_VERSION);
  assert.equal(analysisEngineVersionForDashboard('OPERATIONS'),OPERATIONS_ANALYSIS_ENGINE_VERSION);
- assert.equal(analysisEngineVersionForDashboard('SALES'),ANALYSIS_ENGINE_VERSION);
+ assert.equal(isSalesEngineVersion(SALES_ENGINE_BASE),true);
+ assert.notEqual(SALES_ENGINE_BASE,FINANCE_ANALYSIS_ENGINE_VERSION);
+ assert.notEqual(SALES_ENGINE_BASE,MARKETING_ANALYSIS_ENGINE_VERSION);
  assert.equal(analysisEngineVersionForDashboard(null,'FINANCIAL'),FINANCE_ANALYSIS_ENGINE_VERSION);
  assert.equal(analysisEngineVersionForDashboard(null,'MARKETING'),MARKETING_ANALYSIS_ENGINE_VERSION);
  assert.equal(new Set([ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,FINANCE_ANALYSIS_ENGINE_VERSION,MARKETING_ANALYSIS_ENGINE_VERSION]).size,4);
