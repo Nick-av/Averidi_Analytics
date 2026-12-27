@@ -1,4 +1,6 @@
-import {salesViewContext} from '../sales/view-context';
+import {salesViewContext,salesViewCacheIdentity} from '../sales/view-context';
+import {isValidSalesTrendWidget} from '../../engines/sales/dashboard-presentation';
+import {validateSalesBreakdownSelection} from '../../engines/sales/hierarchy';
 import {salesPresentationConfig} from '../../engines/sales/dashboard-presentation';
 import {requiredFinanceQuestions} from '../../engines/finance/questions';
 import {salesBreakdownsSchema,salesHierarchy,type SalesBreakdowns} from '../../engines/sales/hierarchy';
@@ -31,8 +33,7 @@ export function validateGovernedDefinition(definition:unknown,result:DashboardAn
  if(p.data.widgets.length>30)throw Error('WIDGET_LIMIT');
  for(const w of p.data.widgets){
   if(!result.outcomes.some(m=>m.key===w.metricKey&&(m.status==='READY'&&m.value!==null||['NEW_CUSTOMERS','RETAINED_CUSTOMERS','CUSTOMER_RETENTION_RATE'].includes(m.key)&&m.requiresPeriod===true)))throw Error('METRIC_UNAVAILABLE');
-  // The Sales trend shows sales, plus profit when the data has it.
-  if(w.kind==='SALES_TREND'&&(p.data.template!=='SALES'||w.metricKey!=='REVENUE'||w.secondaryMetricKey!==undefined&&(w.secondaryMetricKey!=='PROFIT'||!result.outcomes.some(m=>m.key==='PROFIT'&&m.status==='READY'&&m.value!==null))))throw Error('INVALID_SALES_TREND');
+  if(!isValidSalesTrendWidget(w,p.data.template,result.outcomes))throw Error('INVALID_SALES_TREND');
   if(w.kind!=='SALES_TREND'&&w.secondaryMetricKey)throw Error('INVALID_SECONDARY_METRIC');
   const dim=result.dimensions.find(d=>d.field===w.dimensionField);
   if(w.kind==='KPI'&&w.dimensionField||w.kind!=='KPI'&&!dim||['LINE','SALES_TREND'].includes(w.kind)&&dim?.role!=='DATE'||['BAR','HORIZONTAL_BAR','DONUT'].includes(w.kind)&&dim?.role!=='DIMENSION')throw Error('INVALID_WIDGET_DIMENSION');
@@ -73,12 +74,11 @@ export async function readWorkspaceDashboardData(actor:VerifiedDashboardActor,wo
  const selectedBreakdowns=salesBreakdownsSchema.safeParse(breakdowns);if(!selectedBreakdowns.success)throw Error('INVALID_QUERY');
  if(Object.keys(breakdowns).length){
   if(definition.template!=='SALES')throw Error('INVALID_QUERY');
-  const levels=salesHierarchy(data.result.dimensions);
-  for(const concept of ['GEOGRAPHY','CATEGORY'] as const){const field=breakdowns[concept];if(field&&!levels[concept].some(d=>d.field===field))throw Error('INVALID_WIDGET_DIMENSION');}
+  validateSalesBreakdownSelection(data.result.dimensions,breakdowns);
   definition={...definition,widgets:definition.widgets.map(w=>w.id==='sales-region-map'&&breakdowns.GEOGRAPHY?{...w,dimensionField:breakdowns.GEOGRAPHY}:w.id==='sales-revenue-category'&&breakdowns.CATEGORY?{...w,dimensionField:breakdowns.CATEGORY}:w)};
  }
  let cache=null;try{cache=queryCacheSettings();}catch{/* Invalid optional cache configuration never replaces a valid calculation. Readiness reports the configuration failure. */}
- const binding=queryCacheBinding(workspaceId,viewId,{...(definition.template==='SALES'?{salesContextVersion:3}:{}),engine:ANALYSIS_ENGINE_VERSION,viewRevision:view.updatedAt.toISOString(),definition,analysisId:data.run.id,versionId:data.version.id,semanticRevision:data.version.semanticRevision,checksum:data.version.checksum,profiledAt:data.version.profiledAt,confirmation:data.confirmation,
+ const binding=queryCacheBinding(workspaceId,viewId,{...(definition.template==='SALES'?salesViewCacheIdentity():{}),engine:ANALYSIS_ENGINE_VERSION,viewRevision:view.updatedAt.toISOString(),definition,analysisId:data.run.id,versionId:data.version.id,semanticRevision:data.version.semanticRevision,checksum:data.version.checksum,profiledAt:data.version.profiledAt,confirmation:data.confirmation,
   columnar:columnarEnabled()?data.result.frame?.formatVersion===3?{formatVersion:3,
    artifactChecksum:data.result.frame.artifactChecksum,projection:data.result.frame.projection,
    engineVersion:data.result.frame.engineVersion}:null:'disabled'},query.data);
