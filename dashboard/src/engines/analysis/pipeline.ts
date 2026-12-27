@@ -42,7 +42,9 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const issues:{code:string;message:string}[]=[];
  const names=new Set(prepared.columns.map(c=>c.name));
  if(!mappings.length||mappings.some(m=>!names.has(m.sourceField)))throw Error('INVALID_CONFIRMED_FIELDS');
- if(prepared.duplicateCount)issues.push({code:'DUPLICATE_ROWS',message:'Identical rows must be resolved before calculation.'});
+ const duplicateResolution=prepared.duplicateResolution??(prepared.profile?.duplicateResolution as DashboardPreparedData['duplicateResolution']|undefined);
+ if(duplicateResolution?.unresolved)issues.push({code:'DUPLICATE_ROWS_UNRESOLVED',message:`${duplicateResolution.unresolved} duplicate candidates were retained because the source did not prove they were safe to remove.`});
+ else if(prepared.duplicateCount&&!duplicateResolution)issues.push({code:'DUPLICATE_ROWS_UNRESOLVED',message:'Duplicate rows have no verified resolution metadata and cannot proceed to calculation.'});
  const grainConcept=({ORDER:'ORDER',TRANSACTION:'IDENTIFIER',CUSTOMER:'CUSTOMER',PRODUCT:'PRODUCT',PERIOD:'TIME',RECORD:null,INVOICE:null,INVOICE_ITEM:null,ORDER_ITEM:null,DAY:null} as const)[rules.grain];
  if(grainConcept){
   const identity=mappings.filter(m=>m.canonicalConcept===grainConcept);
