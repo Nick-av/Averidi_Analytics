@@ -12,7 +12,7 @@ import {newRowGrainValid} from '../understanding/row-grain';
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import {calculateDashboardMetrics,comparablePeriods,metricComparison,type MetricOutcome} from '../metrics/metric-engine';
 import {evaluateSalesAdjustments,evaluateSalesDecimalMetric} from '../sales/revenue';
-import {calculateDashboardOperationsMetrics} from '../metrics/operations-metrics';
+import {calculateDashboardOperationsMetrics} from '../operation/metrics';
 import {calculateDashboardInventoryMetrics} from '../metrics/inventory-metrics';
 import {calculateDashboardMarketingMetrics} from '../marketing/metrics';
 import {dashboardBusinessDay} from '../metrics/business-period';
