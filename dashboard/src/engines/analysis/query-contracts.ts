@@ -12,11 +12,16 @@ import {metricRulesSchema,fieldConfirmationSchema} from "../../features/datasets
 
 import {resolveComparisonPeriods} from "../metrics/comparison-periods";
 export const ANALYSIS_ENGINE_VERSION=8;
-/** Operations has an independent calculation scope and versioned analysis identity. */
+/** Domain identities are independently bumpable; shared and existing domain identities remain stable. */
 export const OPERATIONS_ANALYSIS_ENGINE_VERSION=ANALYSIS_ENGINE_VERSION*100+2;
+export const FINANCE_ANALYSIS_ENGINE_VERSION=ANALYSIS_ENGINE_VERSION*100+3;
+export const MARKETING_ANALYSIS_ENGINE_VERSION=ANALYSIS_ENGINE_VERSION*100+4;
 export function analysisEngineVersionForDashboard(dashboardType?:string|null,template?:string){
- if(dashboardType)return dashboardType==='OPERATIONS'?OPERATIONS_ANALYSIS_ENGINE_VERSION:ANALYSIS_ENGINE_VERSION;
- return template==='OPERATIONS'?OPERATIONS_ANALYSIS_ENGINE_VERSION:ANALYSIS_ENGINE_VERSION;
+ const selected=dashboardType??template;
+ if(selected==='OPERATIONS')return OPERATIONS_ANALYSIS_ENGINE_VERSION;
+ if(selected==='FINANCIAL')return FINANCE_ANALYSIS_ENGINE_VERSION;
+ if(selected==='MARKETING')return MARKETING_ANALYSIS_ENGINE_VERSION;
+ return ANALYSIS_ENGINE_VERSION;
 }
 export const analysisConfirmationSchema=z.object({salesEngine:salesEngineConfirmationSchema.optional(),confirmedMappings:z.array(fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()})).min(1).max(100),metricRules:metricRulesSchema}).passthrough();
 export type AnalysisConfirmation=z.infer<typeof analysisConfirmationSchema>;
