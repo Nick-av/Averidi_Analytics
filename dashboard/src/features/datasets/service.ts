@@ -42,6 +42,8 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const operationsConfig=dataset.dashboardType==="OPERATIONS"?readOperationsConfiguration(semantics):null;
     const operationsMappingsStale=Boolean(operationsConfig&&Array.isArray(operationsConfig.confirmedMappings)&&operationsConfig.confirmedMappings.length>0&&operationsConfig.versionId!==latest?.id);
     const financeMappingsStale=Boolean(financeConfig&&financeConfig.versionId&&financeConfig.versionId!==latest?.id);
+    const financeRules=financeConfig?metricRulesSchema.safeParse(financeConfig.metricRules):null;
+    const financeRulesStale=Boolean(financeRules&&financeRules.success&&financeRules.data.versionId!==latest?.id);
     const marketingMappingsStale=Boolean(marketingConfig&&marketingConfig.versionId&&marketingConfig.versionId!==latest?.id);
     const marketingRules=marketingConfig?metricRulesSchema.safeParse(marketingConfig.metricRules):null;
     const marketingRulesStale=Boolean(marketingRules&&marketingRules.success&&marketingRules.data.versionId!==latest?.id);
@@ -50,7 +52,7 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const domainConfig=financeConfig??marketingConfig??operationsConfig;
     const domainMappingsStale=operationsMappingsStale||financeMappingsStale||marketingMappingsStale;
     const confirmed=domainConfig
-      ?!domainMappingsStale&&!operationsRulesStale&&!marketingRulesStale&&Array.isArray(domainConfig.confirmedMappings)&&domainConfig.confirmedMappings.length>0&&metricRulesSchema.safeParse(domainConfig.metricRules).success
+      ?!domainMappingsStale&&!operationsRulesStale&&!financeRulesStale&&!marketingRulesStale&&Array.isArray(domainConfig.confirmedMappings)&&domainConfig.confirmedMappings.length>0&&metricRulesSchema.safeParse(domainConfig.metricRules).success
       :Boolean(semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"confirmationRequired" in semantics&&semantics.confirmationRequired===false);
     const rawFields=semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"fields" in semantics&&Array.isArray(semantics.fields)?semantics.fields:[];
     // Return only proposed field names and business concepts, never row values or raw metadata.
