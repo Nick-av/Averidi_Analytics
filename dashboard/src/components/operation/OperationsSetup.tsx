@@ -202,7 +202,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField&&OPERATIONS_ALLOWED_FIELD_CONCEPTS.has(item.canonicalConcept))?.canonicalConcept;
    return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept,confirmationSource:'USER' as const}]:[];
   });
-  if(!mappings.some(mapping=>OPERATIONS_FIELD_CONCEPTS.includes(mapping.canonicalConcept as typeof OPERATIONS_FIELD_CONCEPTS[number]))){setMessage('Confirm at least one Operations measure field before starting analysis. Unrelated or ambiguous columns can remain unassigned.');return;}
+  if(!mappings.some(mapping=>['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED'].includes(mapping.canonicalConcept))){setMessage('Confirm at least one field used by an Operations metric before starting analysis. Downtime and capacity can be mapped as supporting fields.');return;}
   const previousByField=new Map(datasetInfo.confirmedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
   const nextByField=new Map(mappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
   const changedConcepts=new Set<string>();
