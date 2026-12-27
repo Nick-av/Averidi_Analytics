@@ -18,10 +18,11 @@ test("outer whitespace is trimmed automatically and the original value is retain
  assert.ok(result.correctionLog?.some(change=>change.kind==='TEXT_TRIMMED'&&change.field==='description'));
 });
 test("safe exact duplicate rows with dedicated transaction identity are removed while raw rows remain preserved",()=>{
- const result=prepareDashboardRows([{record_id:"T1",amount:12},{transaction_id:"T1",amount:12},{transaction_id:"T2",amount:12}]);
+ const result=prepareDashboardRows([{record_id:"R1",amount:12},{record_id:"R1",amount:12},{record_id:"R2",amount:12}]);
  assert.equal(result.rows.length,2);
  assert.equal(result.rawRows.length,3);
- assert.deepEqual(result.duplicateResolution,{detected:1,removed:1,retained:0,unresolved:0,identityField:"transaction_id",sourceRowCount:3,preparedSourceRowIndexes:[0,2]});
+ assert.deepEqual(result.duplicateResolution,{detected:1,removed:1,retained:0,unresolved:0,identityField:"record_id",sourceRowCount:3,preparedSourceRowIndexes:[0,2]});
+ assert.deepEqual(result.duplicateDecisions,[{sourceRowIndex:1,decision:"REMOVED",reason:"Exact row repeated with the same dedicated row identity.",identityField:"record_id"}]);
 });
 test("identical rows without a dedicated row identity are retained and flagged",()=>{
  const result=prepareDashboardRows([{order_id:"O1",sku:"A",quantity:1},{order_id:"O1",sku:"A",quantity:1}]);
@@ -36,7 +37,7 @@ test("repeated transaction identifiers are not treated as unique row identity",(
  assert.equal(result.duplicateResolution?.unresolved,1);
 });
 test("same row identity with different values is retained as unresolved",()=>{
- const result=prepareDashboardRows([{transaction_id:"T1",amount:12},{transaction_id:"T1",amount:15}]);
+ const result=prepareDashboardRows([{record_id:"R1",amount:12},{record_id:"R1",amount:15}]);
  assert.equal(result.rows.length,2);
  assert.equal(result.duplicateResolution?.unresolved,1);
 });
