@@ -1,4 +1,5 @@
 import {isSalesEngineVersion,type SalesSnapshot} from '../../engines/sales/contracts';
+import {readFinanceConfiguration} from '../../engines/finance/configuration';
 import {workspacePolicy} from '../permissions/policy';
 import {currentSourceQuality} from '../data-model/source-quality-status';
 import {redactSourceQuality} from '../data-model/source-quality';
@@ -25,7 +26,17 @@ export async function loadAnalysisInput(workspaceId:string,datasetId:string,vers
  if(versionId&&versionId!==version.id)throw Error('VERSION_CONFLICT');
  const parsed=analysisConfirmationSchema.safeParse(version.semantics);
  if(!parsed.success||parsed.data.metricRules.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
- return {dataset,version,confirmation:parsed.data};
+ let confirmation=parsed.data;
+ if(dataset.dashboardType==='FINANCIAL'){
+  const finance=readFinanceConfiguration(version.semantics);
+  const scoped=analysisConfirmationSchema.safeParse({...parsed.data,
+   confirmedMappings:Array.isArray(finance.confirmedMappings)?finance.confirmedMappings:parsed.data.confirmedMappings,
+   metricRules:finance.metricRules??parsed.data.metricRules
+  });
+  if(!scoped.success||scoped.data.metricRules.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
+  confirmation=scoped.data;
+ }
+ return {dataset,version,confirmation};
 }
 export async function prepareAnalysisInput(input:Awaited<ReturnType<typeof loadAnalysisInput>>&{salesProfile?:SalesSnapshot;result?:DashboardAnalysis;run?:{engineVersion:number}}){
  const {version,dataset,confirmation}=input;
