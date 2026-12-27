@@ -5,6 +5,7 @@ import {analysisConfirmationSchema} from '../src/engines/analysis/query-contract
 import {analyzeDashboardData} from '../src/engines/analysis/pipeline';
 import {identifyFinanceFields,correctFinanceField} from '../src/engines/finance/interpret';
 import {calculateFinanceMetrics} from '../src/engines/finance/metrics';
+import {mergeFinanceConfiguration,readFinanceConfiguration} from '../src/engines/finance/configuration';
 import {generateDashboardConfig,addDashboardWidget} from '../src/engines/generation/dashboard-templates';
 import {buildDashboardWidgets} from '../src/engines/visualization/widgets';
 test('Finance interpreter identifies exact financial aliases and leaves unsupported fields unresolved',()=>{
@@ -152,4 +153,25 @@ test('Finance blocks multiple confirmed adjustment fields instead of silently ch
  assert.equal(outcomes.find(x=>x.key==='REVENUE')?.status,'NEEDS_CONFIRMATION');
  assert.match(outcomes.find(x=>x.key==='REVENUE')?.reason??'','More than one Finance field');
  assert.equal(outcomes.find(x=>x.key==='COST')?.value,40);
+});
+test('Finance configuration updates preserve other dashboard mappings and rules',()=>{
+ const salesMappings=[{sourceField:'sales_total',canonicalConcept:'REVENUE'}];
+ const salesRules={versionId:'v1',grain:'ORDER',currency:'USD',currencyMode:'SINGLE'};
+ const semantics={confirmedMappings:salesMappings,metricRules:salesRules,marketing:{confirmedMappings:[{sourceField:'ad_cost',canonicalConcept:'MARKETING_SPEND'}]}};
+ const updated=mergeFinanceConfiguration(semantics,{confirmedMappings:[{sourceField:'finance_revenue',canonicalConcept:'REVENUE'}],metricRules:{versionId:'v1',grain:'INVOICE',currency:'EUR',currencyMode:'SINGLE'}});
+ assert.deepEqual(updated.confirmedMappings,salesMappings);
+ assert.deepEqual(updated.metricRules,salesRules);
+ assert.deepEqual(updated.marketing,semantics.marketing);
+ assert.deepEqual(readFinanceConfiguration(updated).confirmedMappings,[{sourceField:'finance_revenue',canonicalConcept:'REVENUE'}]);
+ assert.equal((readFinanceConfiguration(updated).metricRules as {currency:string}).currency,'EUR');
+});
+
+test('Finance GROSS basis never falls back to a NET revenue field',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('order_id,net_revenue,cogs\\nA,90,40\\n'),fileName:'finance-gross-missing.csv'});
+ const confirmation=analysisConfirmationSchema.parse({confirmedMappings:[
+  {sourceField:'order_id',canonicalConcept:'ORDER'},{sourceField:'net_revenue',canonicalConcept:'REVENUE'},
+  {sourceField:'cogs',canonicalConcept:'COST'}],metricRules:{versionId:'finance-v1',grain:'ORDER',currency:'USD',currencyMode:'SINGLE',revenueBasis:'GROSS',costBasis:'COGS',refundsIncluded:true,discountsIncluded:true,taxIncluded:false,shippingIncluded:false,cancellationTreatment:'ALREADY_EXCLUDED',returnTreatment:'ALREADY_NETTED',rowAmountsConfirmed:true}});
+ const revenue=calculateFinanceMetrics(prepared,'finance-v1',confirmation).find(x=>x.key==='REVENUE');
+ assert.equal(revenue?.status,'NEEDS_CONFIRMATION');
+ assert.match(revenue?.reason??'','gross revenue field');
 });
