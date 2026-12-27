@@ -1,5 +1,5 @@
 
-import {ANALYSIS_ENGINE_VERSION,analysisConfirmationSchema,type AnalysisConfirmation,analysisComparisonPeriods,effectiveAnalysisFilters} from "./query-contracts";
+import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,analysisConfirmationSchema,type AnalysisConfirmation,analysisComparisonPeriods,effectiveAnalysisFilters} from "./query-contracts";
 export {ANALYSIS_ENGINE_VERSION,analysisConfirmationSchema,type AnalysisConfirmation,analysisComparisonPeriods,effectiveAnalysisFilters} from "./query-contracts";
 import {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 export {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
@@ -79,7 +79,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
     return [metric.key,{current:currentValue,previous:previousValue,...(currentValue!==null&&previousValue!==null?metricComparison(currentValue,previousValue):{absolute:null,percentage:null})}];
    }));
   }
-  return {engineVersion:ANALYSIS_ENGINE_VERSION,quality,outcomes,dimensions:dims,comparison,...(periods?{comparisonPeriods:periods}:{})};
+  return {engineVersion:OPERATIONS_ANALYSIS_ENGINE_VERSION,quality,outcomes,dimensions:dims,comparison,...(periods?{comparisonPeriods:periods}:{})};
  }
  // Sales owns chart result shaping and comparison. The shared pipeline supplies only governed core calculations.
  if(scope==='SALES_CHART'){
