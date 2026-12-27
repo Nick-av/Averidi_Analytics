@@ -27,7 +27,7 @@ export type DashboardPreparedData={
   contentHash:string;
   /** Bounded-to-row-level provenance for deterministic preparation changes. */
   correctionLog?:Array<{recordIndex:number;field:string;kind:'BLANK_NORMALIZED'|'TEXT_TRIMMED'|'TYPE_CONVERTED'|'TYPE_INVALIDATED';dataType:DashboardColumn['dataType'];originalValue:DashboardCell;preparedValue:DashboardCell}>;
-  duplicateResolution?:{detected:number;removed:number;retained:number;unresolved:number;identityField:string|null;sourceRowCount:number;preparedSourceRowIndexes:number[]};
+  duplicateResolution?:{detected:number;removed:number;retained:number;unresolved:number;identityField:string|null;sourceRowCount:number};
   duplicateDecisions?:Array<{sourceRowIndex:number;decision:'REMOVED'|'RETAINED_UNRESOLVED';reason:string;identityField:string|null}>;
 };
 
@@ -262,7 +262,7 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
     if(exactDuplicate&&(identity===null||identity===undefined||String(identity).trim()==='')){unresolvedDuplicates++;duplicateDecisions.push({sourceRowIndex:index,decision:'RETAINED_UNRESOLVED',reason:'Exact row repeated without a dedicated row-level identity.',identityField:identityColumn});}
     keepIndexes.push(index);
   }
-  const duplicateResolution={detected:duplicateCount+identityConflicts,removed:removedDuplicates,retained:duplicateCount+identityConflicts-removedDuplicates,unresolved:unresolvedDuplicates,identityField:identityColumn,sourceRowCount:rawRows.length,preparedSourceRowIndexes:keepIndexes};
+  const duplicateResolution={detected:duplicateCount+identityConflicts,removed:removedDuplicates,retained:duplicateCount+identityConflicts-removedDuplicates,unresolved:unresolvedDuplicates,identityField:identityColumn,sourceRowCount:rawRows.length};
   const preparedRows=keepIndexes.map(index=>rows[index]);
   rows.splice(0,rows.length,...preparedRows);
   const fields:Record<string,unknown>=Object.create(null);
