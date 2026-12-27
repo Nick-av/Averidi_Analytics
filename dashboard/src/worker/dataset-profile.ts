@@ -47,7 +47,7 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
   const correctionBytes=Buffer.from(JSON.stringify({contract:"averidi.studio.preparation-corrections",contractVersion:1,sourceVersionId:versionId,rawContentHash:createHash("sha256").update(rawBytes).digest("hex"),processedContentHash:createHash("sha256").update(processedBytes).digest("hex"),corrections:prepared.correctionLog??[]}));
   const duplicateArtifactKey=dashboardWorkspaceArtifactKey("processed",job.workspaceId,versionId+"-duplicates");
   const duplicateBytes=Buffer.from(JSON.stringify({contract:"averidi.studio.duplicate-decisions",contractVersion:1,sourceVersionId:versionId,decisions:prepared.duplicateDecisions??[]}));
-  const artifacts={
+  const artifacts:{raw:{key:string;checksum:string;bytes:number};processed:{key:string;checksum:string;bytes:number};corrections:{key:string;checksum:string;bytes:number};duplicates:{key:string;checksum:string;bytes:number};manifest?:{key:string;checksum:string;bytes:number}}={
     raw:{key:rawArtifactKey,checksum:createHash("sha256").update(rawBytes).digest("hex"),bytes:rawBytes.length},
     processed:{key:processedArtifactKey,checksum:createHash("sha256").update(processedBytes).digest("hex"),bytes:processedBytes.length},
     corrections:{key:correctionArtifactKey,checksum:createHash("sha256").update(correctionBytes).digest("hex"),bytes:correctionBytes.length},
