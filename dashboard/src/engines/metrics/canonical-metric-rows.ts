@@ -1,9 +1,9 @@
 import type {DashboardRow} from "../ingestion/ingest";
 import {dashboardConceptExists} from "../understanding/concept-registry";
 
-/** Whitelisted projection from source-specific names into canonical metric fields.
- * The original dataset stays unchanged; only confirmed unique concepts cross the
- * metric calculation boundary. Ambiguous concepts are deliberately excluded. */
+/** Shared, domain-neutral projection from source-specific names into canonical
+ * metric fields. The source dataset remains unchanged; only confirmed, unique
+ * concepts cross the metric-calculation boundary. Ambiguous concepts are excluded. */
 export type CanonicalFieldMapping={sourceField:string;canonicalConcept:string;status:string;role:string};
 export function projectDashboardBusinessRows(rows:DashboardRow[],mappings:CanonicalFieldMapping[]){
  const approved=mappings.filter(m=>m.role!=="IGNORE"&&dashboardConceptExists(m.canonicalConcept)&&["CONFIRMED","AUTO_CONFIRMED"].includes(m.status));
