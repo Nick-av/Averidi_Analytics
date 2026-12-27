@@ -39,9 +39,11 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const financeConfig=dataset.dashboardType==="FINANCIAL"?readFinanceConfiguration(semantics):null;
     const operationsConfig=dataset.dashboardType==="OPERATIONS"?readOperationsConfiguration(semantics):null;
     const operationsMappingsStale=Boolean(operationsConfig&&Array.isArray(operationsConfig.confirmedMappings)&&operationsConfig.confirmedMappings.length>0&&operationsConfig.versionId!==latest?.id);
+    const operationsRules=operationsConfig?metricRulesSchema.safeParse(operationsConfig.metricRules):null;
+    const operationsRulesStale=Boolean(operationsRules?.success&&operationsRules.data.versionId!==latest?.id);
     const domainConfig=financeConfig??operationsConfig;
     const confirmed=domainConfig
-      ?!operationsMappingsStale&&Array.isArray(domainConfig.confirmedMappings)&&domainConfig.confirmedMappings.length>0&&metricRulesSchema.safeParse(domainConfig.metricRules).success
+      ?!operationsMappingsStale&&!operationsRulesStale&&Array.isArray(domainConfig.confirmedMappings)&&domainConfig.confirmedMappings.length>0&&metricRulesSchema.safeParse(domainConfig.metricRules).success
       :Boolean(semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"confirmationRequired" in semantics&&semantics.confirmationRequired===false);
     const rawFields=semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"fields" in semantics&&Array.isArray(semantics.fields)?semantics.fields:[];
     // Return only proposed field names and business concepts, never row values or raw metadata.
@@ -68,7 +70,7 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const analysis=analyses.find(a=>a.versionId===latest?.id&&a.semanticRevision===latest?.semanticRevision&&a.engineVersion===expectedEngineVersion);
     const version=latest??newest;
     const importSummary=version?.importSummary&&typeof version.importSummary==="object"&&!Array.isArray(version.importSummary)?version.importSummary as Record<string,unknown>:null;
-    return {...dataset,analysisStatus:analysis?.status??null,latestVersionId:latest?.id??null,...(dataset.dashboardType==='OPERATIONS'?{operationsMappingsStale}:{}),metricConfirmationRequired:!confirmed,grainSuggestion:suggestion.success?suggestion.data:null,pendingVersionId:newest?.status==="PENDING"?newest.id:null,suggestedMappings,confirmedMappings,metricRules:metricRules?.success?metricRules.data:null,fileName:typeof importSummary?.salesFileName==="string"?importSummary.salesFileName:null,rowCount:version?.rowCount??null,sourceVersion:version?.version??null,uploadedAt:version?.createdAt?.toISOString()??null,uploadStatus:newest?.status??null};
+    return {...dataset,analysisStatus:analysis?.status??null,latestVersionId:latest?.id??null,...(dataset.dashboardType==='OPERATIONS'?{operationsMappingsStale,operationsRulesStale}:{}),metricConfirmationRequired:!confirmed,grainSuggestion:suggestion.success?suggestion.data:null,pendingVersionId:newest?.status==="PENDING"?newest.id:null,suggestedMappings,confirmedMappings,metricRules:metricRules?.success?metricRules.data:null,fileName:typeof importSummary?.salesFileName==="string"?importSummary.salesFileName:null,rowCount:version?.rowCount??null,sourceVersion:version?.version??null,uploadedAt:version?.createdAt?.toISOString()??null,uploadStatus:newest?.status??null};
   });
 }
 
