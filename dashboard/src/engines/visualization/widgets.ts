@@ -2,7 +2,7 @@ import {selectAnalysisRows} from '../analysis/selection';
 import {effectiveAnalysisFilters} from '../analysis/query-contracts';
 import {dashboardBusinessDay} from '../metrics/business-period';
 import {generateDashboardConfig,type DashboardConfig} from '../generation/dashboard-templates';
-import {salesPresentationConfig,isSalesCoreMetric,salesWidgetPolicy,salesDateGroupLabel,rankSalesWidgetSeries} from '../sales/dashboard-presentation';
+import {salesPresentationConfig,isSalesCoreMetric,salesWidgetPolicy,salesDateGroupLabel,isSalesDateWidget,rankSalesWidgetSeries} from '../sales/dashboard-presentation';
 export {salesFilterOptions,salesDateExtent} from '../sales/dashboard-presentation';
 import type {DashboardPreparedData} from '../ingestion/ingest';
 import {analyzeDashboardData,type AnalysisConfirmation,type AnalysisQuery} from '../analysis/pipeline';
@@ -28,14 +28,14 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
   // Each group is calculated with the same query. Ratios and distinct counts are
   // recalculated from records, never summed from pre-aggregated KPI values.
   if(dimension.role==='DATE'&&!confirmation.metricRules.timezone)throw Error('CONFIRMED_TIMEZONE_REQUIRED');
-  for(const row of prepared.rows){if(selectedKeys&&!selectedKeys.has(labelFor(row).key))continue;const value=row[dimension.field],missing=value===null||value===undefined;const day=dimension.role==='DATE'&&!missing?dashboardBusinessDay(value,confirmation.metricRules.timezone!):null;const label=missing?'(Missing)':dimension.role==='DATE'?(widget.kind==='SALES_TREND'||widget.id==='sales-order-date-heatmap'?day?.slice(0,7):day):String(value);if(label===null||label===undefined)throw Error('INVALID_DATE_VALUES');const key=JSON.stringify([missing,label]),group=groups.get(key);if(group)group.rows.push(row);else groups.set(key,{label,missing,rows:[row]});}
+  for(const row of prepared.rows){if(selectedKeys&&!selectedKeys.has(labelFor(row).key))continue;const value=row[dimension.field],missing=value===null||value===undefined;const day=dimension.role==='DATE'&&!missing?dashboardBusinessDay(value,confirmation.metricRules.timezone!):null;const label=missing?'(Missing)':dimension.role==='DATE'?(definition.template==='SALES'?salesDateGroupLabel(widget.kind,widget.id,day):day):String(value);if(label===null||label===undefined)throw Error('INVALID_DATE_VALUES');const key=JSON.stringify([missing,label]),group=groups.get(key);if(group)group.rows.push(row);else groups.set(key,{label,missing,rows:[row]});}
   const salesPolicy=definition.template==='SALES'?salesWidgetPolicy(widget.id):null;
   const groupLimit=salesPolicy?.groupLimit??100;
   if(groups.size>groupLimit){
    if(definition.template!=='SALES')throw Error('TOO_MANY_CHART_GROUPS');
    return {...widget,outcome:{...outcome,status:'UNAVAILABLE' as const,value:null,reason:`This chart has ${groups.size} groups, above its ${groupLimit}-group limit. Choose a filter above to narrow the chart; headline totals still include the full selection.`},series:[]};
   }
-  if((widget.kind==='SALES_TREND'||widget.id==='sales-order-date-heatmap')&&[...groups.values()].some(group=>group.missing))throw Error('INVALID_DATE_VALUES');
+  if(definition.template==='SALES'&&isSalesDateWidget(widget.kind,widget.id)&&[...groups.values()].some(group=>group.missing))throw Error('INVALID_DATE_VALUES');
   const series=[...groups].sort(([,a],[,b])=>a.label.localeCompare(b.label)||Number(a.missing)-Number(b.missing)).map(([groupKey,{label,missing,rows}])=>{
    const core=definition.template==='SALES'&&isSalesCoreMetric(widget.metricKey);
    const cacheKey=dimension.field+':'+groupKey+':'+String(core);
