@@ -27,13 +27,14 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
  signal?.throwIfAborted();
  await reportDashboardJobProgress(job.id,job.leaseToken,35);
  const financeOwned=p.template==='FINANCIAL'||input.dataset.dashboardType==='FINANCIAL';
- const baseResult=analyzeDashboardData(prepared,p.versionId,input.confirmation,undefined,undefined,financeOwned?'FINANCE':'ALL');
+ const operationsOwned=p.template==='OPERATIONS'||input.dataset.dashboardType==='OPERATIONS';
+ const baseResult=analyzeDashboardData(prepared,p.versionId,input.confirmation,undefined,undefined,financeOwned?'FINANCE':operationsOwned?'OPERATIONS':'ALL');
  const result=financeOwned?{...baseResult,outcomes:[...baseResult.outcomes.filter(metric=>!['REVENUE','COST','PROFIT','GROSS_MARGIN'].includes(metric.key)),...calculateFinanceMetrics(prepared,p.versionId,input.confirmation,baseResult.quality.status)]}:baseResult;
  signal?.throwIfAborted();
  await reportDashboardJobProgress(job.id,job.leaseToken,75);
  // Frames are published by the existing worker, never by read-only requests.
  // The same guarded database transaction below prevents stale revisions being attached.
- const frame=columnarEnabled()&&!financeOwned?await publishColumnarFrame({workspaceId:job.workspaceId,datasetId:p.datasetId,versionId:p.versionId,
+ const frame=columnarEnabled()&&!financeOwned&&!operationsOwned?await publishColumnarFrame({workspaceId:job.workspaceId,datasetId:p.datasetId,versionId:p.versionId,
   semanticRevision:p.semanticRevision,sourceChecksum:input.version.checksum,prepared,confirmation:input.confirmation,signal}):undefined;
  signal?.throwIfAborted();
  const publishedResult={...result,...(frame?{frame}:{})};
