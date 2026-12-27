@@ -1,6 +1,6 @@
 
 import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,analysisConfirmationSchema,type AnalysisConfirmation,analysisComparisonPeriods,effectiveAnalysisFilters} from "./query-contracts";
-export {ANALYSIS_ENGINE_VERSION,analysisConfirmationSchema,type AnalysisConfirmation,analysisComparisonPeriods,effectiveAnalysisFilters} from "./query-contracts";
+export {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,analysisEngineVersionForDashboard,analysisConfirmationSchema,type AnalysisConfirmation,analysisComparisonPeriods,effectiveAnalysisFilters} from "./query-contracts";
 import {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 export {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 import {normalizeBusinessUnits,canonicalUnit} from '../metrics/units';
