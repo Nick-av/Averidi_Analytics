@@ -40,7 +40,9 @@ import type {DashboardRow} from '../ingestion/ingest';
 import {dashboardBusinessDay} from './business-period';
 import {projectDashboardBusinessRows} from './canonical-metric-rows';
 import {salesDiscountRate,salesRefundRate,salesReturnRate,salesPerRepresentative,salesTargetAttainment,salesBudgetVariance,salesPerSellingDay,salesRevenuePerTransaction,salesConversionRate,salesPipelineCoverage,salesWinRate,salesAverageCycleDays,salesPriceVolumeDecomposition,salesVolatility,salesGrowthContribution,salesSeasonalNaiveForecast,salesCohortRevenuePerActiveCustomer,type SalesProductPeriod} from './sales-advanced-calculations';
-import {calculateDashboardMetrics,eligibleMetricMappings,type MetricContext,type MetricDefinition,type MetricOutcome,type MetricSemantics} from './metric-engine';
+import {calculateDashboardMetrics,eligibleMetricMappings,metricComparison,type MetricContext,type MetricDefinition,type MetricOutcome,type MetricSemantics} from './metric-engine';
+import type {AnalysisQuery} from '../analysis/query-contracts';
+import type {ComparisonPeriods} from './comparison-periods';
 import {salesToDate,salesRollingRevenue,salesMovingDailyAverage,salesCagr,salesRevenuePerCustomer,salesUnitsPerOrder,salesPeriodRevenue,salesRankedSegments,salesTopNConcentration,type SalesDay,type SalesWindowResult} from './sales-period-calculations';
 
 /** All data is derived from the already-confirmed revenue definition; no raw revenue arithmetic. */
@@ -424,4 +426,21 @@ export function resolveSalesCurrencyPopulation<Rules extends SalesCurrencyRules,
 /** Keep Sales metric-rule projection in the Sales metric module. */
 export function salesExtendedMetricOptions(rules:{salesTopN?:number;salesConcentrationConcept?:'CUSTOMER'|'PRODUCT'|'CHANNEL'|'GEOGRAPHY'|'CATEGORY';salesDiscountBasisConfirmed?:boolean;salesRefundBasisConfirmed?:boolean;salesReturnBasisConfirmed?:boolean;salesTargetAmount?:number;salesBudgetAmount?:number;salesEligibleSellingDays?:number;salesPlanningPeriodStart?:string;salesPlanningPeriodEnd?:string;salesPlanningBasisConfirmed?:boolean;salesRepresentativeAttributionConfirmed?:boolean;salesOpportunityCohortConfirmed?:boolean;salesPipelineSnapshotConfirmed?:boolean;salesCycleBasisConfirmed?:boolean;salesPriceVolumeBasisConfirmed?:boolean;salesVolatilityPeriodConfirmed?:boolean;salesGrowthContributionBasisConfirmed?:boolean;salesForecastBasisConfirmed?:boolean;salesForecastSeasonDays?:number;salesForecastHorizonDays?:number;salesCohortMonth?:string}){
  return {salesTopN:rules.salesTopN,salesConcentrationConcept:rules.salesConcentrationConcept,salesDiscountBasisConfirmed:rules.salesDiscountBasisConfirmed,salesRefundBasisConfirmed:rules.salesRefundBasisConfirmed,salesReturnBasisConfirmed:rules.salesReturnBasisConfirmed,salesTargetAmount:rules.salesTargetAmount,salesBudgetAmount:rules.salesBudgetAmount,salesEligibleSellingDays:rules.salesEligibleSellingDays,salesPlanningPeriodStart:rules.salesPlanningPeriodStart,salesPlanningPeriodEnd:rules.salesPlanningPeriodEnd,salesPlanningBasisConfirmed:rules.salesPlanningBasisConfirmed,salesRepresentativeAttributionConfirmed:rules.salesRepresentativeAttributionConfirmed,salesOpportunityCohortConfirmed:rules.salesOpportunityCohortConfirmed,salesPipelineSnapshotConfirmed:rules.salesPipelineSnapshotConfirmed,salesCycleBasisConfirmed:rules.salesCycleBasisConfirmed,salesPriceVolumeBasisConfirmed:rules.salesPriceVolumeBasisConfirmed,salesVolatilityPeriodConfirmed:rules.salesVolatilityPeriodConfirmed,salesGrowthContributionBasisConfirmed:rules.salesGrowthContributionBasisConfirmed,salesForecastBasisConfirmed:rules.salesForecastBasisConfirmed,salesForecastSeasonDays:rules.salesForecastSeasonDays,salesForecastHorizonDays:rules.salesForecastHorizonDays,salesCohortMonth:rules.salesCohortMonth};
+}
+
+/** Sales-chart-only output shaping and period comparison, kept outside shared analysis orchestration. */
+export function salesChartResult(
+ outcomes:MetricOutcome[],rowCount:number,quantityUnit:string|undefined,
+ periods:ComparisonPeriods|null,filters:AnalysisQuery['filters'],
+ priorOutcomes:(filters:AnalysisQuery['filters'])=>MetricOutcome[]
+):{outcomes:MetricOutcome[];comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null}{
+ const shaped=outcomes.map(metric=>rowCount?metric:{...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'})
+  .map(metric=>metric.definition.requires.includes('QUANTITY')&&quantityUnit?{...metric,lineage:{...metric.lineage,unit:quantityUnit}}:metric);
+ let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
+ if(periods){
+  const date=filters.find(filter=>filter.type==='DATE_RANGE')!;
+  const previous=priorOutcomes(filters.map(filter=>filter===date?{...filter,value:periods.previous.start,end:periods.previous.end}:filter));
+  comparison=Object.fromEntries(shaped.map(metric=>{const prior=previous.find(item=>item.key===metric.key),current=metric.status==='READY'?metric.value:null,previousValue=prior?.status==='READY'?prior.value:null;return [metric.key,{current,previous:previousValue,...(current!==null&&previousValue!==null?metricComparison(current,previousValue):{absolute:null,percentage:null})}];}));
+ }
+ return {outcomes:shaped,comparison};
 }

@@ -5,7 +5,7 @@ import {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 export {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 import {normalizeBusinessUnits,canonicalUnit} from '../metrics/units';
 import {calculateCustomerProductMetrics} from '../metrics/customer-product-metrics';
-import {calculateSalesExtendedMetrics,resolveSalesCurrencyPopulation,salesExtendedMetricOptions} from '../metrics/sales-extended-metrics';
+import {calculateSalesExtendedMetrics,resolveSalesCurrencyPopulation,salesExtendedMetricOptions,salesChartResult} from '../metrics/sales-extended-metrics';
 import {salesMeasureConcepts,salesDimensionConcepts} from '../sales/metric-rules';
 import {z} from 'zod';
 import {newRowGrainValid} from '../understanding/row-grain';
@@ -64,12 +64,8 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  // Sales charts need governed core metrics, not a fresh full-history forecast/CRM run for every customer or month.
  // Default scope is unchanged for every other caller/template.
  if(scope==='SALES_CHART'){
-  const outcomes=calculate(rows).map(m=>rows.length?m:{...m,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}).map(m=>m.definition.requires.includes('QUANTITY')&&normalized.units.has('QUANTITY')?{...m,lineage:{...m.lineage,unit:normalized.units.get('QUANTITY')}}:m);
-  let comparison:DashboardAnalysis['comparison']=null;
-  if(periods){const date=resolvedQuery.filters.find(f=>f.type==='DATE_RANGE')!;const prior=analyzeDashboardData(prepared,versionId,confirmation,{filters:resolvedQuery.filters.map(f=>f===date?{...f,value:periods.previous.start,end:periods.previous.end}:f),compare:false},historyRows,scope).outcomes;
-   comparison=Object.fromEntries(outcomes.map(m=>{const p=prior.find(p=>p.key===m.key),a=m.status==='READY'?m.value:null,b=p?.status==='READY'?p.value:null;return [m.key,{current:a,previous:b,...(a!==null&&b!==null?metricComparison(a,b):{absolute:null,percentage:null})}];}));
-  }
-  return {engineVersion:ANALYSIS_ENGINE_VERSION,quality,outcomes,dimensions:dims,comparison,...(periods?{comparisonPeriods:periods}:{})};
+  const chart=salesChartResult(calculate(rows),rows.length,normalized.units.get('QUANTITY'),periods,resolvedQuery.filters,filters=>analyzeDashboardData(prepared,versionId,confirmation,{filters,compare:false},historyRows,scope).outcomes);
+  return {engineVersion:ANALYSIS_ENGINE_VERSION,quality,outcomes:chart.outcomes,dimensions:dims,comparison:chart.comparison,...(periods?{comparisonPeriods:periods}:{})};
  }
  const marketing=calculateDashboardMarketingMetrics(metricsContext,{marketingAttribution:rules.marketingAttribution,marketingSpendDeduplicated:rules.marketingSpendDeduplicated,marketingAcquisitionsConfirmed:rules.marketingAcquisitionsConfirmed},metricRulesToEngineSemantics(rules));
  const inventory=calculateDashboardInventoryMetrics(metricsContext,rules);
