@@ -12,7 +12,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const mappingAmbiguity=(concepts:string[])=>{const duplicates=concepts.filter(concept=>mappings.filter(m=>m.canonicalConcept===concept&&m.role!=='IGNORE'&&names.has(m.sourceField)).length>1);return duplicates.length?'More than one Finance field is confirmed for '+duplicates.join(', ')+'. Correct the field interpretations so each calculation uses one source field.':null;};
  const staleMappingIssue=(concepts:string[])=>{const stale=confirmation.confirmedMappings.filter(mapping=>concepts.includes(mapping.canonicalConcept)&&!names.has(mapping.sourceField));return stale.length?'Confirmed Finance fields are missing from this dataset version: '+stale.map(mapping=>mapping.sourceField).join(', ')+'. Reinterpret the current dataset version.':null;};
  const netRevenueField=field('REVENUE'),grossRevenueField=field('GROSS');
- const revenueField=rules.revenueBasis==='GROSS'?(grossRevenueField??netRevenueField):rules.revenueBasis==='NET'?netRevenueField:(netRevenueField??grossRevenueField);
+ const revenueField=rules.revenueBasis==='GROSS'?grossRevenueField:rules.revenueBasis==='NET'?netRevenueField:(netRevenueField??grossRevenueField);
  const costField=field('COST'),refundField=field('REFUND'),discountField=field('DISCOUNT'),taxField=field('TAX'),shippingField=field('SHIPPING'),returnField=field('RETURN_QUANTITY'),quantityField=field('QUANTITY'),currencyField=field('CURRENCY'),statusField=field('STATUS');
  const currency=rules.currencyMode==='SINGLE'&&typeof rules.currency==='string'?rules.currency.trim().toUpperCase():null,filters=query.filters??[];
  const unitLabels=new Map<string,string>();let unitError:{message:string}|null=null;
@@ -68,6 +68,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  else if(staleMappingIssue(['REVENUE','GROSS','REFUND','DISCOUNT','TAX','SHIPPING','RETURN_QUANTITY','CURRENCY','STATUS','ORDER','INVOICE','LINE_ITEM','IDENTIFIER']))revenueIssue=staleMappingIssue(['REVENUE','GROSS','REFUND','DISCOUNT','TAX','SHIPPING','RETURN_QUANTITY','CURRENCY','STATUS','ORDER','INVOICE','LINE_ITEM','IDENTIFIER']);
  else if(mappingAmbiguity(['REVENUE','GROSS','REFUND','DISCOUNT','TAX','SHIPPING','RETURN_QUANTITY','CURRENCY','STATUS']))revenueIssue=mappingAmbiguity(['REVENUE','GROSS','REFUND','DISCOUNT','TAX','SHIPPING','RETURN_QUANTITY','CURRENCY','STATUS']);
  else if(rules.revenueBasis==='NET'&&!netRevenueField&&grossRevenueField)revenueIssue='The source field is identified as gross revenue. Correct its Finance interpretation or confirm a net revenue field.';
+ else if(rules.revenueBasis==='GROSS'&&!grossRevenueField&&netRevenueField)revenueIssue='The source field is identified as net revenue. Correct its Finance interpretation or confirm a gross revenue field.';
  else if(!revenueField)revenueIssue='A unique Finance-confirmed revenue field is required.';
  else if(revenue===null)revenueIssue='Revenue values are incomplete, invalid, or no rows match the selected filters.';
  else if(!['NET','GROSS'].includes(String(rules.revenueBasis)))revenueIssue='Confirm whether the recorded revenue is net or gross.';
