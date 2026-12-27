@@ -13,7 +13,7 @@ import type {OperationsConcept} from '../../engines/operation/interpret';
 type OperationsOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
 type OperationsAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:OperationsOutcome[]}|null;
 type OperationsJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;requiredQuestionsUnanswered?:string[];upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
-type OperationsDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string;confidence:number;evidence:string;confirmationStatus:'AUTO_CONFIRMED'|'USER_CONFIRMED'|'NEEDS_CONFIRMATION';alternatives:{concept:string;confidence:number;evidence:string}[];ambiguous:boolean}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null;operationsMappingsStale?:boolean};
+type OperationsDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string;confidence:number;evidence:string;confirmationStatus:'AUTO_CONFIRMED'|'USER_CONFIRMED'|'NEEDS_CONFIRMATION';alternatives:{concept:string;confidence:number;evidence:string}[];ambiguous:boolean}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null;operationsMappingsStale?:boolean;operationsRulesStale?:boolean};
 type OperationsSetupProps={
  workspaceId:string;
  onExit:()=>void;
@@ -73,7 +73,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     setRuleChoices(Object.fromEntries(OPERATIONS_RULE_FIELDS.map(field=>{const value=suggestions.answers[field.key];return [field.key,typeof value==='boolean'?String(value):''];})));
     const configKey=handoffDatasetId+':'+handoffVersionId;
     const savedMappingAmbiguous=found.confirmedMappings.some(mapping=>interpretation.ambiguousFields.includes(mapping.sourceField));
-    const hasSavedConfiguration=found.confirmedMappings.length>0&&Boolean(found.metricRules)&&!savedMappingAmbiguous&&!found.operationsMappingsStale;
+    const hasSavedConfiguration=found.confirmedMappings.length>0&&Boolean(found.metricRules)&&!savedMappingAmbiguous&&!found.operationsMappingsStale&&!found.operationsRulesStale;
     const shouldAutoConfigure=autoConfiguredVersion.current!==configKey&&interpretation.autoConfirmedMappings.length>0&&!savedMappingAmbiguous;
     if(hasSavedConfiguration&&!shouldAutoConfigure)setConfirmed(true);
     if(shouldAutoConfigure){
@@ -87,8 +87,9 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      const refreshedData=await refreshedResponse.json() as {datasets:OperationsDatasetInfo[]};
      const refreshedDataset=refreshedData.datasets.find(item=>item.id===handoffDatasetId);
      if(!refreshedDataset||refreshedDataset.latestVersionId!==handoffVersionId)throw new Error('The prepared Operations version changed. Return to Studio and reload the dataset.');
-     const currentRules=refreshedDataset.metricRules??{versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
-     const operationsMappingChanged=found.operationsMappingsStale===true||interpretation.autoConfirmedMappings.some(mapping=>OPERATIONS_FIELD_CONCEPTS.includes(mapping.canonicalConcept as typeof OPERATIONS_FIELD_CONCEPTS[number]));
+     const defaultRules={versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
+     const currentRules=refreshedDataset.operationsRulesStale?defaultRules:refreshedDataset.metricRules??defaultRules;
+     const operationsMappingChanged=found.operationsMappingsStale===true||found.operationsRulesStale===true||interpretation.autoConfirmedMappings.some(mapping=>OPERATIONS_FIELD_CONCEPTS.includes(mapping.canonicalConcept as typeof OPERATIONS_FIELD_CONCEPTS[number]));
      const rules={...currentRules,versionId:handoffVersionId,...(operationsMappingChanged?{operationsPeriodConfirmed:undefined,operationsHoursBasisConfirmed:undefined,operationsCycleTimeBasisConfirmed:undefined,operationsErrorsAreDefectiveUnits:undefined}:{})};
      const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',rules})});
      if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not load saved business rules.');
@@ -97,7 +98,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
       setRuleChoices(current=>({...current,...Object.fromEntries(keys.map(key=>[key,'']))}));
       setAssumptions(current=>current.map(item=>keys.includes(item.key)?{...item,value:'Unresolved',evidence:'Operations field mappings changed; reconfirm this assumption.',inferred:false}:item));
      }
-     setDatasetInfo({...refreshedDataset,suggestedMappings:operationsFields,confirmedMappings:mappings,metricRules:rules,operationsMappingsStale:false});
+     setDatasetInfo({...refreshedDataset,suggestedMappings:operationsFields,confirmedMappings:mappings,metricRules:rules,operationsMappingsStale:false,operationsRulesStale:false});
      autoConfiguredVersion.current=configKey;
      setConfirmed(true);
      setMessage('High-confidence Operations field interpretations saved. Ambiguous fields remain unconfirmed for review.');
@@ -211,7 +212,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    if(next)changedConcepts.add(next);
   }
   const affectedQuestions=new Set<string>();
-  if(datasetInfo.operationsMappingsStale)for(const key of ['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits'])affectedQuestions.add(key);
+  if(datasetInfo.operationsMappingsStale||datasetInfo.operationsRulesStale)for(const key of ['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits'])affectedQuestions.add(key);
   const operationsMeasures=['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED'];
   if(changedConcepts.has('TIME')||operationsMeasures.some(concept=>changedConcepts.has(concept)))affectedQuestions.add('operationsPeriodConfirmed');
   if(changedConcepts.has('OPERATIONS_COMPLETED')||changedConcepts.has('OPERATIONS_HOURS'))affectedQuestions.add('operationsHoursBasisConfirmed');
@@ -226,8 +227,8 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    const refreshedData=await refreshedResponse.json() as {datasets:OperationsDatasetInfo[]};
    const refreshedDataset=refreshedData.datasets.find(item=>item.id===handoffDatasetId);
    if(!refreshedDataset||refreshedDataset.latestVersionId!==handoffVersionId)throw new Error('The prepared Operations version changed. Return to Studio and reload the dataset.');
-   const currentRules=refreshedDataset.metricRules??defaultRules;
-   setDatasetInfo({...refreshedDataset,suggestedMappings:datasetInfo.suggestedMappings,confirmedMappings:mappings,metricRules:currentRules,operationsMappingsStale:false});
+   const currentRules=refreshedDataset.operationsRulesStale?defaultRules:refreshedDataset.metricRules??defaultRules;
+   setDatasetInfo({...refreshedDataset,suggestedMappings:datasetInfo.suggestedMappings,confirmedMappings:mappings,metricRules:currentRules,operationsMappingsStale:false,operationsRulesStale:false});
    if(affectedQuestions.size){
     setRuleChoices(current=>({...current,...Object.fromEntries([...affectedQuestions].map(key=>[key,'']))}));
     setAssumptions(current=>current.map(item=>affectedQuestions.has(item.key)?{...item,value:'Unresolved',evidence:'The supporting Operations field mapping changed. Confirm this assumption again.',inferred:false}:item));
