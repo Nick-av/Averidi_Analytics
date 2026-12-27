@@ -8,6 +8,9 @@ import {effectiveAnalysisFilters,analysisComparisonPeriods,type AnalysisQuery} f
 import type {ComparisonPeriods} from '../metrics/comparison-periods';
 import {salesToDate,salesRollingRevenue,salesMovingDailyAverage,salesCagr,salesRevenuePerCustomer,salesUnitsPerOrder,salesPeriodRevenue,salesRankedSegments,salesTopNConcentration,type SalesDay,type SalesWindowResult} from './revenue';
 
+/** Sales-only calculation context; arithmetic policy is not part of the shared metric contract. */
+type SalesMetricContext=MetricContext&{arithmetic?:'DECIMAL'};
+
 /** Pure, input-governed advanced sales measures. No guessed source fields or values. */
 export type SalesResult={status:'READY';value:number}|{status:'UNAVAILABLE';value:null;reason:string};
 const fail=(reason:string):SalesResult=>({status:'UNAVAILABLE',value:null,reason});
@@ -141,7 +144,7 @@ export const SALES_EXTENDED_DEFINITIONS:MetricDefinition[]=[
 const isoDate=(day:number)=>new Date(day*86400000).toISOString().slice(0,10);
 const dayNumber=(date:string)=>Math.trunc(Date.parse(date+'T00:00:00.000Z')/86400000);
 const unavailable=(reason:string):SalesWindowResult=>({status:'UNAVAILABLE',value:null,reason});
-export function calculateSalesExtendedMetrics(ctx:MetricContext,semantics:MetricSemantics,allHistory:DashboardRow[],historyConfirmed:boolean,options:{salesTopN?:number;salesConcentrationConcept?:'CUSTOMER'|'PRODUCT'|'CHANNEL'|'GEOGRAPHY'|'CATEGORY';salesDiscountBasisConfirmed?:boolean;salesRefundBasisConfirmed?:boolean;salesReturnBasisConfirmed?:boolean;salesTargetAmount?:number;salesBudgetAmount?:number;salesEligibleSellingDays?:number;salesPlanningPeriodStart?:string;salesPlanningPeriodEnd?:string;salesPlanningBasisConfirmed?:boolean;salesRepresentativeAttributionConfirmed?:boolean;salesOpportunityCohortConfirmed?:boolean;salesPipelineSnapshotConfirmed?:boolean;salesCycleBasisConfirmed?:boolean;salesPriceVolumeBasisConfirmed?:boolean;salesVolatilityPeriodConfirmed?:boolean;salesGrowthContributionBasisConfirmed?:boolean;salesForecastBasisConfirmed?:boolean;salesForecastSeasonDays?:number;salesForecastHorizonDays?:number;salesCohortMonth?:string}={}):MetricOutcome[]{
+export function calculateSalesExtendedMetrics(ctx:SalesMetricContext,semantics:MetricSemantics,allHistory:DashboardRow[],historyConfirmed:boolean,options:{salesTopN?:number;salesConcentrationConcept?:'CUSTOMER'|'PRODUCT'|'CHANNEL'|'GEOGRAPHY'|'CATEGORY';salesDiscountBasisConfirmed?:boolean;salesRefundBasisConfirmed?:boolean;salesReturnBasisConfirmed?:boolean;salesTargetAmount?:number;salesBudgetAmount?:number;salesEligibleSellingDays?:number;salesPlanningPeriodStart?:string;salesPlanningPeriodEnd?:string;salesPlanningBasisConfirmed?:boolean;salesRepresentativeAttributionConfirmed?:boolean;salesOpportunityCohortConfirmed?:boolean;salesPipelineSnapshotConfirmed?:boolean;salesCycleBasisConfirmed?:boolean;salesPriceVolumeBasisConfirmed?:boolean;salesVolatilityPeriodConfirmed?:boolean;salesGrowthContributionBasisConfirmed?:boolean;salesForecastBasisConfirmed?:boolean;salesForecastSeasonDays?:number;salesForecastHorizonDays?:number;salesCohortMonth?:string}={}):MetricOutcome[]{
  const field=(concept:string)=>{const m=eligibleMetricMappings(ctx.mappings,concept);return m.length===1?m[0].sourceField:null;};
  const selectedRevenue=calculateDashboardMetrics(ctx,semantics);
  const get=(key:string)=>selectedRevenue.find(m=>m.key===key);
@@ -537,7 +540,7 @@ export function salesChartResult(
 }
 /** Sales-owned entry point for extended metric execution and its rule-derived options. */
 export function calculateSalesAnalysisExtendedMetrics(
- ctx:MetricContext,semantics:MetricSemantics,allHistory:DashboardRow[],
+ ctx:SalesMetricContext,semantics:MetricSemantics,allHistory:DashboardRow[],
  rules:Parameters<typeof salesExtendedMetricOptions>[0]&{salesHistoryConfirmed?:boolean}
 ):MetricOutcome[]{
  return calculateSalesExtendedMetrics(ctx,semantics,allHistory,rules.salesHistoryConfirmed===true,salesExtendedMetricOptions(rules));
