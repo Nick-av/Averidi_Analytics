@@ -1,5 +1,4 @@
-import {MARKETING_METRIC_DEFINITIONS} from "./metric-catalog";
-export {MARKETING_METRIC_DEFINITIONS} from "./metric-catalog";
+import {MARKETING_METRIC_DEFINITIONS} from "../marketing/metric-definitions";
 import type {DashboardRow} from "../ingestion/ingest";
 import {dashboardMetricGovernanceVersion} from "./metric-governance";
 import {eligibleMetricMappings,type MetricContext,type MetricDefinition,type MetricOutcome,type MetricSemantics} from "./metric-engine";
