@@ -1,6 +1,7 @@
 import {createHash} from "node:crypto";
 import {normalizeBusinessUnits} from '../../engines/metrics/units';
 import {readFinanceConfiguration,mergeFinanceConfiguration} from '../../engines/finance/configuration';
+import {readMarketingConfiguration,mergeMarketingConfiguration} from '../../engines/marketing/configuration';
 import {readOperationsConfiguration,mergeOperationsConfiguration} from '../../engines/operation/configuration';
 import {grainSuggestionSchema} from "../../engines/understanding/row-grain";
 import {setAuditActor} from '../audit/context';
@@ -37,13 +38,18 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const newest=versions[0];
     const semantics=latest?.semantics;
     const financeConfig=dataset.dashboardType==="FINANCIAL"?readFinanceConfiguration(semantics):null;
+    const marketingConfig=dataset.dashboardType==="MARKETING"?readMarketingConfiguration(semantics):null;
     const operationsConfig=dataset.dashboardType==="OPERATIONS"?readOperationsConfiguration(semantics):null;
     const operationsMappingsStale=Boolean(operationsConfig&&Array.isArray(operationsConfig.confirmedMappings)&&operationsConfig.confirmedMappings.length>0&&operationsConfig.versionId!==latest?.id);
+    const marketingMappingsStale=Boolean(marketingConfig&&marketingConfig.versionId&&marketingConfig.versionId!==latest?.id);
+    const marketingRules=marketingConfig?metricRulesSchema.safeParse(marketingConfig.metricRules):null;
+    const marketingRulesStale=Boolean(marketingRules&&marketingRules.success&&marketingRules.data.versionId!==latest?.id);
     const operationsRules=operationsConfig?metricRulesSchema.safeParse(operationsConfig.metricRules):null;
     const operationsRulesStale=Boolean(operationsRules&&operationsRules.success&&operationsRules.data.versionId!==latest?.id);
-    const domainConfig=financeConfig??operationsConfig;
+    const domainConfig=financeConfig??marketingConfig??operationsConfig;
+    const domainMappingsStale=operationsMappingsStale||marketingMappingsStale;
     const confirmed=domainConfig
-      ?!operationsMappingsStale&&!operationsRulesStale&&Array.isArray(domainConfig.confirmedMappings)&&domainConfig.confirmedMappings.length>0&&metricRulesSchema.safeParse(domainConfig.metricRules).success
+      ?!domainMappingsStale&&!operationsRulesStale&&!marketingRulesStale&&Array.isArray(domainConfig.confirmedMappings)&&domainConfig.confirmedMappings.length>0&&metricRulesSchema.safeParse(domainConfig.metricRules).success
       :Boolean(semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"confirmationRequired" in semantics&&semantics.confirmationRequired===false);
     const rawFields=semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"fields" in semantics&&Array.isArray(semantics.fields)?semantics.fields:[];
     // Return only proposed field names and business concepts, never row values or raw metadata.
@@ -193,8 +199,9 @@ export async function confirmWorkspaceDatasetFields(
     return {ok:false as const,error:"INVALID_CONFIRMATION" as const};
   const inputRecord=input as Record<string,unknown>;
   const financeScope=inputRecord.scope==="FINANCE";
+  const marketingScope=inputRecord.scope==="MARKETING";
   const operationsScope=inputRecord.scope==="OPERATIONS";
-  const scoped=financeScope||operationsScope;
+  const scoped=financeScope||marketingScope||operationsScope;
   const confirmationInput=scoped?{versionId:inputRecord.versionId,mappings:inputRecord.mappings}:input;
   const parsed=fieldConfirmationSchema.safeParse(confirmationInput);
   if(!parsed.success)return {ok:false as const,error:"INVALID_CONFIRMATION" as const};
@@ -224,9 +231,11 @@ export async function confirmWorkspaceDatasetFields(
       ...(mapping.confirmationSource?{confirmationSource:mapping.confirmationSource}:{}),
     }));
     const financeConfig=readFinanceConfiguration(original);
+    const marketingConfig=readMarketingConfiguration(original);
     const operationsConfig=readOperationsConfiguration(original);
     const operationsVersionChanged=operationsScope&&operationsConfig.versionId!==parsed.data.versionId;
-    const previousMappings=financeScope?financeConfig.confirmedMappings:operationsScope?(operationsVersionChanged?[]:operationsConfig.confirmedMappings):original.confirmedMappings;
+    const marketingVersionChanged=marketingScope&&marketingConfig.versionId!==parsed.data.versionId;
+    const previousMappings=financeScope?financeConfig.confirmedMappings:marketingScope?(marketingVersionChanged?[]:marketingConfig.confirmedMappings):operationsScope?(operationsVersionChanged?[]:operationsConfig.confirmedMappings):original.confirmedMappings;
     const oldMappings=Array.isArray(previousMappings)?previousMappings.flatMap((entry:unknown)=>{
       if(!entry||typeof entry!=="object"||Array.isArray(entry))return [];
       const mapping=entry as Record<string,unknown>;
@@ -248,14 +257,17 @@ export async function confirmWorkspaceDatasetFields(
     });
     const hasFinanceConfiguration=Boolean(original.finance&&typeof original.finance==="object"&&!Array.isArray(original.finance));
     const hasOperationsConfiguration=Boolean(original.operations&&typeof original.operations==="object"&&!Array.isArray(original.operations));
-    const shouldWrite=changedFields.size>0||operationsVersionChanged||(financeScope?(!hasFinanceConfiguration||!previouslyConfirmed):operationsScope?(!hasOperationsConfiguration||!previouslyConfirmed):(original.confirmationRequired!==true||!previouslyConfirmed));
+    const hasMarketingConfiguration=Boolean(original.marketing&&typeof original.marketing==="object"&&!Array.isArray(original.marketing));
+    const shouldWrite=changedFields.size>0||operationsVersionChanged||marketingVersionChanged||(financeScope?(!hasFinanceConfiguration||!previouslyConfirmed):marketingScope?(!hasMarketingConfiguration||!previouslyConfirmed):operationsScope?(!hasOperationsConfiguration||!previouslyConfirmed):(original.confirmationRequired!==true||!previouslyConfirmed));
     if(shouldWrite){
-      const priorRules=financeScope?financeConfig.metricRules:operationsScope?operationsConfig.metricRules:original.metricRules;
+      const priorRules=financeScope?financeConfig.metricRules:marketingScope?marketingConfig.metricRules:operationsScope?operationsConfig.metricRules:original.metricRules;
       const invalidatedRules=changedFields.size?invalidateDependentMetricRules(priorRules,changedFields,changedConcepts):priorRules;
       const metricRules=operationsScope&&operationsVersionChanged?invalidateOperationsQuestions(invalidatedRules):invalidatedRules;
       const retained=financeScope
         ?mergeFinanceConfiguration(original,{confirmedMappings:nextMappings,...(metricRules!==undefined?{metricRules}:{})})
-        :operationsScope
+        :marketingScope
+          ?mergeMarketingConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(metricRules!==undefined?{metricRules}:{})})
+          :operationsScope
           ?mergeOperationsConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(metricRules!==undefined?{metricRules}:{})})
           :{...original,...(metricRules!==undefined?{metricRules}:{}),confirmedMappings:nextMappings,confirmationRequired:true};
       await tx.dashboardDatasetVersion.update({
@@ -274,8 +286,9 @@ export async function confirmWorkspaceDatasetMetricRules(
     return {ok:false as const,error:"FORBIDDEN" as const};
   const inputRecord=input&&typeof input==="object"&&!Array.isArray(input)?input as Record<string,unknown>:{};
   const financeScope=inputRecord.scope==="FINANCE";
+  const marketingScope=inputRecord.scope==="MARKETING";
   const operationsScope=inputRecord.scope==="OPERATIONS";
-  const scoped=financeScope||operationsScope;
+  const scoped=financeScope||marketingScope||operationsScope;
   const rulesInput=scoped?inputRecord.rules:input;
   const parsed=metricRulesSchema.safeParse(rulesInput);
   if(!parsed.success)return {ok:false as const,error:"INVALID_RULES" as const};
@@ -293,13 +306,16 @@ export async function confirmWorkspaceDatasetMetricRules(
       return {ok:false as const,error:"PROFILE_UNAVAILABLE" as const};
     const original=semantics as Record<string,unknown>;
     const financeConfig=readFinanceConfiguration(original);
+    const marketingConfig=readMarketingConfiguration(original);
     const operationsConfig=readOperationsConfiguration(original);
-    if(operationsScope&&operationsConfig.versionId!==parsed.data.versionId)return {ok:false as const,error:'INVALID_RULES' as const};
-    const mappings=(financeScope?financeConfig.confirmedMappings:operationsScope?operationsConfig.confirmedMappings:original.confirmedMappings) as {sourceField:string;canonicalConcept:string}[]|undefined??[];
+    if((operationsScope&&operationsConfig.versionId!==parsed.data.versionId)||(marketingScope&&marketingConfig.versionId!==parsed.data.versionId))return {ok:false as const,error:'INVALID_RULES' as const};
+    const mappings=(financeScope?financeConfig.confirmedMappings:marketingScope?marketingConfig.confirmedMappings:operationsScope?operationsConfig.confirmedMappings:original.confirmedMappings) as {sourceField:string;canonicalConcept:string}[]|undefined??[];
     if(!operationsScope)try{normalizeBusinessUnits([],mappings,parsed.data.units);}catch{return {ok:false as const,error:'INVALID_RULES' as const};}
     const retained=financeScope
       ?mergeFinanceConfiguration(original,{...financeConfig,metricRules:parsed.data})
-      :operationsScope
+      :marketingScope
+        ?mergeMarketingConfiguration(original,{...marketingConfig,versionId:parsed.data.versionId,metricRules:parsed.data})
+        :operationsScope
         ?mergeOperationsConfiguration(original,{...operationsConfig,versionId:parsed.data.versionId,metricRules:parsed.data})
         :{...original,metricRules:parsed.data,confirmationRequired:true};
     await tx.dashboardDatasetVersion.update({
