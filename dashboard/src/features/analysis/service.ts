@@ -13,7 +13,7 @@ import {requireWorkspaceRole,type VerifiedDashboardActor} from '../../server/wor
 import {requireDashboardEntitlement} from '../subscriptions/entitlements';
 import {type DashboardPreparedData} from '../../engines/ingestion/ingest';
 import {loadPreparedDatasetVersion} from '../../engines/ingestion/load-prepared';
-import {ANALYSIS_ENGINE_VERSION,analysisEngineVersionForDashboard,analysisConfirmationSchema,analyzeDashboardData,retainedTextFields,type AnalysisQuery,type DashboardAnalysis} from '../../engines/analysis/pipeline';
+import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,analysisEngineVersionForDashboard,analysisConfirmationSchema,analyzeDashboardData,retainedTextFields,type AnalysisQuery,type DashboardAnalysis} from '../../engines/analysis/pipeline';
 import {columnarEnabled,readColumnarFrame,columnarMetricAnalysis} from '../../engines/columnar/engine';
 
 export async function requireAnalysisAccess(actor:VerifiedDashboardActor,workspaceId:string,role:'EDITOR'|'VIEWER'){
@@ -96,7 +96,8 @@ export async function currentAnalysis(workspaceId:string,datasetId:string,analys
   return loadCurrentSalesAnalysis(workspaceId,datasetId,run as {id:string;versionId:string;semanticRevision:number;sourceChecksum:string;engineVersion:number;result:unknown});
  }
  const input=await loadAnalysisInput(workspaceId,datasetId);
- if(run.engineVersion!==analysisEngineVersionForDashboard(input.dataset.dashboardType)||run.versionId!==input.version.id||run.semanticRevision!==input.version.semanticRevision||run.sourceChecksum!==input.version.checksum)throw Error('STALE_ANALYSIS');
+ const expectedEngineVersion=input.dataset.dashboardType==='OPERATIONS'||(!input.dataset.dashboardType&&run.engineVersion===OPERATIONS_ANALYSIS_ENGINE_VERSION)?OPERATIONS_ANALYSIS_ENGINE_VERSION:ANALYSIS_ENGINE_VERSION;
+ if(run.engineVersion!==expectedEngineVersion||run.versionId!==input.version.id||run.semanticRevision!==input.version.semanticRevision||run.sourceChecksum!==input.version.checksum)throw Error('STALE_ANALYSIS');
  return {...input,run,result:run.result as unknown as DashboardAnalysis};
 }
 export async function calculateAnalysisQuery(actor:VerifiedDashboardActor,workspaceId:string,datasetId:string,analysisId:string,query:AnalysisQuery){
