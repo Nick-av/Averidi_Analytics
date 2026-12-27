@@ -3,6 +3,7 @@ import {columnarEnabled,columnarMetricAnalysis} from '../../engines/columnar/eng
 import type {AnalysisConfirmation,AnalysisQuery,DashboardAnalysis} from '../../engines/analysis/pipeline';
 import type {DashboardPreparedData} from '../../engines/ingestion/ingest';
 import type {DashboardConfig} from '../../engines/generation/dashboard-templates';
+import {calculateFinanceMetrics} from '../../engines/finance/metrics';
 
 /** A single query implementation for interactive views and report exports.
  * The approved Sales rendering and widget data contract are unchanged.
@@ -10,7 +11,7 @@ import type {DashboardConfig} from '../../engines/generation/dashboard-templates
 export function canUseUnfilteredKpiFrame(
  definition:DashboardConfig,source:{result:DashboardAnalysis},query:AnalysisQuery
 ):boolean{
- return columnarEnabled()&&source.result.frame?.formatVersion===3&&
+ return definition.template!=='FINANCIAL'&&columnarEnabled()&&source.result.frame?.formatVersion===3&&
   query.filters.length===0&&!query.compare&&!query.comparison&&
   definition.widgets.every(widget=>widget.kind==='KPI');
 }
@@ -47,16 +48,21 @@ export async function buildGovernedDashboardWidgets(
     return {...widget,outcome,series:[]};
    })
  }:buildDashboardWidgets(definition,prepared!,source.version.id,source.confirmation,query,freshness);
- const analysis=await columnarMetricAnalysis(source.result.frame,{
+ let analysis=definition.template==='FINANCIAL'?calculated.analysis:await columnarMetricAnalysis(source.result.frame,{
   workspaceId:source.dataset.workspaceId,datasetId:source.dataset.id,
   versionId:source.version.id,semanticRevision:source.version.semanticRevision,
   sourceChecksum:source.version.checksum,engineVersion:source.run.engineVersion,
   projection:source.salesProfile?'SALES_PROJECTED':'SOURCE'
  },source.confirmation,query,calculated.analysis,signal);
+ if(definition.template==='FINANCIAL'){
+  const financeKeys=new Set(['REVENUE','COST','PROFIT','GROSS_MARGIN']);
+  const finance=prepared?calculateFinanceMetrics(prepared,source.version.id,source.confirmation,analysis.quality.status,query):source.result.outcomes.filter(metric=>financeKeys.has(metric.key));
+  analysis={...analysis,outcomes:[...analysis.outcomes.filter(metric=>!financeKeys.has(metric.key)),...finance]};
+ }
  const outcomes=new Map(analysis.outcomes.map(metric=>[metric.key,metric]));
  return {...calculated,analysis,widgets:calculated.widgets.map(widget=>{
   const metric=outcomes.get(widget.metricKey);
-  return metric&&widget.kind==='KPI'&&widget.outcome.status==='READY'
-   ?{...widget,outcome:metric}:widget;
+  if(definition.template==='FINANCIAL'&&metric)return {...widget,outcome:metric};
+  return metric&&widget.kind==='KPI'&&widget.outcome.status==='READY'?{...widget,outcome:metric}:widget;
  })};
 }

@@ -6,9 +6,12 @@ import {salesPresentationConfig,isSalesCoreMetric,salesWidgetPolicy,salesDateGro
 export {salesFilterOptions,salesDateExtent} from '../sales/dashboard-presentation';
 import type {DashboardPreparedData} from '../ingestion/ingest';
 import {analyzeDashboardData,type AnalysisConfirmation,type AnalysisQuery} from '../analysis/pipeline';
+import {calculateFinanceMetrics} from '../finance/metrics';
 export function buildDashboardWidgets(definition:DashboardConfig,prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,query:AnalysisQuery,freshness?:{refreshedAt:string;calculatedAt:string}){
  const salesGroups=new Map<string,ReturnType<typeof analyzeDashboardData>>();
- const analysis=analyzeDashboardData(prepared,versionId,confirmation,query,prepared.rows);
+ const financeOwned=definition.template==='FINANCIAL';
+ const analysis=analyzeDashboardData(prepared,versionId,confirmation,query,prepared.rows,financeOwned?'FINANCE':'ALL');
+ if(financeOwned)analysis.outcomes=calculateFinanceMetrics(prepared,versionId,confirmation,analysis.quality.status,query);
  if(definition.template==='SALES'&&analysis.outcomes.some(m=>['REVENUE','ORDERS'].includes(m.key)&&m.status==='READY')){
   const current=salesPresentationConfig(definition,analysis.outcomes,analysis.dimensions,generateDashboardConfig);
   definition={...current,widgets:current.widgets.map(w=>{const previous=definition.widgets.find(p=>p.id===w.id);return previous?.dimensionField&&analysis.dimensions.some(d=>d.field===previous.dimensionField)?{...w,dimensionField:previous.dimensionField}:w;})};
@@ -40,7 +43,7 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
    const core=definition.template==='SALES'&&isSalesCoreMetric(widget.metricKey);
    const cacheKey=dimension.field+':'+groupKey+':'+String(core);
    let result=core?salesGroups.get(cacheKey):undefined;
-   if(!result){result=analyzeDashboardData({...prepared,rows,duplicateCount:0},versionId,confirmation,scopedQuery,prepared.rows,core?'SALES_CHART':'ALL');if(core)salesGroups.set(cacheKey,result);}
+   if(!result){result=definition.template==='FINANCIAL'?{...analysis,outcomes:calculateFinanceMetrics({...prepared,rows,duplicateCount:0},versionId,confirmation,analysis.quality.status,scopedQuery)}:analyzeDashboardData({...prepared,rows,duplicateCount:0},versionId,confirmation,scopedQuery,prepared.rows,core?'SALES_CHART':'ALL');if(core)salesGroups.set(cacheKey,result);}
    const m=result.outcomes.find(m=>m.key===widget.metricKey)!;
    const second=widget.kind==='SALES_TREND'?result.outcomes.find(metric=>metric.key==='PROFIT'):undefined;
    const extraKeys=salesPolicy?.extraMetricKeys??[];

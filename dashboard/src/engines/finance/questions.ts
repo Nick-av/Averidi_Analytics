@@ -26,9 +26,14 @@ export function financeAnswerIsResolved(key:FinanceRuleKey,value:unknown):boolea
 }
 export function requiredFinanceQuestions(mappedConcepts:ReadonlySet<string>,rules:Record<string,unknown>):string[]{
  const required:string[]=[];
- if(mappedConcepts.has('REVENUE')&&!financeAnswerIsResolved('revenueBasis',rules.revenueBasis))required.push('revenueBasis');
+ if((mappedConcepts.has('REVENUE')||mappedConcepts.has('GROSS'))&&!financeAnswerIsResolved('revenueBasis',rules.revenueBasis))required.push('revenueBasis');
  if(mappedConcepts.has('COST')&&!financeAnswerIsResolved('costBasis',rules.costBasis))required.push('costBasis');
- const grain=typeof rules.grain==='string'?rules.grain:'RECORD';
- if((grain==='RECORD'||grain==='ORDER'||grain==='INVOICE')&&rules.rowAmountsConfirmed!==true)required.push('rowAmountsConfirmed');
+ if(mappedConcepts.has('REFUND')&&!financeAnswerIsResolved('refundsIncluded',rules.refundsIncluded))required.push('refundsIncluded');
+ if(mappedConcepts.has('DISCOUNT')&&!financeAnswerIsResolved('discountsIncluded',rules.discountsIncluded))required.push('discountsIncluded');
+ if(mappedConcepts.has('TAX')&&!financeAnswerIsResolved('taxIncluded',rules.taxIncluded))required.push('taxIncluded');
+ if(mappedConcepts.has('SHIPPING')&&!financeAnswerIsResolved('shippingIncluded',rules.shippingIncluded))required.push('shippingIncluded');
+ if(mappedConcepts.has('RETURN_QUANTITY')&&!financeAnswerIsResolved('returnTreatment',rules.returnTreatment))required.push('returnTreatment');
+ if(mappedConcepts.has('STATUS')&&!financeAnswerIsResolved('cancellationTreatment',rules.cancellationTreatment))required.push('cancellationTreatment');
+ if((mappedConcepts.has('REVENUE')||mappedConcepts.has('GROSS')||mappedConcepts.has('COST'))&&rules.rowAmountsConfirmed!==true)required.push('rowAmountsConfirmed');
  return required;
 }

@@ -3,6 +3,7 @@ import {METRIC_DEFINITIONS,PRODUCT_METRIC_DEFINITIONS,INVENTORY_METRIC_DEFINITIO
 import {SALES_CUSTOMER_METRIC_DEFINITIONS} from "../sales/custom-measures";
 import {MARKETING_METRIC_DEFINITIONS} from "../marketing/metric-definitions";
 import {OPERATIONS_METRIC_DEFINITIONS} from "../operation/metric-definitions";
+import {FINANCE_METRIC_DEFINITIONS} from "../finance/metric-definitions";
 import {generateSalesDashboardConfig,salesDashboardMetricSelection} from "../sales/dashboard-presentation";
 export type DashboardTemplateKey="SALES"|"EXECUTIVE"|"CUSTOMER"|"FINANCIAL"|"PRODUCT"|"MARKETING"|"OPERATIONS"|"INVENTORY"|"CUSTOM";
 export type DashboardWidgetKind="KPI"|"BAR"|"LINE"|"TABLE"|"HORIZONTAL_BAR"|"DONUT"|"SALES_TREND";
@@ -44,7 +45,7 @@ export function generateDashboardConfig(template:DashboardTemplateKey,metrics:Me
  const recommendation=recommendDashboardTemplates(metrics,marketingReady,operationsReady,inventoryReady).find(r=>r.key===template);
  if(!recommendation?.available)throw new Error("Dashboard template is not compatible with confirmed data.");
  const ready=confirmedDashboardMetricKeys(metrics);
- const definitions=[...METRIC_DEFINITIONS,...SALES_CUSTOMER_METRIC_DEFINITIONS,...PRODUCT_METRIC_DEFINITIONS,...MARKETING_METRIC_DEFINITIONS,...INVENTORY_METRIC_DEFINITIONS,...OPERATIONS_METRIC_DEFINITIONS];
+ const definitions=template==='FINANCIAL'?[...METRIC_DEFINITIONS.filter(m=>!['REVENUE','COST','PROFIT','GROSS_MARGIN'].includes(m.key)),...FINANCE_METRIC_DEFINITIONS,...SALES_CUSTOMER_METRIC_DEFINITIONS,...PRODUCT_METRIC_DEFINITIONS,...MARKETING_METRIC_DEFINITIONS,...INVENTORY_METRIC_DEFINITIONS,...OPERATIONS_METRIC_DEFINITIONS]:[...METRIC_DEFINITIONS,...SALES_CUSTOMER_METRIC_DEFINITIONS,...PRODUCT_METRIC_DEFINITIONS,...MARKETING_METRIC_DEFINITIONS,...INVENTORY_METRIC_DEFINITIONS,...OPERATIONS_METRIC_DEFINITIONS];
  if(template==="SALES")return generateSalesDashboardConfig(name,selected.name,ready,confirmedDimensions);
  const productField=template==='PRODUCT'?metrics.find(m=>m.key==='PRODUCT_REVENUE_SHARE'&&m.status==='READY')?.lineage.fields[0]:undefined;
  const candidateKeys=[...selected.primary,...selected.supporting];

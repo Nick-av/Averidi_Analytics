@@ -14,6 +14,7 @@ import {columnarEnabled,publishColumnarFrame} from '../engines/columnar/engine';
 import {reportDashboardJobProgress} from './job-claim';
 import {requiredMarketingQuestions} from '../engines/marketing/questions';
 import {requiredOperationsQuestions} from '../engines/operation/questions';
+import {calculateFinanceMetrics} from '../engines/finance/metrics';
 export const datasetAnalysisPayloadSchema=z.object({datasetId:z.string().min(1).max(128),versionId:z.string().min(1).max(128),semanticRevision:z.number().int().nonnegative(),template:z.enum(['SALES','EXECUTIVE','CUSTOMER','FINANCIAL','PRODUCT','MARKETING','OPERATIONS','INVENTORY','CUSTOM']).optional()}).strict();
 export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal?:AbortSignal){
  signal?.throwIfAborted();
@@ -25,12 +26,14 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
  const prepared=await prepareAnalysisInput(input);
  signal?.throwIfAborted();
  await reportDashboardJobProgress(job.id,job.leaseToken,35);
- const result=analyzeDashboardData(prepared,p.versionId,input.confirmation);
+ const financeOwned=p.template==='FINANCIAL'||input.dataset.dashboardType==='FINANCIAL';
+ const baseResult=analyzeDashboardData(prepared,p.versionId,input.confirmation,undefined,undefined,financeOwned?'FINANCE':'ALL');
+ const result=financeOwned?{...baseResult,outcomes:[...baseResult.outcomes.filter(metric=>!['REVENUE','COST','PROFIT','GROSS_MARGIN'].includes(metric.key)),...calculateFinanceMetrics(prepared,p.versionId,input.confirmation,baseResult.quality.status)]}:baseResult;
  signal?.throwIfAborted();
  await reportDashboardJobProgress(job.id,job.leaseToken,75);
  // Frames are published by the existing worker, never by read-only requests.
  // The same guarded database transaction below prevents stale revisions being attached.
- const frame=columnarEnabled()?await publishColumnarFrame({workspaceId:job.workspaceId,datasetId:p.datasetId,versionId:p.versionId,
+ const frame=columnarEnabled()&&!financeOwned?await publishColumnarFrame({workspaceId:job.workspaceId,datasetId:p.datasetId,versionId:p.versionId,
   semanticRevision:p.semanticRevision,sourceChecksum:input.version.checksum,prepared,confirmation:input.confirmation,signal}):undefined;
  signal?.throwIfAborted();
  const publishedResult={...result,...(frame?{frame}:{})};
@@ -39,7 +42,7 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
   await assertCurrentAnalysis(tx,job.workspaceId,p.datasetId,p.versionId,p.semanticRevision);
   const held=await tx.dashboardJob.updateMany({where:{id:job.id,workspaceId:job.workspaceId,status:'RUNNING',leaseToken:job.leaseToken,cancelRequestedAt:null,leaseExpiresAt:{gt:new Date()}},data:{leaseExpiresAt:new Date(Date.now()+300000)}});
   if(held.count!==1)throw Error('JOB_CANCELLED_OR_LEASE_LOST');
-  const run=await tx.dashboardAnalysisRun.upsert({where:{versionId_semanticRevision_engineVersion:{versionId:p.versionId,semanticRevision:p.semanticRevision,engineVersion:ANALYSIS_ENGINE_VERSION}},update:frame?{result:JSON.parse(JSON.stringify(publishedResult)) as Prisma.InputJsonValue}:{},create:{workspaceId:job.workspaceId,datasetId:p.datasetId,versionId:p.versionId,semanticRevision:p.semanticRevision,engineVersion:ANALYSIS_ENGINE_VERSION,sourceChecksum:input.version.checksum,status:result.quality.status==='PASS'?'READY':'BLOCKED',result:JSON.parse(JSON.stringify(publishedResult)) as Prisma.InputJsonValue}});
+  const run=await tx.dashboardAnalysisRun.upsert({where:{versionId_semanticRevision_engineVersion:{versionId:p.versionId,semanticRevision:p.semanticRevision,engineVersion:ANALYSIS_ENGINE_VERSION}},update:frame||financeOwned?{result:JSON.parse(JSON.stringify(publishedResult)) as Prisma.InputJsonValue}:{},create:{workspaceId:job.workspaceId,datasetId:p.datasetId,versionId:p.versionId,semanticRevision:p.semanticRevision,engineVersion:ANALYSIS_ENGINE_VERSION,sourceChecksum:input.version.checksum,status:result.quality.status==='PASS'?'READY':'BLOCKED',result:JSON.parse(JSON.stringify(publishedResult)) as Prisma.InputJsonValue}});
   let viewId:string|undefined,upgradeRequired=false,dashboardLimitReached=false;
   const rules=input.confirmation.metricRules;
   const mappedConcepts=new Set(input.confirmation.confirmedMappings.map(mapping=>mapping.canonicalConcept));
