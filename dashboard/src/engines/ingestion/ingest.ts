@@ -27,6 +27,7 @@ export type DashboardPreparedData={
   contentHash:string;
   /** Bounded-to-row-level provenance for deterministic preparation changes. */
   correctionLog?:Array<{recordIndex:number;field:string;kind:'BLANK_NORMALIZED'|'TYPE_CONVERTED'|'TYPE_INVALIDATED';dataType:DashboardColumn['dataType'];originalValue:DashboardCell;preparedValue:DashboardCell}>;
+  duplicateResolution?:{detected:number;removed:number;retained:number;unresolved:number;identityField:string|null;sourceRowCount:number;preparedSourceRowIndexes:number[]};
 };
 
 export class DashboardIngestValidationError extends Error{
@@ -230,8 +231,28 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
       }
     }
   }
-  const seen=new Set<string>();let duplicateCount=0;
-  for(const row of rows){const key=canonicalRow(row,headers);if(seen.has(key))duplicateCount++;else seen.add(key)}
+  // Resolve only exact repeats carrying a dedicated row/transaction identity.
+  // Order and invoice identifiers are deliberately excluded: repeated document
+  // identifiers commonly represent legitimate line items or split transactions.
+  const identityColumn=columns.find(column=>/^(?:record|row|transaction|line[ _-]?item|entry)[ _-]?(?:id|key)$/i.test(column.name))?.name??null;
+  const exactSeen=new Set<string>();let duplicateCount=0,removedDuplicates=0,unresolvedDuplicates=0;
+  const identityRows=new Map<string,string>();
+  const keepIndexes:number[]=[];
+  for(let index=0;index<rows.length;index++){
+    const row=rows[index],signature=canonicalRow(row,headers),identity=identityColumn?row[identityColumn]:null;
+    const exactDuplicate=exactSeen.has(signature);if(exactDuplicate)duplicateCount++;else exactSeen.add(signature);
+    if(identityColumn&&identity!==null&&identity!==undefined&&String(identity).trim()!==''){
+      const id=String(identity),prior=identityRows.get(id);
+      if(prior===signature){removedDuplicates++;continue;}
+      if(prior!==undefined){unresolvedDuplicates++;keepIndexes.push(index);continue;}
+      identityRows.set(id,signature);
+    }
+    if(exactDuplicate&&!identityColumn)unresolvedDuplicates++;
+    keepIndexes.push(index);
+  }
+  const duplicateResolution={detected:duplicateCount,removed:removedDuplicates,retained:duplicateCount-removedDuplicates,unresolved:unresolvedDuplicates,identityField:identityColumn,sourceRowCount:rawRows.length,preparedSourceRowIndexes:keepIndexes};
+  const preparedRows=keepIndexes.map(index=>rows[index]);
+  rows.splice(0,rows.length,...preparedRows);
   const fields:Record<string,unknown>=Object.create(null);
   for(const col of columns){
     const values=rows.map(r=>r[col.name]);
@@ -262,9 +283,9 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
     }
     return {field:column.name,type:column.dataType,converted,invalidated};
   }).filter(column=>column.converted>0||column.invalidated>0);
-  const provenance={rawContentHash,processedContentHash:contentHash,conversionSummary:conversions,correctionCount:correctionLog.length,correctionLogVersion:1};
+  const provenance={rawContentHash,processedContentHash:contentHash,sourceRowCount:rawRows.length,preparedSourceRowIndexes:keepIndexes,conversionSummary:conversions,correctionCount:correctionLog.length,correctionLogVersion:1};
   const qualityIssues=[...invalidConversions].filter(([,issue])=>issue.count>0).map(([field,issue])=>({field,kind:"INVALID_TYPED_VALUES",count:issue.count,examples:issue.examples}));
-  return {rows,rawRows,columns,profile:{rowCount:rows.length,columnCount:columns.length,exactDuplicateRowsRetained:duplicateCount,fields,provenance,uncertainDateFields:uncertainDates,qualityIssues},preview:rows.slice(0,DASHBOARD_PREVIEW_ROWS),duplicateCount,contentHash,correctionLog};
+  return {rows,rawRows,columns,profile:{rowCount:rows.length,columnCount:columns.length,exactDuplicateRowsRetained:duplicateResolution.retained,duplicateResolution,fields,provenance,uncertainDateFields:uncertainDates,qualityIssues},preview:rows.slice(0,DASHBOARD_PREVIEW_ROWS),duplicateCount,contentHash,correctionLog,duplicateResolution};
 }
 
 export function prepareDashboardRows(input:unknown,preserveTextFields:readonly string[]|"ALL"=[]):DashboardPreparedData{
