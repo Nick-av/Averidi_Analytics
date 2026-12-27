@@ -41,13 +41,14 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const marketingConfig=dataset.dashboardType==="MARKETING"?readMarketingConfiguration(semantics):null;
     const operationsConfig=dataset.dashboardType==="OPERATIONS"?readOperationsConfiguration(semantics):null;
     const operationsMappingsStale=Boolean(operationsConfig&&Array.isArray(operationsConfig.confirmedMappings)&&operationsConfig.confirmedMappings.length>0&&operationsConfig.versionId!==latest?.id);
+    const financeMappingsStale=Boolean(financeConfig&&financeConfig.versionId&&financeConfig.versionId!==latest?.id);
     const marketingMappingsStale=Boolean(marketingConfig&&marketingConfig.versionId&&marketingConfig.versionId!==latest?.id);
     const marketingRules=marketingConfig?metricRulesSchema.safeParse(marketingConfig.metricRules):null;
     const marketingRulesStale=Boolean(marketingRules&&marketingRules.success&&marketingRules.data.versionId!==latest?.id);
     const operationsRules=operationsConfig?metricRulesSchema.safeParse(operationsConfig.metricRules):null;
     const operationsRulesStale=Boolean(operationsRules&&operationsRules.success&&operationsRules.data.versionId!==latest?.id);
     const domainConfig=financeConfig??marketingConfig??operationsConfig;
-    const domainMappingsStale=operationsMappingsStale||marketingMappingsStale;
+    const domainMappingsStale=operationsMappingsStale||financeMappingsStale||marketingMappingsStale;
     const confirmed=domainConfig
       ?!domainMappingsStale&&!operationsRulesStale&&!marketingRulesStale&&Array.isArray(domainConfig.confirmedMappings)&&domainConfig.confirmedMappings.length>0&&metricRulesSchema.safeParse(domainConfig.metricRules).success
       :Boolean(semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"confirmationRequired" in semantics&&semantics.confirmationRequired===false);
@@ -61,7 +62,7 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
       return [{sourceField:entry.sourceName,proposedConcept:entry.businessConcept}];
     });
     const recorded=domainConfig
-      ?operationsMappingsStale?[]:Array.isArray(domainConfig.confirmedMappings)?domainConfig.confirmedMappings:[]
+      ?domainMappingsStale?[]:Array.isArray(domainConfig.confirmedMappings)?domainConfig.confirmedMappings:[]
       :semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"confirmedMappings" in semantics&&Array.isArray(semantics.confirmedMappings)?semantics.confirmedMappings:[];
     const confirmedMappings=recorded.flatMap((entry:unknown)=>{
       if(!entry||typeof entry!=="object"||Array.isArray(entry))return [];
@@ -231,11 +232,12 @@ export async function confirmWorkspaceDatasetFields(
       ...(mapping.confirmationSource?{confirmationSource:mapping.confirmationSource}:{}),
     }));
     const financeConfig=readFinanceConfiguration(original);
+    const financeVersionChanged=financeScope&&financeConfig.versionId!==parsed.data.versionId;
     const marketingConfig=readMarketingConfiguration(original);
     const operationsConfig=readOperationsConfiguration(original);
     const operationsVersionChanged=operationsScope&&operationsConfig.versionId!==parsed.data.versionId;
     const marketingVersionChanged=marketingScope&&marketingConfig.versionId!==parsed.data.versionId;
-    const previousMappings=financeScope?financeConfig.confirmedMappings:marketingScope?(marketingVersionChanged?[]:marketingConfig.confirmedMappings):operationsScope?(operationsVersionChanged?[]:operationsConfig.confirmedMappings):original.confirmedMappings;
+    const previousMappings=financeScope?(financeVersionChanged?[]:financeConfig.confirmedMappings):marketingScope?(marketingVersionChanged?[]:marketingConfig.confirmedMappings):operationsScope?(operationsVersionChanged?[]:operationsConfig.confirmedMappings):original.confirmedMappings;
     const oldMappings=Array.isArray(previousMappings)?previousMappings.flatMap((entry:unknown)=>{
       if(!entry||typeof entry!=="object"||Array.isArray(entry))return [];
       const mapping=entry as Record<string,unknown>;
@@ -258,13 +260,13 @@ export async function confirmWorkspaceDatasetFields(
     const hasFinanceConfiguration=Boolean(original.finance&&typeof original.finance==="object"&&!Array.isArray(original.finance));
     const hasOperationsConfiguration=Boolean(original.operations&&typeof original.operations==="object"&&!Array.isArray(original.operations));
     const hasMarketingConfiguration=Boolean(original.marketing&&typeof original.marketing==="object"&&!Array.isArray(original.marketing));
-    const shouldWrite=changedFields.size>0||operationsVersionChanged||marketingVersionChanged||(financeScope?(!hasFinanceConfiguration||!previouslyConfirmed):marketingScope?(!hasMarketingConfiguration||!previouslyConfirmed):operationsScope?(!hasOperationsConfiguration||!previouslyConfirmed):(original.confirmationRequired!==true||!previouslyConfirmed));
+    const shouldWrite=changedFields.size>0||financeVersionChanged||operationsVersionChanged||marketingVersionChanged||(financeScope?(!hasFinanceConfiguration||financeVersionChanged||!previouslyConfirmed):marketingScope?(!hasMarketingConfiguration||!previouslyConfirmed):operationsScope?(!hasOperationsConfiguration||!previouslyConfirmed):(original.confirmationRequired!==true||!previouslyConfirmed));
     if(shouldWrite){
-      const priorRules=financeScope?financeConfig.metricRules:marketingScope?marketingConfig.metricRules:operationsScope?operationsConfig.metricRules:original.metricRules;
+      const priorRules=financeScope?(financeVersionChanged?undefined:financeConfig.metricRules):marketingScope?(marketingVersionChanged?undefined:marketingConfig.metricRules):operationsScope?operationsConfig.metricRules:original.metricRules;
       const invalidatedRules=changedFields.size?invalidateDependentMetricRules(priorRules,changedFields,changedConcepts):priorRules;
       const metricRules=operationsScope&&operationsVersionChanged?invalidateOperationsQuestions(invalidatedRules):invalidatedRules;
       const retained=financeScope
-        ?mergeFinanceConfiguration(original,{confirmedMappings:nextMappings,...(metricRules!==undefined?{metricRules}:{})})
+        ?mergeFinanceConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(metricRules!==undefined?{metricRules}:{})})
         :marketingScope
           ?mergeMarketingConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(metricRules!==undefined?{metricRules}:{})})
           :operationsScope
@@ -308,11 +310,11 @@ export async function confirmWorkspaceDatasetMetricRules(
     const financeConfig=readFinanceConfiguration(original);
     const marketingConfig=readMarketingConfiguration(original);
     const operationsConfig=readOperationsConfiguration(original);
-    if((operationsScope&&operationsConfig.versionId!==parsed.data.versionId)||(marketingScope&&marketingConfig.versionId!==parsed.data.versionId))return {ok:false as const,error:'INVALID_RULES' as const};
+    if((financeScope&&financeConfig.versionId!==parsed.data.versionId)||(operationsScope&&operationsConfig.versionId!==parsed.data.versionId)||(marketingScope&&marketingConfig.versionId!==parsed.data.versionId))return {ok:false as const,error:'INVALID_RULES' as const};
     const mappings=(financeScope?financeConfig.confirmedMappings:marketingScope?marketingConfig.confirmedMappings:operationsScope?operationsConfig.confirmedMappings:original.confirmedMappings) as {sourceField:string;canonicalConcept:string}[]|undefined??[];
     if(!operationsScope)try{normalizeBusinessUnits([],mappings,parsed.data.units);}catch{return {ok:false as const,error:'INVALID_RULES' as const};}
     const retained=financeScope
-      ?mergeFinanceConfiguration(original,{...financeConfig,metricRules:parsed.data})
+      ?mergeFinanceConfiguration(original,{...financeConfig,versionId:parsed.data.versionId,metricRules:parsed.data})
       :marketingScope
         ?mergeMarketingConfiguration(original,{...marketingConfig,versionId:parsed.data.versionId,metricRules:parsed.data})
         :operationsScope
