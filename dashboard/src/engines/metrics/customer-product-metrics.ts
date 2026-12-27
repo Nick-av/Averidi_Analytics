@@ -1,16 +1,17 @@
 import {CUSTOMER_PRODUCT_METRICS} from "./metric-catalog";
 export {CUSTOMER_PRODUCT_METRICS} from "./metric-catalog";
-import {type DashboardRow} from '../ingestion/ingest';
+import {createHash} from 'node:crypto';
+import type {DashboardRow} from '../ingestion/ingest';
 import {calculateDashboardMetrics,type MetricContext,type MetricOutcome,type MetricSemantics} from './metric-engine';
 
 /** Shared product contribution calculations; customer purchase history belongs to Sales. */
-export function calculateProductMetrics(ctx:MetricContext,semantics:MetricSemantics,totalRows:DashboardRow[]):MetricOutcome[]{
+export function calculateProductMetrics(ctx:MetricContext,semantics:MetricSemantics,totalRows:DashboardRow[],historyConfirmed=false):MetricOutcome[]{
  const field=(key:string)=>{const matches=ctx.mappings.filter(m=>m.canonicalConcept===key&&m.role!=='IGNORE'&&['CONFIRMED','AUTO_CONFIRMED'].includes(m.status));return matches.length===1?matches[0].sourceField:null;};
  const product=field('PRODUCT'),status=field('STATUS');
  const clean=(rows:DashboardRow[])=>semantics.cancellationTreatment==='EXCLUDE_ROWS'&&status?rows.filter(r=>!['CANCELLED','CANCELED','VOID','VOIDED'].includes(String(r[status]).trim().toUpperCase())):rows;
  const selected=clean(ctx.rows),core=calculateDashboardMetrics(ctx,semantics),byKey=(rows:DashboardRow[],key:string)=>calculateDashboardMetrics({...ctx,rows},semantics).find(m=>m.key===key);
  return CUSTOMER_PRODUCT_METRICS.filter(definition=>definition.key.startsWith('PRODUCT_')).map(definition=>{
-  const lineage={datasetVersionId:ctx.versionId,fields:definition.requires.flatMap(k=>field(k)?[field(k)!]:[]),rowCount:selected.length,period:(ctx.appliedFilters?.filter(f=>f.type==='DATE_RANGE')??[]).length===1?(()=>{const p=ctx.appliedFilters!.find(f=>f.type==='DATE_RANGE')!;return p.end?{start:p.value,end:p.end}:null;})():null,currency:ctx.currency,filters:ctx.appliedFilters??[],definitionVersion:'behavior-v1-'+JSON.stringify({definition,semantics})};
+  const lineage={datasetVersionId:ctx.versionId,fields:definition.requires.flatMap(k=>field(k)?[field(k)!]:[]),rowCount:selected.length,period:(ctx.appliedFilters?.filter(f=>f.type==='DATE_RANGE')??[]).length===1?(()=>{const p=ctx.appliedFilters!.find(f=>f.type==='DATE_RANGE')!;return p.end?{start:p.value,end:p.end}:null;})():null,currency:ctx.currency,filters:ctx.appliedFilters??[],definitionVersion:'behavior-v1-'+createHash('sha256').update(JSON.stringify({definition,semantics,historyConfirmed})).digest('hex').slice(0,20)};
   const reject=(reason:string):MetricOutcome=>({key:definition.key,definition,lineage,status:'UNAVAILABLE',value:null,reason});
   if(ctx.qualityStatus==='FAIL'||!selected.length||definition.requires.some(k=>!field(k)))return reject('Confirm unique required fields and resolve data quality.');
   if(definition.requires.includes('REVENUE'))lineage.fields=[...new Set([...lineage.fields,...(core.find(m=>m.key==='REVENUE')?.lineage.fields??[]),...(definition.requires.includes('COST')?core.find(m=>m.key==='PROFIT')?.lineage.fields??[]:[])])];
