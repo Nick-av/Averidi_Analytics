@@ -4,7 +4,7 @@ import {prepareDashboardFile} from '../src/engines/ingestion/ingest';
 import {interpretOperations} from '../src/engines/operation/interpret';
 import {mergeOperationsConfiguration,readOperationsConfiguration} from '../src/engines/operation/configuration';
 import {analysisConfirmationSchema} from '../src/engines/analysis/query-contracts';
-import {analyzeDashboardData} from '../src/engines/analysis/pipeline';
+import {analyzeDashboardData,OPERATIONS_ANALYSIS_ENGINE_VERSION} from '../src/engines/analysis/pipeline';
 
 test('Operations interpreter identifies high-confidence operational measures from prepared values',async()=>{
  const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours,total_cycle_hours,defective_units,inspected_units,production_date,work_order_id,work_center\n10,4,20,1,10,2026-12-01,WO-1,Assembly\n15,5,30,2,15,2026-12-02,WO-2,Assembly\n'),fileName:'operations.csv'});
@@ -78,6 +78,7 @@ test('Operations analysis scope returns Operations-owned metrics without other d
  });
  const result=analyzeDashboardData(prepared,'operations-v1',confirmation,undefined,undefined,'OPERATIONS');
  assert.equal(result.quality.status,'PASS');
+ assert.equal(result.engineVersion,OPERATIONS_ANALYSIS_ENGINE_VERSION);
  assert.deepEqual(result.outcomes.map(outcome=>outcome.key),[
   'OPERATIONS_COMPLETED_TOTAL','OPERATIONS_LABOR_HOURS','OPERATIONS_PRODUCTIVITY',
   'OPERATIONS_AVG_CYCLE_HOURS','OPERATIONS_ERRORS_TOTAL','OPERATIONS_DEFECT_RATE',
