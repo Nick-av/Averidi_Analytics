@@ -52,7 +52,8 @@ test('Generic hours and average cycle-time wording remain below auto-confirm thr
 test('Explicit Operations field corrections are retained with correction evidence',async()=>{
  const prepared=await prepareDashboardFile({bytes:Buffer.from('output,worker_time\n10,4\n15,5\n'),fileName:'operations-correction.csv'});
  const result=interpretOperations(prepared,{output:'OPERATIONS_COMPLETED',worker_time:'OPERATIONS_HOURS'});
- assert.deepEqual(result.autoConfirmedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]),[['output','OPERATIONS_COMPLETED'],['worker_time','OPERATIONS_HOURS']]);
+ assert.deepEqual(result.confirmedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]),[['output','OPERATIONS_COMPLETED'],['worker_time','OPERATIONS_HOURS']]);
+ assert.equal(result.autoConfirmedMappings.length,0);
  assert.ok(result.fields.find(field=>field.name==='output')?.evidence.includes('Explicit Operations field correction'));
  assert.equal(result.fields.find(field=>field.name==='output')?.confirmationStatus,'USER_CONFIRMED');
 });
