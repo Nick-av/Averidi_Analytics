@@ -2,7 +2,7 @@ import type {DashboardConfig,DashboardWidget} from "../generation/dashboard-temp
 import type {MetricKey,MetricOutcome} from "../metrics/metric-engine";
 import {METRIC_DEFINITIONS} from "../metrics/metric-catalog";
 import {SALES_EXTENDED_DEFINITIONS} from "./custom-measures";
-import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
+import type {DashboardPreparedData} from '../ingestion/ingest';
 import {dashboardBusinessDay} from '../metrics/business-period';
 
 
@@ -36,7 +36,7 @@ export function salesFilterOptions(rows:DashboardPreparedData['rows'],dimensions
  })) as Record<typeof concepts[number],string[]>;
 }
 /** Observed Sales source dates only; no guessed month boundaries or synthetic data. */
-export function salesDateExtent(rows:DashboardRow[],dimensions:readonly {field:string;role:'DATE'|'DIMENSION'}[],timezone:string|null|undefined){
+export function salesDateExtent(rows:DashboardPreparedData['rows'],dimensions:readonly {field:string;role:'DATE'|'DIMENSION'}[],timezone:string|null|undefined){
  const dimension=dimensions.find(d=>d.role==='DATE');if(!dimension||!timezone)return null;
  let start:string|null=null,end:string|null=null;
  for(const row of rows){const day=dashboardBusinessDay(row[dimension.field],timezone);if(!day)continue;if(start===null||day<start)start=day;if(end===null||day>end)end=day;}
