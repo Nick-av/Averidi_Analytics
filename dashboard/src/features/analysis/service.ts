@@ -1,5 +1,6 @@
 import {isSalesEngineVersion,type SalesSnapshot} from '../../engines/sales/contracts';
 import {readFinanceConfiguration} from '../../engines/finance/configuration';
+import {readOperationsConfiguration} from '../../engines/operation/configuration';
 import {workspacePolicy} from '../permissions/policy';
 import {currentSourceQuality} from '../data-model/source-quality-status';
 import {redactSourceQuality} from '../data-model/source-quality';
@@ -26,9 +27,11 @@ export async function loadAnalysisInput(workspaceId:string,datasetId:string,vers
  if(versionId&&versionId!==version.id)throw Error('VERSION_CONFLICT');
  const root=version.semantics&&typeof version.semantics==='object'&&!Array.isArray(version.semantics)?version.semantics as Record<string,unknown>:{};
  const finance=dataset.dashboardType==='FINANCIAL'?readFinanceConfiguration(version.semantics):null;
- const confirmationSource=finance?{...root,
-  confirmedMappings:finance.confirmedMappings??root.confirmedMappings,
-  metricRules:finance.metricRules??root.metricRules
+ const operations=dataset.dashboardType==='OPERATIONS'?readOperationsConfiguration(version.semantics):null;
+ const domain=finance??operations;
+ const confirmationSource=domain?{...root,
+  confirmedMappings:domain.confirmedMappings??root.confirmedMappings,
+  metricRules:domain.metricRules??root.metricRules
  }:version.semantics;
  const parsed=analysisConfirmationSchema.safeParse(confirmationSource);
  if(!parsed.success||parsed.data.metricRules.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
