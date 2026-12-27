@@ -1,6 +1,7 @@
 import {createHash} from "node:crypto";
 import {normalizeBusinessUnits} from '../../engines/metrics/units';
 import {readFinanceConfiguration,mergeFinanceConfiguration} from '../../engines/finance/configuration';
+import {readOperationsConfiguration,mergeOperationsConfiguration} from '../../engines/operation/configuration';
 import {grainSuggestionSchema} from "../../engines/understanding/row-grain";
 import {setAuditActor} from '../audit/context';
 import {ANALYSIS_ENGINE_VERSION} from "../../engines/analysis/pipeline";
@@ -36,8 +37,10 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const newest=versions[0];
     const semantics=latest?.semantics;
     const financeConfig=dataset.dashboardType==="FINANCIAL"?readFinanceConfiguration(semantics):null;
-    const confirmed=financeConfig
-      ?Array.isArray(financeConfig.confirmedMappings)&&financeConfig.confirmedMappings.length>0&&metricRulesSchema.safeParse(financeConfig.metricRules).success
+    const operationsConfig=dataset.dashboardType==="OPERATIONS"?readOperationsConfiguration(semantics):null;
+    const domainConfig=financeConfig??operationsConfig;
+    const confirmed=domainConfig
+      ?Array.isArray(domainConfig.confirmedMappings)&&domainConfig.confirmedMappings.length>0&&metricRulesSchema.safeParse(domainConfig.metricRules).success
       :Boolean(semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"confirmationRequired" in semantics&&semantics.confirmationRequired===false);
     const rawFields=semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"fields" in semantics&&Array.isArray(semantics.fields)?semantics.fields:[];
     // Return only proposed field names and business concepts, never row values or raw metadata.
@@ -48,15 +51,15 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
       if(typeof entry.sourceName!=="string"||typeof entry.businessConcept!=="string")return [];
       return [{sourceField:entry.sourceName,proposedConcept:entry.businessConcept}];
     });
-    const recorded=financeConfig
-      ?Array.isArray(financeConfig.confirmedMappings)?financeConfig.confirmedMappings:[]
+    const recorded=domainConfig
+      ?Array.isArray(domainConfig.confirmedMappings)?domainConfig.confirmedMappings:[]
       :semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"confirmedMappings" in semantics&&Array.isArray(semantics.confirmedMappings)?semantics.confirmedMappings:[];
     const confirmedMappings=recorded.flatMap((entry:unknown)=>{
       if(!entry||typeof entry!=="object"||Array.isArray(entry))return [];
       const row=entry as Record<string,unknown>;
       return typeof row.sourceField==="string"&&typeof row.canonicalConcept==="string"?[{sourceField:row.sourceField,canonicalConcept:row.canonicalConcept}]:[];
     });
-    const rulesValue=financeConfig?financeConfig.metricRules:semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"metricRules" in semantics?semantics.metricRules:undefined;
+    const rulesValue=domainConfig?domainConfig.metricRules:semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"metricRules" in semantics?semantics.metricRules:undefined;
     const metricRules=rulesValue!==undefined?metricRulesSchema.safeParse(rulesValue):null;
     const ontology=semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"ontology" in semantics?semantics.ontology:null;
     const suggestion=grainSuggestionSchema.safeParse(ontology&&typeof ontology==="object"&&!Array.isArray(ontology)&&"datasetGrain" in ontology?ontology.datasetGrain:null);
@@ -177,7 +180,9 @@ export async function confirmWorkspaceDatasetFields(
     return {ok:false as const,error:"INVALID_CONFIRMATION" as const};
   const inputRecord=input as Record<string,unknown>;
   const financeScope=inputRecord.scope==="FINANCE";
-  const confirmationInput=financeScope?{versionId:inputRecord.versionId,mappings:inputRecord.mappings}:input;
+  const operationsScope=inputRecord.scope==="OPERATIONS";
+  const scoped=financeScope||operationsScope;
+  const confirmationInput=scoped?{versionId:inputRecord.versionId,mappings:inputRecord.mappings}:input;
   const parsed=fieldConfirmationSchema.safeParse(confirmationInput);
   if(!parsed.success)return {ok:false as const,error:"INVALID_CONFIRMATION" as const};
   return dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
@@ -205,7 +210,8 @@ export async function confirmWorkspaceDatasetFields(
       status:"CONFIRMED",role:mapping.canonicalConcept==="IGNORE"?"IGNORE":"DIMENSION",
     }));
     const financeConfig=readFinanceConfiguration(original);
-    const previousMappings=financeScope?financeConfig.confirmedMappings:original.confirmedMappings;
+    const operationsConfig=readOperationsConfiguration(original);
+    const previousMappings=financeScope?financeConfig.confirmedMappings:operationsScope?operationsConfig.confirmedMappings:original.confirmedMappings;
     const oldMappings=Array.isArray(previousMappings)?previousMappings.flatMap((entry:unknown)=>{
       if(!entry||typeof entry!=="object"||Array.isArray(entry))return [];
       const mapping=entry as Record<string,unknown>;
@@ -224,13 +230,16 @@ export async function confirmWorkspaceDatasetFields(
     const previouslyConfirmed=oldMappings.length===nextMappings.length&&oldMappings.every(mapping=>
       nextByField.get(mapping.sourceField)===mapping.canonicalConcept&&mapping.status==="CONFIRMED"&&mapping.role===(mapping.canonicalConcept==="IGNORE"?"IGNORE":"DIMENSION"));
     const hasFinanceConfiguration=Boolean(original.finance&&typeof original.finance==="object"&&!Array.isArray(original.finance));
-    const shouldWrite=changedFields.size>0||(financeScope?(!hasFinanceConfiguration||!previouslyConfirmed):(original.confirmationRequired!==true||!previouslyConfirmed));
+    const hasOperationsConfiguration=Boolean(original.operations&&typeof original.operations==="object"&&!Array.isArray(original.operations));
+    const shouldWrite=changedFields.size>0||(financeScope?(!hasFinanceConfiguration||!previouslyConfirmed):operationsScope?(!hasOperationsConfiguration||!previouslyConfirmed):(original.confirmationRequired!==true||!previouslyConfirmed));
     if(shouldWrite){
-      const priorRules=financeScope?financeConfig.metricRules:original.metricRules;
+      const priorRules=financeScope?financeConfig.metricRules:operationsScope?operationsConfig.metricRules:original.metricRules;
       const metricRules=changedFields.size?invalidateDependentMetricRules(priorRules,changedFields,changedConcepts):priorRules;
       const retained=financeScope
         ?mergeFinanceConfiguration(original,{confirmedMappings:nextMappings,...(metricRules!==undefined?{metricRules}:{})})
-        :{...original,...(metricRules!==undefined?{metricRules}:{}),confirmedMappings:nextMappings,confirmationRequired:true};
+        :operationsScope
+          ?mergeOperationsConfiguration(original,{confirmedMappings:nextMappings,...(metricRules!==undefined?{metricRules}:{})})
+          :{...original,...(metricRules!==undefined?{metricRules}:{}),confirmedMappings:nextMappings,confirmationRequired:true};
       await tx.dashboardDatasetVersion.update({
         where:{id:latest.id},data:{semantics:retained as Prisma.InputJsonValue,semanticRevision:{increment:1}},
       });
@@ -247,7 +256,9 @@ export async function confirmWorkspaceDatasetMetricRules(
     return {ok:false as const,error:"FORBIDDEN" as const};
   const inputRecord=input&&typeof input==="object"&&!Array.isArray(input)?input as Record<string,unknown>:{};
   const financeScope=inputRecord.scope==="FINANCE";
-  const rulesInput=financeScope?inputRecord.rules:input;
+  const operationsScope=inputRecord.scope==="OPERATIONS";
+  const scoped=financeScope||operationsScope;
+  const rulesInput=scoped?inputRecord.rules:input;
   const parsed=metricRulesSchema.safeParse(rulesInput);
   if(!parsed.success)return {ok:false as const,error:"INVALID_RULES" as const};
   return dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
@@ -264,11 +275,14 @@ export async function confirmWorkspaceDatasetMetricRules(
       return {ok:false as const,error:"PROFILE_UNAVAILABLE" as const};
     const original=semantics as Record<string,unknown>;
     const financeConfig=readFinanceConfiguration(original);
-    const mappings=(financeScope?financeConfig.confirmedMappings:original.confirmedMappings) as {sourceField:string;canonicalConcept:string}[]|undefined??[];
+    const operationsConfig=readOperationsConfiguration(original);
+    const mappings=(financeScope?financeConfig.confirmedMappings:operationsScope?operationsConfig.confirmedMappings:original.confirmedMappings) as {sourceField:string;canonicalConcept:string}[]|undefined??[];
     try{normalizeBusinessUnits([],mappings,parsed.data.units);}catch{return {ok:false as const,error:'INVALID_RULES' as const};}
     const retained=financeScope
       ?mergeFinanceConfiguration(original,{...financeConfig,metricRules:parsed.data})
-      :{...original,metricRules:parsed.data,confirmationRequired:true};
+      :operationsScope
+        ?mergeOperationsConfiguration(original,{...operationsConfig,metricRules:parsed.data})
+        :{...original,metricRules:parsed.data,confirmationRequired:true};
     await tx.dashboardDatasetVersion.update({
       where:{id:latest.id},data:{semantics:retained as Prisma.InputJsonValue,semanticRevision:{increment:1}},
     });
