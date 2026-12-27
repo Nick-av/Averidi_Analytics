@@ -5,7 +5,7 @@ import {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 export {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 import {normalizeBusinessUnits,canonicalUnit} from '../metrics/units';
 import {calculateCustomerProductMetrics} from '../metrics/customer-product-metrics';
-import {calculateSalesExtendedMetrics,resolveSalesCurrencyPopulation,salesExtendedMetricOptions,salesChartResult} from '../sales/custom-measures';
+import {calculateSalesAnalysisExtendedMetrics,resolveSalesAnalysisPopulation,salesChartAnalysisResult} from '../sales/custom-measures';
 import {salesMeasureConcepts,salesDimensionConcepts} from '../sales/metric-rules';
 import {z} from 'zod';
 import {newRowGrainValid} from '../understanding/row-grain';
@@ -52,7 +52,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   issues.push({code:"ROW_GRAIN",message:"Confirmed row grain requires complete, unique document/line keys, or one valid business day per row in the confirmed timezone. Review identity fields and grain."});
  const dims=confirmedDimensions(confirmation);
  let rows=selectAnalysisRows(normalized.rows,dims,rules.timezone,filters);
-  const currencyPopulation=resolveSalesCurrencyPopulation(
+  const currencyPopulation=resolveSalesAnalysisPopulation(
   Boolean(confirmation.salesEngine),mappings,rows,historical,rules,filters,query.filters
  );
  rules=currencyPopulation.rules;
@@ -65,7 +65,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  // Sales charts need governed core metrics, not a fresh full-history forecast/CRM run for every customer or month.
  // Default scope is unchanged for every other caller/template.
  if(scope==='SALES_CHART'){
-  const chart=salesChartResult(calculate(rows),rows.length,normalized.units.get('QUANTITY'),periods,resolvedQuery.filters,filters=>analyzeDashboardData(prepared,versionId,confirmation,{filters,compare:false},historyRows,scope).outcomes);
+  const chart=salesChartAnalysisResult(calculate(rows),rows.length,normalized.units.get('QUANTITY'),periods,resolvedQuery.filters,filters=>analyzeDashboardData(prepared,versionId,confirmation,{filters,compare:false},historyRows,scope).outcomes);
   return {engineVersion:ANALYSIS_ENGINE_VERSION,quality,outcomes:chart.outcomes,dimensions:dims,comparison:chart.comparison,...(periods?{comparisonPeriods:periods}:{})};
  }
  const marketing=calculateDashboardMarketingMetrics(metricsContext,{marketingAttribution:rules.marketingAttribution,marketingSpendDeduplicated:rules.marketingSpendDeduplicated,marketingAcquisitionsConfirmed:rules.marketingAcquisitionsConfirmed},metricRulesToEngineSemantics(rules));
@@ -74,7 +74,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const totalFilters=filters.filter(f=>!mappings.some(m=>m.sourceField===f.field&&m.canonicalConcept==='PRODUCT'));
  const totals=historical.filter(row=>totalFilters.every(f=>f.type==='DATE_RANGE'?Boolean(f.end&&rules.timezone&&dashboardBusinessDay(row[f.field],rules.timezone)!>=f.value&&dashboardBusinessDay(row[f.field],rules.timezone)!<=f.end):f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value));
  const behavior=calculateCustomerProductMetrics(metricsContext,metricRulesToEngineSemantics(rules),historical,totals,rules.customerHistoryConfirmed===true,normalized.rows.filter(row=>filters.filter(f=>f.type!=='DATE_RANGE').every(f=>f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value)));
- const sales=calculateSalesExtendedMetrics(metricsContext,metricRulesToEngineSemantics(rules),historical,rules.salesHistoryConfirmed===true,salesExtendedMetricOptions(rules));
+ const sales=calculateSalesAnalysisExtendedMetrics(metricsContext,metricRulesToEngineSemantics(rules),historical,rules);
  const outcomes=[...calculate(rows),...marketing,...inventory,...operations,...behavior,...sales].map(m=>rows.length?m:{...m,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'});
  let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
  if(periods){

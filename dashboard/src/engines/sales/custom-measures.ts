@@ -534,3 +534,31 @@ export function salesChartResult(
  }
  return {outcomes:shaped,comparison};
 }
+/** Sales-owned entry point for extended metric execution and its rule-derived options. */
+export function calculateSalesAnalysisExtendedMetrics(
+ ctx:MetricContext,semantics:MetricSemantics,allHistory:DashboardRow[],
+ rules:Parameters<typeof salesExtendedMetricOptions>[0]&{salesHistoryConfirmed?:boolean}
+):MetricOutcome[]{
+ return calculateSalesExtendedMetrics(ctx,semantics,allHistory,rules.salesHistoryConfirmed===true,salesExtendedMetricOptions(rules));
+}
+
+/** Keep Sales currency-population policy invocation within the Sales analysis module. */
+export function resolveSalesAnalysisPopulation<
+ Rules extends SalesCurrencyRules,Row extends Record<string,unknown>,
+ Mapping extends {sourceField:string;canonicalConcept:string},Filter extends SalesCurrencyFilter
+>(
+ enabled:boolean,mappings:readonly Mapping[],rows:readonly Row[],allHistory:Row[],
+ rules:Rules,filters:Filter[],queryFilters:Filter[]
+){
+ return resolveSalesCurrencyPopulation(enabled,mappings,rows,allHistory,rules,filters,queryFilters);
+}
+
+/** Sales-owned chart shaping and comparison entry point; shared analysis supplies prior outcomes. */
+export function salesChartAnalysisResult(
+ outcomes:MetricOutcome[],rowCount:number,quantityUnit:string|undefined,
+ periods:ComparisonPeriods|null,filters:AnalysisQuery['filters'],
+ priorOutcomes:(filters:AnalysisQuery['filters'])=>MetricOutcome[]
+){
+ return salesChartResult(outcomes,rowCount,quantityUnit,periods,filters,priorOutcomes);
+}
+
