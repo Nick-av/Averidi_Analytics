@@ -64,7 +64,7 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
   // Enable only definition-independent counts on a source-record basis.
   // Financial treatment, currency, timezone and document-line amounts remain unknown.
   const autoRules=safeObservedRecordRules(versionId,prepared,understanding.confirmedMappings);
-  const result={rowCount:prepared.rows.length,profiled:true,requiresMetricConfirmation:true,...(refresh?{refreshExecutionId:refresh.executionId}:{})};
+  const result={rowCount:prepared.rows.length,sourceRowCount:prepared.rawRows.length,profiled:true,requiresMetricConfirmation:true,duplicateResolution:prepared.duplicateResolution??null,qualityIssueCount:Array.isArray(prepared.profile.qualityIssues)?prepared.profile.qualityIssues.length:0,...(refresh?{refreshExecutionId:refresh.executionId}:{})};
   if(!understanding.confirmationRequired)throw new Error("Unconfirmed semantic mappings must not be activated.");
   signal?.throwIfAborted();
   // Write before version activation. Abandoned artifacts remain unreferenced
