@@ -67,7 +67,20 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const metricsContext={arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
  if(scope==='FINANCE')return {engineVersion:ANALYSIS_ENGINE_VERSION,quality,outcomes:[],dimensions:dims,comparison:null};
  const operations=calculateDashboardOperationsMetrics(metricsContext,rules);
- if(scope==='OPERATIONS')return {engineVersion:ANALYSIS_ENGINE_VERSION,quality,outcomes:rows.length?operations:operations.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'})),dimensions:dims,comparison:null};
+ if(scope==='OPERATIONS'){
+  const outcomes=rows.length?operations:operations.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
+  let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
+  if(periods){
+   const date=resolvedQuery.filters.find(filter=>filter.type==='DATE_RANGE')!;
+   const previousQuery={filters:resolvedQuery.filters.map(filter=>filter===date?{...filter,value:periods.previous.start,end:periods.previous.end}:filter),compare:false};
+   const prior=analyzeDashboardData(prepared,versionId,confirmation,previousQuery,historyRows,'OPERATIONS').outcomes;
+   comparison=Object.fromEntries(outcomes.map(metric=>{
+    const previous=prior.find(item=>item.key===metric.key),currentValue=metric.status==='READY'?metric.value:null,previousValue=previous?.status==='READY'?previous.value:null;
+    return [metric.key,{current:currentValue,previous:previousValue,...(currentValue!==null&&previousValue!==null?metricComparison(currentValue,previousValue):{absolute:null,percentage:null})}];
+   }));
+  }
+  return {engineVersion:ANALYSIS_ENGINE_VERSION,quality,outcomes,dimensions:dims,comparison,...(periods?{comparisonPeriods:periods}:{})};
+ }
  // Sales owns chart result shaping and comparison. The shared pipeline supplies only governed core calculations.
  if(scope==='SALES_CHART'){
   return salesChartAnalysisResult({
