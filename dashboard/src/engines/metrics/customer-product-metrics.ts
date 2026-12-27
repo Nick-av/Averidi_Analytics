@@ -1,5 +1,5 @@
-import {CUSTOMER_PRODUCT_METRICS} from "./metric-catalog";
-export {CUSTOMER_PRODUCT_METRICS} from "./metric-catalog";
+import {PRODUCT_METRIC_DEFINITIONS} from "./metric-catalog";
+export {PRODUCT_METRIC_DEFINITIONS} from "./metric-catalog";
 import {createHash} from 'node:crypto';
 import type {DashboardRow} from '../ingestion/ingest';
 import {calculateDashboardMetrics,type MetricContext,type MetricOutcome,type MetricSemantics} from './metric-engine';
@@ -10,7 +10,7 @@ export function calculateProductMetrics(ctx:MetricContext,semantics:MetricSemant
  const date=field('TIME'),product=field('PRODUCT'),status=field('STATUS');
  const clean=(rows:DashboardRow[])=>semantics.cancellationTreatment==='EXCLUDE_ROWS'&&status?rows.filter(r=>!['CANCELLED','CANCELED','VOID','VOIDED'].includes(String(r[status]).trim().toUpperCase())):rows;
  const selected=clean(ctx.rows),ranges=ctx.appliedFilters?.filter(f=>f.type==='DATE_RANGE')??[],period=ranges.length===1&&ranges[0].field===date?ranges[0]:undefined,core=calculateDashboardMetrics(ctx,semantics),byKey=(rows:DashboardRow[],key:string)=>calculateDashboardMetrics({...ctx,rows},semantics).find(m=>m.key===key);
- return CUSTOMER_PRODUCT_METRICS.filter(definition=>definition.key.startsWith('PRODUCT_')).map(definition=>{
+ return PRODUCT_METRIC_DEFINITIONS.map(definition=>{
   const lineage={datasetVersionId:ctx.versionId,fields:definition.requires.flatMap(k=>field(k)?[field(k)!]:[]),rowCount:selected.length,period:period?.end?{start:period.value,end:period.end}:null,currency:ctx.currency,filters:ctx.appliedFilters??[],definitionVersion:'behavior-v1-'+createHash('sha256').update(JSON.stringify({definition,semantics,historyConfirmed})).digest('hex').slice(0,20)};
   const reject=(reason:string):MetricOutcome=>({key:definition.key,definition,lineage,status:'UNAVAILABLE',value:null,reason});
   if(ctx.qualityStatus==='FAIL'||!selected.length||definition.requires.some(k=>!field(k)))return reject('Confirm unique required fields and resolve data quality.');
