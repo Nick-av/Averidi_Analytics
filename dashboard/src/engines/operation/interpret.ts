@@ -50,7 +50,7 @@ function headerCandidates(name:string):Array<{concept:OperationsConcept;score:nu
   }
  }
  if(!found.length){
-  if(/\b(downtime|idle time)\b/.test(key))found.push({concept:'OPERATIONS_DOWNTIME_HOURS',score:68,reason:'The header suggests downtime, but does not establish a numeric hour total.'});
+  if(/\b(downtime|idle time)\b/.test(key))found.push({concept:'OPERATIONS_DOWNTIME',score:68,reason:'The header suggests downtime, but does not establish its measurement unit or aggregation basis.'});
   if(/\b(capacity)\b/.test(key))found.push({concept:'OPERATIONS_CAPACITY',score:68,reason:'The header suggests capacity, but does not establish the capacity unit or reporting period.'});
   if(/\b(hours?|hrs?)\b/.test(key))found.push({concept:'OPERATIONS_HOURS',score:70,reason:'The header mentions hours but does not establish labor hours or the relevant time basis.'});
   if(/\b(cycle|duration|elapsed|processing)\b/.test(key))found.push({concept:'OPERATIONS_CYCLE_HOURS',score:68,reason:'The header describes a duration, but does not establish whether it is a total, average or per-unit measure.'});
