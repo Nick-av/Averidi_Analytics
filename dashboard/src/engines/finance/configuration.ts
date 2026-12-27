@@ -1,4 +1,4 @@
-export type FinanceConfiguration={confirmedMappings?:unknown;metricRules?:unknown;[key:string]:unknown};
+export type FinanceConfiguration={versionId?:string;confirmedMappings?:unknown;metricRules?:unknown;[key:string]:unknown};
 function record(value:unknown):Record<string,unknown>{return value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};}
 
 /** Read Finance-owned settings, falling back to legacy root settings for existing datasets. */
