@@ -21,6 +21,7 @@ import { chartDrilldownQuery } from '../../engines/visualization/drilldown';
 import ComparisonControls, { comparisonMessage } from './ComparisonControls';
 import { useWorkspacePresentation, formatWorkspaceDate } from '../workspace/WorkspacePresentation';
 import DashboardFreshness from '../workspace/DashboardFreshness';
+import { formatDashboardMetricValue } from '../../engines/metrics/format';
 export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reloadKey, sourceVersionId, definition, onDefinitionChange, onRefreshed, onLayoutDirtyChange, onLayoutSaveReady, layoutResetKey, editMode = false, readOnly = false }: {
     workspaceId: string;
     viewId: string;
@@ -174,7 +175,7 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
         }
         setQuery({ filters: [{ type: dim?.role === 'DATE' ? 'DATE_RANGE' : 'CATEGORY', field, value, ...(dim?.role === 'DATE' ? { end } : {}) }], compare: dim?.role === 'DATE' && compare });
     }
-    function formatted(value: number | null, metric: DashboardAnalysis['outcomes'][number]) { return value === null ? 'Unavailable' : new Intl.NumberFormat(presentation?.locale ?? 'en-US', metric.definition.format === 'CURRENCY' && metric.lineage.currency ? { style: 'currency', currency: metric.lineage.currency } : metric.definition.format === 'PERCENT' ? { style: 'percent', maximumFractionDigits: 2 } : { maximumFractionDigits: 4 }).format(value) + (metric.lineage.unit ? (metric.definition.format === 'CURRENCY' ? ' / ' + metric.lineage.unit : metric.definition.format === 'COUNT' ? ' ' + metric.lineage.unit : '') : ''); }
+    function formatted(value: number | null, metric: DashboardAnalysis['outcomes'][number]) { return formatDashboardMetricValue(value, metric.definition.format, presentation?.locale ?? 'en-US', metric.lineage.currency) + (metric.lineage.unit ? (metric.definition.format === 'CURRENCY' ? ' / ' + metric.lineage.unit : metric.definition.format === 'COUNT' ? ' ' + metric.lineage.unit : '') : ''); }
     function drilldown(dimensionField: string | undefined, label: string, missing: boolean) {
         try {
             const dimension = dimensions.find(item => item.field === dimensionField);
