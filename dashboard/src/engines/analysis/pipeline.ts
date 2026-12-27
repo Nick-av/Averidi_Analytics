@@ -69,7 +69,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  historical=population.historical;
  filters=population.filters;
  const resolvedQuery={...query,filters:population.queryFilters};
- const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,sourceRows:prepared.rows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
+ const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,sourceRows:prepared.rawRows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
  const calculate=(subset:DashboardRow[],appliedFilters=filters,calculationRules=rules)=>calculateDashboardMetrics({decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows:subset,mappings,grain:calculationRules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:calculationRules.currency,currencyMode:calculationRules.currencyMode,timezone:calculationRules.timezone,appliedFilters},metricRulesToEngineSemantics(calculationRules));
  const metricsContext={arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
  if(scope==='FINANCE')return {engineVersion:ANALYSIS_ENGINE_VERSION,quality,outcomes:[],dimensions:dims,comparison:null};
