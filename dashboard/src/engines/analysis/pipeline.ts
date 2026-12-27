@@ -14,7 +14,7 @@ import {calculateDashboardMetrics,comparablePeriods,metricComparison,type Metric
 import {evaluateSalesAdjustments,evaluateSalesDecimalMetric} from '../sales/revenue';
 import {calculateDashboardOperationsMetrics} from '../metrics/operations-metrics';
 import {calculateDashboardInventoryMetrics} from '../metrics/inventory-metrics';
-import {calculateDashboardMarketingMetrics} from '../metrics/marketing-metrics';
+import {calculateDashboardMarketingMetrics} from '../marketing/metrics';
 import {dashboardBusinessDay} from '../metrics/business-period';
 import {metricRulesSchema,metricRulesToEngineSemantics,fieldConfirmationSchema} from '../../features/datasets/metric-rules';
 
