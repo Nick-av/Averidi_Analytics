@@ -4,8 +4,8 @@ export {ANALYSIS_ENGINE_VERSION,analysisConfirmationSchema,type AnalysisConfirma
 import {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 export {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 import {normalizeBusinessUnits,canonicalUnit} from '../metrics/units';
-import {calculateCustomerProductMetrics} from '../metrics/customer-product-metrics';
-import {calculateSalesAnalysisExtendedMetrics,prepareSalesAnalysisPopulation,salesChartAnalysisResult} from '../sales/custom-measures';
+import {calculateProductMetrics} from '../metrics/customer-product-metrics';
+import {calculateSalesAnalysisExtendedMetrics,calculateSalesCustomerMetrics,prepareSalesAnalysisPopulation,salesChartAnalysisResult} from '../sales/custom-measures';
 import {salesMeasureConcepts,salesDimensionConcepts} from '../sales/metric-rules';
 import {z} from 'zod';
 import {newRowGrainValid} from '../understanding/row-grain';
@@ -77,9 +77,10 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const operations=calculateDashboardOperationsMetrics(metricsContext,rules);
  const totalFilters=filters.filter(f=>!mappings.some(m=>m.sourceField===f.field&&m.canonicalConcept==='PRODUCT'));
  const totals=historical.filter(row=>totalFilters.every(f=>f.type==='DATE_RANGE'?Boolean(f.end&&rules.timezone&&dashboardBusinessDay(row[f.field],rules.timezone)!>=f.value&&dashboardBusinessDay(row[f.field],rules.timezone)!<=f.end):f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value));
- const behavior=calculateCustomerProductMetrics(metricsContext,metricRulesToEngineSemantics(rules),historical,totals,rules.customerHistoryConfirmed===true,normalized.rows.filter(row=>filters.filter(f=>f.type!=='DATE_RANGE').every(f=>f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value)));
+ const productMetrics=calculateProductMetrics(metricsContext,metricRulesToEngineSemantics(rules),totals);
+ const salesCustomerMetrics=calculateSalesCustomerMetrics(metricsContext,metricRulesToEngineSemantics(rules),historical,rules.customerHistoryConfirmed===true,normalized.rows.filter(row=>filters.filter(f=>f.type!=='DATE_RANGE').every(f=>f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value)));
  const sales=calculateSalesAnalysisExtendedMetrics(metricsContext,metricRulesToEngineSemantics(rules),historical,rules);
- const outcomes=[...calculate(rows),...marketing,...inventory,...operations,...behavior,...sales].map(m=>rows.length?m:{...m,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'});
+ const outcomes=[...calculate(rows),...marketing,...inventory,...operations,...productMetrics,...salesCustomerMetrics,...sales].map(m=>rows.length?m:{...m,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'});
  let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
  if(periods){
   const date=resolvedQuery.filters.find(f=>f.type==='DATE_RANGE')!;
