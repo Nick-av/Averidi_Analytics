@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {CUSTOMER_PRODUCT_METRICS} from '../metrics/metric-catalog';
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import {selectAnalysisRows} from '../analysis/selection';
 import {dashboardBusinessDay} from '../metrics/business-period';
