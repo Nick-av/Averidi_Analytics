@@ -12,6 +12,12 @@ export function isValidSalesTrendWidget(widget:{kind:string;metricKey:string;sec
  return template==="SALES"&&widget.metricKey==="REVENUE"&&(widget.secondaryMetricKey===undefined||(widget.secondaryMetricKey==="PROFIT"&&outcomes.some(metric=>metric.key==="PROFIT"&&metric.status==="READY"&&metric.value!==null)));
 }
 
+/** Apply selected Sales hierarchy levels to the canonical Sales widgets. */
+export function applySalesBreakdowns<T extends DashboardConfig>(definition:T,breakdowns:{GEOGRAPHY?:string;CATEGORY?:string}):T{
+ if(definition.template!=="SALES")throw Error("INVALID_QUERY");
+ return {...definition,widgets:definition.widgets.map(widget=>widget.id==="sales-region-map"&&breakdowns.GEOGRAPHY?{...widget,dimensionField:breakdowns.GEOGRAPHY}:widget.id==="sales-revenue-category"&&breakdowns.CATEGORY?{...widget,dimensionField:breakdowns.CATEGORY}:widget)};
+}
+
 /** Sales-owned template eligibility and KPI selection. */
 export function salesDashboardMetricSelection(ready:ReadonlySet<MetricKey>){
  return {supported:salesTemplatePrimaryKeys.filter(key=>ready.has(key)),missing:salesTemplatePrimaryKeys.filter(key=>!ready.has(key)),available:salesTemplatePrimaryKeys.some(key=>ready.has(key))};
