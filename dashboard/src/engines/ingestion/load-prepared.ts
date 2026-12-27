@@ -70,13 +70,14 @@ export async function loadPreparedDatasetVersion(input:{
    const document=correctionDocument as Record<string,unknown>;
    if(document.contract!=='averidi.studio.preparation-corrections'||document.contractVersion!==1||document.sourceVersionId!==version.id||
       document.rawContentHash!==createHash('sha256').update(rawBytes).digest('hex')||document.processedContentHash!==createHash('sha256').update(processedBytes).digest('hex')||!Array.isArray(document.corrections))throw Error('PREPARED_CORRECTION_ARTIFACT_INVALID');
-   const validCorrection=(value:unknown)=>!!value&&typeof value==='object'&&!Array.isArray(value)&&Number.isSafeInteger((value as Record<string,unknown>).recordIndex)&&Number((value as Record<string,unknown>).recordIndex)>=0&&Number((value as Record<string,unknown>).recordIndex)<rawRows.length&&typeof (value as Record<string,unknown>).field==='string'&&['BLANK_NORMALIZED','TEXT_TRIMMED','TYPE_CONVERTED','TYPE_INVALIDATED'].includes(String((value as Record<string,unknown>).kind))&&['NUMBER','DATE','BOOLEAN','TEXT'].includes(String((value as Record<string,unknown>).dataType));
+   const validCorrection=(value:unknown)=>!!value&&typeof value==='object'&&!Array.isArray(value)&&Number.isSafeInteger((value as Record<string,unknown>).recordIndex)&&Number((value as Record<string,unknown>).recordIndex)>=0&&typeof (value as Record<string,unknown>).field==='string'&&['BLANK_NORMALIZED','TEXT_TRIMMED','TYPE_CONVERTED','TYPE_INVALIDATED'].includes(String((value as Record<string,unknown>).kind))&&['NUMBER','DATE','BOOLEAN','TEXT'].includes(String((value as Record<string,unknown>).dataType));
    if(!document.corrections.every(validCorrection))throw Error('PREPARED_CORRECTION_ARTIFACT_INVALID');
    correctionLog=document.corrections as NonNullable<DashboardPreparedData['correctionLog']>;
   }
   let rawRows:unknown,rows:unknown;try{rawRows=JSON.parse(rawBytes.toString('utf8'));rows=JSON.parse(processedBytes.toString('utf8'))}catch{throw Error('PREPARED_ARTIFACT_INVALID')}
   const isRows=(value:unknown):value is DashboardRow[]=>Array.isArray(value)&&value.every(row=>!!row&&typeof row==='object'&&!Array.isArray(row)&&Object.values(row as Record<string,unknown>).every(cell=>cell===null||typeof cell==='string'||typeof cell==='number'||typeof cell==='boolean'));
   if(!isRows(rawRows)||!isRows(rows)||rows.length!==manifest.data.rowCount||rawRows.length<rows.length)throw Error('PREPARED_ARTIFACT_INVALID');
+  if(correctionLog?.some(change=>change.recordIndex>=rawRows.length))throw Error('PREPARED_CORRECTION_LINEAGE_INVALID');
   if(createHash('sha256').update(JSON.stringify(rows)).digest('hex')!==manifest.data.contentHash)throw Error('PREPARED_CONTENT_HASH_MISMATCH');
   const provenance=manifest.quality.profile.provenance as Record<string,unknown>;
   if(createHash('sha256').update(JSON.stringify(rawRows)).digest('hex')!==provenance.rawContentHash)throw Error('PREPARED_RAW_CONTENT_HASH_MISMATCH');
