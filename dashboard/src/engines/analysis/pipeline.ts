@@ -35,7 +35,7 @@ export type DashboardAnalysis={frame?:import('../columnar/engine').ColumnarFrame
 export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,query:AnalysisQuery={filters:[],compare:false},historyRows:DashboardRow[]=prepared.rows,scope:'ALL'|'SALES_CHART'|'FINANCE'|'OPERATIONS'='ALL'):DashboardAnalysis{
  const mappings=confirmation.confirmedMappings.map(m=>({...m,status:'CONFIRMED',role:m.canonicalConcept==='IGNORE'?'IGNORE':measures.has(m.canonicalConcept)?'MEASURE':'DIMENSION'}));
  let rules=confirmation.metricRules;
- if(scope!=='FINANCE')for(const m of mappings){const rule=rules.units?.[m.sourceField];if(rule)(m as typeof m&{unit?:string}).unit=canonicalUnit(rule).label;}
+ if(scope==='ALL'||scope==='SALES_CHART')for(const m of mappings{const rule=rules.units?.[m.sourceField];if(rule)(m as typeof m&{unit?:string}).unit=canonicalUnit(rule).label;}
  const isolated=scope==='FINANCE'||scope==='OPERATIONS';
  const normalized=isolated?{rows:prepared.rows,units:new Map<string,string>()}:normalizeBusinessUnits(prepared.rows,mappings,rules.units);let historical=isolated?historyRows:normalizeBusinessUnits(historyRows,mappings,rules.units).rows;
  const periods=analysisComparisonPeriods(query);let filters=effectiveAnalysisFilters(query,periods);
