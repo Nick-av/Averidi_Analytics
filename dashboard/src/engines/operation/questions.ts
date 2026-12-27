@@ -13,9 +13,26 @@ export const operationsQuestions:readonly OperationsQuestion[]=[
 
 export const OPERATIONS_RULE_FIELDS=operationsQuestions.map(question=>({key:question.key,label:question.label,choices:['true','false'] as const}));
 
-/** Return only unanswered confirmations. Explicit negative answers remain answers, not missing data. */
+/** Confirmations required to publish the Operations overview's primary metrics. */
 export function requiredOperationsQuestions(rules:Record<string,unknown>):OperationsQuestionKey[]{
- return operationsQuestions.filter(question=>typeof rules[question.key]!=='boolean').map(question=>question.key);
+ const required:OperationsQuestionKey[]=['operationsPeriodConfirmed','operationsHoursBasisConfirmed'];
+ return required.filter(key=>typeof rules[key]!=='boolean');
+}
+
+/** Supporting-metric confirmations are tracked separately and never gate dashboard generation. */
+export function optionalOperationsQuestions(
+ mappedConcepts:ReadonlySet<string>,
+ rules:Record<string,unknown>,
+):OperationsQuestionKey[]{
+ const supporting:Partial<Record<OperationsQuestionKey,string[]>>={
+  operationsCycleTimeBasisConfirmed:['OPERATIONS_CYCLE_HOURS','OPERATIONS_COMPLETED'],
+  operationsErrorsAreDefectiveUnits:['OPERATIONS_ERRORS','OPERATIONS_INSPECTED'],
+ };
+ return operationsQuestions
+  .filter(question=>question.key in supporting)
+  .filter(question=>(supporting[question.key]??[]).every(concept=>mappedConcepts.has(concept)))
+  .filter(question=>typeof rules[question.key]!=='boolean')
+  .map(question=>question.key);
 }
 /** Show which independently interpreted Operations fields support each business confirmation. */
 export function operationsQuestionFieldContext(
