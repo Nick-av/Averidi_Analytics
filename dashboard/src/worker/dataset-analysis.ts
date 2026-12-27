@@ -13,7 +13,7 @@ import {queueDatasetAlerts} from '../features/monitoring/service';
 import {columnarEnabled,publishColumnarFrame} from '../engines/columnar/engine';
 import {reportDashboardJobProgress} from './job-claim';
 import {requiredMarketingQuestions,optionalMarketingQuestions} from '../engines/marketing/questions';
-import {requiredOperationsQuestions} from '../engines/operation/questions';
+import {requiredOperationsQuestions,optionalOperationsQuestions} from '../engines/operation/questions';
 import {calculateFinanceMetrics} from '../engines/finance/metrics';
 export const datasetAnalysisPayloadSchema=z.object({datasetId:z.string().min(1).max(128),versionId:z.string().min(1).max(128),semanticRevision:z.number().int().nonnegative(),template:z.enum(['SALES','EXECUTIVE','CUSTOMER','FINANCIAL','PRODUCT','MARKETING','OPERATIONS','INVENTORY','CUSTOM']).optional()}).strict();
 export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal?:AbortSignal){
@@ -54,7 +54,10 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
    requiredQuestions.push(...requiredMarketingQuestions(mappedConcepts,rules as unknown as Record<string,unknown>));
    optionalQuestionsUnanswered.push(...optionalMarketingQuestions(mappedConcepts,rules as unknown as Record<string,unknown>));
   }
-  if(p.template==='OPERATIONS')requiredQuestions.push(...requiredOperationsQuestions(rules as unknown as Record<string,unknown>));
+  if(p.template==='OPERATIONS'){
+   requiredQuestions.push(...requiredOperationsQuestions(rules as unknown as Record<string,unknown>));
+   optionalQuestionsUnanswered.push(...optionalOperationsQuestions(mappedConcepts,rules as unknown as Record<string,unknown>));
+  }
   const requiredQuestionsUnanswered=[...new Set(requiredQuestions)];
   const templateUnavailable=Boolean(p.template&&run.status==='READY'&&(!recommendDashboardTemplates(result.outcomes).some(t=>t.key===p.template&&t.available)||(['MARKETING','OPERATIONS'].includes(p.template)&&requiredQuestionsUnanswered.length>0)));
   if(p.template&&p.template!=='FINANCIAL'&&run.status==='READY'&&!templateUnavailable){
