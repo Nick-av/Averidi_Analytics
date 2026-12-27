@@ -9,17 +9,21 @@ import {dashboardBusinessDay} from '../metrics/business-period';
 /** Sales-only visualization policy. Shared widget orchestration consumes this policy without owning Sales semantics. */
 const salesCoreMetricKeys=new Set<MetricKey>(["REVENUE","COST","PROFIT","GROSS_MARGIN","ORDERS","CUSTOMERS","UNITS","AVERAGE_ORDER_VALUE","AVERAGE_UNIT_PRICE"]);
 export function isSalesCoreMetric(key:MetricKey):boolean{return salesCoreMetricKeys.has(key);}
+const salesTopNWidgetIds=new Set(["sales-top-customers","sales-top-products","sales-top-subcategories"]);
+export function isSalesDateWidget(kind:string,widgetId:string):boolean{
+ return kind==="SALES_TREND"||widgetId==="sales-order-date-heatmap";
+}
 export function salesWidgetPolicy(widgetId:string){
- const topN=["sales-top-customers","sales-top-products","sales-top-subcategories"].includes(widgetId);
+ const topN=salesTopNWidgetIds.has(widgetId);
  const extraMetricKeys=widgetId==="sales-revenue-category"||widgetId==="sales-top-subcategories"?["PROFIT"]:widgetId==="sales-segment-performance"?["ORDERS","CUSTOMERS","PROFIT","GROSS_MARGIN"]:widgetId==="sales-region-map"?["PROFIT","GROSS_MARGIN"]:widgetId==="sales-top-customers"?["ORDERS","AVERAGE_ORDER_VALUE"]:widgetId==="sales-top-products"?["REVENUE","GROSS_MARGIN"]:[];
  return {topN,groupLimit:topN?5000:100,extraMetricKeys};
 }
 export function salesDateGroupLabel(kind:string,widgetId:string,day:string|null):string|null{
- return kind==="SALES_TREND"||widgetId==="sales-order-date-heatmap"?day?.slice(0,7)??null:day;
+ return isSalesDateWidget(kind,widgetId)?day?.slice(0,7)??null:day;
 }
 type SalesRankablePoint={label:string;value:number|null;missing:boolean;segmentMetrics?:Record<string,number|null>};
 export function rankSalesWidgetSeries<T extends SalesRankablePoint>(series:T[],widgetId:string):{series:T[];profitRanked?:T[]}|null{
- if(!["sales-top-subcategories","sales-top-customers","sales-top-products"].includes(widgetId))return null;
+ if(!salesTopNWidgetIds.has(widgetId))return null;
  const ranked=series.filter(point=>point.value!==null&&Number.isFinite(point.value)&&!point.missing).sort((a,b)=>(b.value??0)-(a.value??0)||a.label.localeCompare(b.label)).slice(0,5);
  const profitRanked=widgetId==="sales-top-subcategories"?series.filter(point=>point.segmentMetrics?.PROFIT!==null&&point.segmentMetrics?.PROFIT!==undefined&&!point.missing).sort((a,b)=>(b.segmentMetrics?.PROFIT??0)-(a.segmentMetrics?.PROFIT??0)||a.label.localeCompare(b.label)).slice(0,5):undefined;
  return {series:ranked,...(profitRanked?{profitRanked}:{})};
