@@ -14,7 +14,6 @@ import {analyzeDashboardData,type AnalysisConfirmation} from '../../engines/anal
 import {columnarEnabled,publishColumnarFrame} from '../../engines/columnar/engine';
 import {workspacePresentationSchema} from '../workspaces/presentation-contracts';
 
-/** Sales snapshots never overwrite shared field confirmations or their revision. */
 /** Validate and load the source/profile context for a persisted Sales analysis run. */
 export async function loadCurrentSalesAnalysis(workspaceId:string,datasetId:string,run:{id:string;versionId:string;semanticRevision:number;sourceChecksum:string;engineVersion:number;result:unknown}){
  if(!isSalesEngineVersion(run.engineVersion))throw Error('STALE_ANALYSIS');
@@ -30,6 +29,7 @@ export function prepareSalesProjection(prepared:DashboardPreparedData,profile:Sa
  return projectSalesData(prepared,profile.projection);
 }
 
+/** Sales snapshots never overwrite shared field confirmations or their revision. */
 export async function salesAnalysisInput(workspaceId:string,datasetId:string,versionId?:string,confirmation?:AnalysisConfirmation){
  const dataset=await dashboardDb.dashboardDataset.findFirst({where:{id:datasetId,workspaceId,status:'READY'},include:{activeVersion:true}});
  const version=dataset?.activeVersion;
