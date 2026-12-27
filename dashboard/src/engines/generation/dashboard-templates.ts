@@ -1,5 +1,6 @@
 import type {MetricKey,MetricOutcome} from "../metrics/metric-engine";
-import {METRIC_DEFINITIONS,CUSTOMER_PRODUCT_METRICS,INVENTORY_METRIC_DEFINITIONS} from "../metrics/metric-catalog";
+import {METRIC_DEFINITIONS,PRODUCT_METRIC_DEFINITIONS,INVENTORY_METRIC_DEFINITIONS} from "../metrics/metric-catalog";
+import {SALES_CUSTOMER_METRIC_DEFINITIONS} from "../sales/custom-measures";
 import {MARKETING_METRIC_DEFINITIONS} from "../marketing/metric-definitions";
 import {OPERATIONS_METRIC_DEFINITIONS} from "../operation/metric-definitions";
 import {generateSalesDashboardConfig,salesDashboardMetricSelection} from "../sales/dashboard-presentation";
@@ -43,7 +44,7 @@ export function generateDashboardConfig(template:DashboardTemplateKey,metrics:Me
  const recommendation=recommendDashboardTemplates(metrics,marketingReady,operationsReady,inventoryReady).find(r=>r.key===template);
  if(!recommendation?.available)throw new Error("Dashboard template is not compatible with confirmed data.");
  const ready=confirmedDashboardMetricKeys(metrics);
- const definitions=[...METRIC_DEFINITIONS,...CUSTOMER_PRODUCT_METRICS,...MARKETING_METRIC_DEFINITIONS,...INVENTORY_METRIC_DEFINITIONS,...OPERATIONS_METRIC_DEFINITIONS];
+ const definitions=[...METRIC_DEFINITIONS,...SALES_CUSTOMER_METRIC_DEFINITIONS,...PRODUCT_METRIC_DEFINITIONS,...MARKETING_METRIC_DEFINITIONS,...INVENTORY_METRIC_DEFINITIONS,...OPERATIONS_METRIC_DEFINITIONS];
  if(template==="SALES")return generateSalesDashboardConfig(name,selected.name,ready,confirmedDimensions);
  const productField=template==='PRODUCT'?metrics.find(m=>m.key==='PRODUCT_REVENUE_SHARE'&&m.status==='READY')?.lineage.fields[0]:undefined;
  const candidateKeys=[...selected.primary,...selected.supporting];
