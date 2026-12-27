@@ -19,7 +19,7 @@ export async function getOperationsDatasetInterpretation(actor:VerifiedDashboard
  const preserveTextFields=Array.isArray(settings.preserveTextFields)?settings.preserveTextFields.filter((value):value is string=>typeof value==='string'):[];
  const prepared=await loadPreparedDatasetVersion({dataset:{id:dataset.id,workspaceId:dataset.workspaceId},version,preserveTextFields});
  const configuration=readOperationsConfiguration((await dashboardDb.dashboardDatasetVersion.findUnique({where:{id:version.id},select:{semantics:true}}))?.semantics);
- const saved=Array.isArray(configuration.confirmedMappings)?configuration.confirmedMappings:[];
+ const saved=configuration.versionId===version.id&&Array.isArray(configuration.confirmedMappings)?configuration.confirmedMappings:[];
  const overrides:Record<string,OperationsConcept>={};
  for(const item of saved){
   if(!item||typeof item!=='object'||Array.isArray(item))continue;
