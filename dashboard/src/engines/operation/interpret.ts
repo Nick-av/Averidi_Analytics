@@ -1,0 +1,107 @@
+import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
+import {OPERATIONS_BASE_FIELD_CONCEPTS,OPERATIONS_FIELD_CONCEPTS} from './contracts';
+
+export type OperationsConcept=typeof OPERATIONS_BASE_FIELD_CONCEPTS[number]|typeof OPERATIONS_FIELD_CONCEPTS[number];
+export type OperationsCandidate={concept:OperationsConcept;confidence:number;evidence:string};
+export type OperationsFieldInterpretation={
+ name:string;concept:OperationsConcept|'UNKNOWN';dataType:string;confidence:number;evidence:string;
+ complete:boolean;distinctCount:number;unique:boolean;examples:string[];
+ candidates:OperationsCandidate[];alternatives:OperationsCandidate[];ambiguous:boolean;
+};
+export type OperationsInterpretation={
+ version:1;fields:OperationsFieldInterpretation[];
+ autoConfirmedMappings:{sourceField:string;canonicalConcept:OperationsConcept;confidence:number;evidence:string}[];
+ confirmedMappings:{sourceField:string;canonicalConcept:OperationsConcept;confidence:number;evidence:string}[];
+ ambiguousFields:string[];warnings:string[];
+};
+
+const normalize=(value:string)=>value.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
+const aliases:Partial<Record<OperationsConcept,string[]>>={
+ OPERATIONS_COMPLETED:['completed units','units completed','completed work','work completed','completed jobs','jobs completed','completed tasks','tasks completed','production volume','units produced','production quantity','output units','finished units','good units produced'],
+ OPERATIONS_HOURS:['labor hours','labour hours','productive labor hours','productive labour hours','hours worked','worked hours','working hours','work hours','direct labor hours','direct labour hours'],
+ OPERATIONS_CYCLE_HOURS:['total cycle hours','cycle time hours','cycle hours','total processing hours','total elapsed hours','processing time hours'],
+ OPERATIONS_ERRORS:['defective units','defect count','defects','error count','operational errors','rejected units','nonconforming units','non conforming units'],
+ OPERATIONS_INSPECTED:['inspected units','units inspected','quantity inspected','total inspected units','inspection quantity'],
+ TIME:['operation date','operations date','production date','manufacturing date','work date','shift date','activity date','reporting date','period date','date','period'],
+ ORDER:['work order id','work order number','production order id','production order number','job order id','job id','task id'],
+ INVOICE:['invoice id','invoice number'],LINE_ITEM:['operation line id','job line id','task line id','work order line id'],
+ PRODUCT:['product id','sku','item code','product code'],CATEGORY:['operation type','process','department','work center','production line','machine group','shift','team','work category'],
+ CUSTOMER:['customer id','client id'],GEOGRAPHY:['site','facility','plant','location','region','country'],
+ STATUS:['operation status','job status','task status','production status','work status'],
+ IDENTIFIER:['record id','row id','operation id','machine id','batch id','lot id','employee id','operator id','workstation id','id']
+};
+const measureConcepts=new Set<OperationsConcept>(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','REVENUE','COST','QUANTITY']);
+const countConcepts=new Set<OperationsConcept>(['OPERATIONS_COMPLETED','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','QUANTITY']);
+const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
+const numeric=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
+function headerCandidates(name:string):Array<{concept:OperationsConcept;score:number;reason:string}>{
+ const key=normalize(name),found:Array<{concept:OperationsConcept;score:number;reason:string}>=[];
+ for(const [concept,words] of Object.entries(aliases) as [OperationsConcept,string[]][]){
+  const match=words.find(word=>key===word);
+  if(match)found.push({concept,score:96,reason:'Exact Operations-specific header match: "'+match+'".'});
+  else{
+   const contained=words.find(word=>word.length>5&&(' '+key+' ').includes(' '+word+' '));
+   if(contained)found.push({concept,score:88,reason:'Header contains the Operations field phrase "'+contained+'"; context requires confirmation.'});
+  }
+ }
+ if(!found.length){
+  if(/\b(hours?|hrs?)\b/.test(key))found.push({concept:'OPERATIONS_HOURS',score:70,reason:'The header mentions hours but does not establish labor hours or the relevant time basis.'});
+  if(/\b(cycle|duration|elapsed|processing)\b/.test(key))found.push({concept:'OPERATIONS_CYCLE_HOURS',score:68,reason:'The header describes a duration, but does not establish whether it is a total, average or per-unit measure.'});
+  if(/\b(output|production|completed|throughput|units)\b/.test(key))found.push({concept:'OPERATIONS_COMPLETED',score:68,reason:'The header suggests output, but does not establish completed work units.'});
+  if(/\b(defect|error|reject|scrap|quality)\b/.test(key))found.push({concept:'OPERATIONS_ERRORS',score:68,reason:'The header suggests a quality measure, but does not establish defective-unit counts.'});
+  if(/\b(date|time|period|day|week|month)\b/.test(key))found.push({concept:'TIME',score:70,reason:'The header suggests a date or period; its operational event meaning needs confirmation.'});
+ }
+ return found.sort((a,b)=>b.score-a.score);
+}
+
+/** Interpret the prepared Operations dataset independently; never changes source or prepared rows. */
+export function interpretOperations(data:DashboardPreparedData,overrides:Record<string,OperationsConcept>={}):OperationsInterpretation{
+ const fields:OperationsFieldInterpretation[]=data.columns.map(column=>{
+  const values=data.rows.map(row=>row[column.name]),nonblank=values.filter(present),complete=values.length>0&&nonblank.length===values.length;
+  const distinctCount=new Set(nonblank.map(value=>JSON.stringify(value))).size,unique=complete&&distinctCount===values.length;
+  const rawCandidates=headerCandidates(column.name);
+  const candidates:OperationsCandidate[]=rawCandidates.map(candidate=>{
+   let score=candidate.score,evidence=candidate.reason;
+   if(measureConcepts.has(candidate.concept)){
+    if(column.dataType!=='NUMBER'){score=Math.min(score,55);evidence+=' Prepared column type is '+column.dataType+', not NUMBER.';}
+    else if(!complete){score=Math.min(score,84);evidence+=' The measure contains missing values.';}
+    else if(!values.every(numeric)){score=Math.min(score,40);evidence+=' Some values are not finite numbers.';}
+    else if(values.some(value=>(value as number)<0)){score=Math.min(score,84);evidence+=' Negative values occur and require domain review.';}
+    else if(countConcepts.has(candidate.concept)&&values.some(value=>!Number.isSafeInteger(value as number))){score=Math.min(score,84);evidence+=' Fractional values occur although this measure normally represents a count.';}
+   }
+   if(candidate.concept==='TIME'){
+    const dateLike=column.dataType==='DATE'&&complete&&values.every(value=>typeof value==='string'&&!Number.isNaN(Date.parse(value)));
+    if(!dateLike){score=Math.min(score,78);evidence+=' Prepared values do not establish a complete DATE column.';}
+   }
+   if(candidate.concept==='IDENTIFIER'&&!unique){score=Math.min(score,82);evidence+=' Values are not a complete unique key in this prepared version.';}
+   if(['ORDER','INVOICE','LINE_ITEM','PRODUCT','CUSTOMER','CATEGORY','GEOGRAPHY','STATUS'].includes(candidate.concept)&&!complete){score=Math.min(score,84);evidence+=' The dimension contains missing values.';}
+   return {concept:candidate.concept,confidence:Math.max(0,Math.min(1,score/100)),evidence};
+  });
+  const override=Object.hasOwn(overrides,column.name)?overrides[column.name]:undefined;
+  if(override){
+   const evidence='Explicit Operations field correction supplied by the user.';
+   const selected:OperationsCandidate={concept:override,confidence:1,evidence};
+   return {name:column.name,concept:override,dataType:column.dataType,confidence:1,evidence,complete,distinctCount,unique,examples:[...new Set(data.rawRows.map(row=>String(row[column.name]??'')).filter(Boolean))].slice(0,3).map(value=>value.slice(0,80)),candidates:[selected,...candidates.filter(item=>item.concept!==override)],alternatives:candidates.filter(item=>item.concept!==override),ambiguous:false};
+  }
+  const best=candidates[0],second=candidates[1];
+  const concept=best&&best.confidence>=0.68?best.concept:'UNKNOWN';
+  const ambiguous=Boolean(best&&(second&&best.confidence-second.confidence<0.08));
+  return {name:column.name,concept:ambiguous?'UNKNOWN':concept,dataType:column.dataType,confidence:best?.confidence??0,evidence:best?.evidence??'No Operations-specific header or value evidence supports a field meaning.',complete,distinctCount,unique,examples:[...new Set(data.rawRows.map(row=>String(row[column.name]??'')).filter(Boolean))].slice(0,3).map(value=>value.slice(0,80)),candidates,alternatives:candidates.slice(1),ambiguous};
+ });
+ const conceptCounts=new Map<OperationsConcept,number>();
+ for(const field of fields)if(field.concept!=='UNKNOWN')conceptCounts.set(field.concept,(conceptCounts.get(field.concept)??0)+1);
+ const ambiguousFields=new Set(fields.filter(field=>field.ambiguous).map(field=>field.name));
+ for(const field of fields)if(field.concept!=='UNKNOWN'&&(conceptCounts.get(field.concept)??0)>1)ambiguousFields.add(field.name);
+ const confirmedMappings:OperationsInterpretation['confirmedMappings']=[];
+ for(const field of fields){
+  if(field.concept==='UNKNOWN'||field.ambiguous||ambiguousFields.has(field.name)||field.confidence<0.9)continue;
+  if((conceptCounts.get(field.concept)??0)!==1)continue;
+  confirmedMappings.push({sourceField:field.name,canonicalConcept:field.concept,confidence:field.confidence,evidence:field.evidence});
+ }
+ const warnings:string[]=[];
+ if(ambiguousFields.size)warnings.push('Some Operations fields have competing or ambiguous interpretations and require explicit confirmation.');
+ if(!fields.some(field=>field.concept==='OPERATIONS_COMPLETED'))warnings.push('No unambiguous completed-work field was identified.');
+ if(!fields.some(field=>field.concept==='OPERATIONS_HOURS'))warnings.push('No unambiguous labor-hours field was identified; productivity remains unavailable until a valid field is confirmed.');
+ const autoConfirmedMappings=confirmedMappings;
+ return {version:1,fields,autoConfirmedMappings,confirmedMappings,ambiguousFields:[...ambiguousFields],warnings};
+}
