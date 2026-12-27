@@ -76,7 +76,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     const hasSavedConfiguration=found.confirmedMappings.length>0&&Boolean(found.metricRules)&&!savedMappingAmbiguous;
     if(hasSavedConfiguration)setConfirmed(true);
     if(autoConfiguredVersion.current!==configKey&&interpretation.autoConfirmedMappings.length&&!savedMappingAmbiguous){
-     const mappingsByField=new Map(interpretation.autoConfirmedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
+     const mappingsByField=new Map<string,string>(interpretation.autoConfirmedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
      for(const mapping of found.confirmedMappings)mappingsByField.set(mapping.sourceField,mapping.canonicalConcept);
      const mappings=[...mappingsByField].map(([sourceField,canonicalConcept])=>({sourceField,canonicalConcept}));
      const currentRules=found.metricRules??{versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
