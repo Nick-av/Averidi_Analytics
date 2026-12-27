@@ -23,6 +23,8 @@ const aliases:Partial<Record<OperationsConcept,string[]>>={
  OPERATIONS_CYCLE_HOURS:['total cycle hours','cycle time hours','cycle hours','total processing hours','total elapsed hours','processing time hours'],
  OPERATIONS_ERRORS:['defective units','defect count','defects','error count','operational errors','rejected units','nonconforming units','non conforming units'],
  OPERATIONS_INSPECTED:['inspected units','units inspected','quantity inspected','total inspected units','inspection quantity'],
+ OPERATIONS_DOWNTIME_HOURS:['total downtime hours','downtime hours','machine downtime hours','equipment downtime hours','unplanned downtime hours'],
+ OPERATIONS_CAPACITY:['production capacity','available capacity','rated capacity','machine capacity','operational capacity'],
  TIME:['operation date','operations date','production date','manufacturing date','work date','shift date','activity date','reporting date','period date','date','period'],
  ORDER:['work order id','work order number','production order id','production order number','job order id','job id','task id'],
  INVOICE:['invoice id','invoice number'],LINE_ITEM:['operation line id','job line id','task line id','work order line id'],
@@ -32,7 +34,7 @@ const aliases:Partial<Record<OperationsConcept,string[]>>={
  IDENTIFIER:['record id','row id','operation id','machine id','batch id','lot id','employee id','operator id','workstation id','id'],
  REVENUE:['revenue','sales amount','net sales'],COST:['cost','total cost','cogs'],QUANTITY:['quantity','qty','units']
 };
-const measureConcepts=new Set<OperationsConcept>(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','REVENUE','COST','QUANTITY']);
+const measureConcepts=new Set<OperationsConcept>(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','OPERATIONS_DOWNTIME_HOURS','OPERATIONS_CAPACITY','REVENUE','COST','QUANTITY']);
 const countConcepts=new Set<OperationsConcept>(['OPERATIONS_COMPLETED','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','QUANTITY']);
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
 const numeric=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
@@ -66,6 +68,8 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
    let score=candidate.score,evidence=candidate.reason;
    if(['REVENUE','COST','QUANTITY'].includes(candidate.concept)){score=Math.min(score,84);evidence+=' This general field meaning is not specific enough to auto-confirm for Operations.';}
    if(candidate.concept==='GEOGRAPHY'&&normalize(column.name)==='location'){score=Math.min(score,84);evidence+=' Location does not establish whether the value is a plant, machine, region or reporting site.';}
+   if(candidate.concept==='OPERATIONS_DOWNTIME_HOURS'&&normalize(column.name)!=='total downtime hours'){score=Math.min(score,84);evidence+=' The header does not establish a total downtime aggregation basis.';}
+   if(candidate.concept==='OPERATIONS_CAPACITY'){score=Math.min(score,84);evidence+=' Capacity requires confirmation of its unit and reporting period.';}
    if(candidate.concept==='OPERATIONS_CYCLE_HOURS'&&!['total cycle hours','total processing hours','total elapsed hours'].includes(normalize(column.name))){score=Math.min(score,82);evidence+=' This header does not establish a total duration across completed jobs; confirm the aggregation basis.';}
    if(candidate.concept==='OPERATIONS_COMPLETED'&&['production volume','production quantity'].includes(normalize(column.name))){score=Math.min(score,84);evidence+=' Production volume does not alone establish completed work; confirm the completion basis.';}
    if(candidate.concept==='OPERATIONS_HOURS'&&['working hours','work hours'].includes(normalize(column.name))){score=Math.min(score,84);evidence+=' The header does not establish that these are labor hours rather than machine or scheduled hours.';}
