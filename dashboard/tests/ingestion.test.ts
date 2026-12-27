@@ -21,7 +21,7 @@ test("safe exact duplicate rows with dedicated transaction identity are removed 
  const result=prepareDashboardRows([{record_id:"R1",amount:12},{record_id:"R1",amount:12},{record_id:"R2",amount:12}]);
  assert.equal(result.rows.length,2);
  assert.equal(result.rawRows.length,3);
- assert.deepEqual(result.duplicateResolution,{detected:1,removed:1,retained:0,unresolved:0,identityField:"record_id",sourceRowCount:3,preparedSourceRowIndexes:[0,2]});
+ assert.deepEqual(result.duplicateResolution,{detected:1,removed:1,retained:0,unresolved:0,identityField:"record_id",sourceRowCount:3});
  assert.deepEqual(result.duplicateDecisions,[{sourceRowIndex:1,decision:"REMOVED",reason:"Exact row repeated with the same dedicated row identity.",identityField:"record_id"}]);
 });
 test("identical rows without a dedicated row identity are retained and flagged",()=>{
