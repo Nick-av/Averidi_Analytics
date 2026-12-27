@@ -268,9 +268,9 @@ export async function confirmWorkspaceDatasetFields(
       const invalidatedRules=changedFields.size?invalidateDependentMetricRules(priorRules,changedFields,changedConcepts):priorRules;
       const metricRules=operationsScope&&operationsVersionChanged?invalidateOperationsQuestions(invalidatedRules):invalidatedRules;
       const retained=financeScope
-        ?mergeFinanceConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(metricRules!==undefined?{metricRules}:{})})
+        ?mergeFinanceConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(financeVersionChanged?{metricRules:null}:metricRules!==undefined?{metricRules}:{})})
         :marketingScope
-          ?mergeMarketingConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(metricRules!==undefined?{metricRules}:{})})
+          ?mergeMarketingConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(marketingVersionChanged?{metricRules:null}:metricRules!==undefined?{metricRules}:{})})
           :operationsScope
           ?mergeOperationsConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(metricRules!==undefined?{metricRules}:{})})
           :{...original,...(metricRules!==undefined?{metricRules}:{}),confirmedMappings:nextMappings,confirmationRequired:true};
