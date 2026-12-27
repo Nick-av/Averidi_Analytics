@@ -1,11 +1,11 @@
-import {selectAnalysisRows} from './selection';
+
 import {ANALYSIS_ENGINE_VERSION,analysisConfirmationSchema,type AnalysisConfirmation,analysisComparisonPeriods,effectiveAnalysisFilters} from "./query-contracts";
 export {ANALYSIS_ENGINE_VERSION,analysisConfirmationSchema,type AnalysisConfirmation,analysisComparisonPeriods,effectiveAnalysisFilters} from "./query-contracts";
 import {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 export {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 import {normalizeBusinessUnits,canonicalUnit} from '../metrics/units';
 import {calculateCustomerProductMetrics} from '../metrics/customer-product-metrics';
-import {calculateSalesAnalysisExtendedMetrics,resolveSalesAnalysisPopulation,salesChartAnalysisResult} from '../sales/custom-measures';
+import {calculateSalesAnalysisExtendedMetrics,prepareSalesAnalysisPopulation,salesChartAnalysisResult} from '../sales/custom-measures';
 import {salesMeasureConcepts,salesDimensionConcepts} from '../sales/metric-rules';
 import {z} from 'zod';
 import {newRowGrainValid} from '../understanding/row-grain';
@@ -51,14 +51,15 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  if(["INVOICE","INVOICE_ITEM","ORDER_ITEM","DAY"].includes(rules.grain)&&!newRowGrainValid(prepared.rows,mappings,rules.grain,rules.timezone))
   issues.push({code:"ROW_GRAIN",message:"Confirmed row grain requires complete, unique document/line keys, or one valid business day per row in the confirmed timezone. Review identity fields and grain."});
  const dims=confirmedDimensions(confirmation);
- let rows=selectAnalysisRows(normalized.rows,dims,rules.timezone,filters);
-  const currencyPopulation=resolveSalesAnalysisPopulation(
-  Boolean(confirmation.salesEngine),mappings,rows,historical,rules,filters,query.filters
- );
- rules=currencyPopulation.rules;
- historical=currencyPopulation.historical;
- filters=currencyPopulation.filters;
- const resolvedQuery={...query,filters:currencyPopulation.queryFilters};
+ const population=prepareSalesAnalysisPopulation({
+  enabled:Boolean(confirmation.salesEngine),mappings,normalizedRows:normalized.rows,
+  dimensions:dims,timezone:rules.timezone,historical,rules,filters,queryFilters:query.filters
+ });
+ const rows=population.rows;
+ rules=population.rules;
+ historical=population.historical;
+ filters=population.filters;
+ const resolvedQuery={...query,filters:population.queryFilters};
  const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,sourceRows:prepared.rows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
  const calculate=(subset:DashboardRow[],appliedFilters=filters,calculationRules=rules)=>calculateDashboardMetrics({arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,rows:subset,mappings,grain:calculationRules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:calculationRules.currency,currencyMode:calculationRules.currencyMode,timezone:calculationRules.timezone,appliedFilters},metricRulesToEngineSemantics(calculationRules));
  const metricsContext={arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
