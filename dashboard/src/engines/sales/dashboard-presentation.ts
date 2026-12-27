@@ -3,11 +3,18 @@ import type {MetricKey,MetricOutcome} from "../metrics/metric-engine";
 import {METRIC_DEFINITIONS} from "../metrics/metric-catalog";
 import {SALES_EXTENDED_DEFINITIONS} from "../metrics/sales-extended-metrics";
 
+const salesKpiKeys:MetricKey[]=["REVENUE","PROFIT","GROSS_MARGIN","ORDERS","CUSTOMERS","AVERAGE_ORDER_VALUE"];
+const salesTemplatePrimaryKeys:MetricKey[]=["REVENUE","ORDERS"];
+
+/** Sales-owned template eligibility and KPI selection. */
+export function salesDashboardMetricSelection(ready:ReadonlySet<MetricKey>){
+ return {supported:salesTemplatePrimaryKeys.filter(key=>ready.has(key)),missing:salesTemplatePrimaryKeys.filter(key=>!ready.has(key)),available:salesTemplatePrimaryKeys.some(key=>ready.has(key))};
+}
+
 /** Sales-owned default dashboard layout; only confirmed metrics and dimensions are eligible. */
 export function generateSalesDashboardConfig(name:string|undefined,defaultName:string,ready:ReadonlySet<MetricKey>,confirmedDimensions:readonly {field:string;role:'DATE'|'DIMENSION';concept?:string}[]):DashboardConfig{
  const definitions=[...METRIC_DEFINITIONS,...SALES_EXTENDED_DEFINITIONS];
- const salesKeys:MetricKey[]=["REVENUE","PROFIT","GROSS_MARGIN","ORDERS","CUSTOMERS","AVERAGE_ORDER_VALUE"];
- const keys=salesKeys.filter(k=>ready.has(k)).slice(0,30);
+ const keys=salesKpiKeys.filter(k=>ready.has(k)).slice(0,30);
  const groupable=(d:{field:string})=>!/(^|[\\s_-])(id|ids|reference|ref|uuid|guid|sku|code|line reference|number)$/i.test(d.field.trim());
  const salesTrend=ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="TIME"&&d.role==="DATE"):undefined;
  const salesCategory=ready.has("REVENUE")?confirmedDimensions.find(d=>d.concept==="CATEGORY"&&d.role==="DIMENSION"&&groupable(d)):undefined;
