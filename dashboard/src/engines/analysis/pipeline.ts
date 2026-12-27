@@ -9,6 +9,7 @@ import {calculateSalesAnalysisExtendedMetrics,calculateSalesCustomerMetrics,prep
 import {salesMeasureConcepts,salesDimensionConcepts} from '../sales/metric-rules';
 import {z} from 'zod';
 import {newRowGrainValid} from '../understanding/row-grain';
+import {selectAnalysisRows} from './selection';
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import {calculateDashboardMetrics,comparablePeriods,metricComparison,type MetricOutcome} from '../metrics/metric-engine';
 import {evaluateSalesAdjustments,evaluateSalesDecimalMetric} from '../sales/revenue';
@@ -31,11 +32,12 @@ const dimensions=new Set(['PRODUCT','CUSTOMER',...salesDimensionConcepts,'CUSTOM
 export function confirmedDimensions(confirmation:AnalysisConfirmation){return confirmation.confirmedMappings.filter(m=>dimensions.has(m.canonicalConcept)).map(m=>({field:m.sourceField,concept:m.canonicalConcept,role:m.canonicalConcept==='TIME'?'DATE' as const:'DIMENSION' as const}));}
 export function retainedTextFields(confirmation:AnalysisConfirmation){return confirmation.confirmedMappings.filter(m=>!measures.has(m.canonicalConcept)&&m.canonicalConcept!=='IGNORE'&&m.canonicalConcept!=='TIME').map(m=>m.sourceField);}
 export type DashboardAnalysis={frame?:import('../columnar/engine').ColumnarFrame;engineVersion:number;quality:{status:'FAIL'|'PASS';issues:{code:string;message:string}[];sourceRows:number;selectedRows:number;duplicateRows:number};outcomes:MetricOutcome[];dimensions:ReturnType<typeof confirmedDimensions>;comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null;comparisonPeriods?:ComparisonPeriods};
-export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,query:AnalysisQuery={filters:[],compare:false},historyRows:DashboardRow[]=prepared.rows,scope:'ALL'|'SALES_CHART'|'FINANCE'='ALL'):DashboardAnalysis{
+export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,query:AnalysisQuery={filters:[],compare:false},historyRows:DashboardRow[]=prepared.rows,scope:'ALL'|'SALES_CHART'|'FINANCE'|'OPERATIONS'='ALL'):DashboardAnalysis{
  const mappings=confirmation.confirmedMappings.map(m=>({...m,status:'CONFIRMED',role:m.canonicalConcept==='IGNORE'?'IGNORE':measures.has(m.canonicalConcept)?'MEASURE':'DIMENSION'}));
  let rules=confirmation.metricRules;
  if(scope!=='FINANCE')for(const m of mappings){const rule=rules.units?.[m.sourceField];if(rule)(m as typeof m&{unit?:string}).unit=canonicalUnit(rule).label;}
- const normalized=scope==='FINANCE'?{rows:prepared.rows,units:new Map<string,string>()}:normalizeBusinessUnits(prepared.rows,mappings,rules.units);let historical=scope==='FINANCE'?historyRows:normalizeBusinessUnits(historyRows,mappings,rules.units).rows;
+ const isolated=scope==='FINANCE'||scope==='OPERATIONS';
+ const normalized=isolated?{rows:prepared.rows,units:new Map<string,string>()}:normalizeBusinessUnits(prepared.rows,mappings,rules.units);let historical=isolated?historyRows:normalizeBusinessUnits(historyRows,mappings,rules.units).rows;
  const periods=analysisComparisonPeriods(query);let filters=effectiveAnalysisFilters(query,periods);
  const issues:{code:string;message:string}[]=[];
  const names=new Set(prepared.columns.map(c=>c.name));
@@ -51,11 +53,11 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  if(["INVOICE","INVOICE_ITEM","ORDER_ITEM","DAY"].includes(rules.grain)&&!newRowGrainValid(prepared.rows,mappings,rules.grain,rules.timezone))
   issues.push({code:"ROW_GRAIN",message:"Confirmed row grain requires complete, unique document/line keys, or one valid business day per row in the confirmed timezone. Review identity fields and grain."});
  const dims=confirmedDimensions(confirmation);
- const population=scope==='FINANCE'?{rows:normalized.rows,rules,historical,filters,queryFilters:filters}:prepareSalesAnalysisPopulation({
+ const population=isolated?{rows:normalized.rows,rules,historical,filters,queryFilters:filters}:prepareSalesAnalysisPopulation({
   enabled:Boolean(confirmation.salesEngine),mappings,normalizedRows:normalized.rows,
   dimensions:dims,timezone:rules.timezone,historical,rules,filters,queryFilters:query.filters
  });
- const rows=population.rows;
+ const rows=scope==='OPERATIONS'?selectAnalysisRows(normalized.rows,dims,rules.timezone,filters):population.rows;
  rules=population.rules;
  historical=population.historical;
  filters=population.filters;
@@ -64,6 +66,8 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const calculate=(subset:DashboardRow[],appliedFilters=filters,calculationRules=rules)=>calculateDashboardMetrics({decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows:subset,mappings,grain:calculationRules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:calculationRules.currency,currencyMode:calculationRules.currencyMode,timezone:calculationRules.timezone,appliedFilters},metricRulesToEngineSemantics(calculationRules));
  const metricsContext={arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
  if(scope==='FINANCE')return {engineVersion:ANALYSIS_ENGINE_VERSION,quality,outcomes:[],dimensions:dims,comparison:null};
+ const operations=calculateDashboardOperationsMetrics(metricsContext,rules);
+ if(scope==='OPERATIONS')return {engineVersion:ANALYSIS_ENGINE_VERSION,quality,outcomes:rows.length?operations:operations.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'})),dimensions:dims,comparison:null};
  // Sales owns chart result shaping and comparison. The shared pipeline supplies only governed core calculations.
  if(scope==='SALES_CHART'){
   return salesChartAnalysisResult({
@@ -75,7 +79,6 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  }
  const marketing=calculateDashboardMarketingMetrics(metricsContext,{marketingAttribution:rules.marketingAttribution,marketingSpendDeduplicated:rules.marketingSpendDeduplicated,marketingAcquisitionsConfirmed:rules.marketingAcquisitionsConfirmed},metricRulesToEngineSemantics(rules));
  const inventory=calculateDashboardInventoryMetrics(metricsContext,rules);
- const operations=calculateDashboardOperationsMetrics(metricsContext,rules);
  const totalFilters=filters.filter(f=>!mappings.some(m=>m.sourceField===f.field&&m.canonicalConcept==='PRODUCT'));
  const totals=historical.filter(row=>totalFilters.every(f=>f.type==='DATE_RANGE'?Boolean(f.end&&rules.timezone&&dashboardBusinessDay(row[f.field],rules.timezone)!>=f.value&&dashboardBusinessDay(row[f.field],rules.timezone)!<=f.end):f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value));
  const productMetrics=calculateProductMetrics(metricsContext,metricRulesToEngineSemantics(rules),totals,rules.customerHistoryConfirmed===true);
