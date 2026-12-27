@@ -66,13 +66,9 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  if(scope==='SALES_CHART'){
   return salesChartAnalysisResult({
    outcomes:calculate(rows),rowCount:rows.length,quantityUnit:normalized.units.get('QUANTITY'),
-   periods,filters:resolvedQuery.filters,
-   priorOutcomes:requestedFilters=>{
-    const priorRows=selectAnalysisRows(normalized.rows,dims,rules.timezone,requestedFilters);
-    const priorPopulation=resolveSalesAnalysisPopulation(Boolean(confirmation.salesEngine),mappings,priorRows,historical,rules,requestedFilters,requestedFilters);
-    return calculate(priorRows,priorPopulation.filters,priorPopulation.rules);
-   },
-   engineVersion:ANALYSIS_ENGINE_VERSION,quality,dimensions:dims
+   periods,filters:resolvedQuery.filters,normalizedRows:normalized.rows,dimensions:dims,timezone:rules.timezone,
+   currencyEnabled:Boolean(confirmation.salesEngine),mappings,historical,rules,calculate,
+   engineVersion:ANALYSIS_ENGINE_VERSION,quality
   });
  }
  const marketing=calculateDashboardMarketingMetrics(metricsContext,{marketingAttribution:rules.marketingAttribution,marketingSpendDeduplicated:rules.marketingSpendDeduplicated,marketingAcquisitionsConfirmed:rules.marketingAcquisitionsConfirmed},metricRulesToEngineSemantics(rules));
