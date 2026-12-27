@@ -24,19 +24,15 @@ export async function loadAnalysisInput(workspaceId:string,datasetId:string,vers
  const version=dataset?.activeVersion;
  if(!version||version.status!=='READY'||!version.profiledAt)throw Error('DATASET_UNAVAILABLE');
  if(versionId&&versionId!==version.id)throw Error('VERSION_CONFLICT');
- const parsed=analysisConfirmationSchema.safeParse(version.semantics);
+ const root=version.semantics&&typeof version.semantics==='object'&&!Array.isArray(version.semantics)?version.semantics as Record<string,unknown>:{};
+ const finance=dataset.dashboardType==='FINANCIAL'?readFinanceConfiguration(version.semantics):null;
+ const confirmationSource=finance?{...root,
+  confirmedMappings:finance.confirmedMappings??root.confirmedMappings,
+  metricRules:finance.metricRules??root.metricRules
+ }:version.semantics;
+ const parsed=analysisConfirmationSchema.safeParse(confirmationSource);
  if(!parsed.success||parsed.data.metricRules.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
- let confirmation=parsed.data;
- if(dataset.dashboardType==='FINANCIAL'){
-  const finance=readFinanceConfiguration(version.semantics);
-  const scoped=analysisConfirmationSchema.safeParse({...parsed.data,
-   confirmedMappings:Array.isArray(finance.confirmedMappings)?finance.confirmedMappings:parsed.data.confirmedMappings,
-   metricRules:finance.metricRules??parsed.data.metricRules
-  });
-  if(!scoped.success||scoped.data.metricRules.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
-  confirmation=scoped.data;
- }
- return {dataset,version,confirmation};
+ return {dataset,version,confirmation:parsed.data};
 }
 export async function prepareAnalysisInput(input:Awaited<ReturnType<typeof loadAnalysisInput>>&{salesProfile?:SalesSnapshot;result?:DashboardAnalysis;run?:{engineVersion:number}}){
  const {version,dataset,confirmation}=input;
