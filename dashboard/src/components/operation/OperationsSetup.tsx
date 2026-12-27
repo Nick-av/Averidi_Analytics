@@ -74,8 +74,9 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     const configKey=handoffDatasetId+':'+handoffVersionId;
     const savedMappingAmbiguous=found.confirmedMappings.some(mapping=>interpretation.ambiguousFields.includes(mapping.sourceField));
     const hasSavedConfiguration=found.confirmedMappings.length>0&&Boolean(found.metricRules)&&!savedMappingAmbiguous&&!found.operationsMappingsStale;
-    if(hasSavedConfiguration)setConfirmed(true);
-    if(autoConfiguredVersion.current!==configKey&&interpretation.autoConfirmedMappings.length&&!savedMappingAmbiguous){
+    const shouldAutoConfigure=autoConfiguredVersion.current!==configKey&&interpretation.autoConfirmedMappings.length>0&&!savedMappingAmbiguous;
+    if(hasSavedConfiguration&&!shouldAutoConfigure)setConfirmed(true);
+    if(shouldAutoConfigure){
      const mappingsByField=new Map<string,string>(interpretation.autoConfirmedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
      for(const mapping of found.confirmedMappings)mappingsByField.set(mapping.sourceField,mapping.canonicalConcept);
      const mappings=[...mappingsByField].map(([sourceField,canonicalConcept])=>({sourceField,canonicalConcept}));
