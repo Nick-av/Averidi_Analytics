@@ -10,7 +10,7 @@ export const DASHBOARD_SECTION_DEFAULTS={metrics:"Dashboard metrics and charts",
 export type DashboardSectionKey=keyof typeof DASHBOARD_SECTION_DEFAULTS;
 export type DashboardConfig={schemaVersion:1;template:DashboardTemplateKey;templateVersion:number;name:string;sectionTitles?:Partial<Record<DashboardSectionKey,string>>;widgets:DashboardWidget[];auto?:{engine:'AUTO';category:'MARKETING'|'FINANCE'|'OPERATIONS';hidden?:string[];order?:string[];breakdown?:string|null;shareChart?:'DONUT'|'BAR';trend?:string[]|null}};
 export const DASHBOARD_TEMPLATES:{key:DashboardTemplateKey;name:string;description:string;primary:MetricKey[];supporting:MetricKey[];minimum:number}[]=[
- {key:"SALES",name:"Sales performance",description:"Revenue, orders and customer activity.",primary:["REVENUE","ORDERS"],supporting:["CUSTOMERS","AVERAGE_ORDER_VALUE","UNITS"],minimum:1},
+ {key:"SALES",name:"Sales performance",description:"Revenue, orders and customer activity.",primary:[],supporting:[],minimum:0},
  {key:"EXECUTIVE",name:"Business overview",description:"A concise summary of the business.",primary:["REVENUE","ORDERS","CUSTOMERS"],supporting:["PROFIT","GROSS_MARGIN","UNITS"],minimum:2},
  {key:"CUSTOMER",name:"Customer overview",description:"Acquisition, repeat purchases, period retention and observed historical customer value.",primary:["CUSTOMERS"],supporting:["NEW_CUSTOMERS","REPEAT_CUSTOMERS","REPEAT_PURCHASE_RATE","RETAINED_CUSTOMERS","CUSTOMER_RETENTION_RATE","OBSERVED_CUSTOMER_VALUE","ORDERS","AVERAGE_ORDER_VALUE"],minimum:1},
  {key:"FINANCIAL",name:"Financial performance",description:"Revenue, cost and profitability where defined.",primary:["REVENUE","COST","PROFIT"],supporting:["GROSS_MARGIN"],minimum:1},
@@ -29,10 +29,12 @@ export function recommendDashboardTemplates(metrics:MetricOutcome[],marketingRea
  const inventoryEligible=ready.has("INVENTORY_STOCK_ON_HAND")&&ready.has("INVENTORY_STOCKOUT_RATE");
  const marketingEligible=ready.has("MARKETING_SPEND")&&ready.has("ATTRIBUTED_REVENUE")&&ready.has("MARKETING_ROI");
  return DASHBOARD_TEMPLATES.map(t=>{
-  const supported=t.primary.filter(key=>ready.has(key));
+  const salesSelection=t.key==="SALES"?salesDashboardMetricSelection(ready):null;
+  const supported=salesSelection?.supported??t.primary.filter(key=>ready.has(key));
+  const missing=salesSelection?.missing??t.primary.filter(key=>!ready.has(key));
   const specializedGap=(t.key==="INVENTORY"&&!inventoryEligible)||(t.key==="MARKETING"&&!marketingEligible)||(t.key==="OPERATIONS"&&!operationsEligible);
-  const available=(t.key==="CUSTOM"?ready.size>0:t.key==="MARKETING"?marketingEligible:t.key==="OPERATIONS"?operationsEligible:t.key==="INVENTORY"?inventoryEligible:supported.length>=t.minimum)&&!specializedGap;
-  return {key:t.key,name:t.name,description:t.description,available,supported,missing:t.primary.filter(key=>!ready.has(key)),reason:available?null:specializedGap?"This template requires confirmed domain-specific metrics that are not yet part of the governed catalog.":"The required business metrics are not yet available."};
+  const available=(t.key==="SALES"?salesSelection!.available:t.key==="CUSTOM"?ready.size>0:t.key==="MARKETING"?marketingEligible:t.key==="OPERATIONS"?operationsEligible:t.key==="INVENTORY"?inventoryEligible:supported.length>=t.minimum)&&!specializedGap;
+  return {key:t.key,name:t.name,description:t.description,available,supported,missing,reason:available?null:specializedGap?"This template requires confirmed domain-specific metrics that are not yet part of the governed catalog.":"The required business metrics are not yet available."};
  });
 }
 export function generateDashboardConfig(template:DashboardTemplateKey,metrics:MetricOutcome[],name?:string,marketingReady=false,operationsReady=false,inventoryReady=false,confirmedDimensions:readonly {field:string;role:'DATE'|'DIMENSION';concept?:string}[]=[]):DashboardConfig{
