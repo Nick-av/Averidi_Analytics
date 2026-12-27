@@ -1,6 +1,6 @@
 
-import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,analysisConfirmationSchema,type AnalysisConfirmation,analysisComparisonPeriods,effectiveAnalysisFilters} from "./query-contracts";
-export {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,analysisEngineVersionForDashboard,analysisConfirmationSchema,type AnalysisConfirmation,analysisComparisonPeriods,effectiveAnalysisFilters} from "./query-contracts";
+import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,FINANCE_ANALYSIS_ENGINE_VERSION,MARKETING_ANALYSIS_ENGINE_VERSION,analysisConfirmationSchema,type AnalysisConfirmation,analysisComparisonPeriods,effectiveAnalysisFilters} from "./query-contracts";
+export {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,FINANCE_ANALYSIS_ENGINE_VERSION,MARKETING_ANALYSIS_ENGINE_VERSION,analysisEngineVersionForDashboard,analysisConfirmationSchema,type AnalysisConfirmation,analysisComparisonPeriods,effectiveAnalysisFilters} from "./query-contracts";
 import {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 export {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 import {normalizeBusinessUnits,canonicalUnit} from '../metrics/units';
@@ -32,11 +32,11 @@ const dimensions=new Set(['PRODUCT','CUSTOMER',...salesDimensionConcepts,'CUSTOM
 export function confirmedDimensions(confirmation:AnalysisConfirmation){return confirmation.confirmedMappings.filter(m=>dimensions.has(m.canonicalConcept)).map(m=>({field:m.sourceField,concept:m.canonicalConcept,role:m.canonicalConcept==='TIME'?'DATE' as const:'DIMENSION' as const}));}
 export function retainedTextFields(confirmation:AnalysisConfirmation){return confirmation.confirmedMappings.filter(m=>!measures.has(m.canonicalConcept)&&m.canonicalConcept!=='IGNORE'&&m.canonicalConcept!=='TIME').map(m=>m.sourceField);}
 export type DashboardAnalysis={frame?:import('../columnar/engine').ColumnarFrame;engineVersion:number;quality:{status:'FAIL'|'PASS';issues:{code:string;message:string}[];warnings:{code:string;message:string}[];sourceRows:number;selectedRows:number;duplicateRows:number};outcomes:MetricOutcome[];dimensions:ReturnType<typeof confirmedDimensions>;comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null;comparisonPeriods?:ComparisonPeriods};
-export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,query:AnalysisQuery={filters:[],compare:false},historyRows:DashboardRow[]=prepared.rows,scope:'ALL'|'SALES_CHART'|'FINANCE'|'OPERATIONS'='ALL'):DashboardAnalysis{
+export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,query:AnalysisQuery={filters:[],compare:false},historyRows:DashboardRow[]=prepared.rows,scope:'ALL'|'SALES_CHART'|'FINANCE'|'MARKETING'|'OPERATIONS'='ALL'):DashboardAnalysis{
  const mappings=confirmation.confirmedMappings.map(m=>({...m,status:'CONFIRMED',role:m.canonicalConcept==='IGNORE'?'IGNORE':measures.has(m.canonicalConcept)?'MEASURE':'DIMENSION'}));
  let rules=confirmation.metricRules;
  if(scope==='ALL'||scope==='SALES_CHART')for(const m of mappings){const rule=rules.units?.[m.sourceField];if(rule)(m as typeof m&{unit?:string}).unit=canonicalUnit(rule).label;}
- const isolated=scope==='FINANCE'||scope==='OPERATIONS';
+ const isolated=scope==='FINANCE'||scope==='MARKETING'||scope==='OPERATIONS';
  const normalized=isolated?{rows:prepared.rows,units:new Map<string,string>()}:normalizeBusinessUnits(prepared.rows,mappings,rules.units);let historical=isolated?historyRows:normalizeBusinessUnits(historyRows,mappings,rules.units).rows;
  const periods=analysisComparisonPeriods(query);let filters=effectiveAnalysisFilters(query,periods);
  const issues:{code:string;message:string}[]=[];
@@ -72,7 +72,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,warnings,sourceRows:prepared.rawRows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
  const calculate=(subset:DashboardRow[],appliedFilters=filters,calculationRules=rules)=>calculateDashboardMetrics({decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows:subset,mappings,grain:calculationRules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:calculationRules.currency,currencyMode:calculationRules.currencyMode,timezone:calculationRules.timezone,appliedFilters},metricRulesToEngineSemantics(calculationRules));
  const metricsContext={arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
- if(scope==='FINANCE')return {engineVersion:ANALYSIS_ENGINE_VERSION,quality,outcomes:[],dimensions:dims,comparison:null};
+ if(scope==='FINANCE')return {engineVersion:FINANCE_ANALYSIS_ENGINE_VERSION,quality,outcomes:[],dimensions:dims,comparison:null};
  const operations=calculateDashboardOperationsMetrics(metricsContext,rules);
  if(scope==='OPERATIONS'){
   const outcomes=rows.length?operations:operations.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
@@ -98,6 +98,20 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   });
  }
  const marketing=calculateDashboardMarketingMetrics(metricsContext,{marketingAttribution:rules.marketingAttribution,marketingSpendDeduplicated:rules.marketingSpendDeduplicated,marketingAcquisitionsConfirmed:rules.marketingAcquisitionsConfirmed},metricRulesToEngineSemantics(rules));
+ if(scope==='MARKETING'){
+  const outcomes=rows.length?marketing:marketing.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
+  let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
+  if(periods){
+   const date=resolvedQuery.filters.find(filter=>filter.type==='DATE_RANGE')!;
+   const previousQuery={filters:resolvedQuery.filters.map(filter=>filter===date?{...filter,value:periods.previous.start,end:periods.previous.end}:filter),compare:false};
+   const prior=analyzeDashboardData(prepared,versionId,confirmation,previousQuery,historyRows,'MARKETING').outcomes;
+   comparison=Object.fromEntries(outcomes.map(metric=>{
+    const previous=prior.find(item=>item.key===metric.key),currentValue=metric.status==='READY'?metric.value:null,previousValue=previous?.status==='READY'?previous.value:null;
+    return [metric.key,{current:currentValue,previous:previousValue,...(currentValue!==null&&previousValue!==null?metricComparison(currentValue,previousValue):{absolute:null,percentage:null})}];
+   }));
+  }
+  return {engineVersion:MARKETING_ANALYSIS_ENGINE_VERSION,quality,outcomes,dimensions:dims,comparison,...(periods?{comparisonPeriods:periods}:{})};
+ }
  const inventory=calculateDashboardInventoryMetrics(metricsContext,rules);
  const totalFilters=filters.filter(f=>!mappings.some(m=>m.sourceField===f.field&&m.canonicalConcept==='PRODUCT'));
  const totals=historical.filter(row=>totalFilters.every(f=>f.type==='DATE_RANGE'?Boolean(f.end&&rules.timezone&&dashboardBusinessDay(row[f.field],rules.timezone)!>=f.value&&dashboardBusinessDay(row[f.field],rules.timezone)!<=f.end):f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value));
