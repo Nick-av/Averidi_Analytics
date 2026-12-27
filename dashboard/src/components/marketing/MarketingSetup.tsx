@@ -92,9 +92,9 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
       revenueBasis:keepSaved('revenueBasis',answer.revenueBasis==='NET'||answer.revenueBasis==='GROSS'?answer.revenueBasis:'UNKNOWN'),
       marketingAcquisitionsConfirmed:keepSaved('marketingAcquisitionsConfirmed',typeof answer.marketingAcquisitionsConfirmed==='boolean'?answer.marketingAcquisitionsConfirmed:undefined),
       marketingSpendDeduplicated:keepSaved('marketingSpendDeduplicated',typeof answer.marketingSpendDeduplicated==='boolean'?answer.marketingSpendDeduplicated:undefined)};
-     const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,mappings})});
+     const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',versionId:handoffVersionId,mappings})});
      if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not save suggested field meanings.');
-     const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(inferredRules)});
+     const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',rules:inferredRules})});
      if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not save suggested business rules.');
      setConfirmed(true);
      setMessage('Marketing suggestions saved. Analysis is recalculating; unresolved decisions will be shown for review before dashboard creation.');
@@ -205,17 +205,17 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
   setConfirming(true);setMessage('');
   try{
    if(mappings.length){
-    const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId:handoffVersionId,mappings})});
+    const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',versionId:handoffVersionId,mappings})});
     if(!response.ok)throw new Error(response.status===409?'The prepared Marketing version changed. Return to Studio and reload the dataset.':'Marketing field meanings could not be saved.');
    }
-   const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+   const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',rules:{
     ...currentRules,versionId:handoffVersionId,
     marketingAttribution:ruleChoices.marketingAttribution==='SOURCE_REPORTED'?'SOURCE_REPORTED':'UNCONFIRMED',
     currencyMode:ruleChoices.currencyMode==='SINGLE'?'SINGLE':ruleChoices.currencyMode==='MULTI'?'MULTI':'UNSPECIFIED',currency,
     revenueBasis:ruleChoices.revenueBasis==='NET'||ruleChoices.revenueBasis==='GROSS'?ruleChoices.revenueBasis:'UNKNOWN',
     marketingAcquisitionsConfirmed:ruleChoices.marketingAcquisitionsConfirmed===''?undefined:ruleChoices.marketingAcquisitionsConfirmed==='true',
     marketingSpendDeduplicated:ruleChoices.marketingSpendDeduplicated===''?undefined:ruleChoices.marketingSpendDeduplicated==='true'
-   })});
+   }} )});
    if(!response.ok)throw new Error(response.status===409?'The prepared Marketing version changed. Return to Studio and reload the dataset.':'Marketing business rules could not be saved.');
    setConfirmed(true);setMessage('Marketing field meanings and business rules saved. Starting Marketing analysis for this prepared version…');
   }catch(error){setMessage(error instanceof Error?error.message:'Unable to save Marketing confirmations.');}
