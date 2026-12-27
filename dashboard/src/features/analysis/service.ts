@@ -28,6 +28,7 @@ export async function loadAnalysisInput(workspaceId:string,datasetId:string,vers
  const root=version.semantics&&typeof version.semantics==='object'&&!Array.isArray(version.semantics)?version.semantics as Record<string,unknown>:{};
  const finance=dataset.dashboardType==='FINANCIAL'?readFinanceConfiguration(version.semantics):null;
  const operations=dataset.dashboardType==='OPERATIONS'?readOperationsConfiguration(version.semantics):null;
+ if(operations&&Array.isArray(operations.confirmedMappings)&&operations.confirmedMappings.length>0&&operations.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
  const domain=finance??operations;
  const confirmationSource=domain?{...root,
   confirmedMappings:domain.confirmedMappings??root.confirmedMappings,
