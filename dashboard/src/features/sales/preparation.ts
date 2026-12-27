@@ -9,12 +9,27 @@ import {assertCustomPermission} from '../permissions/policy';
 import {requireAnalysisAccess,prepareAnalysisInput,assertCurrentAnalysis} from '../analysis/service';
 import type {VerifiedDashboardActor} from '../../server/workspace-access';
 import {interpretSales,projectSalesData,identifySalesFields} from '../../engines/sales/interpret';
-import {SALES_ENGINE_BASE,salesAnswersSchema,salesSnapshotSchema,type SalesSnapshot} from '../../engines/sales/contracts';
+import {SALES_ENGINE_BASE,isSalesEngineVersion,salesAnswersSchema,salesSnapshotSchema,type SalesSnapshot} from '../../engines/sales/contracts';
 import {analyzeDashboardData,type AnalysisConfirmation} from '../../engines/analysis/pipeline';
 import {columnarEnabled,publishColumnarFrame} from '../../engines/columnar/engine';
 import {workspacePresentationSchema} from '../workspaces/presentation-contracts';
 
 /** Sales snapshots never overwrite shared field confirmations or their revision. */
+/** Validate and load the source/profile context for a persisted Sales analysis run. */
+export async function loadCurrentSalesAnalysis(workspaceId:string,datasetId:string,run:{id:string;versionId:string;semanticRevision:number;sourceChecksum:string;engineVersion:number;result:unknown}){
+ if(!isSalesEngineVersion(run.engineVersion))throw Error('STALE_ANALYSIS');
+ const profile=salesSnapshotSchema.safeParse((run.result as Record<string,unknown>|null)?.salesProfile);
+ if(!profile.success)throw Error('STALE_ANALYSIS');
+ const input=await salesAnalysisInput(workspaceId,datasetId,run.versionId,profile.data.confirmation);
+ if(run.semanticRevision!==input.version.semanticRevision||run.sourceChecksum!==input.version.checksum||profile.data.confirmation.metricRules.versionId!==run.versionId)throw Error('STALE_ANALYSIS');
+ return {...input,salesProfile:profile.data,run,result:run.result as import('../../engines/analysis/pipeline').DashboardAnalysis};
+}
+
+/** Apply Sales projection only through the Sales-owned preparation boundary. */
+export function prepareSalesProjection(prepared:DashboardPreparedData,profile:SalesSnapshot):DashboardPreparedData{
+ return projectSalesData(prepared,profile.projection);
+}
+
 export async function salesAnalysisInput(workspaceId:string,datasetId:string,versionId?:string,confirmation?:AnalysisConfirmation){
  const dataset=await dashboardDb.dashboardDataset.findFirst({where:{id:datasetId,workspaceId,status:'READY'},include:{activeVersion:true}});
  const version=dataset?.activeVersion;
