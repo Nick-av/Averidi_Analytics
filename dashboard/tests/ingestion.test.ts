@@ -43,13 +43,13 @@ test("same row identity with different values is retained as unresolved",()=>{
 });
 
 test("empty columns and invalid typed values are classified without fabricating values",()=>{
- const result=prepareDashboardRows([{record_id:"R1",amount:"12" ,unused:""},{record_id:"R2",amount:"not-a-number",unused:""}]);
+ const result=prepareDashboardRows([{record_id:"R1",amount:"12",unused:""},{record_id:"R2",amount:"24",unused:""},{record_id:"R3",amount:"36",unused:""},{record_id:"R4",amount:"48",unused:""},{record_id:"R5",amount:"60",unused:""},{record_id:"R6",amount:"72",unused:""},{record_id:"R7",amount:"84",unused:""},{record_id:"R8",amount:"96",unused:""},{record_id:"R9",amount:"108",unused:""},{record_id:"R10",amount:"not-a-number",unused:""}]);
  assert.deepEqual(result.profile.emptyColumns,["unused"]);
- assert.equal(result.rows[1].amount,null);
+ assert.equal(result.rows[9].amount,null);
  const issue=(result.profile.qualityIssues as Array<{field:string;kind:string;count:number}>).find(item=>item.field==="amount");
  assert.equal(issue?.kind,"INVALID_TYPED_VALUES");
  assert.equal(issue?.count,1);
- assert.equal(result.rawRows[1].amount,"not-a-number");
+ assert.equal(result.rawRows[9].amount,"not-a-number");
 });
 
 test("ingestion rejects an empty dataset", () => {
