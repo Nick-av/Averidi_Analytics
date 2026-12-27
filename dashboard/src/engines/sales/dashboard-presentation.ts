@@ -1,10 +1,9 @@
-import type {MetricOutcome} from "../metrics/metric-engine";
 import {generateDashboardConfig,type DashboardConfig,type DashboardWidget} from "../generation/dashboard-templates";
 import type {MetricKey,MetricOutcome} from "../metrics/metric-engine";
 import {METRIC_DEFINITIONS,SALES_EXTENDED_DEFINITIONS,CUSTOMER_PRODUCT_METRICS,MARKETING_METRIC_DEFINITIONS,INVENTORY_METRIC_DEFINITIONS,OPERATIONS_METRIC_DEFINITIONS} from "../metrics/metric-catalog";
 
 /** Sales-owned default dashboard layout; only confirmed metrics and dimensions are eligible. */
-export function generateSalesDashboardConfig(metrics:MetricOutcome[],name:string|undefined,defaultName:string,ready:ReadonlySet<MetricKey>,confirmedDimensions:readonly {field:string;role:'DATE'|'DIMENSION';concept?:string}[]):DashboardConfig{
+export function generateSalesDashboardConfig(name:string|undefined,defaultName:string,ready:ReadonlySet<MetricKey>,confirmedDimensions:readonly {field:string;role:'DATE'|'DIMENSION';concept?:string}[]):DashboardConfig{
  const definitions=[...METRIC_DEFINITIONS,...SALES_EXTENDED_DEFINITIONS,...CUSTOMER_PRODUCT_METRICS,...MARKETING_METRIC_DEFINITIONS,...INVENTORY_METRIC_DEFINITIONS,...OPERATIONS_METRIC_DEFINITIONS];
  const salesKeys:MetricKey[]=["REVENUE","PROFIT","GROSS_MARGIN","ORDERS","CUSTOMERS","AVERAGE_ORDER_VALUE"];
  const keys=salesKeys.filter(k=>ready.has(k)).slice(0,30);

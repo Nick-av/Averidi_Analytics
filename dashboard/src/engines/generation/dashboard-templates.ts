@@ -40,7 +40,7 @@ export function generateDashboardConfig(template:DashboardTemplateKey,metrics:Me
  if(!recommendation?.available)throw new Error("Dashboard template is not compatible with confirmed data.");
  const ready=confirmedDashboardMetricKeys(metrics);
  const definitions=[...METRIC_DEFINITIONS,...CUSTOMER_PRODUCT_METRICS,...MARKETING_METRIC_DEFINITIONS,...INVENTORY_METRIC_DEFINITIONS,...OPERATIONS_METRIC_DEFINITIONS];
- if(template==="SALES")return generateSalesDashboardConfig(metrics,name,selected.name,ready,confirmedDimensions);
+ if(template==="SALES")return generateSalesDashboardConfig(name,selected.name,ready,confirmedDimensions);
  const productField=template==='PRODUCT'?metrics.find(m=>m.key==='PRODUCT_REVENUE_SHARE'&&m.status==='READY')?.lineage.fields[0]:undefined;
  const candidateKeys=[...selected.primary,...selected.supporting];
  const keys=(template==="CUSTOM"?definitions.map(m=>m.key).filter(k=>ready.has(k)).slice(0,3):candidateKeys.filter(k=>ready.has(k)||template==="CUSTOMER"&&metrics.some(m=>m.key===k&&m.requiresPeriod===true))).filter((key,index,all)=>all.indexOf(key)===index).slice(0,30);
