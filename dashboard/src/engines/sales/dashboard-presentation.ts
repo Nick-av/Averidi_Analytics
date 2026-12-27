@@ -1,7 +1,47 @@
 import type {DashboardConfig,DashboardWidget} from "../generation/dashboard-templates";
 import type {MetricKey,MetricOutcome} from "../metrics/metric-engine";
 import {METRIC_DEFINITIONS} from "../metrics/metric-catalog";
-import {SALES_EXTENDED_DEFINITIONS} from "../metrics/sales-extended-metrics";
+import {SALES_EXTENDED_DEFINITIONS} from "./custom-measures";
+import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
+import {dashboardBusinessDay} from '../metrics/business-period';
+
+
+/** Sales-only visualization policy. Shared widget orchestration consumes this policy without owning Sales semantics. */
+const salesCoreMetricKeys=new Set<MetricKey>(["REVENUE","COST","PROFIT","GROSS_MARGIN","ORDERS","CUSTOMERS","UNITS","AVERAGE_ORDER_VALUE","AVERAGE_UNIT_PRICE"]);
+export function isSalesCoreMetric(key:MetricKey):boolean{return salesCoreMetricKeys.has(key);}
+export function salesWidgetPolicy(widgetId:string){
+ const topN=["sales-top-customers","sales-top-products","sales-top-subcategories"].includes(widgetId);
+ const extraMetricKeys=widgetId==="sales-revenue-category"||widgetId==="sales-top-subcategories"?["PROFIT"]:widgetId==="sales-segment-performance"?["ORDERS","CUSTOMERS","PROFIT","GROSS_MARGIN"]:widgetId==="sales-region-map"?["PROFIT","GROSS_MARGIN"]:widgetId==="sales-top-customers"?["ORDERS","AVERAGE_ORDER_VALUE"]:widgetId==="sales-top-products"?["REVENUE","GROSS_MARGIN"]:[];
+ return {topN,groupLimit:topN?5000:100,extraMetricKeys};
+}
+export function salesDateGroupLabel(kind:string,widgetId:string,day:string|null):string|null{
+ return kind==="SALES_TREND"||widgetId==="sales-order-date-heatmap"?day?.slice(0,7)??null:day;
+}
+type SalesRankablePoint={label:string;value:number|null;missing:boolean;segmentMetrics?:Record<string,number|null>};
+export function rankSalesWidgetSeries<T extends SalesRankablePoint>(series:T[],widgetId:string):{series:T[];profitRanked?:T[]}|null{
+ if(!["sales-top-subcategories","sales-top-customers","sales-top-products"].includes(widgetId))return null;
+ const ranked=series.filter(point=>point.value!==null&&Number.isFinite(point.value)&&!point.missing).sort((a,b)=>(b.value??0)-(a.value??0)||a.label.localeCompare(b.label)).slice(0,5);
+ const profitRanked=widgetId==="sales-top-subcategories"?series.filter(point=>point.segmentMetrics?.PROFIT!==null&&point.segmentMetrics?.PROFIT!==undefined&&!point.missing).sort((a,b)=>(b.segmentMetrics?.PROFIT??0)-(a.segmentMetrics?.PROFIT??0)||a.label.localeCompare(b.label)).slice(0,5):undefined;
+ return {series:ranked,...(profitRanked?{profitRanked}:{})};
+}
+/** Sales-only filter options retain bounded, nonempty source values from confirmed dimensions. */
+export function salesFilterOptions(rows:DashboardPreparedData['rows'],dimensions:readonly {field:string;concept:string;role:'DATE'|'DIMENSION'}[]){
+ const concepts=['GEOGRAPHY','CATEGORY','CUSTOMER_SEGMENT'] as const;
+ return Object.fromEntries(concepts.map(concept=>{
+  const dimension=dimensions.find(d=>d.concept===concept&&d.role==='DIMENSION');
+  if(!dimension)return [concept,[]] as const;
+  const values=new Set<string>();
+  for(const row of rows){const value=row[dimension.field];if(value!==null&&value!==undefined){const text=String(value);if(text&&text.length<=512)values.add(text);}}
+  return [concept,[...values].sort((a,b)=>a.localeCompare(b))] as const;
+ })) as Record<typeof concepts[number],string[]>;
+}
+/** Observed Sales source dates only; no guessed month boundaries or synthetic data. */
+export function salesDateExtent(rows:DashboardRow[],dimensions:readonly {field:string;role:'DATE'|'DIMENSION'}[],timezone:string|null|undefined){
+ const dimension=dimensions.find(d=>d.role==='DATE');if(!dimension||!timezone)return null;
+ let start:string|null=null,end:string|null=null;
+ for(const row of rows){const day=dashboardBusinessDay(row[dimension.field],timezone);if(!day)continue;if(start===null||day<start)start=day;if(end===null||day>end)end=day;}
+ return start&&end?{start,end}:null;
+}
 
 const salesKpiKeys:MetricKey[]=["REVENUE","PROFIT","GROSS_MARGIN","ORDERS","CUSTOMERS","AVERAGE_ORDER_VALUE"];
 const salesTemplatePrimaryKeys:MetricKey[]=["REVENUE","ORDERS"];
