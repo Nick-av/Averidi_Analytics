@@ -287,7 +287,8 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
   const conversions=columns.map(column=>{
     let converted=0,invalidated=0;
     for(let index=0;index<rows.length;index++){
-      const original=rawRows[index][column.name],value=rows[index][column.name];
+      const sourceIndex=keepIndexes[index];
+      const original=rawRows[sourceIndex][column.name],value=rows[index][column.name];
       if(typeof original!=="string"||isMissingCell(original)||column.dataType==="TEXT")continue;
       if(value===null)invalidated++;
       else if(value!==original)converted++;
