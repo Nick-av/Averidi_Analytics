@@ -223,7 +223,8 @@ export async function confirmWorkspaceDatasetFields(
     }
     const previouslyConfirmed=oldMappings.length===nextMappings.length&&oldMappings.every(mapping=>
       nextByField.get(mapping.sourceField)===mapping.canonicalConcept&&mapping.status==="CONFIRMED"&&mapping.role===(mapping.canonicalConcept==="IGNORE"?"IGNORE":"DIMENSION"));
-    const shouldWrite=changedFields.size>0||original.confirmationRequired!==true||!previouslyConfirmed||financeScope&&!(original.finance&&typeof original.finance==="object"&&!Array.isArray(original.finance));
+    const hasFinanceConfiguration=Boolean(original.finance&&typeof original.finance==="object"&&!Array.isArray(original.finance));
+    const shouldWrite=changedFields.size>0||(financeScope?(!hasFinanceConfiguration||!previouslyConfirmed):(original.confirmationRequired!==true||!previouslyConfirmed));
     if(shouldWrite){
       const priorRules=financeScope?financeConfig.metricRules:original.metricRules;
       const metricRules=changedFields.size?invalidateDependentMetricRules(priorRules,changedFields,changedConcepts):priorRules;
