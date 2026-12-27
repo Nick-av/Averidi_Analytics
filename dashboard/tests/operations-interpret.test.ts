@@ -59,7 +59,7 @@ test('Explicit Operations field corrections are retained with correction evidenc
 
 
 test('Persisted automatic Operations mappings retain automatic confirmation status without re-saving',async()=>{
- const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours\\n10,4\\n15,5\\n'),fileName:'operations-auto-persisted.csv'});
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours\n10,4\n15,5\n'),fileName:'operations-auto-persisted.csv'});
  const result=interpretOperations(prepared,{completed_units:'OPERATIONS_COMPLETED'},{completed_units:'AUTO'});
  assert.equal(result.fields.find(field=>field.name==='completed_units')?.confirmationStatus,'AUTO_CONFIRMED');
  assert.equal(result.confirmedMappings.find(mapping=>mapping.sourceField==='completed_units')?.canonicalConcept,'OPERATIONS_COMPLETED');
