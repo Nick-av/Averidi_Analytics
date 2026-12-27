@@ -22,15 +22,7 @@ export const CUSTOMER_PRODUCT_METRICS:MetricDefinition[]=[
  {key:'PRODUCT_REVENUE_SHARE',label:'Product revenue contribution',description:'Selected product revenue divided by revenue across represented products in the same period and other filters.',formula:'selected product revenue / all represented product revenue',requires:['PRODUCT','REVENUE'],format:'PERCENT'},
  {key:'PRODUCT_PROFIT_SHARE',label:'Product gross-profit contribution',description:'Selected product gross profit divided by gross profit across represented products. Negative contributions are retained; zero totals are unavailable.',formula:'selected product gross profit / all represented product gross profit',requires:['PRODUCT','REVENUE','COST'],format:'PERCENT'},
 ];
-export const MARKETING_METRIC_DEFINITIONS:MetricDefinition[]=[
- {key:"MARKETING_SPEND",label:"Marketing spend",description:"Non-duplicated, confirmed marketing expenditure.",formula:"SUM(confirmed ad spend)",requires:["MARKETING_SPEND"],format:"CURRENCY"},
- {key:"ATTRIBUTED_CONVERSIONS",label:"Attributed conversions",description:"Conversions explicitly attributed by the source.",formula:"SUM(source-attributed conversions)",requires:["MARKETING_CONVERSIONS"],format:"COUNT"},
- {key:"ATTRIBUTED_REVENUE",label:"Attributed revenue",description:"Revenue explicitly attributed by the source; attribution is not inferred.",formula:"SUM(source-attributed revenue)",requires:["ATTRIBUTED_REVENUE"],format:"CURRENCY"},
- {key:"MARKETING_CONVERSION_RATE",label:"Lead-to-conversion rate",description:"Source-attributed conversions divided by confirmed source leads.",formula:"SUM(attributed conversions) / SUM(leads)",requires:["MARKETING_CONVERSIONS","MARKETING_LEADS"],format:"PERCENT"},
- {key:"MARKETING_ROAS",label:"Marketing ROAS",description:"Source-attributed revenue divided by non-duplicated marketing spend.",formula:"SUM(attributed revenue) / SUM(marketing spend)",requires:["ATTRIBUTED_REVENUE","MARKETING_SPEND"],format:"PERCENT"},
- {key:"MARKETING_ROI",label:"Revenue-based marketing ROI",description:"(Source-attributed revenue minus marketing spend) divided by marketing spend. Does not deduct costs of goods, labor or overhead.",formula:"(SUM(attributed revenue) - SUM(marketing spend)) / SUM(marketing spend)",requires:["ATTRIBUTED_REVENUE","MARKETING_SPEND"],format:"PERCENT"},
- {key:"MARKETING_CAC",label:"Marketing customer acquisition cost",description:"Confirmed marketing spend divided by source-attributed unique new customers, with non-overlapping acquisition counts across rows. This is marketing acquisition cost, not fully loaded sales-and-marketing cost.",formula:"SUM(marketing spend) / SUM(source-attributed unique new customers)",requires:["MARKETING_SPEND","MARKETING_ACQUISITIONS"],format:"CURRENCY"},
-];
+
 export const INVENTORY_METRIC_DEFINITIONS:MetricDefinition[]=[
  {key:"INVENTORY_STOCK_ON_HAND",label:"Stock on hand",description:"Units currently held across one unique row per product.",formula:"SUM(current on-hand units)",requires:["PRODUCT","INVENTORY_ON_HAND"],format:"COUNT"},
  {key:"INVENTORY_STOCKOUT_PRODUCTS",label:"Stockout products",description:"Products with zero current stock or a confirmed source stockout indicator.",formula:"COUNT(products with stockout)",requires:["PRODUCT","INVENTORY_ON_HAND"],format:"COUNT"},
@@ -41,11 +33,4 @@ export const INVENTORY_METRIC_DEFINITIONS:MetricDefinition[]=[
  {key:"INVENTORY_REORDER_PRODUCTS",label:"Products needing replenishment",description:"Number of products below their confirmed lead-time plus safety coverage.",formula:"COUNT(products where current stock < CEIL(daily demand * coverage days))",requires:["PRODUCT","INVENTORY_ON_HAND","INVENTORY_DEMAND"],format:"COUNT"},
  {key:"INVENTORY_REORDER_GAP",label:"Units to replenish",description:"Additional units required for confirmed demand during lead and safety time.",formula:"SUM(MAX(0, CEIL(period demand / period days * (lead days + safety days) - current on-hand)))",requires:["PRODUCT","INVENTORY_ON_HAND","INVENTORY_DEMAND"],format:"COUNT"},
 ];
-export const OPERATIONS_METRIC_DEFINITIONS:MetricDefinition[]=[
- {key:"OPERATIONS_COMPLETED_TOTAL",label:"Completed work",description:"Source-confirmed completed jobs or tasks in the observation period.",formula:"SUM(completed work)",requires:["OPERATIONS_COMPLETED"],format:"COUNT"},
- {key:"OPERATIONS_LABOR_HOURS",label:"Labor hours",description:"Source-confirmed productive labor hours in the observation period.",formula:"SUM(labor hours)",requires:["OPERATIONS_HOURS"],format:"COUNT"},
- {key:"OPERATIONS_PRODUCTIVITY",label:"Completed work per labor hour",description:"Completed jobs divided by productive labor hours for the same observation period.",formula:"SUM(completed work) / SUM(labor hours)",requires:["OPERATIONS_COMPLETED","OPERATIONS_HOURS"],format:"COUNT"},
- {key:"OPERATIONS_AVG_CYCLE_HOURS",label:"Average cycle hours",description:"Total recorded completed-work cycle hours divided by completed work count.",formula:"SUM(cycle hours) / SUM(completed work)",requires:["OPERATIONS_CYCLE_HOURS","OPERATIONS_COMPLETED"],format:"COUNT"},
- {key:"OPERATIONS_ERRORS_TOTAL",label:"Operational errors",description:"Source-confirmed error count in the observation period.",formula:"SUM(operational errors)",requires:["OPERATIONS_ERRORS"],format:"COUNT"},
- {key:"OPERATIONS_DEFECT_RATE",label:"Defect rate",description:"Source-confirmed defective units divided by inspected units during the same period.",formula:"SUM(defective units) / SUM(inspected units)",requires:["OPERATIONS_ERRORS","OPERATIONS_INSPECTED"],format:"PERCENT"},
-];
+
