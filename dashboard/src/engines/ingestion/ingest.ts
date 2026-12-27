@@ -234,7 +234,7 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
   // Resolve only exact repeats carrying a dedicated row/transaction identity.
   // Order and invoice identifiers are deliberately excluded: repeated document
   // identifiers commonly represent legitimate line items or split transactions.
-  const identityColumn=columns.find(column=>/^(?:record|row|transaction|line[ _-]?item|entry)[ _-]?(?:id|key)$/i.test(column.name))?.name??null;
+  const identityColumn=columns.find(column=>/^(?:record|row|line[ _-]?item|entry)[ _-]?(?:id|key)$/i.test(column.name))?.name??null;
   const exactSeen=new Set<string>();let duplicateCount=0,removedDuplicates=0,unresolvedDuplicates=0;
   const identityRows=new Map<string,string>();
   const keepIndexes:number[]=[];
