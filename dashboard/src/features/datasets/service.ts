@@ -35,7 +35,10 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const latest=activeById.get(activeVersionId??"");
     const newest=versions[0];
     const semantics=latest?.semantics;
-    const confirmed=Boolean(semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"confirmationRequired" in semantics&&semantics.confirmationRequired===false);
+    const financeConfig=dataset.dashboardType==="FINANCIAL"?readFinanceConfiguration(semantics):null;
+    const confirmed=financeConfig
+      ?Array.isArray(financeConfig.confirmedMappings)&&financeConfig.confirmedMappings.length>0&&metricRulesSchema.safeParse(financeConfig.metricRules).success
+      :Boolean(semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"confirmationRequired" in semantics&&semantics.confirmationRequired===false);
     const rawFields=semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"fields" in semantics&&Array.isArray(semantics.fields)?semantics.fields:[];
     // Return only proposed field names and business concepts, never row values or raw metadata.
     // Suggestions remain advisory regardless of their inference confidence.
@@ -45,7 +48,6 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
       if(typeof entry.sourceName!=="string"||typeof entry.businessConcept!=="string")return [];
       return [{sourceField:entry.sourceName,proposedConcept:entry.businessConcept}];
     });
-    const financeConfig=dataset.dashboardType==="FINANCIAL"?readFinanceConfiguration(semantics):null;
     const recorded=financeConfig
       ?Array.isArray(financeConfig.confirmedMappings)?financeConfig.confirmedMappings:[]
       :semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"confirmedMappings" in semantics&&Array.isArray(semantics.confirmedMappings)?semantics.confirmedMappings:[];
