@@ -26,7 +26,7 @@
     "check:isolation": "node scripts/check-isolation.mjs",
     "worker:once": "tsx src/worker/run-once.ts",
     "test:worker-config": "node --import tsx --test tests/worker-configuration.test.ts",
-    "verify:item1": "npm run check:isolation && npm run db:validate && npm run db:generate && npm run test:ingestion && npm run test:phase4-append && npm run test:phase4-synchronize && npm run test:phase4-sources && npm run test:engines && npm run test:marketing && npm run test:inventory && npm run test:operations && npm run test:understanding && npm run test:storage && npm run test:generation && npm run test:views && npm run test:field-confirmation && npm run test:metric-rules && npm run test:data-boundary && npm run test:view-export && npm run test:worker-config && npm run typecheck && npm run build && npm run test:session-cookie && npm run test:release && npm run test:health-readiness && npm run test:workspaces && npm run test:workspace-origin && npm run test:browser-session && npm run test:admin-access && npm run test:entitlements && npm run test:admin-permissions && npm run test:admin-pagination && npm run test:admin-bridge && npm run test:subscription-lifecycle",
+    "verify:item1": "npm run check:isolation && npm run test:domain-engine-isolation && npm run db:validate && npm run db:generate && npm run test:ingestion && npm run test:phase4-append && npm run test:phase4-synchronize && npm run test:phase4-sources && npm run test:engines && npm run test:marketing && npm run test:inventory && npm run test:operations && npm run test:understanding && npm run test:storage && npm run test:generation && npm run test:views && npm run test:field-confirmation && npm run test:metric-rules && npm run test:data-boundary && npm run test:view-export && npm run test:worker-config && npm run typecheck && npm run build && npm run test:session-cookie && npm run test:release && npm run test:health-readiness && npm run test:workspaces && npm run test:workspace-origin && npm run test:browser-session && npm run test:admin-access && npm run test:entitlements && npm run test:admin-permissions && npm run test:admin-pagination && npm run test:admin-bridge && npm run test:subscription-lifecycle",
     "db:deploy": "node --import tsx scripts/migrate-database.mjs",
     "test:database": "node scripts/with-development-database.mjs -- node --import tsx --test tests/database-integration.test.ts",
     "verify:item2": "npm run db:validate && npm run db:deploy && npm run db:generate && npm run test:database && npm run test:auth-integration && npm run test:workspace-integration && npm run test:admin-audit && npm run db:check",
@@ -211,7 +211,8 @@
     "test:app-integration-boundary": "node --test tests/app-integration-boundary.test.mjs",
     "test:admin-customer-subscriptions": "node --import tsx --test tests/admin-customer-subscriptions.test.ts",
     "test:reverse-proxy": "node --test tests/reverse-proxy-config.test.mjs",
-    "verify:reverse-proxy": "npm run test:reverse-proxy"
+    "verify:reverse-proxy": "npm run test:reverse-proxy",
+    "test:domain-engine-isolation": "node --import tsx --test tests/dashboard-engine-version-isolation.test.ts"
   },
   "dependencies": {
     "@duckdb/node-api": "1.4.5-r.1",
