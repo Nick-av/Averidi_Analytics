@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {CUSTOMER_PRODUCT_METRICS} from '../metrics/metric-catalog';
+
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import {selectAnalysisRows} from '../analysis/selection';
 import {dashboardBusinessDay} from '../metrics/business-period';
@@ -588,13 +588,23 @@ export function salesChartAnalysisResult<Rules extends SalesCurrencyRules,Mappin
  return {engineVersion:input.engineVersion,quality:input.quality,outcomes:chart.outcomes,dimensions:input.dimensions,comparison:chart.comparison,...(input.periods?{comparisonPeriods:input.periods}:{})};
 }
 
+/** Sales-owned customer purchase and complete-history metric definitions. */
+export const SALES_CUSTOMER_METRIC_DEFINITIONS:MetricDefinition[]=[
+ {key:'NEW_CUSTOMERS',label:'New customers',description:'Customers whose first purchase in confirmed complete loaded history falls in the selected period.',formula:'COUNT(customers with first purchase in period)',requires:['CUSTOMER','ORDER','TIME'],format:'COUNT'},
+ {key:'REPEAT_CUSTOMERS',label:'Repeat customers',description:'Customers with at least two distinct orders in the selected records.',formula:'COUNT(customers with distinct orders >= 2)',requires:['CUSTOMER','ORDER'],format:'COUNT'},
+ {key:'REPEAT_PURCHASE_RATE',label:'Repeat purchase rate',description:'Repeat customers divided by active customers in the selected records.',formula:'repeat customers / active customers',requires:['CUSTOMER','ORDER'],format:'PERCENT'},
+ {key:'RETAINED_CUSTOMERS',label:'Retained customers',description:'Customers active in both this period and the immediately preceding equal-length period.',formula:'COUNT(current customers INTERSECT previous-period customers)',requires:['CUSTOMER','ORDER','TIME'],format:'COUNT'},
+ {key:'CUSTOMER_RETENTION_RATE',label:'Customer retention rate',description:'Previous-period active customers who also purchased in the selected period; not a churn prediction.',formula:'retained customers / previous-period active customers',requires:['CUSTOMER','ORDER','TIME'],format:'PERCENT'},
+ {key:'OBSERVED_CUSTOMER_VALUE',label:'Observed customer value',description:'Net revenue over confirmed complete loaded purchase history for selected active customers divided by those customers. Historical value, not predicted future lifetime value.',formula:'loaded-history net revenue of selected customers / selected active customers',requires:['CUSTOMER','ORDER','REVENUE'],format:'CURRENCY'},
+];
+
 /** Sales-owned customer purchase and complete-history calculations. */
 export function calculateSalesCustomerMetrics(ctx:SalesMetricContext,semantics:MetricSemantics,history:DashboardRow[],historyConfirmed=false,cohortRows:DashboardRow[]=history):MetricOutcome[]{
  const field=(key:string)=>{const matches=ctx.mappings.filter(m=>m.canonicalConcept===key&&m.role!=='IGNORE'&&['CONFIRMED','AUTO_CONFIRMED'].includes(m.status));return matches.length===1?matches[0].sourceField:null;};
  const date=field('TIME'),customer=field('CUSTOMER'),order=field('ORDER'),status=field('STATUS');
  const clean=(rows:DashboardRow[])=>semantics.cancellationTreatment==='EXCLUDE_ROWS'&&status?rows.filter(r=>!['CANCELLED','CANCELED','VOID','VOIDED'].includes(String(r[status]).trim().toUpperCase())):rows;
  const selected=clean(ctx.rows),all=clean(history),ranges=ctx.appliedFilters?.filter(f=>f.type==='DATE_RANGE')??[],period=ranges.length===1&&ranges[0].field===date?ranges[0]:undefined,core=calculateDashboardMetrics(ctx,semantics),byKey=(rows:DashboardRow[],key:string)=>calculateDashboardMetrics({...ctx,rows},semantics).find(m=>m.key===key);
- return CUSTOMER_PRODUCT_METRICS.filter(definition=>!definition.key.startsWith('PRODUCT_')).map(definition=>{
+ return SALES_CUSTOMER_METRIC_DEFINITIONS.map(definition=>{
   const lineage={datasetVersionId:ctx.versionId,fields:definition.requires.flatMap(k=>field(k)?[field(k)!]:[]),rowCount:selected.length,period:period?.end?{start:period.value,end:period.end}:null,currency:ctx.currency,filters:ctx.appliedFilters??[],definitionVersion:'behavior-v1-'+createHash('sha256').update(JSON.stringify({definition,semantics,historyConfirmed})).digest('hex').slice(0,20)};
   const reject=(reason:string):MetricOutcome=>({key:definition.key,definition,lineage,status:'UNAVAILABLE',value:null,reason});
   if(ctx.qualityStatus==='FAIL'||!selected.length||definition.requires.some(k=>!field(k)))return reject('Confirm unique required fields and resolve data quality.');
