@@ -1,4 +1,5 @@
 import {salesViewContext} from '../sales/view-context';
+import {salesPresentationConfig} from '../../engines/sales/dashboard-presentation';
 import {requiredFinanceQuestions} from '../../engines/finance/questions';
 import {salesBreakdownsSchema,salesHierarchy,type SalesBreakdowns} from '../../engines/sales/hierarchy';
 import {setAuditActor} from '../audit/context';
@@ -9,7 +10,7 @@ import {Prisma} from '@prisma/client';
 import {dashboardDb} from '../../server/db';
 import type {VerifiedDashboardActor} from '../../server/workspace-access';
 import {definitionSchema} from '../views/validation';
-import {generateDashboardConfig,salesPresentationConfig,recommendDashboardTemplates,type DashboardConfig} from '../../engines/generation/dashboard-templates';
+import {generateDashboardConfig,recommendDashboardTemplates,type DashboardConfig} from '../../engines/generation/dashboard-templates';
 import {analysisQuerySchema,type DashboardAnalysis} from '../../engines/analysis/pipeline';
 import {buildDashboardWidgets} from '../../engines/visualization/widgets';
 import {assertCurrentAnalysis,currentAnalysis,prepareAnalysisInput,requireAnalysisAccess} from './service';
