@@ -1,5 +1,5 @@
-// Reuse identical timezone formatters; high-cardinality Sales charts otherwise
-// construct thousands of Intl objects while evaluating the same source dates.
+// Shared date/timezone utilities. Cache Intl formatters to avoid repeated allocations
+// when any dashboard evaluates high-cardinality date series.
 const calendarFormatters=new Map<string,Intl.DateTimeFormat>();
 function calendarFormatter(timezone:string){
  const cached=calendarFormatters.get(timezone);if(cached)return cached;
@@ -24,11 +24,12 @@ export function dashboardBusinessDay(value:unknown,timezone:string):string|null{
  const y=get("year"),m=get("month"),d=get("day");
  return y&&m&&d?`${y}-${m}-${d}`:null;
 }
+/** Inclusive calendar-period membership using the workspace timezone. */
 export function dashboardInBusinessPeriod(value:unknown,timezone:string,start:string,end:string){
  const day=dashboardBusinessDay(value,timezone);
  return day!==null&&day>=start&&day<=end;
 }
-
+/** Generic equal-length prior-period calculation for dashboard comparisons. */
 export function comparablePeriods(start:string,end:string):{current:{start:string;end:string};previous:{start:string;end:string}}{
  const a=new Date(start+"T00:00:00Z"),b=new Date(end+"T00:00:00Z");
  if(!Number.isFinite(a.getTime())||!Number.isFinite(b.getTime())||a.toISOString().slice(0,10)!==start||b.toISOString().slice(0,10)!==end||a>b)throw new Error("Invalid comparison dates.");
