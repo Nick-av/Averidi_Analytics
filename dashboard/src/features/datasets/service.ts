@@ -4,7 +4,7 @@ import {readFinanceConfiguration,mergeFinanceConfiguration} from '../../engines/
 import {readOperationsConfiguration,mergeOperationsConfiguration} from '../../engines/operation/configuration';
 import {grainSuggestionSchema} from "../../engines/understanding/row-grain";
 import {setAuditActor} from '../audit/context';
-import {ANALYSIS_ENGINE_VERSION} from "../../engines/analysis/pipeline";
+import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION} from "../../engines/analysis/pipeline";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { fieldConfirmationSchema, validateFieldConfirmations, metricRulesSchema } from "./metric-rules";
@@ -30,7 +30,7 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     where:{id:{in:datasets.flatMap(item=>item.activeVersionId?[item.activeVersionId]:[])}},
     select:{id:true,version:true,semantics:true,profiledAt:true,semanticRevision:true,rowCount:true,createdAt:true,importSummary:true},
   });
-  const analyses=await dashboardDb.dashboardAnalysisRun.findMany({where:{workspaceId,versionId:{in:activeVersions.map(v=>v.id)},engineVersion:ANALYSIS_ENGINE_VERSION},select:{versionId:true,semanticRevision:true,status:true}});
+  const analyses=await dashboardDb.dashboardAnalysisRun.findMany({where:{workspaceId,versionId:{in:activeVersions.map(v=>v.id)},engineVersion:{in:[ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION]}},select:{versionId:true,semanticRevision:true,engineVersion:true,status:true}});
   const activeById=new Map(activeVersions.map(version=>[version.id,version]));
   return datasets.map(({versions,activeVersionId,...dataset})=>{
     const latest=activeById.get(activeVersionId??"");
@@ -63,7 +63,8 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const metricRules=rulesValue!==undefined?metricRulesSchema.safeParse(rulesValue):null;
     const ontology=semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"ontology" in semantics?semantics.ontology:null;
     const suggestion=grainSuggestionSchema.safeParse(ontology&&typeof ontology==="object"&&!Array.isArray(ontology)&&"datasetGrain" in ontology?ontology.datasetGrain:null);
-    const analysis=analyses.find(a=>a.versionId===latest?.id&&a.semanticRevision===latest?.semanticRevision);
+    const expectedEngineVersion=dataset.dashboardType==='OPERATIONS'?OPERATIONS_ANALYSIS_ENGINE_VERSION:ANALYSIS_ENGINE_VERSION;
+    const analysis=analyses.find(a=>a.versionId===latest?.id&&a.semanticRevision===latest?.semanticRevision&&a.engineVersion===expectedEngineVersion);
     const version=latest??newest;
     const importSummary=version?.importSummary&&typeof version.importSummary==="object"&&!Array.isArray(version.importSummary)?version.importSummary as Record<string,unknown>:null;
     return {...dataset,analysisStatus:analysis?.status??null,latestVersionId:latest?.id??null,metricConfirmationRequired:!confirmed,grainSuggestion:suggestion.success?suggestion.data:null,pendingVersionId:newest?.status==="PENDING"?newest.id:null,suggestedMappings,confirmedMappings,metricRules:metricRules?.success?metricRules.data:null,fileName:typeof importSummary?.salesFileName==="string"?importSummary.salesFileName:null,rowCount:version?.rowCount??null,sourceVersion:version?.version??null,uploadedAt:version?.createdAt?.toISOString()??null,uploadStatus:newest?.status??null};
