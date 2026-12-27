@@ -4,6 +4,7 @@ import {prepareDashboardFile} from '../src/engines/ingestion/ingest';
 import {interpretOperations} from '../src/engines/operation/interpret';
 import {mergeOperationsConfiguration,readOperationsConfiguration} from '../src/engines/operation/configuration';
 import {analysisConfirmationSchema} from '../src/engines/analysis/query-contracts';
+import {fieldConfirmationSchema} from '../src/features/datasets/metric-rules';
 import {analyzeDashboardData,OPERATIONS_ANALYSIS_ENGINE_VERSION} from '../src/engines/analysis/pipeline';
 
 test('Operations interpreter identifies high-confidence operational measures from prepared values',async()=>{
@@ -54,6 +55,22 @@ test('Explicit Operations field corrections are retained with correction evidenc
  assert.deepEqual(result.autoConfirmedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]),[['output','OPERATIONS_COMPLETED'],['worker_time','OPERATIONS_HOURS']]);
  assert.ok(result.fields.find(field=>field.name==='output')?.evidence.includes('Explicit Operations field correction'));
  assert.equal(result.fields.find(field=>field.name==='output')?.confirmationStatus,'USER_CONFIRMED');
+});
+
+
+test('Persisted automatic Operations mappings retain automatic confirmation status without re-saving',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours\\n10,4\\n15,5\\n'),fileName:'operations-auto-persisted.csv'});
+ const result=interpretOperations(prepared,{completed_units:'OPERATIONS_COMPLETED'},{completed_units:'AUTO'});
+ assert.equal(result.fields.find(field=>field.name==='completed_units')?.confirmationStatus,'AUTO_CONFIRMED');
+ assert.equal(result.confirmedMappings.find(mapping=>mapping.sourceField==='completed_units')?.canonicalConcept,'OPERATIONS_COMPLETED');
+ assert.equal(result.autoConfirmedMappings.some(mapping=>mapping.sourceField==='completed_units'),false);
+});
+
+test('Field confirmation schema preserves AUTO and USER confirmation origins',()=>{
+ const automatic=fieldConfirmationSchema.parse({versionId:'ops-v1',mappings:[{sourceField:'completed_units',canonicalConcept:'OPERATIONS_COMPLETED',confirmationSource:'AUTO'}]});
+ const manual=fieldConfirmationSchema.parse({versionId:'ops-v1',mappings:[{sourceField:'labor_hours',canonicalConcept:'OPERATIONS_HOURS',confirmationSource:'USER'}]});
+ assert.equal(automatic.mappings[0].confirmationSource,'AUTO');
+ assert.equal(manual.mappings[0].confirmationSource,'USER');
 });
 
 test('Operations configuration is namespaced and preserves other dashboard configuration',()=>{
