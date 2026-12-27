@@ -1,6 +1,4 @@
 import {isSalesEngineVersion,type SalesSnapshot} from '../../engines/sales/contracts';
-import {readFinanceConfiguration} from '../../engines/finance/configuration';
-import {readMarketingConfiguration} from '../../engines/marketing/configuration';
 import {calculateFinanceMetrics} from '../../engines/finance/metrics';
 import {readOperationsConfiguration} from '../../engines/operation/configuration';
 import {workspacePolicy} from '../permissions/policy';
@@ -27,20 +25,26 @@ export async function loadAnalysisInput(workspaceId:string,datasetId:string,vers
  const version=dataset?.activeVersion;
  if(!version||version.status!=='READY'||!version.profiledAt)throw Error('DATASET_UNAVAILABLE');
  if(versionId&&versionId!==version.id)throw Error('VERSION_CONFLICT');
- const root=version.semantics&&typeof version.semantics==='object'&&!Array.isArray(version.semantics)?version.semantics as Record<string,unknown>:{};
- const finance=dataset.dashboardType==='FINANCIAL'?readFinanceConfiguration(version.semantics):null;
- const marketing=dataset.dashboardType==='MARKETING'?readMarketingConfiguration(version.semantics):null;
- const operations=dataset.dashboardType==='OPERATIONS'?readOperationsConfiguration(version.semantics):null;
- if(operations&&Array.isArray(operations.confirmedMappings)&&operations.confirmedMappings.length>0&&operations.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
- if(marketing&&marketing.versionId!==undefined&&marketing.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
- const domain=finance??marketing??operations;
- const confirmationSource=domain?{...root,
-  confirmedMappings:domain.confirmedMappings??root.confirmedMappings,
-  metricRules:domain.metricRules??root.metricRules
- }:version.semantics;
- const parsed=analysisConfirmationSchema.safeParse(confirmationSource);
- if(!parsed.success||parsed.data.metricRules.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
- return {dataset,version,confirmation:parsed.data};
+ let confirmation:import('../../engines/analysis/query-contracts').AnalysisConfirmation;
+ if(dataset.dashboardType==='FINANCIAL'){
+  const {prepareFinanceAnalysisConfirmation}=await import('../finance/preparation');
+  confirmation=prepareFinanceAnalysisConfirmation(version.semantics,version.id);
+ }else if(dataset.dashboardType==='MARKETING'){
+  const {prepareMarketingAnalysisConfirmation}=await import('../marketing/preparation');
+  confirmation=prepareMarketingAnalysisConfirmation(version.semantics,version.id);
+ }else{
+  const root=version.semantics&&typeof version.semantics==='object'&&!Array.isArray(version.semantics)?version.semantics as Record<string,unknown>:{};
+  const operations=dataset.dashboardType==='OPERATIONS'?readOperationsConfiguration(version.semantics):null;
+  if(operations&&Array.isArray(operations.confirmedMappings)&&operations.confirmedMappings.length>0&&operations.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
+  const confirmationSource=operations?{...root,
+   confirmedMappings:operations.confirmedMappings??root.confirmedMappings,
+   metricRules:operations.metricRules??root.metricRules
+  }:version.semantics;
+  const parsed=analysisConfirmationSchema.safeParse(confirmationSource);
+  if(!parsed.success||parsed.data.metricRules.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
+  confirmation=parsed.data;
+ }
+ return {dataset,version,confirmation};
 }
 export async function prepareAnalysisInput(input:Awaited<ReturnType<typeof loadAnalysisInput>>&{salesProfile?:SalesSnapshot;result?:DashboardAnalysis;run?:{engineVersion:number}}){
  const {version,dataset,confirmation}=input;
