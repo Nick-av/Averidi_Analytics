@@ -5,7 +5,7 @@ export type OperationsConcept=typeof OPERATIONS_BASE_FIELD_CONCEPTS[number]|type
 export type OperationsCandidate={concept:OperationsConcept;confidence:number;evidence:string};
 export type OperationsFieldInterpretation={
  name:string;concept:OperationsConcept|'UNKNOWN';dataType:string;confidence:number;evidence:string;
- complete:boolean;distinctCount:number;unique:boolean;
+ confirmationStatus:'AUTO_CONFIRMED'|'USER_CONFIRMED'|'NEEDS_CONFIRMATION';complete:boolean;distinctCount:number;unique:boolean;
  candidates:OperationsCandidate[];alternatives:OperationsCandidate[];ambiguous:boolean;
 };
 export type OperationsInterpretation={
@@ -86,7 +86,7 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
   if(override){
    const evidence='Explicit Operations field correction supplied by the user.';
    const selected:OperationsCandidate={concept:override,confidence:1,evidence};
-   return {name:column.name,concept:override,dataType:column.dataType,confidence:1,evidence,complete,distinctCount,unique,candidates:[selected,...candidates.filter(item=>item.concept!==override)],alternatives:candidates.filter(item=>item.concept!==override),ambiguous:false};
+   return {name:column.name,concept:override,dataType:column.dataType,confidence:1,evidence,confirmationStatus:'USER_CONFIRMED' as const,complete,distinctCount,unique,candidates:[selected,...candidates.filter(item=>item.concept!==override)],alternatives:candidates.filter(item=>item.concept!==override),ambiguous:false};
   }
   const best=candidates[0],second=candidates[1];
   const concept=best&&best.confidence>=0.68?best.concept:'UNKNOWN';
@@ -97,10 +97,14 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
  for(const field of fields)if(field.concept!=='UNKNOWN')conceptCounts.set(field.concept,(conceptCounts.get(field.concept)??0)+1);
  const ambiguousFields=new Set(fields.filter(field=>field.ambiguous).map(field=>field.name));
  for(const field of fields)if(field.concept!=='UNKNOWN'&&(conceptCounts.get(field.concept)??0)>1)ambiguousFields.add(field.name);
- const resolvedFields=fields.map(field=>ambiguousFields.has(field.name)?{...field,concept:'UNKNOWN' as const,ambiguous:true,evidence:field.evidence+' Multiple columns compete for this Operations meaning; select the correct field explicitly.'}:field);
+ const resolvedFields=fields.map(field=>{
+  if(ambiguousFields.has(field.name))return {...field,concept:'UNKNOWN' as const,ambiguous:true,confirmationStatus:'NEEDS_CONFIRMATION' as const,evidence:field.evidence+' Multiple columns compete for this Operations meaning; select the correct field explicitly.'};
+  const confirmationStatus=field.confirmationStatus==='USER_CONFIRMED'?'USER_CONFIRMED':field.concept!=='UNKNOWN'&&field.confidence>=0.9?'AUTO_CONFIRMED':'NEEDS_CONFIRMATION';
+  return {...field,confirmationStatus};
+ });
  const confirmedMappings:OperationsInterpretation['confirmedMappings']=[];
  for(const field of resolvedFields){
-  if(field.concept==='UNKNOWN'||field.ambiguous||ambiguousFields.has(field.name)||field.confidence<0.9)continue;
+  if(field.concept==='UNKNOWN'||field.ambiguous||field.confirmationStatus==='NEEDS_CONFIRMATION')continue;
   if((conceptCounts.get(field.concept)??0)!==1)continue;
   confirmedMappings.push({sourceField:field.name,canonicalConcept:field.concept,confidence:field.confidence,evidence:field.evidence});
  }
@@ -108,6 +112,6 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
  if(ambiguousFields.size)warnings.push('Some Operations fields have competing or ambiguous interpretations and require explicit confirmation.');
  if(!fields.some(field=>field.concept==='OPERATIONS_COMPLETED'))warnings.push('No unambiguous completed-work field was identified.');
  if(!fields.some(field=>field.concept==='OPERATIONS_HOURS'))warnings.push('No unambiguous labor-hours field was identified; productivity remains unavailable until a valid field is confirmed.');
- const autoConfirmedMappings=confirmedMappings;
+ const autoConfirmedMappings=confirmedMappings.filter(mapping=>resolvedFields.find(field=>field.name===mapping.sourceField)?.confirmationStatus==='AUTO_CONFIRMED');
  return {version:1,fields:resolvedFields,autoConfirmedMappings,confirmedMappings,ambiguousFields:[...ambiguousFields],warnings};
 }
