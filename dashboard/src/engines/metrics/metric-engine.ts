@@ -1,4 +1,3 @@
-import {compileSalesPlan,executeSalesPlan} from '../sales/revenue';
 import {METRIC_DEFINITIONS,UNKNOWN_METRIC_SEMANTICS} from "./metric-catalog";
 export {METRIC_DEFINITIONS,UNKNOWN_METRIC_SEMANTICS} from "./metric-catalog";
 import {enforceDashboardQueryLimits,enforceDashboardQueryFilterBounds,DASHBOARD_QUERY_LIMITS} from "./query-limits";
@@ -12,7 +11,7 @@ export type MetricKey="SALES_FORECAST_MAE"|"SALES_FORECAST_RMSE"|"SALES_FORECAST
 export type MetricMapping={sourceField:string;canonicalConcept:string;status:string;role:string;unit?:string|null};
 export type MetricDefinition={key:MetricKey;label:string;description:string;formula:string;requires:string[];format:"CURRENCY"|"COUNT"|"PERCENT"};
 export type MetricOutcome={requiresPeriod?:boolean;key:MetricKey;status:"READY"|"NEEDS_CONFIRMATION"|"UNAVAILABLE";value:number|null;reason:string|null;definition:MetricDefinition;lineage:{datasetVersionId:string;fields:string[];rowCount:number;period:{start:string;end:string}|null;currency:string|null;exactValue?:string;aggregation?:string;definitionVersion?:string;refreshedAt?:string|null;calculatedAt?:string|null;unit?:string|null;filters?:{type:"DATE_RANGE"|"CATEGORY"|"MISSING";field:string;value:string;end?:string}[]}};
-export type MetricContext={arithmetic?:'DECIMAL';rows:DashboardRow[];mappings:MetricMapping[];grain:string;grainStatus:string;versionId:string;qualityStatus:"PASS"|"WARN"|"FAIL";currency:string|null;currencyMode:"UNSPECIFIED"|"SINGLE"|"MULTI";dateField?:string|null;timezone?:string|null;appliedFilters?:{type:"DATE_RANGE"|"CATEGORY"|"MISSING";field:string;value:string;end?:string}[]};
+export type MetricContext={arithmetic?:'DECIMAL';decimalEvaluator?:(rows:DashboardRow[],key:string,currency:string|null,semantics:MetricSemantics,memo:Map<string,unknown>)=>{value:number;exact:string;aggregation:string};rows:DashboardRow[];mappings:MetricMapping[];grain:string;grainStatus:string;versionId:string;qualityStatus:"PASS"|"WARN"|"FAIL";currency:string|null;currencyMode:"UNSPECIFIED"|"SINGLE"|"MULTI";dateField?:string|null;timezone?:string|null;appliedFilters?:{type:"DATE_RANGE"|"CATEGORY"|"MISSING";field:string;value:string;end?:string}[]};
 
 export type MetricSemantics={units?:import("./units").UnitRules;rowGrain?:string;rowAmountsConfirmed?:boolean;revenueBasis:"NET"|"GROSS"|"UNKNOWN";costBasis:"COGS"|"UNKNOWN";refundsIncluded:boolean|null;discountsIncluded:boolean|null;taxIncluded:boolean|null;shippingIncluded:boolean|null;cancellationTreatment?:"UNKNOWN"|"ALREADY_EXCLUDED"|"EXCLUDE_ROWS";returnTreatment?:"UNKNOWN"|"ALREADY_NETTED"|"DEDUCT_RETURNED_UNITS"};
 
@@ -28,7 +27,7 @@ function validatedRows(ctx:MetricContext,period?:{start:string;end:string}){
 }
 export function calculateDashboardMetrics(ctx:MetricContext,semantics:MetricSemantics=UNKNOWN_METRIC_SEMANTICS,period?:{start:string;end:string}):MetricOutcome[]{
  enforceDashboardQueryLimits({rows:ctx.rows.length,columns:ctx.rows[0]?Object.keys(ctx.rows[0]).length:0,mappings:ctx.mappings.length});
- if(ctx.appliedFilters)enforceDashboardQueryFilterBounds(ctx.appliedFilters,ctx.arithmetic==='DECIMAL'&&ctx.mappings.some(m=>m.canonicalConcept==='CURRENCY'&&ctx.appliedFilters!.some(f=>f.field===m.sourceField&&f.type==='CATEGORY'&&/^[A-Z]{3}$/.test(f.value)))?1:0);
+ if(ctx.appliedFilters)enforceDashboardQueryFilterBounds(ctx.appliedFilters,ctx.decimalEvaluator&&ctx.mappings.some(m=>m.canonicalConcept==='CURRENCY'&&ctx.appliedFilters!.some(f=>f.field===m.sourceField&&f.type==='CATEGORY'&&/^[A-Z]{3}$/.test(f.value)))?1:0);
  if(period){
   if(typeof period.start!=="string"||typeof period.end!=="string"||
     period.start.length>DASHBOARD_QUERY_LIMITS.maxFilterValueLength||
@@ -47,8 +46,7 @@ export function calculateDashboardMetrics(ctx:MetricContext,semantics:MetricSema
  const cancellationRows=treatment==="EXCLUDE_ROWS"&&normalized&&!invalidStatuses&&ctx.grain==="ORDER"
   ?projected.filter((_,i)=>!["CANCELLED","CANCELED","VOID","VOIDED"].includes(normalized[i]!)):null;
  const rows=cancellationRows??projected;
- const decimalPlan=ctx.arithmetic==='DECIMAL'?compileSalesPlan(ctx.currency??'currency',{refunds:semantics.refundsIncluded===false,discounts:semantics.discountsIncluded===false,returns:semantics.returnTreatment==='DEDUCT_RETURNED_UNITS'}):null;
- const decimalMemo=new Map<string,import('@prisma/client').Prisma.Decimal>();
+ const decimalMemo=new Map<string,unknown>();
  return METRIC_DEFINITIONS.map(definition=>{
   const lineage={datasetVersionId:ctx.versionId,fields:[] as string[],rowCount:rows.length,period:period??null,currency:ctx.currency,definitionVersion:dashboardMetricGovernanceVersion(definition,semantics),filters:ctx.appliedFilters??(period&&ctx.dateField?[{type:"DATE_RANGE" as const,field:ctx.dateField,value:period.start,end:period.end}]:[])};
   const unavailable=(reason:string,status:"UNAVAILABLE"|"NEEDS_CONFIRMATION"="NEEDS_CONFIRMATION"):MetricOutcome=>({key:definition.key,status,value:null,reason,definition,lineage});
@@ -126,8 +124,8 @@ export function calculateDashboardMetrics(ctx:MetricContext,semantics:MetricSema
    case "AVERAGE_ORDER_VALUE":value=revenue!==null&&orders!==null&&orders>0?revenue/orders:null;break;
    case "AVERAGE_UNIT_PRICE":value=revenue!==null&&units!==null&&units!==0?revenue/units:null;break;
   }
-  if(ctx.arithmetic==='DECIMAL'&&['REVENUE','COST','PROFIT','GROSS_MARGIN','ORDERS','CUSTOMERS','UNITS','AVERAGE_ORDER_VALUE','AVERAGE_UNIT_PRICE'].includes(definition.key)){
-   try{const calculated=executeSalesPlan(rows,decimalPlan!,definition.key,decimalMemo);value=calculated.value;Object.assign(lineage,{exactValue:calculated.exact,aggregation:calculated.aggregation});}
+  if(ctx.decimalEvaluator&&['REVENUE','COST','PROFIT','GROSS_MARGIN','ORDERS','CUSTOMERS','UNITS','AVERAGE_ORDER_VALUE','AVERAGE_UNIT_PRICE'].includes(definition.key)){
+   try{const calculated=ctx.decimalEvaluator(rows,definition.key,ctx.currency,semantics,decimalMemo);value=calculated.value;Object.assign(lineage,{exactValue:calculated.exact,aggregation:calculated.aggregation});}
    catch{return unavailable('The calculation requires valid compatible inputs and a nonzero denominator.','UNAVAILABLE');}
   }
   if(value===null||!Number.isFinite(value))return unavailable("Metric has missing or invalid inputs, or a zero denominator.","UNAVAILABLE");

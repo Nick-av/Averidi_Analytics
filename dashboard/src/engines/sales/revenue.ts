@@ -97,6 +97,22 @@ export function executeSalesPlan(rows:DashboardRow[],plan:ReturnType<typeof comp
  return {exact:value.toFixed(),value:numeric,unit:plan.units[requested],aggregation:plan.definitions[requested].aggregation};
 }
 
+/** Sales-owned decimal evaluator injected into the generic metric engine. */
+export function evaluateSalesDecimalMetric(
+ rows:DashboardRow[],
+ key:string,
+ currency:string|null,
+ semantics:{refundsIncluded:boolean|null;discountsIncluded:boolean|null;returnTreatment?:'UNKNOWN'|'ALREADY_NETTED'|'DEDUCT_RETURNED_UNITS'},
+ memo:Map<string,unknown>
+){
+ const plan=compileSalesPlan(currency??'currency',{
+  refunds:semantics.refundsIncluded===false,
+  discounts:semantics.discountsIncluded===false,
+  returns:semantics.returnTreatment==='DEDUCT_RETURNED_UNITS'
+ });
+ return executeSalesPlan(rows,plan,key,memo as Map<string,Prisma.Decimal>);
+}
+
 /**
  * Sales period calculations. Pure functions only: callers must supply governed,
  * confirmed daily values in one currency and a complete observation calendar.

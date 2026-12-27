@@ -11,6 +11,7 @@ import {z} from 'zod';
 import {newRowGrainValid} from '../understanding/row-grain';
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import {calculateDashboardMetrics,comparablePeriods,metricComparison,type MetricOutcome} from '../metrics/metric-engine';
+import {evaluateSalesDecimalMetric} from '../sales/revenue';
 import {calculateDashboardOperationsMetrics} from '../metrics/operations-metrics';
 import {calculateDashboardInventoryMetrics} from '../metrics/inventory-metrics';
 import {calculateDashboardMarketingMetrics} from '../metrics/marketing-metrics';
@@ -59,8 +60,8 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  filters=currencyPopulation.filters;
  const resolvedQuery={...query,filters:currencyPopulation.queryFilters};
  const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,sourceRows:prepared.rows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
- const calculate=(subset:DashboardRow[])=>calculateDashboardMetrics({arithmetic:confirmation.salesEngine?.arithmetic,rows:subset,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters},metricRulesToEngineSemantics(rules));
- const metricsContext={arithmetic:confirmation.salesEngine?.arithmetic,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
+ const calculate=(subset:DashboardRow[])=>calculateDashboardMetrics({arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,rows:subset,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters},metricRulesToEngineSemantics(rules));
+ const metricsContext={arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
  // Sales charts need governed core metrics, not a fresh full-history forecast/CRM run for every customer or month.
  // Default scope is unchanged for every other caller/template.
  if(scope==='SALES_CHART'){
