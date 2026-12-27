@@ -10,6 +10,24 @@ test("ingestion normalizes independent source rows", () => {
   assert.equal(result.columns.length,2);
 });
 
+test("safe exact duplicate rows with dedicated transaction identity are removed while raw rows remain preserved",()=>{
+ const result=prepareDashboardRows([{transaction_id:"T1",amount:12},{transaction_id:"T1",amount:12},{transaction_id:"T2",amount:12}]);
+ assert.equal(result.rows.length,2);
+ assert.equal(result.rawRows.length,3);
+ assert.deepEqual(result.duplicateResolution,{detected:1,removed:1,retained:0,unresolved:0,identityField:"transaction_id",sourceRowCount:3,preparedSourceRowIndexes:[0,2]});
+});
+test("identical rows without a dedicated row identity are retained and flagged",()=>{
+ const result=prepareDashboardRows([{order_id:"O1",sku:"A",quantity:1},{order_id:"O1",sku:"A",quantity:1}]);
+ assert.equal(result.rows.length,2);
+ assert.equal(result.duplicateResolution?.removed,0);
+ assert.equal(result.duplicateResolution?.unresolved,1);
+});
+test("same row identity with different values is retained as unresolved",()=>{
+ const result=prepareDashboardRows([{transaction_id:"T1",amount:12},{transaction_id:"T1",amount:15}]);
+ assert.equal(result.rows.length,2);
+ assert.equal(result.duplicateResolution?.unresolved,1);
+});
+
 test("ingestion rejects an empty dataset", () => {
   assert.throws(() => prepareDashboardRows([]), DashboardIngestValidationError);
 });
