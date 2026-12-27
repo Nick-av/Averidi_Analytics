@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
+import {selectAnalysisRows} from '../analysis/selection';
 import {dashboardBusinessDay} from '../metrics/business-period';
 import {projectDashboardBusinessRows} from '../metrics/canonical-metric-rows';
 import {calculateDashboardMetrics,eligibleMetricMappings,metricComparison,type MetricContext,type MetricDefinition,type MetricOutcome,type MetricSemantics} from '../metrics/metric-engine';
@@ -554,14 +555,20 @@ export function resolveSalesAnalysisPopulation<
 }
 
 /** Sales-owned chart shaping and comparison entry point; shared analysis supplies prior outcomes. */
-export function salesChartAnalysisResult(input:{
+export function salesChartAnalysisResult<Rules extends SalesCurrencyRules,Mapping extends {sourceField:string;canonicalConcept:string},Filter extends SalesCurrencyFilter>(input:{
  outcomes:MetricOutcome[];rowCount:number;quantityUnit:string|undefined;
  periods:ComparisonPeriods|null;filters:AnalysisQuery['filters'];
- priorOutcomes:(filters:AnalysisQuery['filters'])=>MetricOutcome[];
+ normalizedRows:DashboardRow[];dimensions:{field:string;concept:string;role:'DATE'|'DIMENSION'}[];timezone:string;
+ currencyEnabled:boolean;mappings:Mapping[];historical:DashboardRow[];rules:Rules;
+ calculate:(subset:DashboardRow[],appliedFilters?:Filter[],calculationRules?:Rules)=>MetricOutcome[];
  engineVersion:number;quality:{status:'FAIL'|'PASS';issues:{code:string;message:string}[];sourceRows:number;selectedRows:number;duplicateRows:number};
- dimensions:{field:string;concept:string;role:'DATE'|'DIMENSION'}[];
 }){
- const chart=salesChartResult(input.outcomes,input.rowCount,input.quantityUnit,input.periods,input.filters,input.priorOutcomes);
+ const priorOutcomes=(requestedFilters:AnalysisQuery['filters'])=>{
+  const priorRows=selectAnalysisRows(input.normalizedRows,input.dimensions,input.timezone,requestedFilters);
+  const priorPopulation=resolveSalesAnalysisPopulation(input.currencyEnabled,input.mappings,priorRows,input.historical,input.rules,requestedFilters as Filter[],requestedFilters as Filter[]);
+  return input.calculate(priorRows,priorPopulation.filters,priorPopulation.rules);
+ };
+ const chart=salesChartResult(input.outcomes,input.rowCount,input.quantityUnit,input.periods,input.filters,priorOutcomes);
  return {engineVersion:input.engineVersion,quality:input.quality,outcomes:chart.outcomes,dimensions:input.dimensions,comparison:chart.comparison,...(input.periods?{comparisonPeriods:input.periods}:{})};
 }
 
