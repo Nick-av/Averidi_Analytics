@@ -167,7 +167,7 @@ test('Finance configuration updates preserve other dashboard mappings and rules'
 });
 
 test('Finance GROSS basis never falls back to a NET revenue field',async()=>{
- const prepared=await prepareDashboardFile({bytes:Buffer.from('order_id,net_revenue,cogs\\nA,90,40\\n'),fileName:'finance-gross-missing.csv'});
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('order_id,net_revenue,cogs\nA,90,40\n'),fileName:'finance-gross-missing.csv'});
  const confirmation=analysisConfirmationSchema.parse({confirmedMappings:[
   {sourceField:'order_id',canonicalConcept:'ORDER'},{sourceField:'net_revenue',canonicalConcept:'REVENUE'},
   {sourceField:'cogs',canonicalConcept:'COST'}],metricRules:{versionId:'finance-v1',grain:'ORDER',currency:'USD',currencyMode:'SINGLE',revenueBasis:'GROSS',costBasis:'COGS',refundsIncluded:true,discountsIncluded:true,taxIncluded:false,shippingIncluded:false,cancellationTreatment:'ALREADY_EXCLUDED',returnTreatment:'ALREADY_NETTED',rowAmountsConfirmed:true}});
