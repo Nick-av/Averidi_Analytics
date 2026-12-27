@@ -130,6 +130,7 @@ test('Operations analysis scope returns Operations-owned metrics without other d
 
 
 import {requiredOperationsQuestions,optionalOperationsQuestions} from '../src/engines/operation/questions';
+import {recommendDashboardTemplates} from '../src/engines/generation/dashboard-templates';
 
 test('Operations primary confirmations gate generation while supporting confirmations remain optional',()=>{
  const mapped=new Set(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED']);
@@ -162,4 +163,5 @@ test('Unconfirmed supporting Operations metrics remain unavailable without block
  assert.equal(byKey.get('OPERATIONS_PRODUCTIVITY')?.status,'READY');
  assert.equal(byKey.get('OPERATIONS_AVG_CYCLE_HOURS')?.status,'NEEDS_CONFIRMATION');
  assert.equal(byKey.get('OPERATIONS_DEFECT_RATE')?.status,'NEEDS_CONFIRMATION');
+ assert.equal(recommendDashboardTemplates(result.outcomes).find(template=>template.key==='OPERATIONS')?.available,true);
 });
