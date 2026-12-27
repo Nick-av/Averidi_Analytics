@@ -28,7 +28,8 @@ function previousMonth(current:Range){
  if(first&&current.start.slice(0,7)===current.end.slice(0,7)&&next.getUTCDate()===1){const start=shift(current.start,-1),last=new Date(current.start+'T00:00:00Z');last.setUTCDate(0);return range(start,fromDate(last));}
  return range(shift(current.start,-1),shift(current.end,-1));
 }
-/** Explicit calendar ranges: never infer observed-through dates from wall clock or missing records. */
+/** Shared comparison contract: explicit calendar ranges, without inferred wall-clock
+ * boundaries or domain-specific assumptions about missing observations. */
 export function resolveComparisonPeriods(start:string,end:string,options:ComparisonOptions={mode:'PREVIOUS_PERIOD'}){
  const selected=range(start,end);let current={...selected},previous:Range;
  if(options.mode==='PREVIOUS_PERIOD'){const value=comparablePeriods(start,end).previous;previous=range(value.start,value.end);}
