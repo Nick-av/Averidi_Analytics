@@ -28,6 +28,16 @@ test('Ambiguous duplicate candidates are not silently confirmed',async()=>{
  assert.equal(result.autoConfirmedMappings.some(mapping=>mapping.canonicalConcept==='OPERATIONS_COMPLETED'),false);
 });
 
+
+test('An explicit Operations correction takes priority over competing automatic candidates',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,units_completed,labor_hours\\n10,10,4\\n15,15,5\\n'),fileName:'operations-user-priority.csv'});
+ const result=interpretOperations(prepared,{completed_units:'OPERATIONS_COMPLETED'});
+ assert.equal(result.fields.find(field=>field.name==='completed_units')?.confirmationStatus,'USER_CONFIRMED');
+ assert.equal(result.fields.find(field=>field.name==='units_completed')?.confirmationStatus,'NEEDS_CONFIRMATION');
+ assert.equal(result.confirmedMappings.find(mapping=>mapping.sourceField==='completed_units')?.canonicalConcept,'OPERATIONS_COMPLETED');
+ assert.equal(result.autoConfirmedMappings.some(mapping=>mapping.canonicalConcept==='OPERATIONS_COMPLETED'),false);
+});
+
 test('Generic hours and average cycle-time wording remain below auto-confirm threshold',async()=>{
  const prepared=await prepareDashboardFile({bytes:Buffer.from('hours,cycle_hours,completed_units\n8,2,10\n9,3,12\n'),fileName:'operations-generic.csv'});
  const result=interpretOperations(prepared);
