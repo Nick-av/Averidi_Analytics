@@ -26,7 +26,7 @@ export type DashboardPreparedData={
   duplicateCount:number;
   contentHash:string;
   /** Bounded-to-row-level provenance for deterministic preparation changes. */
-  correctionLog?:Array<{recordIndex:number;field:string;kind:'BLANK_NORMALIZED'|'TYPE_CONVERTED'|'TYPE_INVALIDATED';dataType:DashboardColumn['dataType'];originalValue:DashboardCell;preparedValue:DashboardCell}>;
+  correctionLog?:Array<{recordIndex:number;field:string;kind:'BLANK_NORMALIZED'|'TEXT_TRIMMED'|'TYPE_CONVERTED'|'TYPE_INVALIDATED';dataType:DashboardColumn['dataType'];originalValue:DashboardCell;preparedValue:DashboardCell}>;
   duplicateResolution?:{detected:number;removed:number;retained:number;unresolved:number;identityField:string|null;sourceRowCount:number;preparedSourceRowIndexes:number[]};
 };
 
@@ -176,6 +176,15 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
   // remain available for audit, correction, and provenance.
   const rawRows=rows.map(row=>({...row}));
   const correctionLog:NonNullable<DashboardPreparedData['correctionLog']>=[];
+  // Trim only outer whitespace. Internal whitespace and original source values remain untouched.
+  for(let recordIndex=0;recordIndex<rows.length;recordIndex++)for(const header of headers){
+    const original=rows[recordIndex][header];
+    if(typeof original==='string'&&original!==original.trim()){
+      const preparedValue=original.trim();
+      rows[recordIndex][header]=preparedValue;
+      correctionLog.push({recordIndex,field:header,kind:'TEXT_TRIMMED',dataType:'TEXT',originalValue:original,preparedValue});
+    }
+  }
   // Canonical prepared rows represent empty and whitespace-only strings as null.
   // Preserve an explicit record of every source blank changed to the canonical null.
   for(let recordIndex=0;recordIndex<rows.length;recordIndex++)for(const header of headers){
@@ -203,7 +212,7 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
     }
     return {name,dataType:inferType(values)};
   });
-  for(const correction of correctionLog)if(correction.kind==='BLANK_NORMALIZED')correction.dataType=columns.find(column=>column.name===correction.field)?.dataType??'TEXT';
+  for(const correction of correctionLog)if(correction.kind==='BLANK_NORMALIZED'||correction.kind==='TEXT_TRIMMED')correction.dataType=columns.find(column=>column.name===correction.field)?.dataType??'TEXT';
   const invalidConversions=new Map<string,{count:number;examples:string[]}>();
   for(const col of columns){
     for(let recordIndex=0;recordIndex<rows.length;recordIndex++){
