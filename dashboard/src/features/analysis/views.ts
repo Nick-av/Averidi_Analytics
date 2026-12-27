@@ -16,7 +16,6 @@ import {generateDashboardConfig,recommendDashboardTemplates,type DashboardConfig
 import {analysisQuerySchema,type DashboardAnalysis} from '../../engines/analysis/pipeline';
 import {buildDashboardWidgets} from '../../engines/visualization/widgets';
 import {assertCurrentAnalysis,currentAnalysis,prepareAnalysisInput,requireAnalysisAccess} from './service';
-import {ANALYSIS_ENGINE_VERSION} from '../../engines/analysis/pipeline';
 import {currentSourceQuality} from '../data-model/source-quality-status';
 import {redactSourceQuality} from '../data-model/source-quality';
 import {readWidgetTargets} from '../monitoring/widget-targets';
