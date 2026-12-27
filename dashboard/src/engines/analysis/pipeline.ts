@@ -65,8 +65,12 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  // Sales charts need governed core metrics, not a fresh full-history forecast/CRM run for every customer or month.
  // Default scope is unchanged for every other caller/template.
  if(scope==='SALES_CHART'){
-  const chart=salesChartAnalysisResult(calculate(rows),rows.length,normalized.units.get('QUANTITY'),periods,resolvedQuery.filters,filters=>analyzeDashboardData(prepared,versionId,confirmation,{filters,compare:false},historyRows,scope).outcomes);
-  return {engineVersion:ANALYSIS_ENGINE_VERSION,quality,outcomes:chart.outcomes,dimensions:dims,comparison:chart.comparison,...(periods?{comparisonPeriods:periods}:{})};
+  return salesChartAnalysisResult({
+   outcomes:calculate(rows),rowCount:rows.length,quantityUnit:normalized.units.get('QUANTITY'),
+   periods,filters:resolvedQuery.filters,
+   priorOutcomes:filters=>analyzeDashboardData(prepared,versionId,confirmation,{filters,compare:false},historyRows,scope).outcomes,
+   engineVersion:ANALYSIS_ENGINE_VERSION,quality,dimensions:dims
+  });
  }
  const marketing=calculateDashboardMarketingMetrics(metricsContext,{marketingAttribution:rules.marketingAttribution,marketingSpendDeduplicated:rules.marketingSpendDeduplicated,marketingAcquisitionsConfirmed:rules.marketingAcquisitionsConfirmed},metricRulesToEngineSemantics(rules));
  const inventory=calculateDashboardInventoryMetrics(metricsContext,rules);

@@ -554,11 +554,14 @@ export function resolveSalesAnalysisPopulation<
 }
 
 /** Sales-owned chart shaping and comparison entry point; shared analysis supplies prior outcomes. */
-export function salesChartAnalysisResult(
- outcomes:MetricOutcome[],rowCount:number,quantityUnit:string|undefined,
- periods:ComparisonPeriods|null,filters:AnalysisQuery['filters'],
- priorOutcomes:(filters:AnalysisQuery['filters'])=>MetricOutcome[]
-){
- return salesChartResult(outcomes,rowCount,quantityUnit,periods,filters,priorOutcomes);
+export function salesChartAnalysisResult(input:{
+ outcomes:MetricOutcome[];rowCount:number;quantityUnit:string|undefined;
+ periods:ComparisonPeriods|null;filters:AnalysisQuery['filters'];
+ priorOutcomes:(filters:AnalysisQuery['filters'])=>MetricOutcome[];
+ engineVersion:number;quality:{status:'FAIL'|'PASS';issues:{code:string;message:string}[];sourceRows:number;selectedRows:number;duplicateRows:number};
+ dimensions:{field:string;concept:string;role:'DATE'|'DIMENSION'}[];
+}){
+ const chart=salesChartResult(input.outcomes,input.rowCount,input.quantityUnit,input.periods,input.filters,input.priorOutcomes);
+ return {engineVersion:input.engineVersion,quality:input.quality,outcomes:chart.outcomes,dimensions:input.dimensions,comparison:chart.comparison,...(input.periods?{comparisonPeriods:input.periods}:{})};
 }
 
