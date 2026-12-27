@@ -77,7 +77,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const operations=calculateDashboardOperationsMetrics(metricsContext,rules);
  const totalFilters=filters.filter(f=>!mappings.some(m=>m.sourceField===f.field&&m.canonicalConcept==='PRODUCT'));
  const totals=historical.filter(row=>totalFilters.every(f=>f.type==='DATE_RANGE'?Boolean(f.end&&rules.timezone&&dashboardBusinessDay(row[f.field],rules.timezone)!>=f.value&&dashboardBusinessDay(row[f.field],rules.timezone)!<=f.end):f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value));
- const productMetrics=calculateProductMetrics(metricsContext,metricRulesToEngineSemantics(rules),totals);
+ const productMetrics=calculateProductMetrics(metricsContext,metricRulesToEngineSemantics(rules),totals,rules.customerHistoryConfirmed===true);
  const salesCustomerMetrics=calculateSalesCustomerMetrics(metricsContext,metricRulesToEngineSemantics(rules),historical,rules.customerHistoryConfirmed===true,normalized.rows.filter(row=>filters.filter(f=>f.type!=='DATE_RANGE').every(f=>f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value)));
  const sales=calculateSalesAnalysisExtendedMetrics(metricsContext,metricRulesToEngineSemantics(rules),historical,rules);
  const outcomes=[...calculate(rows),...marketing,...inventory,...operations,...productMetrics,...salesCustomerMetrics,...sales].map(m=>rows.length?m:{...m,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'});
