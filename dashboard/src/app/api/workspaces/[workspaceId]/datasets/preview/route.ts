@@ -41,7 +41,7 @@ export async function POST(request:Request,context:Context){
  if(worksheetName&&!/\.xlsx$/i.test(file.name))return respond("WORKSHEET_NOT_APPLICABLE",400);
  if(csvDelimiter&&!/\.csv$/i.test(file.name))return respond("CSV_DELIMITER_NOT_APPLICABLE",400);
  try{
-  const data=await prepareDashboardFile({bytes:Buffer.from(await file.arrayBuffer()),fileName:file.name,worksheetName,csvDelimiter,preserveTextFields});
+  const data=await prepareDashboardFile({bytes:Buffer.from(await file.arrayBuffer()),fileName:file.name,worksheetName,csvDelimiter,preserveTextFields,stage:"PREVIEW"});
   if(preserveTextFields.some(field=>!data.columns.some(column=>column.name===field)))return respond("INVALID_TEXT_FIELDS",400);
   return NextResponse.json({columns:data.columns,rowCount:data.rows.length,duplicateCount:data.duplicateCount,preview:data.preview,profile:data.profile},{headers});
  }catch(error){
