@@ -108,7 +108,7 @@ export async function loadPreparedDatasetVersion(input:{
     if(decision.decision==='REMOVED'&&kept.has(decision.sourceRowIndex)||decision.decision==='RETAINED_UNRESOLVED'&&!kept.has(decision.sourceRowIndex))throw Error('PREPARED_DUPLICATE_LINEAGE_INVALID');
    }
    const removedIndexes=new Set(duplicateDecisions.filter(decision=>decision.decision==='REMOVED').map(decision=>decision.sourceRowIndex));
-   if(removedIndexes.size!==Number(duplicate.removed)||rawRows.every((_,index)=>kept.has(index)===removedIndexes.has(index)))throw Error('PREPARED_DUPLICATE_LINEAGE_INVALID');
+   if(removedIndexes.size!==Number(duplicate.removed)||rawRows.some((_,index)=>kept.has(index)===removedIndexes.has(index)))throw Error('PREPARED_DUPLICATE_LINEAGE_INVALID');
   }
   return {rows,rawRows,columns:manifest.data.columns,profile:manifest.quality.profile,preview:rows.slice(0,20),duplicateCount:manifest.quality.duplicateCount,contentHash:manifest.data.contentHash,...(correctionLog?{correctionLog}:{}),...(manifest.quality.profile.duplicateResolution?{duplicateResolution:manifest.quality.profile.duplicateResolution as DashboardPreparedData['duplicateResolution']}:{ }),...(duplicateDecisions?{duplicateDecisions}:{})} satisfies DashboardPreparedData;
  }
