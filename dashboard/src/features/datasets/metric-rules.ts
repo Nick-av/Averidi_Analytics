@@ -1,7 +1,7 @@
 import {unitRulesSchema} from '../../engines/metrics/units';
 import {rowGrains} from "../../engines/understanding/row-grain";
 import { z } from "zod";
-import {salesConfirmedConcepts,salesMetricRulesShape,addSalesMetricRuleIssues} from '../../engines/sales/metric-rules';
+import {salesConfirmedConcepts} from '../../engines/sales/metric-rules';
 
 /**
  * Accepted canonical concepts for explicit field confirmation.
@@ -61,7 +61,6 @@ export const metricRulesSchema = z.object({
   versionId: z.string().min(1).max(128),
   timezone: z.string().min(1).max(80).refine(value=>{try{new Intl.DateTimeFormat("en-US",{timeZone:value});return true;}catch{return false;}},"Invalid business timezone").nullable().optional(),
   grain: z.enum(rowGrains),
-  ...salesMetricRulesShape,
   rowAmountsConfirmed:z.boolean().optional(),
   units:unitRulesSchema.optional(),
   customerHistoryConfirmed:z.boolean().optional(),
@@ -74,7 +73,6 @@ export const metricRulesSchema = z.object({
   inventorySafetyDays:z.number().min(0).max(365).optional(),
   inventoryTurnoverPeriodConfirmed:z.boolean().optional(),
 }).passthrough().superRefine((value,ctx)=>{
-  addSalesMetricRuleIssues(value,ctx);
   if(value.currencyMode==="SINGLE"&&!value.currency)ctx.addIssue({code:"custom",message:"A single-currency dataset requires a currency."});
   if(value.currencyMode!=="SINGLE"&&value.currency)ctx.addIssue({code:"custom",message:"Currency may only be set for confirmed single-currency data."});
 });
