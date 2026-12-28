@@ -1,4 +1,7 @@
 import {z} from 'zod';
+import {UNKNOWN_METRIC_SEMANTICS} from '../metrics/metric-catalog';
+import type {MetricSemantics} from '../metrics/metric-engine';
+import type {UnitRules} from '../metrics/units';
 
 /** Sales-owned field concepts and confirmation rules. */
 export const salesConfirmedConcepts = [
@@ -44,4 +47,32 @@ export const salesMetricRulesShape={
 };
 export function addSalesMetricRuleIssues(value:{salesPlanningPeriodStart?:string;salesPlanningPeriodEnd?:string},ctx:z.RefinementCtx){
  if(value.salesPlanningPeriodStart&&value.salesPlanningPeriodEnd&&value.salesPlanningPeriodStart>value.salesPlanningPeriodEnd)ctx.addIssue({code:'custom',message:'Sales planning end must not precede start.'});
+}
+
+
+/** Sales-owned adapter for legacy commercial assumptions consumed by Sales/core metrics. */
+export type SalesMetricSemanticsInput = {
+ grain:string;
+ units?:UnitRules;
+ rowAmountsConfirmed?:boolean;
+ revenueBasis?:"NET"|"GROSS"|"UNKNOWN";
+ costBasis?:"COGS"|"UNKNOWN";
+ refundsIncluded?:boolean|null;
+ discountsIncluded?:boolean|null;
+ taxIncluded?:boolean|null;
+ shippingIncluded?:boolean|null;
+ cancellationTreatment?:"UNKNOWN"|"ALREADY_EXCLUDED"|"EXCLUDE_ROWS";
+ returnTreatment?:"UNKNOWN"|"ALREADY_NETTED"|"DEDUCT_RETURNED_UNITS";
+};
+export function salesMetricRulesToEngineSemantics(input:SalesMetricSemanticsInput):MetricSemantics{
+ return {...UNKNOWN_METRIC_SEMANTICS,...(input.units&&Object.keys(input.units).length?{units:input.units}:{}),
+  revenueBasis:input.revenueBasis??UNKNOWN_METRIC_SEMANTICS.revenueBasis,
+  costBasis:input.costBasis??UNKNOWN_METRIC_SEMANTICS.costBasis,
+  refundsIncluded:input.refundsIncluded??UNKNOWN_METRIC_SEMANTICS.refundsIncluded,
+  discountsIncluded:input.discountsIncluded??UNKNOWN_METRIC_SEMANTICS.discountsIncluded,
+  taxIncluded:input.taxIncluded??UNKNOWN_METRIC_SEMANTICS.taxIncluded,
+  shippingIncluded:input.shippingIncluded??UNKNOWN_METRIC_SEMANTICS.shippingIncluded,
+  cancellationTreatment:input.cancellationTreatment??UNKNOWN_METRIC_SEMANTICS.cancellationTreatment,
+  returnTreatment:input.returnTreatment??UNKNOWN_METRIC_SEMANTICS.returnTreatment,
+  ...(["ORDER_ITEM","INVOICE_ITEM","INVOICE","DAY"].includes(input.grain)?{rowGrain:input.grain,rowAmountsConfirmed:input.rowAmountsConfirmed===true}:{})};
 }
