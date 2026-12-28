@@ -1,7 +1,7 @@
 import {selectAnalysisRows} from '../analysis/selection';
 import {effectiveAnalysisFilters} from '../analysis/query-contracts';
 import {dashboardBusinessDay} from '../metrics/business-period';
-import {generateDashboardConfig,type DashboardConfig} from '../generation/dashboard-templates';
+import {generateDashboardConfig,type DashboardConfig,type DashboardWidget} from '../generation/dashboard-templates';
 import {salesPresentationConfig,isSalesCoreMetric,salesWidgetPolicy,salesDateGroupLabel,isSalesDateWidget,rankSalesWidgetSeries} from '../sales/dashboard-presentation';
 export {salesFilterOptions,salesDateExtent} from '../sales/dashboard-presentation';
 import type {DashboardPreparedData} from '../ingestion/ingest';
@@ -19,7 +19,26 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
   definition={...current,widgets:current.widgets.map(w=>{const previous=definition.widgets.find(p=>p.id===w.id);return previous?.dimensionField&&analysis.dimensions.some(d=>d.field===previous.dimensionField)?{...w,dimensionField:previous.dimensionField}:w;})};
  }
  if(freshness)analysis.outcomes=analysis.outcomes.map(outcome=>({...outcome,lineage:{...outcome.lineage,...freshness}}));
- return {analysis,widgets:definition.widgets.filter(w=>w.visible).sort((a,b)=>a.order-b.order).map(widget=>{
+ // Existing saved Finance dashboards may predate the domain presentation defaults.
+ // Add stable, governed visual panels at read time without rewriting saved definitions.
+ const presentationWidgets:DashboardWidget[]=[...definition.widgets];
+ if(financeOwned){
+  const dateField=analysis.dimensions.find(d=>d.role==='DATE')?.field;
+  const categoryField=analysis.dimensions.find(d=>d.role==='DIMENSION'&&d.concept==='CATEGORY')?.field;
+  const appendFinancePanel=(widget:DashboardWidget)=>{
+   if(!presentationWidgets.some(existing=>existing.id===widget.id||existing.metricKey===widget.metricKey&&existing.kind===widget.kind&&existing.dimensionField===widget.dimensionField))
+    presentationWidgets.push(widget);
+  };
+  if(dateField&&confirmation.metricRules.timezone){
+   for(const key of ['REVENUE','COST'] as const){
+    const metric=analysis.outcomes.find(item=>item.key===key);
+    if(metric?.status==='READY')appendFinancePanel({id:'finance-'+key.toLowerCase()+'-trend',kind:'LINE',metricKey:key,title:metric.definition.label+' over time',visible:true,order:presentationWidgets.length,dimensionField:dateField});
+   }
+  }
+  const cost=analysis.outcomes.find(item=>item.key==='COST');
+  if(categoryField&&cost?.status==='READY')appendFinancePanel({id:'finance-cost-by-category',kind:'BAR',metricKey:'COST',title:'Cost by category',visible:true,order:presentationWidgets.length,dimensionField:categoryField});
+ }
+ return {analysis,widgets:presentationWidgets.filter(w=>w.visible).sort((a,b)=>a.order-b.order).map(widget=>{
   const outcome=analysis.outcomes.find(m=>m.key===widget.metricKey)!;
   if(widget.kind==='KPI'||outcome.status!=='READY')return {...widget,outcome,series:[]};
   const dimension=analysis.dimensions.find(d=>d.field===widget.dimensionField);
