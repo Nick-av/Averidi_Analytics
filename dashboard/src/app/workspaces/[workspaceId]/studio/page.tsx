@@ -622,9 +622,9 @@ export default function DashboardStudioPage() {
     <button type="button" aria-pressed={dashboardMode==='edit'} disabled={!canManageDashboard||view.canEdit===false} onClick={()=>switchDashboardMode('edit')}>Edit dashboard</button>
     {dashboardMode==='edit'?<button type="button" disabled={!canManageDashboard||view.canEdit===false||saving||loading||loadError||(!dirtyIds.includes(view.id)&&!layoutDirty)} onClick={()=>void saveChanges()}>{saving?'Saving…':'Save changes'}</button>:null}
   </div>:null}>
-    {processingUpload?<section aria-label="Background data preparation" aria-live="polite" style={{marginTop:16,padding:16,border:'1px solid #d6e1eb',borderRadius:12,background:'#fff'}}>
+    {processingUpload||processingConnector?<section aria-label="Background data preparation" aria-live="polite" style={{marginTop:16,padding:16,border:'1px solid #d6e1eb',borderRadius:12,background:'#fff'}}>
       <h2>Preparing your data</h2>
-      <p>{uploadMessage||'Your uploaded version is being validated and prepared. Studio will open the selected dashboard when processing succeeds.'}</p>
+      <p>{uploadMessage||(processingConnector?'Your connected source is being imported. Studio will open the selected dashboard when preparation succeeds.':'Your uploaded version is being validated and prepared. Studio will open the selected dashboard when processing succeeds.')}</p>
       <DashboardPreparationProgress
         upload={{status:'complete',detail:'File received successfully.'}}
         validation={{status:'active',detail:'Background validation and preparation are running for this exact dataset version.'}}
@@ -656,7 +656,60 @@ export default function DashboardStudioPage() {
         <button type="button" aria-pressed={dataEntryMethod==='upload'} onClick={()=>setDataEntryMethod('upload')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='upload'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='upload'?'#eef5fc':'#fff',color:'inherit'}}><strong>Upload data</strong><span style={{display:'block',marginTop:6}}>Choose a CSV, JSON or Excel file from your device.</span></button>
         <button type="button" aria-pressed={dataEntryMethod==='connect'} onClick={()=>setDataEntryMethod('connect')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='connect'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='connect'?'#eef5fc':'#fff',color:'inherit'}}><strong>Connect a data source</strong><span style={{display:'block',marginTop:6}}>Import data from a supported external account, such as Google Sheets or Shopify.</span></button>
       </div>
-      {dataEntryMethod==='connect'?<section aria-label="Connect a data source" style={{padding:16,border:'1px solid #ccd4de',borderRadius:10}}><h3>Connect your business data</h3><p>Connect an external source, authorize access and refresh its data. When the import is ready, return here and select it from your workspace datasets.</p><a className="av-button-primary" href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/connectors"}>Open data connections</a><p><a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/studio?section=data"}>Return to data setup</a></p></section>:null}
+      {dataEntryMethod==='connect'?<section aria-label="Connect a data source" style={{padding:16,border:'1px solid #ccd4de',borderRadius:10,display:'grid',gap:14}}>
+        <h3 style={{margin:0}}>1. Connect your source</h3>
+        {!canManageConnectors?<p role="status">Your workspace role does not allow you to add or authorize connections. Ask a workspace owner or editor with connection access.</p>:null}
+        {canReadConnectors?<label>Use an existing connection
+          <select value={selectedConnectorId} disabled={connectionsLoading||connectorBusy} onChange={event=>{setSelectedConnectorId(event.target.value);setConnectorPreview(null);setUploadMessage('');}} style={{display:'block',width:'100%',padding:9,marginTop:6}}>
+            <option value="">Choose a connected source</option>
+            {connections.map(connection=><option key={connection.id} value={connection.id}>{connection.source.name} · {connection.enabled?'Connected':'Reconnect required'}</option>)}
+          </select>
+        </label>:null}
+        {connectionsLoading?<p role="status">Loading connections…</p>:null}
+        {selectedConnectorId?(()=>{
+          const current=connections.find(item=>item.id===selectedConnectorId);
+          return current?<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
+            <span>{current.source.name} · {current.enabled?'Connected':'Not connected'}</span>
+            {!current.enabled?<button type="button" disabled={!canManageConnectors||connectorBusy} onClick={()=>void authorizeExistingConnector(current.id)}>Connect or reconnect</button>:<button type="button" disabled={connectorPreviewBusy||connectorBusy||!current.enabled} onClick={()=>void previewConnectorData(current.id)}>{connectorPreviewBusy?'Checking…':'2. Preview source data'}</button>}
+          </div>:<p role="status">Loading the selected connection…</p>;
+        })():null}
+        <details open={!selectedConnectorId} style={{borderTop:'1px solid #e1e7ee',paddingTop:12}}>
+          <summary>Add a new connection</summary>
+          <form onSubmit={event=>{event.preventDefault();void connectSource();}} style={{display:'grid',gap:10,marginTop:12}}>
+            <label>Source
+              <select value={connectorProvider} disabled={!canManageConnectors||connectorBusy} onChange={event=>{setConnectorProvider(event.target.value as StudioConnectorProvider);setConnectorName('');}} style={{display:'block',padding:9,width:'100%',marginTop:5}}>
+                <option value="GOOGLE_SHEETS">Google Sheets</option><option value="SHOPIFY">Shopify</option>
+              </select>
+            </label>
+            <label>Connection name
+              <input value={connectorName} maxLength={120} disabled={!canManageConnectors||connectorBusy} onChange={event=>setConnectorName(event.target.value)} placeholder={connectorProvider==='GOOGLE_SHEETS'?'e.g. Monthly sales sheet':'e.g. Main Shopify store'} style={{display:'block',padding:9,width:'100%',marginTop:5}}/>
+            </label>
+            {connectorProvider==='GOOGLE_SHEETS'?<>
+              <label>Google Sheets link or ID
+                <input required value={spreadsheetInput} disabled={!canManageConnectors||connectorBusy} onChange={event=>setSpreadsheetInput(event.target.value)} placeholder="Paste your Google Sheets link" style={{display:'block',padding:9,width:'100%',marginTop:5}}/>
+              </label>
+              <label>Tab name or range (optional)
+                <input value={sheetRange} disabled={!canManageConnectors||connectorBusy} onChange={event=>setSheetRange(event.target.value)} placeholder="Defaults to the first tab" style={{display:'block',padding:9,width:'100%',marginTop:5}}/>
+              </label>
+            </>:<label>Shopify store
+              <input required value={shopifyStore} disabled={!canManageConnectors||connectorBusy} onChange={event=>setShopifyStore(event.target.value)} placeholder="your-store.myshopify.com" style={{display:'block',padding:9,width:'100%',marginTop:5}}/>
+            </label>}
+            <button type="submit" className="av-button-primary" disabled={!canManageConnectors||connectorBusy||!selectedTemplate||connectorProvider==='GOOGLE_SHEETS'&&!spreadsheetInput.trim()||connectorProvider==='SHOPIFY'&&!shopifyStore.trim()}>{connectorBusy?'Opening secure connection…':'Connect and authorize'}</button>
+          </form>
+        </details>
+        {connectorPreview?<section aria-label="Connected source preview" style={{borderTop:'1px solid #e1e7ee',paddingTop:12,display:'grid',gap:10}}>
+          <h3 style={{margin:0}}>2. Preview your data</h3>
+          <p>{connectorPreview.rowCount.toLocaleString()} rows and {connectorPreview.columns.length} columns found. Check the sample before importing.</p>
+          <DashboardDataPreview columns={connectorPreview.columns} rows={connectorPreview.preview} maxColumns={10} maxRows={5} ariaLabel="Connected source preview table" formatCell={(value,column)=>previewCell(value,column.dataType??'')}/>
+          <h3 style={{margin:0}}>3. Confirm and import</h3>
+          <p style={{margin:0}}>Nothing is imported until you confirm. Your existing verified data stays available until the new import is prepared successfully.</p>
+          <button type="button" className="av-button-primary" disabled={!canManageConnectors||connectorBusy||connectorPreviewBusy||!!processingConnector||!!processingUpload} onClick={()=>void confirmConnectorImport()}>{connectorBusy?'Starting import…':'Confirm and import'}</button>
+        </section>:null}
+        {connectorPreviewBusy?<p role="status" aria-live="polite">2. Retrieving and previewing source data…</p>:null}
+        {processingConnector?<p role="status" aria-live="polite">Import confirmed. Preparing the source data…</p>:null}
+        {uploadMessage?<p role="status" aria-live="polite">{uploadMessage}</p>:null}
+        <p><a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/connectors"}>Manage connections and refresh settings</a></p>
+      </section>:null}
       {dataEntryMethod==='upload'?<>
       {!canUpload?<p role="status">Your workspace role does not allow uploads. Ask a workspace owner or an editor with data access to upload this file.</p>:null}
       <form onSubmit={uploadData} style={{display:"grid",gap:10,margin:"16px 0",padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
