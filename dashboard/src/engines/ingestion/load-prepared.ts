@@ -102,7 +102,8 @@ export async function loadPreparedDatasetVersion(input:{
    if(!duplicateResolution||typeof duplicateResolution!=='object'||Array.isArray(duplicateResolution))throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
    const duplicate=duplicateResolution as Record<string,unknown>;
    if(!['detected','removed','retained','unresolved','sourceRowCount'].every(key=>Number.isSafeInteger(duplicate[key])&&Number(duplicate[key])>=0)||duplicate.sourceRowCount!==rawRows.length||Number(duplicate.detected)!==Number(duplicate.removed)+Number(duplicate.retained)||Number(duplicate.unresolved)>Number(duplicate.retained)||(duplicate.identityField!==null&&typeof duplicate.identityField!=='string'))throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
-   if(!duplicateDecisions||!isDuplicateDecisionDocument({contract:'averidi.studio.duplicate-decisions',contractVersion:1,sourceVersionId:version.id,decisions:duplicateDecisions},version.id,rawRows.length,duplicate as NonNullable<DashboardPreparedData['duplicateResolution']>))throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
+   const resolution={detected:Number(duplicate.detected),removed:Number(duplicate.removed),retained:Number(duplicate.retained),unresolved:Number(duplicate.unresolved),identityField:duplicate.identityField as string|null,sourceRowCount:Number(duplicate.sourceRowCount)};
+   if(!duplicateDecisions||!isDuplicateDecisionDocument({contract:'averidi.studio.duplicate-decisions',contractVersion:1,sourceVersionId:version.id,decisions:duplicateDecisions},version.id,rawRows.length,resolution))throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
    const kept=new Set((provenance.preparedSourceRowIndexes as number[])??[]);
    for(const decision of duplicateDecisions){
     if(decision.decision==='REMOVED'&&kept.has(decision.sourceRowIndex)||decision.decision==='RETAINED_UNRESOLVED'&&!kept.has(decision.sourceRowIndex))throw Error('PREPARED_DUPLICATE_LINEAGE_INVALID');
