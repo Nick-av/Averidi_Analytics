@@ -1,4 +1,6 @@
 import {z} from "zod";
+import type {DashboardPreparedData} from "../ingestion/ingest";
+import type {AnalysisConfirmation,AnalysisQuery} from "../analysis/query-contracts";
 
 /** Finance-owned calculation assumptions. Shared dataset identity and transport fields live outside this contract. */
 export const financeMetricRulesShape = {
@@ -16,9 +18,10 @@ export const financeMetricRulesSchema = z.object({versionId:z.string().min(1).ma
 export type FinanceMetricRules = z.infer<typeof financeMetricRulesSchema>;
 
 /** Finance calculation inputs are explicit and do not depend on Marketing or Operations policy. */
-export type FinanceCalculationContract<TPreparedRows = unknown, TMapping = unknown> = {
+export type FinanceCalculationContract = {
+  prepared: DashboardPreparedData;
   versionId: string;
-  rows: readonly TPreparedRows[];
-  mappings: readonly TMapping[];
-  rules: FinanceMetricRules;
+  confirmation: AnalysisConfirmation;
+  qualityStatus: "PASS" | "FAIL";
+  query?: AnalysisQuery;
 };
