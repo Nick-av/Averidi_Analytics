@@ -22,10 +22,16 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,policy:Ope
   if(matched.some(xs=>xs.length!==1))return reject("Confirm exactly one source field for each required operational measure.");
   if(definition.requires.includes("OPERATIONS_HOURS")&&policy.operationsHoursBasisConfirmed!==true)
    return reject("Confirm labor hours refer to the same completed-work period.");
+  if(definition.key==="OPERATIONS_PRODUCTIVITY"&&policy.operationsLaborPopulationConfirmed!==true)
+   return reject("Confirm completed work and labor hours cover the same workers, teams or operating population.");
   if(definition.requires.includes("OPERATIONS_CYCLE_HOURS")&&policy.operationsCycleTimeBasisConfirmed!==true)
    return reject("Confirm cycle hours are total hours of the counted completed jobs.");
+  if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&policy.operationsCyclePopulationConfirmed!==true)
+   return reject("Confirm cycle-time totals cover the same jobs or units counted as completed.");
   if(definition.key==="OPERATIONS_DEFECT_RATE"&&policy.operationsErrorsAreDefectiveUnits!==true)
    return reject("Confirm error counts represent defective inspected units (not incidents or repeated errors).");
+  if(definition.key==="OPERATIONS_DEFECT_RATE"&&policy.operationsInspectionPopulationConfirmed!==true)
+   return reject("Confirm defective and inspected units refer to the same inspection population.");
   const totals=new Map<string,number>();
   for(const concept of definition.requires){
    let total=0;
