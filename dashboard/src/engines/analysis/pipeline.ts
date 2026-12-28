@@ -75,7 +75,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const metricsContext={arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
  if(scope==='FINANCE')return {engineVersion:FINANCE_ANALYSIS_ENGINE_VERSION,quality,outcomes:[],dimensions:dims,comparison:null};
  let operations:MetricOutcome[]=[];
- if(scope!=='MARKETING'){
+ if(scope!=='MARKETING'&&scope!=='SALES_CHART'){
   const operationsRules=operationsMetricRulesSchema.parse(rules);
   const {versionId:operationsRulesVersionId,...operationsPolicy}=operationsRules;
   if(operationsRulesVersionId!==versionId)throw Error('INVALID_OPERATIONS_CONTRACT');
