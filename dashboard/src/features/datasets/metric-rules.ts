@@ -74,10 +74,11 @@ export const metricRulesBaseSchema = z.object({
   inventoryTurnoverPeriodConfirmed:z.boolean().optional(),
 }).passthrough();
 
-export const metricRulesSchema = metricRulesBaseSchema.superRefine((value,ctx)=>{
+export function addNeutralMetricRuleIssues(value:{currencyMode:"SINGLE"|"MULTI"|"UNSPECIFIED";currency:string|null},ctx:z.RefinementCtx){
   if(value.currencyMode==="SINGLE"&&!value.currency)ctx.addIssue({code:"custom",message:"A single-currency dataset requires a currency."});
   if(value.currencyMode!=="SINGLE"&&value.currency)ctx.addIssue({code:"custom",message:"Currency may only be set for confirmed single-currency data."});
-});
+}
+export const metricRulesSchema = metricRulesBaseSchema.superRefine(addNeutralMetricRuleIssues);
 
 export type DashboardMetricRules=z.infer<typeof metricRulesSchema>;
 
