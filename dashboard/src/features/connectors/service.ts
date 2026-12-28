@@ -146,6 +146,15 @@ export async function queueConnectorImport(actor:VerifiedDashboardActor,workspac
  const job=await enqueueActorDashboardJob(actor,workspaceId,'SOURCE_REFRESH',{sourceId:found.sourceId,datasetId:dataset.id},key);
  return {jobId:job.id,datasetId:dataset.id,status:job.status};
 }
+export async function getConnectorImportStatus(actor:VerifiedDashboardActor,workspaceId:string,id:string,jobId:string){
+ await editor(actor,workspaceId);
+ const found=await connection(workspaceId,id);
+ const job=await dashboardDb.dashboardJob.findFirst({where:{id:jobId,workspaceId,kind:'SOURCE_REFRESH'},select:{id:true,status:true,lastError:true,payload:true}});
+ if(!job)throw Error('CONNECTOR_IMPORT_NOT_FOUND');
+ const payload=job.payload&&typeof job.payload==='object'&&!Array.isArray(job.payload)?job.payload as Record<string,unknown>:{};
+ if(payload.sourceId!==found.sourceId)throw Error('CONNECTOR_IMPORT_NOT_FOUND');
+ return {jobId:job.id,status:job.status,errorCode:job.lastError};
+}
 export async function setGoogleSheetsRefreshFrequency(actor:VerifiedDashboardActor,workspaceId:string,id:string,input:unknown){
  await editor(actor,workspaceId);
  if(!input||typeof input!=='object'||!('intervalSeconds' in input))throw Error('INVALID_REFRESH_INTERVAL');
