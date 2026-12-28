@@ -310,6 +310,18 @@ export default function DashboardStudioPage() {
     }catch(error){setUploadMessage(error instanceof Error?error.message:'Unable to preview this source.');}
     finally{setConnectorPreviewBusy(false);}
   }
+  async function authorizeExistingConnector(id:string){
+    if(!canManageConnectors||connectorBusy)return;
+    setConnectorBusy(true);setUploadMessage('');
+    try{
+      const response=await dashboardAuthenticatedFetch(`${workspaceApi}/connectors/${encodeURIComponent(id)}/authorize`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
+      if(!response.ok)throw new Error('Unable to start secure authorization. Check your connection settings and try again.');
+      const result:{authorizationUrl:string}=await response.json();const authUrl=new URL(result.authorizationUrl);
+      if(authUrl.protocol!=='https:')throw new Error('The provider returned an invalid sign-in address.');
+      try{if(selectedTemplate)sessionStorage.setItem('averidi-studio-connector-objective',selectedTemplate);}catch{}
+      window.location.assign(authUrl.href);
+    }catch(error){setUploadMessage(error instanceof Error?error.message:'Unable to authorize this source.');setConnectorBusy(false);}
+  }
   async function connectSource(){
     if(!canManageConnectors||connectorBusy||!selectedTemplate)return;
     setConnectorBusy(true);setUploadMessage('');
@@ -344,6 +356,14 @@ export default function DashboardStudioPage() {
       window.location.assign(authUrl.href);
     }catch(error){setUploadMessage(error instanceof Error?error.message:'Unable to connect this source.');setConnectorBusy(false);setReloadKey(value=>value+1);}
   }
+  useEffect(()=>{
+    if(!autoPreviewConnector||connectionsLoading||!connections.length)return;
+    const current=connections.find(item=>item.id===autoPreviewConnector);
+    if(!current)return;
+    setSelectedConnectorId(current.id);setAutoPreviewConnector('');
+    if(current.enabled)void previewConnectorData(current.id);
+    else setUploadMessage('The source was saved but is not connected. Select Connect or reconnect to authorize it.');
+  },[autoPreviewConnector,connections,connectionsLoading]);
   async function confirmConnectorImport(){
     if(!selectedConnectorId||!connectorPreview||!selectedTemplate||connectorBusy||processingConnector)return;
     const selectedConnection=connections.find(item=>item.id===selectedConnectorId);
