@@ -5,6 +5,7 @@ import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fet
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
+import type {DashboardJourneyStage} from '../studio/dashboard-journey-contracts';
 import {financeQuestions,financeAnswerIsResolved,requiredFinanceQuestions,type FinanceAnswers,type FinanceAssumption} from '../../engines/finance/questions';
 import {suggestfinanceAnswers} from '../../engines/finance/smart-defaults';
 import {identifyFinanceFields,correctFinanceField,FINANCE_FIELD_ROLES,FINANCE_AUTO_CONFIRM_THRESHOLD,type FinanceFieldInterpretation,type FinanceFieldRole} from '../../engines/finance/interpret';
@@ -293,7 +294,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
  if(ready.has('REVENUE')&&!financeAnswerIsResolved('revenueBasis',financeAnswers.revenueBasis))requiredFinanceKeys.add('revenueBasis');
  if(ready.has('COST')&&!financeAnswerIsResolved('costBasis',financeAnswers.costBasis))requiredFinanceKeys.add('costBasis');
  if(['RECORD','ORDER','INVOICE'].includes(String(financeAnswers.grain??'RECORD'))&&financeAnswers.rowAmountsConfirmed!==true)requiredFinanceKeys.add('rowAmountsConfirmed');
- return <DashboardSetupFrame title="Finance dashboard" description="Analyze the prepared dataset automatically and explain any financial metrics the available evidence cannot support." objective="Finance" currentStep={job?.result?.viewId?5:analysis?4:3} actions={<><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
+ return <DashboardSetupFrame title="Finance dashboard" description="Analyze the prepared dataset automatically and explain any financial metrics the available evidence cannot support." objective="Finance" journeyStage={job?.result?.viewId?'DASHBOARD_READY':analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
   {autoStart&&handoffDatasetId&&handoffVersionId&&!confirmed?<section className="av-card" aria-label="Automatic Finance interpretation" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}><h2>Interpreting your data</h2><p>Finance is identifying field meanings and deriving calculation rules from the prepared dataset. It will request confirmation only when field meaning or a financial treatment is not established by the available evidence. Metrics that cannot be established reliably will be marked unavailable with an explanation.</p>{confirmationLoading?<p role="status">Inspecting prepared data and saving inferred meanings…</p>:null}</section>:null}
   <section className="av-card" aria-live="polite" aria-label="Finance preparation status" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Prepare your Finance dashboard</h2>
