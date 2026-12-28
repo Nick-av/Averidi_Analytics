@@ -1,8 +1,8 @@
 import ExcelJS from "exceljs-hardened";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { prepareDashboardRows, prepareDashboardFile, DashboardIngestValidationError } from "../src/engines/ingestion/ingest";
-import { createPreparedDatasetManifest, isPreparedDatasetManifest } from "../src/engines/ingestion/prepared-manifest";
+import { prepareDashboardRows, prepareDashboardFile, DashboardIngestValidationError,validateRowIdentity } from "../src/engines/ingestion/ingest";
+import { createPreparedDatasetManifest, isPreparedDatasetManifest,isDuplicateDecisionDocument } from "../src/engines/ingestion/prepared-manifest";
 
 test("ingestion normalizes independent source rows", () => {
   const result = prepareDashboardRows([{Order:"A1",Revenue:125},{Order:"A2",Revenue:75}]);
@@ -88,4 +88,50 @@ test("XLSX ingestion selects a worksheet explicitly when multiple contain data",
  const selected=await prepareDashboardFile({bytes,fileName:"tables.xlsx",worksheetName:"Costs"});
  assert.equal(selected.rows.length,1);
  assert.deepEqual(selected.columns.map(c=>c.name),["Order","Cost"]);
+});
+
+
+test("row identity aliases recognize only explicit record-level keys",()=>{
+ for(const field of ["record_key","row_key","line_item_key","entry_key","record_identifier","rowIdentifier","line item id","entry-id"]){
+  const result=prepareDashboardRows([{[field]:"R1",amount:10},{[field]:"R1",amount:10}]);
+  assert.equal(result.duplicateResolution?.identityField,field,field);
+  assert.equal(result.rows.length,1,field);
+  assert.equal(result.duplicateResolution?.removed,1,field);
+  assert.equal(result.duplicateResolution?.unresolved,0,field);
+ }
+});
+
+test("multiple possible row identity fields remain ambiguous and are never used to remove rows",()=>{
+ const result=prepareDashboardRows([{record_key:"R1",row_id:"1",amount:10},{record_key:"R1",row_id:"1",amount:10}]);
+ assert.equal(result.rows.length,2);
+ assert.equal(result.duplicateResolution?.identityField,null);
+ assert.equal(result.duplicateResolution?.removed,0);
+ assert.equal(result.duplicateResolution?.unresolved,1);
+});
+
+test("different line items sharing an order identifier are retained",()=>{
+ const result=prepareDashboardRows([{order_id:"O1",sku:"A",quantity:1},{order_id:"O1",sku:"B",quantity:2}]);
+ assert.equal(result.rows.length,2);
+ assert.equal(result.duplicateResolution?.unresolved,0);
+});
+
+test("explicit APPEND/SYNCHRONIZE identity validation rejects missing or repeated keys without deleting rows",()=>{
+ const valid=[{external_key:"001",amount:10},{external_key:"002",amount:20}];
+ validateRowIdentity(valid,"external_key");
+ assert.equal(valid.length,2);
+ assert.throws(()=>validateRowIdentity([{external_key:"001"},{external_key:"001"}],"external_key"),DashboardIngestValidationError);
+ assert.throws(()=>validateRowIdentity([{external_key:"001"},{}],"external_key"),DashboardIngestValidationError);
+ assert.throws(()=>validateRowIdentity([{external_key:"001"},{external_key:" "}],"external_key"),DashboardIngestValidationError);
+});
+
+test("duplicate decision artifacts must reconcile with counts and source-row lineage",()=>{
+ const resolution={detected:2,removed:1,retained:1,unresolved:1,identityField:"record_key",sourceRowCount:4};
+ const document={contract:"averidi.studio.duplicate-decisions",contractVersion:1,sourceVersionId:"v1",decisions:[
+  {sourceRowIndex:1,decision:"REMOVED",reason:"Exact repeated row with the same row identity.",identityField:"record_key"},
+  {sourceRowIndex:3,decision:"RETAINED_UNRESOLVED",reason:"Conflicting values for the same row identity.",identityField:"record_key"}
+ ]};
+ assert.equal(isDuplicateDecisionDocument(document,"v1",4,resolution),true);
+ assert.equal(isDuplicateDecisionDocument({...document,decisions:[...document.decisions,{...document.decisions[0],sourceRowIndex:2}]},"v1",4,resolution),false);
+ assert.equal(isDuplicateDecisionDocument({...document,decisions:[{...document.decisions[0],sourceRowIndex:9},document.decisions[1]]},"v1",4),false);
+ assert.equal(isDuplicateDecisionDocument({...document,sourceVersionId:"v2"},"v1",4),false);
 });
