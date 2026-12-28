@@ -122,6 +122,6 @@ export async function loadPreparedDatasetVersion(input:{
  const delimiter=configured===','||configured===';'||configured==='\\t'?configured:undefined;
  const configuredFields=Array.isArray(settings.preserveTextFields)?settings.preserveTextFields.filter((v):v is string=>typeof v==='string'):[];
  const preserve=input.preserveAllText?'ALL':[...new Set([...configuredFields,...(input.preserveTextFields??[])])].filter(field=>field!==input.excludeField);
- const prepared=await prepareDashboardFile({bytes,fileName:'source.'+version.sourceFormat.toLowerCase(),worksheetName:version.sourceWorksheetName??undefined,...(delimiter?{csvDelimiter:delimiter}:{}),preserveTextFields:preserve==='ALL'?undefined:preserve,preserveAllText:preserve==='ALL'});
+ const prepared=await prepareDashboardFile({bytes,fileName:'source.'+version.sourceFormat.toLowerCase(),worksheetName:version.sourceWorksheetName??undefined,...(delimiter?{csvDelimiter:delimiter}:{}),preserveTextFields:preserve==='ALL'?undefined:preserve,preserveAllText:preserve==='ALL',stage:"PREPARED_FALLBACK"});
  return prepared;
 }
