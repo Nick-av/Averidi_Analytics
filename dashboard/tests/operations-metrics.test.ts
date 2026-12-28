@@ -43,12 +43,12 @@ test("operations breakdown recalculates productivity by department",async()=>{
 test("unconfirmed or missing operational periods and cycle basis fail closed",async()=>{
  const unknown=await calculate({operationsPeriodConfirmed:false});
  assert.equal(unknown.analysis.outcomes.find(x=>x.key==="OPERATIONS_COMPLETED_TOTAL")?.status,"READY");
- assert.equal(unknown.analysis.outcomes.find(x=>x.key==="OPERATIONS_PRODUCTIVITY")?.status,"NEEDS_CONFIRMATION");
+ assert.equal(unknown.analysis.outcomes.find(x=>x.key==="OPERATIONS_PRODUCTIVITY")?.status,"UNAVAILABLE");
  assert.equal(recommendDashboardTemplates(unknown.analysis.outcomes).find(x=>x.key==="OPERATIONS")?.available,true);
  const cycle=await calculate({operationsCycleTimeBasisConfirmed:false});
- assert.equal(cycle.analysis.outcomes.find(x=>x.key==="OPERATIONS_AVG_CYCLE_HOURS")?.status,"NEEDS_CONFIRMATION");
+ assert.equal(cycle.analysis.outcomes.find(x=>x.key==="OPERATIONS_AVG_CYCLE_HOURS")?.status,"UNAVAILABLE");
  const labor=await calculate({operationsHoursBasisConfirmed:false});
- assert.equal(labor.analysis.outcomes.find(x=>x.key==="OPERATIONS_PRODUCTIVITY")?.status,"NEEDS_CONFIRMATION");
+ assert.equal(labor.analysis.outcomes.find(x=>x.key==="OPERATIONS_PRODUCTIVITY")?.status,"UNAVAILABLE");
 });
 test("standalone Operations totals remain ready when cross-measure confirmations are unresolved",async()=>{
  const uncertain=await calculate({operationsPeriodConfirmed:false,operationsHoursBasisConfirmed:false,operationsCycleTimeBasisConfirmed:false,operationsErrorsAreDefectiveUnits:false});
@@ -67,7 +67,7 @@ test("zero denominators, defective unit scope and contradictions never fabricate
  assert.equal(zero.analysis.outcomes.find(x=>x.key==="OPERATIONS_AVG_CYCLE_HOURS")?.status,"UNAVAILABLE");
  assert.equal(zero.analysis.outcomes.find(x=>x.key==="OPERATIONS_DEFECT_RATE")?.status,"UNAVAILABLE");
  const wrong=await calculate({operationsErrorsAreDefectiveUnits:false});
- assert.equal(wrong.analysis.outcomes.find(x=>x.key==="OPERATIONS_DEFECT_RATE")?.status,"NEEDS_CONFIRMATION");
+ assert.equal(wrong.analysis.outcomes.find(x=>x.key==="OPERATIONS_DEFECT_RATE")?.status,"UNAVAILABLE");
  const contradiction=await calculate({},"department,completed,hours,cycle,errors,inspected\nPacking,1,1,1,5,4\n");
  assert.equal(contradiction.analysis.outcomes.find(x=>x.key==="OPERATIONS_DEFECT_RATE")?.status,"UNAVAILABLE");
 });
@@ -83,10 +83,10 @@ test("population compatibility is independently required for ratio metrics",asyn
  const labor=await calculate({operationsLaborPopulationConfirmed:false});
  assert.equal(labor.analysis.outcomes.find(x=>x.key==="OPERATIONS_COMPLETED_TOTAL")?.status,"READY");
  assert.equal(labor.analysis.outcomes.find(x=>x.key==="OPERATIONS_LABOR_HOURS")?.status,"READY");
- assert.equal(labor.analysis.outcomes.find(x=>x.key==="OPERATIONS_PRODUCTIVITY")?.status,"NEEDS_CONFIRMATION");
+ assert.equal(labor.analysis.outcomes.find(x=>x.key==="OPERATIONS_PRODUCTIVITY")?.status,"UNAVAILABLE");
  const cycle=await calculate({operationsCyclePopulationConfirmed:false});
- assert.equal(cycle.analysis.outcomes.find(x=>x.key==="OPERATIONS_AVG_CYCLE_HOURS")?.status,"NEEDS_CONFIRMATION");
+ assert.equal(cycle.analysis.outcomes.find(x=>x.key==="OPERATIONS_AVG_CYCLE_HOURS")?.status,"UNAVAILABLE");
  const inspection=await calculate({operationsInspectionPopulationConfirmed:false});
  assert.equal(inspection.analysis.outcomes.find(x=>x.key==="OPERATIONS_ERRORS_TOTAL")?.status,"READY");
- assert.equal(inspection.analysis.outcomes.find(x=>x.key==="OPERATIONS_DEFECT_RATE")?.status,"NEEDS_CONFIRMATION");
+ assert.equal(inspection.analysis.outcomes.find(x=>x.key==="OPERATIONS_DEFECT_RATE")?.status,"UNAVAILABLE");
 });
