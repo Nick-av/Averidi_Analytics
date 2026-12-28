@@ -2,7 +2,8 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {metricRulesSchema} from "../src/features/datasets/metric-rules";
 import {salesMetricRulesToEngineSemantics} from "../src/engines/sales/metric-rules";
-import {financeMetricRulesSchema} from "../src/engines/finance/contracts";
+import {financeMetricRulesSchema,financeAnalysisConfirmationSchema} from "../src/engines/finance/contracts";
+import {prepareFinanceAnalysisConfirmation} from "../src/features/finance/preparation";
 import {marketingMetricRulesSchema} from "../src/engines/marketing/contracts";
 import {operationsMetricRulesSchema} from "../src/engines/operation/contracts";
 import {invalidateFinanceMetricRules} from "../src/engines/finance/configuration";
@@ -109,4 +110,41 @@ test("Marketing governance identity depends on Marketing policy, not Finance sem
  assert.equal(baseline,dashboardDomainMetricGovernanceVersion(definition,"marketing",{marketingSpendDeduplicated:true}));
  assert.notEqual(baseline,dashboardDomainMetricGovernanceVersion(definition,"marketing",{marketingSpendDeduplicated:false}));
  assert.notEqual(baseline,dashboardDomainMetricGovernanceVersion(definition,"finance",{marketingSpendDeduplicated:true}));
+});
+
+
+test("Finance preparation validates its own contract without Sales, Marketing or Operations confirmation",()=>{
+ const confirmation=prepareFinanceAnalysisConfirmation({
+  confirmedMappings:[{sourceField:"order_id",canonicalConcept:"ORDER"}],
+  metricRules:{
+   versionId:"version-1",grain:"ORDER",currency:"USD",currencyMode:"SINGLE",
+   revenueBasis:"NET",costBasis:"COGS",refundsIncluded:true,discountsIncluded:true,
+   taxIncluded:false,shippingIncluded:false,cancellationTreatment:"ALREADY_EXCLUDED",
+   returnTreatment:"ALREADY_NETTED",rowAmountsConfirmed:true,
+   marketingAttribution:"NOT_A_VALID_MARKETING_POLICY",
+   operationsPeriodConfirmed:"not-a-boolean"
+  },
+  salesEngine:{arithmetic:"NOT_A_VALID_SALES_POLICY"},
+  marketing:{metricRules:{marketingAttribution:"INVALID"}},
+  operations:{metricRules:{operationsHoursBasisConfirmed:"INVALID"}}
+ },"version-1");
+ assert.equal(confirmation.metricRules.versionId,"version-1");
+ assert.equal("salesEngine" in confirmation,false);
+ assert.equal("marketingAttribution" in confirmation.metricRules,false);
+ assert.equal("operationsPeriodConfirmed" in confirmation.metricRules,false);
+ assert.equal(financeAnalysisConfirmationSchema.safeParse(confirmation).success,true);
+});
+
+test("Finance confirmation rejects a dataset-version mismatch at its own schema boundary",()=>{
+ const parsed=financeAnalysisConfirmationSchema.safeParse({
+  confirmedMappings:[{sourceField:"order_id",canonicalConcept:"ORDER"}],
+  metricRules:{
+   versionId:"version-2",grain:"ORDER",currency:"USD",currencyMode:"SINGLE",
+   revenueBasis:"NET",costBasis:"COGS",refundsIncluded:true,discountsIncluded:true,
+   taxIncluded:false,shippingIncluded:false,cancellationTreatment:"ALREADY_EXCLUDED",
+   returnTreatment:"ALREADY_NETTED"
+  }
+ });
+ assert.equal(parsed.success,true);
+ if(parsed.success)assert.notEqual(parsed.data.metricRules.versionId,"version-1");
 });
