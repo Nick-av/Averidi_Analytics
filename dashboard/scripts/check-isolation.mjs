@@ -4,6 +4,7 @@ import {resolve,join,relative,sep,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 
 import {sourceImports} from './verification/source-imports.mjs';
+import {domainEngineDependencyViolation} from './verification/domain-engine-dependencies.mjs';
 
 const root=resolve(fileURLToPath(new URL("../",import.meta.url)));
 const allowedRoots=["src","scripts","tests","prisma"];
@@ -23,6 +24,8 @@ function walk(dir){
   if(!/\.[cm]?[jt]sx?$/.test(entry.name))continue;
   const imports=sourceImports(source,file);
   for(const spec of imports){
+   const domainViolation=domainEngineDependencyViolation(relative(root,file),spec);
+   if(domainViolation)add(file,domainViolation.reason,domainViolation.detail);
    if(/(^|\/)analyst(\/|$)/i.test(spec)||/^(?:@website\/|@analyst\/|website\/|analyst\/)/i.test(spec))add(file,"Foreign product import",spec);
    if(spec.startsWith(".")){
     const target=resolve(dirname(file),spec);
