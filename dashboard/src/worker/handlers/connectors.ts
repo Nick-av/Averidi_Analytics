@@ -7,7 +7,7 @@ import {Prisma} from '@prisma/client';
 import {dashboardDb} from '../../server/db';
 import {dashboardStorageKey,readDashboardObject} from '../../server/storage';
 import {prepareDashboardFile,dashboardMaxFileBytes} from '../../engines/ingestion/ingest';
-import {usableConnectorCredential} from '../../features/connectors/service';
+import {usableConnectorCredential,ensureGoogleSheetsRefreshSchedule} from '../../features/connectors/service';
 import {connectorConfiguration,type ConnectorProvider,ConnectorError,assertProviderConfigured} from '../../features/connectors/contracts';
 import {readConnectorSnapshot} from '../../features/connectors/readers';
 import {connectorTransport,type ConnectorTransport} from '../../features/connectors/http';
@@ -60,7 +60,10 @@ export async function processConnectorRefresh(job:DashboardProcessorJob,signal?:
   const metadata=version.importSummary as Record<string,unknown>|null;
   if(metadata?.connectorId!==initial.id||metadata.connectorRevision!==initial.updatedAt.toISOString())throw Error('CONNECTOR_CHANGED');
   const bytes=await readDashboardObject(key);if(BigInt(bytes.length)!==version.fileSize||createHash('sha256').update(bytes).digest('hex')!==version.checksum)throw Error('SOURCE_INTEGRITY_FAILURE');
-  return await processDatasetProfileJob({...job,payload:{datasetId,versionId,format:'json'}},signal,{sourceId,executionId:workerArtifactId(job.id,'refresh'),connectorId:initial.id,connectorRevision:initial.updatedAt});
+  const result=await processDatasetProfileJob({...job,payload:{datasetId,versionId,format:'json'}},signal,{sourceId,executionId:workerArtifactId(job.id,'refresh'),connectorId:initial.id,connectorRevision:initial.updatedAt});
+  // Start recurring Google Sheets refreshes only after a user-confirmed first import is prepared successfully.
+  if(initial.provider==='GOOGLE_SHEETS')await ensureGoogleSheetsRefreshSchedule(job.workspaceId,initial.id);
+  return result;
  }catch(error){
   const code=error instanceof Error&&/^(CONNECTOR_[A-Z_]+|IMPORT_IN_PROGRESS)$/.test(error.message)?error.message:'CONNECTOR_PROCESSING_FAILED';
   await dashboardDb.$transaction(async tx=>{
