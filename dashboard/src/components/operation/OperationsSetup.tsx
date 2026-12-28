@@ -238,23 +238,26 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    const refreshedFields=interpretationRefreshBody.interpretation.fields.map(field=>({sourceField:field.name,proposedConcept:field.concept,confidence:field.confidence,evidence:field.evidence,confirmationStatus:field.confirmationStatus,alternatives:field.alternatives,ambiguous:field.ambiguous}));
    const currentRules=refreshedDataset.operationsRulesStale?defaultRules:refreshedDataset.metricRules??defaultRules;
    setDatasetInfo({...refreshedDataset,suggestedMappings:refreshedFields,confirmedMappings:mappings,metricRules:currentRules,operationsMappingsStale:false,operationsRulesStale:false});
-   if(affectedQuestions.size){
-    setRuleChoices(current=>({...current,...Object.fromEntries([...affectedQuestions].map(key=>[key,'']))}));
-    setAssumptions(current=>current.map(item=>affectedQuestions.has(item.key)?{...item,value:'Unresolved',evidence:'The supporting Operations field mapping changed. Confirm this assumption again.',inferred:false}:item));
-    setMessage('Operations field meanings were updated. Dependent business confirmations were invalidated; review those questions and save again before analysis.');
-    return;
-   }
+   const invalidatedQuestions=new Set([...affectedQuestions].filter(key=>!editedRuleChoices.has(key)));
+   setRuleChoices(current=>({...current,...Object.fromEntries([...invalidatedQuestions].map(key=>[key,'']))}));
+   setAssumptions(current=>current.map(item=>{
+    if(invalidatedQuestions.has(item.key))return {...item,value:'Unresolved',evidence:'The supporting Operations field mapping changed. Confirm this assumption before relying on its dependent metric.',inferred:false};
+    if(editedRuleChoices.has(item.key))return {...item,value:ruleChoices[item.key]==='true'?'Yes':ruleChoices[item.key]==='false'?'No':'Unresolved',evidence:'Confirmed by you for the current Operations field mappings.',inferred:false};
+    return item;
+   }));
    const rules={
     ...currentRules,versionId:handoffVersionId,
-    operationsPeriodConfirmed:ruleChoices.operationsPeriodConfirmed===''?undefined:ruleChoices.operationsPeriodConfirmed==='true',
-    operationsHoursBasisConfirmed:ruleChoices.operationsHoursBasisConfirmed===''?undefined:ruleChoices.operationsHoursBasisConfirmed==='true',
-    operationsCycleTimeBasisConfirmed:ruleChoices.operationsCycleTimeBasisConfirmed===''?undefined:ruleChoices.operationsCycleTimeBasisConfirmed==='true',
-    operationsErrorsAreDefectiveUnits:ruleChoices.operationsErrorsAreDefectiveUnits===''?undefined:ruleChoices.operationsErrorsAreDefectiveUnits==='true'
+    operationsPeriodConfirmed:invalidatedQuestions.has('operationsPeriodConfirmed')||ruleChoices.operationsPeriodConfirmed===''?undefined:ruleChoices.operationsPeriodConfirmed==='true',
+    operationsHoursBasisConfirmed:invalidatedQuestions.has('operationsHoursBasisConfirmed')||ruleChoices.operationsHoursBasisConfirmed===''?undefined:ruleChoices.operationsHoursBasisConfirmed==='true',
+    operationsCycleTimeBasisConfirmed:invalidatedQuestions.has('operationsCycleTimeBasisConfirmed')||ruleChoices.operationsCycleTimeBasisConfirmed===''?undefined:ruleChoices.operationsCycleTimeBasisConfirmed==='true',
+    operationsErrorsAreDefectiveUnits:invalidatedQuestions.has('operationsErrorsAreDefectiveUnits')||ruleChoices.operationsErrorsAreDefectiveUnits===''?undefined:ruleChoices.operationsErrorsAreDefectiveUnits==='true'
    };
    const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',rules})});
    if(!response.ok)throw new Error(response.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations business rules could not be saved.');
    setDatasetInfo(current=>current?{...current,metricRules:rules}:current);
-   setConfirmed(true);setRetryNonce(value=>value+1);setMessage('Operations field meanings and business answers saved. Recalculating analysis for this current data…');
+   setEditedRuleChoices(new Set());
+   setConfirmed(true);setRetryNonce(value=>value+1);
+   setMessage(invalidatedQuestions.size?'Operations field meanings saved. Dependent confirmations not re-entered were cleared; their metrics remain unavailable until confirmed.':'Operations field meanings and business answers saved. Recalculating analysis for this current data…');
   }catch(error){setMessage(error instanceof Error?error.message:'Unable to save Operations confirmations.');}
   finally{setConfirming(false);}
  }
