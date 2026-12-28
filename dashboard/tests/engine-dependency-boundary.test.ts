@@ -1,16 +1,23 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {domainEngineDependencyViolation} from "../scripts/verification/domain-engine-dependencies.mjs";
+import {DOMAIN_ENGINE_ROOTS,domainEngineDependencyViolation} from "../scripts/verification/domain-engine-dependencies.mjs";
 
-test("domain engines cannot import another domain engine through relative paths", () => {
-  assert.match(domainEngineDependencyViolation("src/engines/finance/metrics.ts", "../marketing/metrics").detail, /finance engine imports marketing engine/);
-  assert.match(domainEngineDependencyViolation("src/engines/marketing/interpret.ts", "../operation/metrics").detail, /marketing engine imports operations engine/);
-  assert.match(domainEngineDependencyViolation("src/engines/operation/metrics.ts", "../sales/revenue").detail, /operations engine imports sales engine/);
-  assert.match(domainEngineDependencyViolation("src/engines/sales/interpret.ts", "../finance/metrics").detail, /sales engine imports finance engine/);
+test("every domain engine is prohibited from importing each peer domain engine", () => {
+  const domains = Object.entries(DOMAIN_ENGINE_ROOTS);
+  for (const [source, sourceRoot] of domains) {
+    for (const [target, targetRoot] of domains) {
+      if (source === target) continue;
+      const relativeTarget = targetRoot.slice("src/engines/".length);
+      const violation = domainEngineDependencyViolation(`${sourceRoot}/calculation.ts`, `../${relativeTarget}/metrics`);
+      assert.ok(violation, `${source} must not import ${target}`);
+      assert.match(violation.detail, new RegExp(`${source} engine imports ${target} engine`));
+    }
+  }
 });
 
 test("domain engines cannot bypass the boundary through the @ source alias", () => {
-  assert.match(domainEngineDependencyViolation("src/engines/finance/metrics.ts", "@/engines/marketing/metrics").detail, /finance engine imports marketing engine/);
+  const violation = domainEngineDependencyViolation("src/engines/finance/metrics.ts", "@/engines/marketing/metrics");
+  assert.match(violation.detail, /finance engine imports marketing engine/);
 });
 
 test("same-domain and shared-engine dependencies remain legal", () => {
