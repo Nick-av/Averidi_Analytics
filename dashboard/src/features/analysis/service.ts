@@ -29,9 +29,9 @@ export async function loadAnalysisInput(workspaceId:string,datasetId:string,vers
  if(versionId&&versionId!==version.id)throw Error('VERSION_CONFLICT');
  let confirmation:import('../../engines/analysis/query-contracts').AnalysisConfirmation;
  if(dataset.dashboardType==='FINANCIAL'){
-  // Finance validates its own contract; this cast is only the legacy shared
-  // orchestration envelope used for dimensions, filters and quality metadata.
-  confirmation=prepareFinanceAnalysisConfirmation(version.semantics,version.id) as unknown as import('../../engines/analysis/query-contracts').AnalysisConfirmation;
+  // Finance validates its own confirmation; its shared fields are used only
+  // by the common dimension/filter/quality orchestration below.
+  confirmation=prepareFinanceAnalysisConfirmation(version.semantics,version.id);
  }else if(dataset.dashboardType==='MARKETING'){
   const {prepareMarketingAnalysisConfirmation}=await import('../marketing/preparation');
   confirmation=prepareMarketingAnalysisConfirmation(version.semantics,version.id);
