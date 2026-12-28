@@ -68,7 +68,7 @@ test("domain configuration invalidation does not clear another domain's rules",(
  assert.equal("operationsHoursBasisConfirmed" in operations,false);
  assert.equal(operations.marketingAttribution,"SOURCE_REPORTED");
  assert.equal(operations.revenueBasis,"NET");
- assert.equal(operations.operationsPeriodConfirmed,true);
+ assert.equal("operationsPeriodConfirmed" in operations,false);
  const changedVersion=invalidateOperationsMetricRules(mixed,new Set(),true) as Record<string,unknown>;
  assert.equal("operationsPeriodConfirmed" in changedVersion,false);
  assert.equal("operationsErrorsAreDefectiveUnits" in changedVersion,false);
