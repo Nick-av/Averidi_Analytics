@@ -1,6 +1,6 @@
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import type {AnalysisQuery} from '../analysis/query-contracts';
-import type {FinanceAnalysisConfirmation,FinanceCalculationContract} from './contracts';
+import type {FinanceCalculationContract} from './contracts';
 import {financeAnalysisConfirmationSchema} from './contracts';
 import type {MetricOutcome,MetricMapping} from '../metrics/metric-engine';
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[]};
@@ -8,7 +8,9 @@ import {FINANCE_METRIC_DEFINITIONS} from './metric-definitions';
 import {dashboardBusinessDay} from '../metrics/business-period';
 import {analysisComparisonPeriods,effectiveAnalysisFilters} from '../analysis/query-contracts';
 const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Number.isFinite(row[field])?row[field] as number:null;
-export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId:string,confirmation:FinanceAnalysisConfirmation,qualityStatus:'PASS'|'FAIL'='PASS',query:AnalysisQuery={filters:[],compare:false}):FinanceMetricOutcome[]{
+export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId:string,confirmationInput:unknown,qualityStatus:'PASS'|'FAIL'='PASS',query:AnalysisQuery={filters:[],compare:false}):FinanceMetricOutcome[]{
+ const raw=confirmationInput&&typeof confirmationInput==='object'?confirmationInput as {confirmedMappings?:unknown;metricRules?:unknown}:{};
+ const confirmation=financeAnalysisConfirmationSchema.parse({confirmedMappings:raw.confirmedMappings,metricRules:raw.metricRules});
  const mappings:MetricMapping[]=confirmation.confirmedMappings.map(m=>({sourceField:m.sourceField,canonicalConcept:m.canonicalConcept,status:'CONFIRMED',role:m.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE'}));
  const rules=confirmation.metricRules,names=new Set(prepared.columns.map(c=>c.name));
  const field=(concept:string)=>{const found=mappings.filter(m=>m.canonicalConcept===concept&&m.role!=='IGNORE'&&names.has(m.sourceField));return found.length===1?found[0].sourceField:null;};
@@ -111,9 +113,11 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
 /** Finance-owned comparison: both periods are recalculated from source rows with
  * identical non-date filters and the same confirmed Finance assumptions. */
 export function calculateFinanceAnalysis(
- prepared:DashboardPreparedData,versionId:string,confirmation:FinanceAnalysisConfirmation,
+ prepared:DashboardPreparedData,versionId:string,confirmationInput:unknown,
  qualityStatus:'PASS'|'FAIL',query:AnalysisQuery
 ){
+ const raw=confirmationInput&&typeof confirmationInput==='object'?confirmationInput as {confirmedMappings?:unknown;metricRules?:unknown}:{};
+ const confirmation=financeAnalysisConfirmationSchema.parse({confirmedMappings:raw.confirmedMappings,metricRules:raw.metricRules});
  const periods=analysisComparisonPeriods(query);
  const currentQuery:AnalysisQuery={...query,filters:effectiveAnalysisFilters(query,periods)};
  const outcomes=calculateFinanceMetrics(prepared,versionId,confirmation,qualityStatus,currentQuery);
