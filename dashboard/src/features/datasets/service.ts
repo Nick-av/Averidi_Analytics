@@ -1,8 +1,8 @@
 import {createHash} from "node:crypto";
 import {normalizeBusinessUnits} from '../../engines/metrics/units';
-import {readFinanceConfiguration,mergeFinanceConfiguration} from '../../engines/finance/configuration';
-import {readMarketingConfiguration,mergeMarketingConfiguration} from '../../engines/marketing/configuration';
-import {readOperationsConfiguration,mergeOperationsConfiguration} from '../../engines/operation/configuration';
+import {readFinanceConfiguration,mergeFinanceConfiguration,invalidateFinanceMetricRules} from '../../engines/finance/configuration';
+import {readMarketingConfiguration,mergeMarketingConfiguration,invalidateMarketingMetricRules} from '../../engines/marketing/configuration';
+import {readOperationsConfiguration,mergeOperationsConfiguration,invalidateOperationsMetricRules} from '../../engines/operation/configuration';
 import {financeMetricRulesSchema} from '../../engines/finance/contracts';
 import {marketingMetricRulesSchema} from '../../engines/marketing/contracts';
 import {operationsMetricRulesSchema} from '../../engines/operation/contracts';
@@ -180,13 +180,22 @@ function invalidateDependentMetricRules(value:unknown,changedFields:Set<string>,
   if(has('OPERATIONS_ERRORS','OPERATIONS_INSPECTED'))clear('operationsErrorsAreDefectiveUnits');
   return next;
 }
-function invalidateOperationsQuestions(value:unknown){
- if(!value||typeof value!=="object"||Array.isArray(value))return value;
- const next={...(value as Record<string,unknown>)};
- delete next.operationsPeriodConfirmed;
- delete next.operationsHoursBasisConfirmed;
- delete next.operationsCycleTimeBasisConfirmed;
- delete next.operationsErrorsAreDefectiveUnits;
+/** Shared invalidation for transport metadata only; domain policies are invalidated by their owners. */
+function invalidateSharedMetricRules(value:unknown,changedFields:Set<string>,changedConcepts:Set<string>){
+ if(value===null||value===undefined)return value;
+ const parsed=metricRulesSchema.safeParse(value);
+ const source:Record<string,unknown>=parsed.success?parsed.data:value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
+ const next:Record<string,unknown>={...source};
+ const has=(...concepts:string[])=>concepts.some(concept=>changedConcepts.has(concept));
+ const units={...(source.units&&typeof source.units==="object"&&!Array.isArray(source.units)?source.units as Record<string,unknown>:{})};
+ for(const field of changedFields)delete units[field];
+ if(Object.keys(units).length)next.units=units;else delete next.units;
+ const identityChanged=has('ORDER','INVOICE','LINE_ITEM','TRANSACTION','IDENTIFIER','TIME','PERIOD','DAY','CUSTOMER','PRODUCT');
+ const measureChanged=has('REVENUE','GROSS','COST','UNIT_COST','PRICE','PROFIT','QUANTITY','REFUND','DISCOUNT','RETURN_QUANTITY','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY','TAX','SHIPPING','MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','INVENTORY_ON_HAND','INVENTORY_DEMAND','INVENTORY_COGS','INVENTORY_VALUE','INVENTORY_AVG_VALUE','OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','OPERATIONS_DOWNTIME','OPERATIONS_DOWNTIME_HOURS','OPERATIONS_CAPACITY');
+ if(identityChanged)next.grain='RECORD';
+ if(measureChanged)next.rowAmountsConfirmed=false;
+ const monetaryChanged=has('REVENUE','GROSS','COST','UNIT_COST','PRICE','PROFIT','QUANTITY','REFUND','DISCOUNT','RETURN_QUANTITY','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY','TAX','SHIPPING','MARKETING_SPEND','ATTRIBUTED_REVENUE');
+ if(has('CURRENCY')||monetaryChanged){next.currency=null;next.currencyMode='UNSPECIFIED';}
  return next;
 }
 
@@ -268,8 +277,13 @@ export async function confirmWorkspaceDatasetFields(
     const shouldWrite=changedFields.size>0||financeVersionChanged||operationsVersionChanged||marketingVersionChanged||(financeScope?(!hasFinanceConfiguration||financeVersionChanged||!previouslyConfirmed):marketingScope?(!hasMarketingConfiguration||!previouslyConfirmed):operationsScope?(!hasOperationsConfiguration||!previouslyConfirmed):(original.confirmationRequired!==true||!previouslyConfirmed));
     if(shouldWrite){
       const priorRules=financeScope?(financeVersionChanged?undefined:financeConfig.metricRules):marketingScope?(marketingVersionChanged?undefined:marketingConfig.metricRules):operationsScope?operationsConfig.metricRules:original.metricRules;
-      const invalidatedRules=changedFields.size?invalidateDependentMetricRules(priorRules,changedFields,changedConcepts):priorRules;
-      const metricRules=operationsScope&&operationsVersionChanged?invalidateOperationsQuestions(invalidatedRules):invalidatedRules;
+      const invalidatedRules=changedFields.size
+        ?scoped?invalidateSharedMetricRules(priorRules,changedFields,changedConcepts):invalidateDependentMetricRules(priorRules,changedFields,changedConcepts)
+        :priorRules;
+      const metricRules=financeScope?invalidateFinanceMetricRules(invalidatedRules,changedConcepts)
+        :marketingScope?invalidateMarketingMetricRules(invalidatedRules,changedConcepts)
+        :operationsScope?invalidateOperationsMetricRules(invalidatedRules,changedConcepts,operationsVersionChanged)
+        :invalidatedRules;
       const retained=financeScope
         ?mergeFinanceConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(financeVersionChanged?{metricRules:null}:metricRules!==undefined?{metricRules}:{})})
         :marketingScope
