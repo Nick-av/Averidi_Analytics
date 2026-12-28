@@ -10,24 +10,27 @@ import {connectorProviders,assertProviderConfigured,connectorCreateSchema,connec
 import {connectorScopes,connectorAuthorizationURL,verifyConnectorCallback,exchangeConnectorToken,revokeConnectorToken} from './oauth';
 import {connectorTransport,type ConnectorTransport,assertConnectorURL,connectorRequest,records} from './http';
 import {enqueueActorDashboardJob,scheduleDashboardJob} from '../../worker/queue';
+import {readConnectorSnapshot} from './readers';
+import {prepareDashboardFile} from '../../engines/ingestion/ingest';
 async function editor(actor:VerifiedDashboardActor,workspaceId:string){
  if(!await requireWorkspaceRole(actor,workspaceId,'EDITOR'))throw Error('FORBIDDEN');
  await assertCustomPermission(actor,workspaceId,'connectors.manage');
  if(!await requireDashboardEntitlement(actor,workspaceId))throw Error('SUBSCRIPTION_REQUIRED');
 }
 async function connection(workspaceId:string,id:string){const found=await dashboardDb.dashboardConnectorConfiguration.findFirst({where:{id,workspaceId},include:{source:true}});if(!found)throw Error('CONNECTOR_NOT_FOUND');return found;}
-async function ensureGoogleSheetsRefreshSchedule(workspaceId:string,id:string){
+export async function ensureGoogleSheetsRefreshSchedule(workspaceId:string,id:string,firstRunAt?:Date){
  const found=await connection(workspaceId,id);
  if(found.provider!=='GOOGLE_SHEETS'||!found.enabled)throw Error('CONNECTOR_DISCONNECTED');
  const dataset=await dashboardDb.dashboardDataset.findFirst({where:{workspaceId,sourceId:found.sourceId,status:{not:'ARCHIVED'}}});
  if(!dataset)throw Error('DATASET_UNAVAILABLE');
+ if(!dataset.activeVersionId)throw Error('CONNECTOR_IMPORT_CONFIRMATION_REQUIRED');
  const intervalSeconds=found.refreshIntervalSeconds??3600;
  const payload={sourceId:found.sourceId,datasetId:dataset.id};
  if(found.refreshScheduleId){
-  const changed=await dashboardDb.dashboardJobSchedule.updateMany({where:{id:found.refreshScheduleId,workspaceId},data:{kind:'SOURCE_REFRESH',payload,intervalSeconds,nextRunAt:new Date(),enabled:true,lastErrorCode:null}});
+  const changed=await dashboardDb.dashboardJobSchedule.updateMany({where:{id:found.refreshScheduleId,workspaceId},data:{kind:'SOURCE_REFRESH',payload,intervalSeconds,nextRunAt:firstRunAt??new Date(Date.now()+intervalSeconds*1000),enabled:true,lastErrorCode:null}});
   if(changed.count===1)return found.refreshScheduleId;
  }
- const schedule=await scheduleDashboardJob(workspaceId,'SOURCE_REFRESH',payload,intervalSeconds,new Date());
+ const schedule=await scheduleDashboardJob(workspaceId,'SOURCE_REFRESH',payload,intervalSeconds,firstRunAt??new Date(Date.now()+intervalSeconds*1000));
  await dashboardDb.dashboardConnectorConfiguration.update({where:{id},data:{refreshScheduleId:schedule.id}});
  return schedule.id;
 }
@@ -93,7 +96,7 @@ export async function completeConnectorAuthorization(actor:VerifiedDashboardActo
   await tx.dashboardConnectorConfiguration.update({where:{id},data:{enabled:true,oauthAttemptId:null,refreshNotBefore:null}});
   await tx.dashboardDataSource.update({where:{id:found.sourceId},data:{status:'CONNECTED',lastCheckedAt:new Date(),lastErrorCode:null}});
  });
- if(provider==='GOOGLE_SHEETS')await ensureGoogleSheetsRefreshSchedule(workspaceId,id);
+ // First import requires an explicit preview confirmation. Existing schedules remain intact on reconnect.
  return {connected:true,connectorId:id};
 }
 export async function setConnectorApiCredential(actor:VerifiedDashboardActor,workspaceId:string,id:string,input:unknown,transport:ConnectorTransport=connectorTransport){
@@ -116,6 +119,27 @@ export async function usableConnectorCredential(workspaceId:string,id:string,tra
   return {connector:found,credential};
  },{timeout:25000,maxWait:5000});
 }
+export async function previewConnector(actor:VerifiedDashboardActor,workspaceId:string,id:string){
+ await editor(actor,workspaceId);
+ const found=await connection(workspaceId,id),provider=found.provider as ConnectorProvider;
+ assertProviderConfigured(provider);
+ if(!found.enabled)throw Error('CONNECTOR_DISCONNECTED');
+ const {connector,credential}=await usableConnectorCredential(workspaceId,id);
+ if(connector.updatedAt.getTime()!==found.updatedAt.getTime())throw Error('CONNECTOR_CHANGED');
+ const rows=await readConnectorSnapshot(provider,connectorConfiguration(provider,connector.configuration),credential);
+ const bytes=Buffer.from(JSON.stringify(rows));
+ const prepared=await prepareDashboardFile({bytes,fileName:'connector.json',preserveAllText:true,stage:'PREVIEW'});
+ return {connectorId:id,provider,rowCount:prepared.rows.length,columns:prepared.columns,preview:prepared.preview,duplicateCount:prepared.duplicateCount,profile:prepared.profile};
+}
+export async function queueConnectorImport(actor:VerifiedDashboardActor,workspaceId:string,id:string,key:string){
+ await editor(actor,workspaceId);
+ const found=await connection(workspaceId,id);
+ if(!found.enabled)throw Error('CONNECTOR_DISCONNECTED');
+ const dataset=await dashboardDb.dashboardDataset.findFirst({where:{workspaceId,sourceId:found.sourceId,status:{not:'ARCHIVED'}},select:{id:true}});
+ if(!dataset)throw Error('DATASET_UNAVAILABLE');
+ const job=await enqueueActorDashboardJob(actor,workspaceId,'SOURCE_REFRESH',{sourceId:found.sourceId,datasetId:dataset.id},key);
+ return {jobId:job.id,datasetId:dataset.id,status:job.status};
+}
 export async function setGoogleSheetsRefreshFrequency(actor:VerifiedDashboardActor,workspaceId:string,id:string,input:unknown){
  await editor(actor,workspaceId);
  if(!input||typeof input!=='object'||!('intervalSeconds' in input))throw Error('INVALID_REFRESH_INTERVAL');
@@ -124,6 +148,9 @@ export async function setGoogleSheetsRefreshFrequency(actor:VerifiedDashboardAct
  const found=await connection(workspaceId,id);
  if(found.provider!=='GOOGLE_SHEETS')throw Error('CONNECTOR_REFRESH_SCHEDULE_UNSUPPORTED');
  if(!found.enabled)throw Error('CONNECTOR_DISCONNECTED');
+ const dataset=await dashboardDb.dashboardDataset.findFirst({where:{workspaceId,sourceId:found.sourceId,status:{not:'ARCHIVED'}},select:{activeVersionId:true}});
+ if(!dataset)throw Error('DATASET_UNAVAILABLE');
+ if(!dataset.activeVersionId){await dashboardDb.dashboardConnectorConfiguration.update({where:{id},data:{refreshIntervalSeconds:intervalSeconds}});return {intervalSeconds,nextRunAt:null};}
  if(!found.refreshScheduleId)await ensureGoogleSheetsRefreshSchedule(workspaceId,id);
  const current=await connection(workspaceId,id);
  if(!current.refreshScheduleId)throw Error('SCHEDULE_UNAVAILABLE');
