@@ -20,7 +20,7 @@ export async function readConnectorSnapshot(provider:ConnectorProvider,config:Co
     let range=config.range!;
     if(options?.maxRows){
      const separator=range.lastIndexOf('!'),prefix=separator>=0?range.slice(0,separator+1):'',cells=separator>=0?range.slice(separator+1):range;
-     const columns=cells.match(/^([A-Z]+):([A-Z]+)$/i),bounded=cells.match(/^([A-Z]+)(\\d+):([A-Z]+)(\\d+)$/i);
+     const columns=cells.match(/^([A-Z]+):([A-Z]+)$/i),bounded=cells.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/i);
      if(columns)range=`${prefix}${columns[1]}1:${columns[2]}${options.maxRows+1}`;
      else if(bounded)range=`${prefix}${bounded[1]}${bounded[2]}:${bounded[3]}${Math.min(Number(bounded[4]),Number(bounded[2])+options.maxRows)}`;
     }
