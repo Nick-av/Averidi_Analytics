@@ -26,3 +26,20 @@ export const MARKETING_METRICS=[
  {key:'MARKETING_ROI',label:'Revenue-based return on investment'},
  {key:'MARKETING_CAC',label:'Customer acquisition cost (CAC)'},
 ] as const;
+import {z} from "zod";
+
+/** Marketing-owned attribution and spend policy; acquisition recognition is separate from CAC policy. */
+export const marketingMetricRulesShape = {
+  marketingAttribution: z.enum(["UNCONFIRMED","SOURCE_REPORTED"]).optional(),
+  marketingSpendDeduplicated: z.boolean().optional(),
+  marketingAcquisitionsConfirmed: z.boolean().optional(),
+} as const;
+export const marketingMetricRulesSchema = z.object(marketingMetricRulesShape).strict();
+export type MarketingMetricRules = z.infer<typeof marketingMetricRulesSchema>;
+
+export type MarketingCalculationContract<TPreparedRows = unknown, TMapping = unknown> = {
+  versionId: string;
+  rows: readonly TPreparedRows[];
+  mappings: readonly TMapping[];
+  rules: MarketingMetricRules;
+};
