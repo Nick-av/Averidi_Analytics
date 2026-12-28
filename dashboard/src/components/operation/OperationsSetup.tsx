@@ -225,12 +225,14 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    if(next)changedConcepts.add(next);
   }
   const affectedQuestions=new Set<string>();
-  if(datasetInfo.operationsMappingsStale||datasetInfo.operationsRulesStale)for(const key of ['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits'])affectedQuestions.add(key);
+  if(datasetInfo.operationsMappingsStale||datasetInfo.operationsRulesStale)for(const key of ['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits','operationsLaborPopulationConfirmed','operationsCyclePopulationConfirmed','operationsInspectionPopulationConfirmed'])affectedQuestions.add(key);
   const operationsMeasures=['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','OPERATIONS_DOWNTIME','OPERATIONS_DOWNTIME_HOURS','OPERATIONS_CAPACITY'];
   if(changedConcepts.has('TIME')||operationsMeasures.some(concept=>changedConcepts.has(concept)))affectedQuestions.add('operationsPeriodConfirmed');
   if(changedConcepts.has('OPERATIONS_COMPLETED')||changedConcepts.has('OPERATIONS_HOURS'))affectedQuestions.add('operationsHoursBasisConfirmed');
   if(changedConcepts.has('OPERATIONS_COMPLETED')||changedConcepts.has('OPERATIONS_CYCLE_HOURS'))affectedQuestions.add('operationsCycleTimeBasisConfirmed');
-  if(changedConcepts.has('OPERATIONS_ERRORS')||changedConcepts.has('OPERATIONS_INSPECTED'))affectedQuestions.add('operationsErrorsAreDefectiveUnits');
+  if(changedConcepts.has('OPERATIONS_ERRORS')||changedConcepts.has('OPERATIONS_INSPECTED')){affectedQuestions.add('operationsErrorsAreDefectiveUnits');affectedQuestions.add('operationsInspectionPopulationConfirmed');}
+  if(changedConcepts.has('OPERATIONS_COMPLETED')||changedConcepts.has('OPERATIONS_HOURS'))affectedQuestions.add('operationsLaborPopulationConfirmed');
+  if(changedConcepts.has('OPERATIONS_COMPLETED')||changedConcepts.has('OPERATIONS_CYCLE_HOURS'))affectedQuestions.add('operationsCyclePopulationConfirmed');
   setConfirming(true);setConfirmed(false);setCreatedViewId(null);setMessage('');
   try{
    const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',versionId:handoffVersionId,mappings})});
@@ -258,7 +260,10 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     operationsPeriodConfirmed:invalidatedQuestions.has('operationsPeriodConfirmed')||ruleChoices.operationsPeriodConfirmed===''?undefined:ruleChoices.operationsPeriodConfirmed==='true',
     operationsHoursBasisConfirmed:invalidatedQuestions.has('operationsHoursBasisConfirmed')||ruleChoices.operationsHoursBasisConfirmed===''?undefined:ruleChoices.operationsHoursBasisConfirmed==='true',
     operationsCycleTimeBasisConfirmed:invalidatedQuestions.has('operationsCycleTimeBasisConfirmed')||ruleChoices.operationsCycleTimeBasisConfirmed===''?undefined:ruleChoices.operationsCycleTimeBasisConfirmed==='true',
-    operationsErrorsAreDefectiveUnits:invalidatedQuestions.has('operationsErrorsAreDefectiveUnits')||ruleChoices.operationsErrorsAreDefectiveUnits===''?undefined:ruleChoices.operationsErrorsAreDefectiveUnits==='true'
+    operationsErrorsAreDefectiveUnits:invalidatedQuestions.has('operationsErrorsAreDefectiveUnits')||ruleChoices.operationsErrorsAreDefectiveUnits===''?undefined:ruleChoices.operationsErrorsAreDefectiveUnits==='true',
+    operationsLaborPopulationConfirmed:invalidatedQuestions.has('operationsLaborPopulationConfirmed')||ruleChoices.operationsLaborPopulationConfirmed===''?undefined:ruleChoices.operationsLaborPopulationConfirmed==='true',
+    operationsCyclePopulationConfirmed:invalidatedQuestions.has('operationsCyclePopulationConfirmed')||ruleChoices.operationsCyclePopulationConfirmed===''?undefined:ruleChoices.operationsCyclePopulationConfirmed==='true',
+    operationsInspectionPopulationConfirmed:invalidatedQuestions.has('operationsInspectionPopulationConfirmed')||ruleChoices.operationsInspectionPopulationConfirmed===''?undefined:ruleChoices.operationsInspectionPopulationConfirmed==='true'
    };
    const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',rules})});
    if(!response.ok)throw new Error(response.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations business rules could not be saved.');
