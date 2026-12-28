@@ -36,7 +36,11 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
   if(BigInt(bytes.length)!==version.fileSize)throw new Error("Dataset version size mismatch.");
   if(createHash("sha256").update(bytes).digest("hex")!==version.checksum)throw new Error("Dataset version checksum mismatch.");
   const fileName="dataset."+payload.data.format;
-  const prepared=await prepareDashboardFile({bytes,fileName,worksheetName:payload.data.worksheetName,csvDelimiter:payload.data.csvDelimiter,preserveTextFields:payload.data.preserveTextFields});
+  const explicitIdentity=(version.importMode==="APPEND"||version.importMode==="SYNCHRONIZE")?version.recordIdentityField:null;
+  if((version.importMode==="APPEND"||version.importMode==="SYNCHRONIZE")&&!explicitIdentity)throw new Error("RECORD_IDENTITY_REQUIRED");
+  const preserveTextFields=[...new Set([...(payload.data.preserveTextFields??[]),...(explicitIdentity?[explicitIdentity]:[])])];
+  if(preserveTextFields.length>100)throw new Error("INVALID_TEXT_FIELDS");
+  const prepared=await prepareDashboardFile({bytes,fileName,worksheetName:payload.data.worksheetName,csvDelimiter:payload.data.csvDelimiter,preserveTextFields});
   // APPEND/SYNCHRONIZE already resolve overlap semantics before this worker runs.
   // Revalidate the chosen identity on the canonical prepared output; never use it
   // here as permission to discard rows.
