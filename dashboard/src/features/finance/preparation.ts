@@ -1,17 +1,16 @@
 import {readFinanceConfiguration} from '../../engines/finance/configuration';
-import {analysisConfirmationSchema} from '../../engines/analysis/query-contracts';
-import {financeMetricRulesSchema,type FinanceAnalysisConfirmation} from '../../engines/finance/contracts';
+import {financeAnalysisConfirmationSchema,financeMetricRulesSchema,type FinanceAnalysisConfirmation} from '../../engines/finance/contracts';
 
-/** Finance-owned preparation of the exact prepared version's confirmed analysis contract. */
+/** Finance-owned preparation validates only Finance policy and the neutral fields it consumes. */
 export function prepareFinanceAnalysisConfirmation(semantics:unknown,versionId:string):FinanceAnalysisConfirmation{
- const root=semantics&&typeof semantics==='object'&&!Array.isArray(semantics)?semantics as Record<string,unknown>:{};
  const finance=readFinanceConfiguration(semantics);
  if(finance.versionId!==undefined&&finance.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
- // The configuration reader already performs legacy fallback only when a scoped
- // property is absent. Preserve explicit nulls so stale settings stay invalidated.
- const source={...root,confirmedMappings:finance.confirmedMappings,metricRules:finance.metricRules};
- const domainRules=financeMetricRulesSchema.safeParse(finance.metricRules);
- const parsed=analysisConfirmationSchema.safeParse(source);
- if(!domainRules.success||domainRules.data.versionId!==versionId||!parsed.success||parsed.data.metricRules.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
- return {...parsed.data,metricRules:domainRules.data as FinanceAnalysisConfirmation["metricRules"]};
+ const rules=financeMetricRulesSchema.safeParse(finance.metricRules);
+ if(!rules.success||rules.data.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
+ const parsed=financeAnalysisConfirmationSchema.safeParse({
+  confirmedMappings:finance.confirmedMappings,
+  metricRules:rules.data,
+ });
+ if(!parsed.success)throw Error('CONFIRMATION_REQUIRED');
+ return parsed.data;
 }
