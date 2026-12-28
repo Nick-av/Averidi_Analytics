@@ -3,12 +3,13 @@ import type {DashboardRow} from "../ingestion/ingest";
 import {dashboardMetricGovernanceVersion} from "../metrics/metric-governance";
 import {eligibleMetricMappings,type MetricContext,type MetricDefinition,type MetricOutcome,type MetricSemantics} from "../metrics/metric-engine";
 import {projectDashboardBusinessRows} from "../metrics/canonical-metric-rows";
+import type {MarketingMetricRules} from "./contracts";
 
 /** Campaign figures are only calculated from explicit, user-confirmed source-reported attribution.
  * ROI here is revenue-based return on marketing spend, NOT net-profit ROI.
  * Do not mix row-grains or infer credit from channel names. */
 
-export type MarketingPolicy={marketingAttribution?:"UNCONFIRMED"|"SOURCE_REPORTED";marketingSpendDeduplicated?:boolean;marketingAcquisitionsConfirmed?:boolean};
+export type MarketingPolicy=MarketingMetricRules;
 export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:MarketingPolicy,semantics:MetricSemantics):MetricOutcome[]{
  const projected=projectDashboardBusinessRows(ctx.rows,ctx.mappings);
  return MARKETING_METRIC_DEFINITIONS.map(definition=>{
