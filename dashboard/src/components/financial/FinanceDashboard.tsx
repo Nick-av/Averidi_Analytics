@@ -14,18 +14,20 @@ const FINANCE_METRICS = [
 ] as const;
 
 type FinanceWidget = DashboardViewData['widgets'][number];
+type FinanceComparison = NonNullable<DashboardViewData['analysis']['comparison']>[string];
 
 function valueLabel(outcome: MetricOutcome, locale: string) {
   return formatDashboardMetricValue(outcome.value, outcome.definition.format, locale, outcome.lineage.currency) +
     (outcome.lineage.unit ? (outcome.definition.format === 'CURRENCY' ? ' / ' + outcome.lineage.unit : outcome.definition.format === 'COUNT' ? ' ' + outcome.lineage.unit : '') : '');
 }
 
-function FinanceMetricCard({ outcome, label, locale }: { outcome?: MetricOutcome; label: string; locale: string }) {
+function FinanceMetricCard({ outcome, label, locale, comparison }: { outcome?: MetricOutcome; label: string; locale: string; comparison?: FinanceComparison }) {
   return (
     <article className={styles.kpiCard}>
       <h3>{label}</h3>
       {outcome?.status === 'READY' ? <strong className={styles.kpiValue}>{valueLabel(outcome, locale)}</strong> : <strong className={styles.kpiValue}>Unavailable</strong>}
       {outcome?.reason ? <p className={styles.reason}>{outcome.reason}</p> : null}
+      {outcome && comparison ? <p className={styles.reason}>Previous period: {formatDashboardMetricValue(comparison.previous, outcome.definition.format, locale, outcome.lineage.currency)} · Change: {comparison.percentage === null ? 'Unavailable' : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(comparison.percentage)}</p> : null}
       {outcome ? <details className={styles.details}><summary>Calculation basis</summary>
         <p>{outcome.definition.description}</p><p>{outcome.definition.formula}</p>
         <p>Currency: {outcome.lineage.currency ?? 'Not confirmed'} · Source rows: {outcome.lineage.rowCount}</p>
@@ -35,7 +37,7 @@ function FinanceMetricCard({ outcome, label, locale }: { outcome?: MetricOutcome
   );
 }
 
-function FinanceTrendPanel({ widget, locale }: { widget: FinanceWidget; locale: string }) {
+function FinanceTrendPanel({ widget, locale, comparison }: { widget: FinanceWidget; locale: string; comparison?: FinanceComparison }) {
   const points = widget.series;
   const valid = points.filter(point => point.value !== null && Number.isFinite(point.value));
   const values = valid.map(point => point.value as number);
@@ -44,6 +46,7 @@ function FinanceTrendPanel({ widget, locale }: { widget: FinanceWidget; locale: 
   return (
     <article className={styles.panel}>
       <h3>{widget.title}</h3><p className={styles.muted}>{widget.dimensionField ? `By ${widget.dimensionField}` : 'Financial trend'}</p>
+      {comparison ? <p className={styles.reason}>Previous period: {formatDashboardMetricValue(comparison.previous, widget.outcome.definition.format, locale, widget.outcome.lineage.currency)} · Change: {comparison.percentage === null ? 'Unavailable' : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(comparison.percentage)}</p> : null}
       {widget.outcome.status === 'READY' && valid.length > 1 && valid.length === points.length ? (
         <svg className={styles.chart} role="img" aria-label={`${widget.title} financial trend`} viewBox="0 0 640 210">
           <line x1="8" x2="632" y1="184" y2="184" stroke="currentColor" opacity=".18"/>
@@ -90,8 +93,9 @@ export default function FinanceDashboard({ data, title, locale = 'en-US', loadin
           <span>Reporting currency: {outcomes.find(item => item.lineage.currency)?.lineage.currency ?? 'Not confirmed'}</span>
           <span>Calculation quality: {data.analysis.quality.status}</span>
         </div>
-        <div className={styles.kpiGrid}>{FINANCE_METRICS.map(metric => <FinanceMetricCard key={metric.key} label={metric.label} outcome={outcomes.find(item => item.key === metric.key)} locale={locale}/>)}</div>
-        {trends.length ? <section aria-label="Financial trends"><h3>Revenue and cost trends</h3><div className={styles.panelGrid}>{trends.map(widget => <FinanceTrendPanel key={widget.id} widget={widget} locale={locale}/>)}</div></section> : null}
+        <div className={styles.kpiGrid}>{FINANCE_METRICS.map(metric => <FinanceMetricCard key={metric.key} label={metric.label} outcome={outcomes.find(item => item.key === metric.key)} locale={locale} comparison={data.analysis.comparison?.[metric.key]}/>)}</div>
+        {widgets.filter(widget => widget.kind === 'KPI' && !FINANCE_METRICS.some(metric => metric.key === widget.metricKey)).length ? <section aria-label="Additional Finance metrics"><h3>Additional financial metrics</h3><div className={styles.kpiGrid}>{widgets.filter(widget => widget.kind === 'KPI' && !FINANCE_METRICS.some(metric => metric.key === widget.metricKey)).map(widget => <FinanceMetricCard key={widget.id} label={widget.title} outcome={widget.outcome} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/>)}</div></section> : null}
+        {trends.length ? <section aria-label="Financial trends"><h3>Revenue and cost trends</h3><div className={styles.panelGrid}>{trends.map(widget => <FinanceTrendPanel key={widget.id} widget={widget} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/>)}</div></section> : null}
         {breakdowns.length ? <section aria-label="Financial breakdowns"><h3>Financial breakdowns</h3><div className={styles.panelGrid}>{breakdowns.map(widget => <FinanceBreakdownPanel key={widget.id} widget={widget} locale={locale}/>)}</div></section> : null}
         {data.qualityAssessment ? <section className={styles.panel} aria-label="Finance source quality"><h3>Source quality and safeguards</h3><p>Assessment: {data.qualityAssessment.status ?? 'Not available'} · Scope: {data.qualityAssessment.scope} · {data.qualityAssessment.errors.length} detected errors · {data.qualityAssessment.warnings.length} warnings.</p><p className={styles.muted}>Finance results remain unavailable wherever source quality, confirmed mappings, currency, row grain or financial treatment does not support a reliable calculation.</p></section> : null}
       </> : !loading && !error ? <p className={styles.status}>Finance data is not available yet.</p> : null}
