@@ -1,5 +1,7 @@
 'use client';
 
+import { DashboardLayoutGrid, DashboardLayoutItem } from '../studio/DashboardLayoutGrid';
+import type { DashboardLayoutPage } from '../../features/views/layout';
 import type { MarketingDashboardProps, MarketingDashboardData } from './marketing-dashboard-contracts';
 import type { MetricOutcome } from '../../engines/metrics/metric-engine';
 import { formatDashboardMetricValue } from '../../engines/metrics/format';
@@ -75,13 +77,15 @@ function MarketingBreakdownPanel({ widget, locale }: { widget: MarketingWidget; 
   );
 }
 
-export default function MarketingDashboard({ data, title, locale = 'en-US', loading, error, children }: MarketingDashboardProps) {
+export default function MarketingDashboard({ data, title, locale = 'en-US', loading, error, children, layoutPage }: MarketingDashboardProps) {
   const outcomes = data?.analysis.outcomes ?? [];
   const widgets = data?.widgets ?? [];
   const trendIds = new Set(data?.visualization?.sections.trends ?? widgets.filter(widget => widget.kind === 'LINE').map(widget => widget.id));
   const breakdownIds = new Set(data?.visualization?.sections.breakdowns ?? widgets.filter(widget => ['BAR', 'HORIZONTAL_BAR', 'DONUT', 'TABLE'].includes(widget.kind)).map(widget => widget.id));
-  const trends = widgets.filter(widget => trendIds.has(widget.id));
-  const breakdowns = widgets.filter(widget => breakdownIds.has(widget.id));
+  const onPage = (id: string) => !layoutPage || layoutPage.widgets.some(placement => placement.widgetId === id);
+  const trends = widgets.filter(widget => trendIds.has(widget.id) && onPage(widget.id));
+  const breakdowns = widgets.filter(widget => breakdownIds.has(widget.id) && onPage(widget.id));
+  const kpiWidgets = widgets.filter(widget => widget.kind === 'KPI' && onPage(widget.id));
   const attributionOutcomes = outcomes.filter(outcome => ['ATTRIBUTED_REVENUE', 'ATTRIBUTED_CONVERSIONS', 'MARKETING_ROAS', 'MARKETING_ROI', 'MARKETING_CAC'].includes(outcome.key));
   const attributionReady = attributionOutcomes.some(outcome => outcome.status === 'READY');
   return (
@@ -97,11 +101,14 @@ export default function MarketingDashboard({ data, title, locale = 'en-US', load
           <span>Calculation quality: {data.analysis.quality.status}</span>
           <span>Attribution: {attributionReady ? 'Source-reported metrics available' : 'Not confirmed / unavailable'}</span>
         </div>
-        <section aria-label="Marketing KPIs"><h3>Marketing overview</h3><div className={styles.kpiGrid}>
-          {MARKETING_METRICS.map(metric => <MarketingMetricCard key={metric.key} label={metric.label} outcome={outcomes.find(item => item.key === metric.key)} locale={locale} comparison={data.analysis.comparison?.[metric.key]}/>)}
-        </div></section>
-        {trends.length ? <section aria-label="Marketing trends"><h3>Marketing trends</h3><div className={styles.panelGrid}>{trends.map(widget => <MarketingTrendPanel key={widget.id} widget={widget} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/>)}</div></section> : null}
-        {breakdowns.length ? <section aria-label="Campaign and channel performance"><h3>Campaign and channel performance</h3><div className={styles.panelGrid}>{breakdowns.map(widget => <MarketingBreakdownPanel key={widget.id} widget={widget} locale={locale}/>)}</div></section> : null}
+        <DashboardLayoutGrid>
+          {kpiWidgets.length ? <h3 style={{ gridColumn: '1 / -1' }}>Marketing overview</h3> : null}
+          {MARKETING_METRICS.map(metric => { const widget = kpiWidgets.find(item => item.metricKey === metric.key); return widget ? <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><MarketingMetricCard label={metric.label} outcome={outcomes.find(item => item.key === metric.key)} locale={locale} comparison={data.analysis.comparison?.[metric.key]}/></DashboardLayoutItem> : null; })}
+          {trends.length ? <h3 style={{ gridColumn: '1 / -1' }}>Marketing trends</h3> : null}
+          {trends.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><MarketingTrendPanel widget={widget} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/></DashboardLayoutItem>)}
+          {breakdowns.length ? <h3 style={{ gridColumn: '1 / -1' }}>Campaign and channel performance</h3> : null}
+          {breakdowns.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><MarketingBreakdownPanel widget={widget} locale={locale}/></DashboardLayoutItem>)}
+        </DashboardLayoutGrid>
         <section className={styles.notice} aria-label="Marketing attribution and metric safeguards">
           <h3>Attribution and measurement safeguards</h3>
           <p>Attributed revenue and conversions are used only when the source attribution is explicitly confirmed. Marketing spend must be confirmed as non-duplicated. Currency, row grain and required field mappings must also be confirmed.</p>
