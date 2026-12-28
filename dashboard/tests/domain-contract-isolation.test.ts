@@ -7,6 +7,11 @@ import {operationsMetricRulesSchema} from "../src/engines/operation/contracts";
 import {invalidateFinanceMetricRules} from "../src/engines/finance/configuration";
 import {invalidateMarketingMetricRules} from "../src/engines/marketing/configuration";
 import {invalidateOperationsMetricRules,readOperationsConfiguration} from "../src/engines/operation/configuration";
+import {calculateFinanceFromContract} from "../src/engines/finance/metrics";
+import {calculateMarketingFromContract} from "../src/engines/marketing/metrics";
+import {calculateOperationsFromContract} from "../src/engines/operation/metrics";
+import {dashboardDomainMetricGovernanceVersion} from "../src/engines/metrics/metric-governance";
+import {MARKETING_METRIC_DEFINITIONS} from "../src/engines/marketing/metric-definitions";
 
 const transportRules={
  versionId:"version-1",grain:"RECORD",currency:null,currencyMode:"UNSPECIFIED",
@@ -77,4 +82,26 @@ test("domain configuration invalidation does not clear another domain's rules",(
 test("Operations scoped null rules do not fall back to stale legacy root rules",()=>{
  const config=readOperationsConfiguration({metricRules:{versionId:"legacy",operationsPeriodConfirmed:true},operations:{versionId:"version-2",metricRules:null}});
  assert.equal(config.metricRules,null);
+});
+
+test("Finance calculation entry point rejects rules bound to another dataset version",()=>{
+ assert.throws(()=>calculateFinanceFromContract({
+  prepared:{} as never,versionId:"version-1",
+  confirmation:{confirmedMappings:[],metricRules:{versionId:"version-2"}} as never,
+  qualityStatus:"PASS",
+ }),/INVALID_FINANCE_CONTRACT/);
+});
+
+test("Marketing and Operations calculation contracts enforce dataset-version identity",()=>{
+ const context={versionId:"version-1"} as never;
+ assert.throws(()=>calculateMarketingFromContract({versionId:"version-2",context,policy:{}}),/INVALID_MARKETING_CONTRACT/);
+ assert.throws(()=>calculateOperationsFromContract({versionId:"version-2",context,policy:{}}),/INVALID_OPERATIONS_CONTRACT/);
+});
+
+test("Marketing governance identity depends on Marketing policy, not Finance semantics",()=>{
+ const definition=MARKETING_METRIC_DEFINITIONS[0];
+ const baseline=dashboardDomainMetricGovernanceVersion(definition,"marketing",{marketingSpendDeduplicated:true});
+ assert.equal(baseline,dashboardDomainMetricGovernanceVersion(definition,"marketing",{marketingSpendDeduplicated:true}));
+ assert.notEqual(baseline,dashboardDomainMetricGovernanceVersion(definition,"marketing",{marketingSpendDeduplicated:false}));
+ assert.notEqual(baseline,dashboardDomainMetricGovernanceVersion(definition,"finance",{marketingSpendDeduplicated:true}));
 });
