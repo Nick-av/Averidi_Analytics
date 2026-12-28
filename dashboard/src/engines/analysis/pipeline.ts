@@ -78,7 +78,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const operationsRules=operationsMetricRulesSchema.parse(rules);
  const {versionId:operationsRulesVersionId,...operationsPolicy}=operationsRules;
  if(operationsRulesVersionId!==versionId)throw Error('INVALID_OPERATIONS_CONTRACT');
- const operations=calculateOperationsFromContract({context:metricsContext,policy:operationsPolicy});
+ const operations=calculateOperationsFromContract({versionId,context:metricsContext,policy:operationsPolicy});
  if(scope==='OPERATIONS'){
   const outcomes=rows.length?operations:operations.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
   let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
@@ -105,7 +105,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const marketingRules=marketingMetricRulesSchema.parse(rules);
  const {versionId:marketingRulesVersionId,...marketingPolicy}=marketingRules;
  if(marketingRulesVersionId!==versionId)throw Error('INVALID_MARKETING_CONTRACT');
- const marketing=calculateMarketingFromContract({context:metricsContext,policy:marketingPolicy,semantics:metricRulesToEngineSemantics(rules)});
+ const marketing=calculateMarketingFromContract({versionId,context:metricsContext,policy:marketingPolicy});
  if(scope==='MARKETING'){
   const outcomes=rows.length?marketing:marketing.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
   let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
