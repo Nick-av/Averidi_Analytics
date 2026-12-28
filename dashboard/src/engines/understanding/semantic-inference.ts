@@ -64,7 +64,9 @@ function evidenceFor(col:DashboardColumn,key:string|null,p:ReturnType<typeof pro
 }
 export function inferSemanticModel(data:DashboardSemanticDataset):SemanticField[]{
  const dateColumns=data.columns.filter(c=>c.dataType==="DATE");
- const preferred=dateColumns.slice().sort((a,b)=>{const score=(n:string)=>/transaction|order|sale|invoice/.test(words(n))?4:/date/.test(words(n))?2:1;return score(b.name)-score(a.name)})[0]?.name;
+ const dateCandidates=dateColumns.map(column=>{const observed=profileOf(data,column.name);const nameScore=/transaction|order|sale|invoice/.test(words(column.name))?4:/date/.test(words(column.name))?2:1;return {name:column.name,score:nameScore,completeness:observed.rowCount?observed.present/observed.rowCount:0};}).filter(candidate=>candidate.completeness>0);
+ dateCandidates.sort((a,b)=>b.score-a.score||b.completeness-a.completeness);
+ const preferred=dateCandidates.length&&(dateCandidates.length===1||dateCandidates[0].score!==dateCandidates[1].score||dateCandidates[0].completeness!==dateCandidates[1].completeness)?dateCandidates[0].name:null;
  return data.columns.map(col=>{
   const p=profileOf(data,col.name),key=semanticKey(col.name),identifier=identifierLike(col.name,p.unique,data.rows.length);
   let role:Role="DIMENSION",confidence=.7,reason="Context field inferred from its prepared type and observed values.";
@@ -73,8 +75,8 @@ export function inferSemanticModel(data:DashboardSemanticDataset):SemanticField[
   else if(col.dataType==="NUMBER"){
    if(identifier){role="DIMENSION";confidence=.96;reason="Identifier-like values are retained for grouping and excluded from arithmetic."}
    else if(key&&["revenue","cost","profit","quantity","price","rate"].includes(key)){role="METRIC";confidence=.96;reason="Recognized measure name is supported by a numeric prepared column."}
-   else if(p.present>0&&p.unique>1&&p.uniqueRate<.98){role="METRIC";confidence=.84;reason="Observed numeric variation supports a measure candidate, but its business meaning is unknown."}
-   else {role="DIMENSION";confidence=.68;reason="Numeric values are constant or nearly unique; arithmetic meaning is not established."}
+   else if(p.present>0&&p.unique>1&&p.uniqueRate<.98&&!(p.unique<=20&&p.integerRate===1)){role="METRIC";confidence=.8;reason="Observed numeric variation supports a possible measure, but business meaning and aggregation remain unknown."}
+   else {role="DIMENSION";confidence=.68;reason="Numeric values are constant, low-cardinality integer codes or nearly unique; arithmetic meaning is not established."}
   }else if(identifier){role="DIMENSION";confidence=.94;reason="Identifier-like field is retained for grouping and joins, not arithmetic."}
   else if(col.dataType==="BOOLEAN"){role="DIMENSION";confidence=.95;reason="Boolean values describe a category or flag, not a continuous measure."}
   else if(col.dataType==="DATE"){role="DIMENSION";confidence=.76;reason="Date field retained as context; it was not selected as the primary time candidate."}
