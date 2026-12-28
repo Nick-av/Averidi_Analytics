@@ -1,8 +1,9 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID,createHash} from "node:crypto";
+import {writeFile} from "node:fs/promises";
 import {dashboardDb} from "../src/server/db";
-import {dashboardStorageKey,writeDashboardObject,dashboardWorkspaceArtifactKey} from "../src/server/storage";
+import {dashboardStorageKey,writeDashboardObject,dashboardWorkspaceArtifactKey,dashboardStoragePath} from "../src/server/storage";
 import {runDashboardWorkerOnce} from "../src/worker/run-once";
 import {processDatasetProfileJob} from "../src/worker/dataset-profile";
 import {loadPreparedDatasetVersion} from "../src/engines/ingestion/load-prepared";
@@ -40,7 +41,7 @@ test("Phase 5: worker prepares safe row-key duplicates, preserves raw rows, and 
   assert.deepEqual(prepared.duplicateResolution,{detected:1,removed:1,retained:0,unresolved:0,identityField:"record_key",sourceRowCount:3});
   assert.equal(prepared.duplicateDecisions?.[0]?.decision,"REMOVED");
   const duplicateKey=dashboardWorkspaceArtifactKey("processed",workspace.id,versionId+"-duplicates");
-  await writeDashboardObject(duplicateKey,Buffer.from('{"corrupt":true}'));
+  await writeFile(dashboardStoragePath(duplicateKey),Buffer.from('{"corrupt":true}'));
   await assert.rejects(()=>loadPreparedDatasetVersion({dataset:{id:dataset.id,workspaceId:workspace.id},version:{
    id:version.id,sourceFormat:version.sourceFormat,sourceWorksheetName:version.sourceWorksheetName,
    storageKey:version.storageKey,fileSize:version.fileSize,checksum:version.checksum,
