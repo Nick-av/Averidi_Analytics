@@ -23,7 +23,7 @@ test("Phase 5: worker prepares safe row-key duplicates, preserves raw rows, and 
  process.env.DASHBOARD_WORKER_ENABLED="true";
  const {user,workspace,dataset}=await fixture("safe resolution");
  try{
-  const bytes=Buffer.from("record_key,sku,quantity\\nR1,A,1\\nR1,A,1\\nR2,A,1\\n");
+  const bytes=Buffer.from("record_key,sku,quantity\nR1,A,1\nR1,A,1\nR2,A,1\n");
   const versionId=randomUUID(),storageKey=dashboardStorageKey(workspace.id,dataset.id,versionId);
   await writeDashboardObject(storageKey,bytes);
   await dashboardDb.dashboardDatasetVersion.create({data:{id:versionId,datasetId:dataset.id,version:1,status:"PENDING",sourceFormat:"CSV",importMode:"REPLACE",storageKey,fileSize:BigInt(bytes.length),checksum:createHash("sha256").update(bytes).digest("hex")}});
