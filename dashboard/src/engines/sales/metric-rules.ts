@@ -51,7 +51,7 @@ export function addSalesMetricRuleIssues(value:{salesPlanningPeriodStart?:string
 }
 
 /** Sales-owned validation layered over neutral dataset metadata. */
-export const salesMetricRulesSchema=metricRulesBaseSchema.extend(salesMetricRulesShape).strip().superRefine((value,ctx)=>{
+export const salesMetricRulesSchema=metricRulesBaseSchema.extend(salesMetricRulesShape).passthrough().superRefine((value,ctx)=>{
  if(value.currencyMode==='SINGLE'&&!value.currency)ctx.addIssue({code:'custom',message:'A single-currency dataset requires a currency.'});
  if(value.currencyMode!=='SINGLE'&&value.currency)ctx.addIssue({code:'custom',message:'Currency may only be set for confirmed single-currency data.'});
  addSalesMetricRuleIssues(value,ctx);
