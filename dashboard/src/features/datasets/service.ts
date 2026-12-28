@@ -132,7 +132,8 @@ export async function createWorkspaceDataset(actor: VerifiedDashboardActor, work
   return {ok:true as const,dataset};
 }
 
-function invalidateDependentMetricRules(value:unknown,changedFields:Set<string>,changedConcepts:Set<string>){
+/** Legacy unscoped Sales and Inventory settings plus shared transport metadata. */
+function invalidateSalesAndInventoryRules(value:unknown,changedFields:Set<string>,changedConcepts:Set<string>){
   if(value===null||value===undefined)return value;
   const parsed=metricRulesSchema.safeParse(value);
   const source:Record<string,unknown>=parsed.success?parsed.data:
@@ -261,7 +262,7 @@ export async function confirmWorkspaceDatasetFields(
     if(shouldWrite){
       const priorRules=financeScope?(financeVersionChanged?undefined:financeConfig.metricRules):marketingScope?(marketingVersionChanged?undefined:marketingConfig.metricRules):operationsScope?operationsConfig.metricRules:original.metricRules;
       const invalidatedRules=changedFields.size
-        ?scoped?invalidateSharedMetricRules(priorRules,changedFields,changedConcepts):invalidateDependentMetricRules(priorRules,changedFields,changedConcepts)
+        ?scoped?invalidateSharedMetricRules(priorRules,changedFields,changedConcepts):invalidateSalesAndInventoryRules(priorRules,changedFields,changedConcepts)
         :priorRules;
       const metricRules=financeScope?invalidateFinanceMetricRules(invalidatedRules,changedConcepts)
         :marketingScope?invalidateMarketingMetricRules(invalidatedRules,changedConcepts)
