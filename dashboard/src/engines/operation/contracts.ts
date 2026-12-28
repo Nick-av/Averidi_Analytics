@@ -15,3 +15,21 @@ export const OPERATIONS_METRICS=[
  {key:'OPERATIONS_ERRORS_TOTAL',label:'Operational errors'},
  {key:'OPERATIONS_DEFECT_RATE',label:'Defect rate'},
 ] as const;
+import {z} from "zod";
+
+/** Operations-owned observation-period and measure interpretation policy. */
+export const operationsMetricRulesShape = {
+  operationsPeriodConfirmed: z.boolean().optional(),
+  operationsHoursBasisConfirmed: z.boolean().optional(),
+  operationsCycleTimeBasisConfirmed: z.boolean().optional(),
+  operationsErrorsAreDefectiveUnits: z.boolean().optional(),
+} as const;
+export const operationsMetricRulesSchema = z.object(operationsMetricRulesShape).strict();
+export type OperationsMetricRules = z.infer<typeof operationsMetricRulesSchema>;
+
+export type OperationsCalculationContract<TPreparedRows = unknown, TMapping = unknown> = {
+  versionId: string;
+  rows: readonly TPreparedRows[];
+  mappings: readonly TMapping[];
+  rules: OperationsMetricRules;
+};
