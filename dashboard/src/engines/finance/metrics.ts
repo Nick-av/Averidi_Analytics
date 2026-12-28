@@ -1,7 +1,7 @@
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import type {AnalysisQuery} from '../analysis/query-contracts';
 import type {FinanceAnalysisConfirmation,FinanceCalculationContract} from './contracts';
-import {financeAnalysisConfirmationSchema,financeMetricRulesSchema} from './contracts';
+import {financeAnalysisConfirmationSchema} from './contracts';
 import type {MetricOutcome,MetricMapping} from '../metrics/metric-engine';
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[]};
 import {FINANCE_METRIC_DEFINITIONS} from './metric-definitions';
