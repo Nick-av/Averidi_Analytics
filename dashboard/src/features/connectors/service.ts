@@ -18,6 +18,25 @@ async function editor(actor:VerifiedDashboardActor,workspaceId:string){
  if(!await requireDashboardEntitlement(actor,workspaceId))throw Error('SUBSCRIPTION_REQUIRED');
 }
 async function connection(workspaceId:string,id:string){const found=await dashboardDb.dashboardConnectorConfiguration.findFirst({where:{id,workspaceId},include:{source:true}});if(!found)throw Error('CONNECTOR_NOT_FOUND');return found;}
+export async function suspendUnconfirmedGoogleSheetsRefreshSchedule(workspaceId:string,id:string){
+ const found=await connection(workspaceId,id);
+ if(found.provider!=='GOOGLE_SHEETS')return false;
+ return dashboardDb.$transaction(async tx=>{
+  await lock(tx,id,workspaceId);
+  const current=await tx.dashboardConnectorConfiguration.findFirst({where:{id,workspaceId,enabled:true}});
+  if(!current||current.provider!=='GOOGLE_SHEETS')return false;
+  const dataset=await tx.dashboardDataset.findFirst({where:{workspaceId,sourceId:current.sourceId,status:{not:'ARCHIVED'}},select:{id:true,activeVersionId:true}});
+  if(!dataset||dataset.activeVersionId)return false;
+  if(current.refreshScheduleId){
+   await tx.dashboardJobSchedule.updateMany({where:{id:current.refreshScheduleId,workspaceId},data:{enabled:false}});
+   await tx.dashboardConnectorConfiguration.updateMany({where:{id,workspaceId,refreshScheduleId:current.refreshScheduleId},data:{refreshScheduleId:null}});
+  }
+  const scheduled=await tx.dashboardJob.findMany({where:{workspaceId,kind:'SOURCE_REFRESH',status:'QUEUED',idempotencyKey:{startsWith:'schedule_'}},select:{id:true,payload:true}});
+  const staleIds=scheduled.filter(job=>{const payload=job.payload&&typeof job.payload==='object'&&!Array.isArray(job.payload)?job.payload as Record<string,unknown>:{};return payload.sourceId===current.sourceId&&payload.datasetId===dataset.id;}).map(job=>job.id);
+  if(staleIds.length)await tx.dashboardJob.updateMany({where:{id:{in:staleIds},status:'QUEUED'},data:{status:'CANCELLED',finishedAt:new Date()}});
+  return true;
+ });
+}
 export async function ensureGoogleSheetsRefreshSchedule(workspaceId:string,id:string,firstRunAt?:Date){
  const found=await connection(workspaceId,id);
  if(found.provider!=='GOOGLE_SHEETS'||!found.enabled)throw Error('CONNECTOR_DISCONNECTED');
@@ -101,17 +120,7 @@ export async function completeConnectorAuthorization(actor:VerifiedDashboardActo
   const dataset=await dashboardDb.dashboardDataset.findFirst({where:{workspaceId,sourceId:found.sourceId,status:{not:'ARCHIVED'}},select:{id:true,activeVersionId:true}});
   const legacyScheduleId=found.refreshScheduleId;
   if(dataset?.activeVersionId)await ensureGoogleSheetsRefreshSchedule(workspaceId,id);
-  else if(dataset&&legacyScheduleId){
-   // Clean up schedules created by older versions before first-import confirmation existed.
-   await dashboardDb.$transaction(async tx=>{
-    await lock(tx,id,workspaceId);
-    await tx.dashboardJobSchedule.updateMany({where:{id:legacyScheduleId,workspaceId},data:{enabled:false}});
-    await tx.dashboardConnectorConfiguration.updateMany({where:{id,workspaceId,refreshScheduleId:legacyScheduleId},data:{refreshScheduleId:null}});
-    const scheduled=await tx.dashboardJob.findMany({where:{workspaceId,kind:'SOURCE_REFRESH',status:'QUEUED',idempotencyKey:{startsWith:'schedule_'}},select:{id:true,payload:true}});
-    const staleIds=scheduled.filter(job=>{const payload=job.payload&&typeof job.payload==='object'&&!Array.isArray(job.payload)?job.payload as Record<string,unknown>:{};return payload.sourceId===found.sourceId&&payload.datasetId===dataset.id;}).map(job=>job.id);
-    if(staleIds.length)await tx.dashboardJob.updateMany({where:{id:{in:staleIds},status:'QUEUED'},data:{status:'CANCELLED',finishedAt:new Date()}});
-   });
-  }
+  else if(dataset&&legacyScheduleId)await suspendUnconfirmedGoogleSheetsRefreshSchedule(workspaceId,id);
  }
  return {connected:true,connectorId:id};
 }
