@@ -11,7 +11,8 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
  const salesGroups=new Map<string,ReturnType<typeof analyzeDashboardData>>();
  const financeOwned=definition.template==='FINANCIAL';
  const operationsOwned=definition.template==='OPERATIONS';
- const analysis=analyzeDashboardData(prepared,versionId,confirmation,query,prepared.rows,financeOwned?'FINANCE':operationsOwned?'OPERATIONS':'ALL');
+ const marketingOwned=definition.template==='MARKETING';
+ const analysis=analyzeDashboardData(prepared,versionId,confirmation,query,prepared.rows,financeOwned?'FINANCE':marketingOwned?'MARKETING':operationsOwned?'OPERATIONS':'ALL');
  if(financeOwned)Object.assign(analysis,calculateFinanceAnalysis(prepared,versionId,confirmation,analysis.quality.status,query));
  if(definition.template==='SALES'&&analysis.outcomes.some(m=>['REVENUE','ORDERS'].includes(m.key)&&m.status==='READY')){
   const current=salesPresentationConfig(definition,analysis.outcomes,analysis.dimensions,generateDashboardConfig);
