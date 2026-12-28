@@ -385,16 +385,11 @@ export default function DashboardStudioPage() {
     let stopped=false;let timer:ReturnType<typeof setTimeout>;
     async function check(){
       try{
-        const [versionsResponse,statusResponse]=await Promise.all([
-          dashboardAuthenticatedFetch(`${workspaceApi}/datasets/${encodeURIComponent(processingConnector!.datasetId)}/versions`,{credentials:'same-origin',cache:'no-store'}),
-          dashboardAuthenticatedFetch(`${workspaceApi}/connectors/${encodeURIComponent(processingConnector!.connectorId)}/import/${encodeURIComponent(processingConnector!.jobId)}`,{credentials:'same-origin',cache:'no-store'})
-        ]);
-        if(!versionsResponse.ok||!statusResponse.ok)throw new Error('Unable to check source preparation status.');
-        const versions=await versionsResponse.json() as {versions:Array<{id:string;status:string;importSummary?:Record<string,unknown>|null}>};
-        const job=await statusResponse.json() as {status:string;errorCode?:string|null};
+        const statusResponse=await dashboardAuthenticatedFetch(`${workspaceApi}/connectors/${encodeURIComponent(processingConnector!.connectorId)}/import/${encodeURIComponent(processingConnector!.jobId)}`,{credentials:'same-origin',cache:'no-store'});
+        if(!statusResponse.ok)throw new Error('Unable to check source preparation status.');
+        const job=await statusResponse.json() as {status:string;errorCode?:string|null;version?:{id:string;status:string}|null};
         if(stopped)return;
-        const version=versions.versions.find(item=>item.importSummary?.jobId===processingConnector!.jobId);
-        if(version){setProcessingUpload({datasetId:processingConnector!.datasetId,versionId:version.id});setProcessingConnector(null);setUploadMessage('Import received. Checking and preparing your data…');setUploadStage('QUEUED');setReloadKey(value=>value+1);return;}
+        if(job.version){setProcessingUpload({datasetId:processingConnector!.datasetId,versionId:job.version.id});setProcessingConnector(null);setUploadMessage('Import received. Checking and preparing your data…');setUploadStage('QUEUED');setReloadKey(value=>value+1);return;}
         if(['FAILED','CANCELLED'].includes(job.status)){setUploadMessage('The source could not be imported. Your previous verified data remains unchanged.');setUploadStage('FAILED');setProcessingConnector(null);return;}
         if(['COMPLETED','SUCCEEDED'].includes(job.status)){setUploadMessage('The source import finished, but its prepared version was not found. Refresh the connection and try again.');setUploadStage('FAILED');setProcessingConnector(null);return;}
       }catch(error){if(!stopped)setUploadMessage(error instanceof Error?error.message:'Unable to check source preparation status.');}
