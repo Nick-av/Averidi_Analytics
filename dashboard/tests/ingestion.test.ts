@@ -137,6 +137,14 @@ test("duplicate decision artifacts must reconcile with counts and source-row lin
  assert.equal(isDuplicateDecisionDocument({...document,decisions:[...document.decisions,{...document.decisions[0],sourceRowIndex:2}]},"v1",4,resolution),false);
  assert.equal(isDuplicateDecisionDocument({...document,decisions:[{...document.decisions[0],sourceRowIndex:9},document.decisions[1]]},"v1",4),false);
  assert.equal(isDuplicateDecisionDocument({...document,sourceVersionId:"v2"},"v1",4),false);
+ const legacyResolution={detected:3,removed:0,retained:3,unresolved:2,identityField:"record_key",sourceRowCount:4};
+ const legacyDocument={...document,decisions:[
+  {sourceRowIndex:1,decision:"RETAINED_UNRESOLVED",reason:"Conflicting identity values.",identityField:"record_key"},
+  {sourceRowIndex:2,decision:"RETAINED_UNRESOLVED",reason:"Identity remains conflicted.",identityField:"record_key"}
+ ]};
+ assert.equal(isDuplicateDecisionDocument(legacyDocument,"v1",4,legacyResolution),true);
+ assert.equal(isDuplicateDecisionDocument({...legacyDocument,contractVersion:2},"v1",4,legacyResolution),false);
+
 });
 
 
