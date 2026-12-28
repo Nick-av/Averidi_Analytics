@@ -1,9 +1,9 @@
 import {readFinanceConfiguration} from '../../engines/finance/configuration';
 import {analysisConfirmationSchema,type AnalysisConfirmation} from '../../engines/analysis/query-contracts';
-import {financeMetricRulesSchema} from '../../engines/finance/contracts';
+import {financeMetricRulesSchema,type FinanceAnalysisConfirmation} from '../../engines/finance/contracts';
 
 /** Finance-owned preparation of the exact prepared version's confirmed analysis contract. */
-export function prepareFinanceAnalysisConfirmation(semantics:unknown,versionId:string):AnalysisConfirmation{
+export function prepareFinanceAnalysisConfirmation(semantics:unknown,versionId:string):FinanceAnalysisConfirmation{
  const root=semantics&&typeof semantics==='object'&&!Array.isArray(semantics)?semantics as Record<string,unknown>:{};
  const finance=readFinanceConfiguration(semantics);
  if(finance.versionId!==undefined&&finance.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
@@ -13,5 +13,5 @@ export function prepareFinanceAnalysisConfirmation(semantics:unknown,versionId:s
  const domainRules=financeMetricRulesSchema.safeParse(finance.metricRules);
  const parsed=analysisConfirmationSchema.safeParse(source);
  if(!domainRules.success||domainRules.data.versionId!==versionId||!parsed.success||parsed.data.metricRules.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
- return parsed.data;
+ return {...parsed.data,metricRules:domainRules.data as FinanceAnalysisConfirmation["metricRules"]};
 }
