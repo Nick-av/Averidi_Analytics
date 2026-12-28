@@ -5,5 +5,9 @@ export type MarketingDashboardData = DashboardViewData;
 
 export type MarketingDashboardProps = {
   data: MarketingDashboardData | null;
+  title: string;
+  locale?: string;
+  loading: boolean;
+  error: string;
   children: ReactNode;
 };
