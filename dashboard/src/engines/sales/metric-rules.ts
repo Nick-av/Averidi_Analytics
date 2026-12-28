@@ -22,6 +22,15 @@ export const salesEngineConfirmationSchema=z.object({version:z.union([z.literal(
 
 const confirmedCalendarDate=(value:string)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const date=new Date(value+'T00:00:00.000Z');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;};
 export const salesMetricRulesShape={
+ // Legacy commercial assumptions remain Sales-owned and are validated here.
+ revenueBasis:z.enum(["NET","GROSS","UNKNOWN"]).optional(),
+ costBasis:z.enum(["COGS","UNKNOWN"]).optional(),
+ refundsIncluded:z.boolean().nullable().optional(),
+ discountsIncluded:z.boolean().nullable().optional(),
+ taxIncluded:z.boolean().nullable().optional(),
+ shippingIncluded:z.boolean().nullable().optional(),
+ cancellationTreatment:z.enum(["UNKNOWN","ALREADY_EXCLUDED","EXCLUDE_ROWS"]).optional(),
+ returnTreatment:z.enum(["UNKNOWN","ALREADY_NETTED","DEDUCT_RETURNED_UNITS"]).optional(),
  customerHistoryConfirmed:z.boolean().optional(),
  inventorySnapshotConfirmed:z.boolean().optional(),
  inventorySnapshotUniqueProducts:z.boolean().optional(),
