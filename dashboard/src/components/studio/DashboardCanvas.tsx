@@ -6,7 +6,7 @@ import { addDashboardWidget, type DashboardWidgetKind, type DashboardConfig } fr
 import type { DashboardAnalysis, AnalysisQuery } from '../../engines/analysis/pipeline';
 import SourceQualitySummary from '../data/SourceQualitySummary';
 import DashboardLayoutEditor, { useDashboardLayout } from './DashboardLayoutEditor';
-import { positionWidget } from '../../features/views/layout';
+import { positionWidget, normalizeLayout } from '../../features/views/layout';
 import { useWorkspaceRole, useWorkspacePermission } from '../workspace/WorkspacePermissions';
 import styles from './DashboardCanvas.module.css';
 import SalesDashboard from '../sales/SalesDashboard';
@@ -54,7 +54,8 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
         startY: number;
     } | null>(null), resizeDragged = useRef(false);
     const dragOffset = useRef({ x: 0, y: 0 });
-    const activePage = layout.document?.pages.find(p => p.id === layout.selected);
+    const effectivePages = data && layout.document ? normalizeLayout(layout.document.pages, data.widgets) : layout.document?.pages;
+    const activePage = effectivePages?.find(p => p.id === layout.selected);
     const editingLayout = canEdit && layout.editing && !layout.loading && !layout.saving;
     useEffect(() => { layout.setEditing(editMode); }, [editMode]);
     useEffect(() => { onLayoutSaveReady?.(layout.save); return () => onLayoutSaveReady?.(null); }, [layout.save, onLayoutSaveReady]);
