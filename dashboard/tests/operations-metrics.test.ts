@@ -44,7 +44,7 @@ test("unconfirmed or missing operational periods and cycle basis fail closed",as
  const unknown=await calculate({operationsPeriodConfirmed:false});
  assert.equal(unknown.analysis.outcomes.find(x=>x.key==="OPERATIONS_COMPLETED_TOTAL")?.status,"READY");
  assert.equal(unknown.analysis.outcomes.find(x=>x.key==="OPERATIONS_PRODUCTIVITY")?.status,"NEEDS_CONFIRMATION");
- assert.equal(recommendDashboardTemplates(unknown.analysis.outcomes).find(x=>x.key==="OPERATIONS")?.available,false);
+ assert.equal(recommendDashboardTemplates(unknown.analysis.outcomes).find(x=>x.key==="OPERATIONS")?.available,true);
  const cycle=await calculate({operationsCycleTimeBasisConfirmed:false});
  assert.equal(cycle.analysis.outcomes.find(x=>x.key==="OPERATIONS_AVG_CYCLE_HOURS")?.status,"NEEDS_CONFIRMATION");
  const labor=await calculate({operationsHoursBasisConfirmed:false});
@@ -59,6 +59,17 @@ test("period and labor-basis uncertainty affect only cross-measure Operations me
  assert.equal(byKey.get("OPERATIONS_PRODUCTIVITY")?.status,"NEEDS_CONFIRMATION");
  assert.equal(byKey.get("OPERATIONS_AVG_CYCLE_HOURS")?.status,"NEEDS_CONFIRMATION");
  assert.equal(byKey.get("OPERATIONS_DEFECT_RATE")?.status,"NEEDS_CONFIRMATION");
+});
+test("standalone Operations totals remain ready when cross-measure confirmations are unresolved",async()=>{
+ const uncertain=await calculate({operationsPeriodConfirmed:false,operationsHoursBasisConfirmed:false,operationsCycleTimeBasisConfirmed:false,operationsErrorsAreDefectiveUnits:false});
+ const byKey=new Map(uncertain.analysis.outcomes.map(outcome=>[outcome.key,outcome]));
+ assert.equal(byKey.get("OPERATIONS_COMPLETED_TOTAL")?.status,"READY");
+ assert.equal(byKey.get("OPERATIONS_LABOR_HOURS")?.status,"READY");
+ assert.equal(byKey.get("OPERATIONS_ERRORS_TOTAL")?.status,"READY");
+ assert.equal(byKey.get("OPERATIONS_PRODUCTIVITY")?.status,"NEEDS_CONFIRMATION");
+ assert.equal(byKey.get("OPERATIONS_AVG_CYCLE_HOURS")?.status,"NEEDS_CONFIRMATION");
+ assert.equal(byKey.get("OPERATIONS_DEFECT_RATE")?.status,"NEEDS_CONFIRMATION");
+ assert.equal(recommendDashboardTemplates(uncertain.analysis.outcomes).find(template=>template.key==="OPERATIONS")?.available,true);
 });
 test("zero denominators, defective unit scope and contradictions never fabricate rates",async()=>{
  const zero=await calculate({},"department,completed,hours,cycle,errors,inspected\nPacking,0,0,0,0,0\n");
