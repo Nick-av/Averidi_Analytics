@@ -1,5 +1,7 @@
 'use client';
 
+import { DashboardLayoutGrid, DashboardLayoutItem } from '../studio/DashboardLayoutGrid';
+import type { DashboardLayoutPage } from '../../features/views/layout';
 import type { OperationsDashboardProps, OperationsDashboardData } from './operations-dashboard-contracts';
 import type { MetricOutcome } from '../../engines/metrics/metric-engine';
 import { formatDashboardMetricValue } from '../../engines/metrics/format';
@@ -73,13 +75,15 @@ function OperationsBreakdownPanel({ widget, locale }: { widget: OperationsWidget
   );
 }
 
-export default function OperationsDashboard({ data, title, locale = 'en-US', loading, error, children }: OperationsDashboardProps) {
+export default function OperationsDashboard({ data, title, locale = 'en-US', loading, error, children, layoutPage }: OperationsDashboardProps) {
   const outcomes = data?.analysis.outcomes ?? [];
   const widgets = data?.widgets ?? [];
   const trendIds = new Set(data?.visualization?.sections.trends ?? widgets.filter(widget => widget.kind === 'LINE').map(widget => widget.id));
   const breakdownIds = new Set(data?.visualization?.sections.breakdowns ?? widgets.filter(widget => ['BAR', 'HORIZONTAL_BAR', 'DONUT', 'TABLE'].includes(widget.kind)).map(widget => widget.id));
-  const trends = widgets.filter(widget => trendIds.has(widget.id));
-  const breakdowns = widgets.filter(widget => breakdownIds.has(widget.id));
+  const onPage = (id: string) => !layoutPage || layoutPage.widgets.some(placement => placement.widgetId === id);
+  const trends = widgets.filter(widget => trendIds.has(widget.id) && onPage(widget.id));
+  const breakdowns = widgets.filter(widget => breakdownIds.has(widget.id) && onPage(widget.id));
+  const kpiWidgets = widgets.filter(widget => widget.kind === 'KPI' && onPage(widget.id));
   return (
     <section className={styles.operationsDashboard} aria-label="Operations dashboard">
       {children}
@@ -92,11 +96,14 @@ export default function OperationsDashboard({ data, title, locale = 'en-US', loa
           <span>Calculation quality: {data.analysis.quality.status}</span>
           <span>Metric eligibility: individually validated</span>
         </div>
-        <section aria-label="Operations KPIs"><h3>Operations overview</h3><div className={styles.kpiGrid}>
-          {OPERATIONS_METRICS.map(metric => <OperationsMetricCard key={metric.key} label={metric.label} outcome={outcomes.find(item => item.key === metric.key)} locale={locale} comparison={data.analysis.comparison?.[metric.key]}/>)}
-        </div></section>
-        {trends.length ? <section aria-label="Operations trends"><h3>Operational trends</h3><div className={styles.panelGrid}>{trends.map(widget => <OperationsTrendPanel key={widget.id} widget={widget} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/>)}</div></section> : null}
-        {breakdowns.length ? <section aria-label="Operations breakdowns"><h3>Workload and quality breakdowns</h3><div className={styles.panelGrid}>{breakdowns.map(widget => <OperationsBreakdownPanel key={widget.id} widget={widget} locale={locale}/>)}</div></section> : null}
+        <DashboardLayoutGrid>
+          {kpiWidgets.length ? <h3 style={{ gridColumn: '1 / -1' }}>Operations overview</h3> : null}
+          {OPERATIONS_METRICS.map(metric => { const widget = kpiWidgets.find(item => item.metricKey === metric.key); return widget ? <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><OperationsMetricCard label={metric.label} outcome={outcomes.find(item => item.key === metric.key)} locale={locale} comparison={data.analysis.comparison?.[metric.key]}/></DashboardLayoutItem> : null; })}
+          {trends.length ? <h3 style={{ gridColumn: '1 / -1' }}>Operational trends</h3> : null}
+          {trends.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><OperationsTrendPanel widget={widget} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/></DashboardLayoutItem>)}
+          {breakdowns.length ? <h3 style={{ gridColumn: '1 / -1' }}>Workload and quality breakdowns</h3> : null}
+          {breakdowns.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><OperationsBreakdownPanel widget={widget} locale={locale}/></DashboardLayoutItem>)}
+        </DashboardLayoutGrid>
         <section className={styles.notice} aria-label="Operations measurement safeguards">
           <h3>Operational measurement safeguards</h3>
           <p>Completed work, labor hours and cycle hours are compared only when their source fields represent the same confirmed observation period. Productivity is completed work divided by productive labor hours. Average cycle time is recorded cycle hours divided by completed work.</p>
