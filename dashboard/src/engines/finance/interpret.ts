@@ -1,38 +1,124 @@
-import type {DashboardPreparedData} from '../ingestion/ingest';
-export type FinanceFieldRole='REVENUE'|'GROSS'|'COST'|'QUANTITY'|'ORDER'|'INVOICE'|'LINE_ITEM'|'CUSTOMER'|'PRODUCT'|'TIME'|'CATEGORY'|'GEOGRAPHY'|'STATUS'|'REFUND'|'DISCOUNT'|'RETURN_QUANTITY'|'TAX'|'SHIPPING'|'CURRENCY'|'IDENTIFIER'|'IGNORE';
-export type FinanceFieldInterpretation={sourceField:string;role:FinanceFieldRole|null;confidence:number;evidence:string[];alternatives:FinanceFieldRole[];ambiguous:boolean;confirmed:boolean};
+import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
+
+export type FinanceFieldRole='RECORDED_REVENUE'|'REVENUE'|'GROSS'|'NET_REVENUE'|'GROSS_REVENUE'|'COST'|'COGS'|'OPERATING_EXPENSE'|'OTHER_COST'|'QUANTITY'|'ORDER'|'INVOICE'|'LINE_ITEM'|'TRANSACTION'|'CUSTOMER'|'PRODUCT'|'TIME'|'CATEGORY'|'GEOGRAPHY'|'STATUS'|'REFUND'|'DISCOUNT'|'RETURN_AMOUNT'|'RETURN_QUANTITY'|'TAX'|'SHIPPING'|'CURRENCY'|'IDENTIFIER'|'IGNORE';
+export type FinanceFieldInterpretation={sourceField:string;role:FinanceFieldRole|null;confidence:number;evidence:string[];alternatives:FinanceFieldRole[];ambiguous:boolean;confirmed:boolean;dataType?:string;complete?:boolean;distinctCount?:number;unique?:boolean;numeric?:boolean};
 export const FINANCE_AUTO_CONFIRM_THRESHOLD=0.9;
-export const FINANCE_FIELD_ROLES:readonly FinanceFieldRole[]=['REVENUE','GROSS','COST','QUANTITY','ORDER','INVOICE','LINE_ITEM','CUSTOMER','PRODUCT','TIME','CATEGORY','GEOGRAPHY','STATUS','REFUND','DISCOUNT','RETURN_QUANTITY','TAX','SHIPPING','CURRENCY','IDENTIFIER','IGNORE'];
+export const FINANCE_FIELD_ROLES:readonly FinanceFieldRole[]=['RECORDED_REVENUE','REVENUE','GROSS','NET_REVENUE','GROSS_REVENUE','COST','COGS','OPERATING_EXPENSE','OTHER_COST','QUANTITY','ORDER','INVOICE','LINE_ITEM','TRANSACTION','CUSTOMER','PRODUCT','TIME','CATEGORY','GEOGRAPHY','STATUS','REFUND','DISCOUNT','RETURN_AMOUNT','RETURN_QUANTITY','TAX','SHIPPING','CURRENCY','IDENTIFIER','IGNORE'];
 const aliases:Record<FinanceFieldRole,string[]>={
- REVENUE:['revenue','total revenue','revenue amount','net revenue','net sales','total sales','sales total','sales amount','sales value','turnover'],GROSS:['gross revenue','gross sales','sales before discounts','pre discount sales','pre-discount sales'],
- COST:['total cost','cogs','cost of goods sold','cost of sales'],QUANTITY:['quantity','qty','units','units sold','sold quantity'],
- ORDER:['order id','order number','order no'],INVOICE:['invoice id','invoice number','invoice no'],
- LINE_ITEM:['line item id','line id','order item id','invoice line id','line number'],CUSTOMER:['customer id','client id','buyer id','customer number','customer name','client name','buyer name'],
- PRODUCT:['product id','sku','item id','product code','product name','item name'],TIME:['date','time','timestamp','order date','invoice date','transaction date','created at'],
- CATEGORY:['category','product category','department'],GEOGRAPHY:['geography','location','country','region','state','province','city','territory','market'],
- STATUS:['status','order status','invoice status','payment status'],REFUND:['refund amount','refunded amount','refund total'],
- DISCOUNT:['discount amount','discount total'],RETURN_QUANTITY:['return quantity','returned quantity','returned units','return qty'],
- TAX:['tax amount','vat amount'],SHIPPING:['shipping amount','shipping charge','delivery charge','freight amount'],CURRENCY:['currency','currency code','transaction currency','invoice currency'],
- IDENTIFIER:['identifier','unique id','record identifier','record id','row id','reference','reference number','transaction id','transaction number'],IGNORE:[]
+ RECORDED_REVENUE:['recorded revenue','sales amount','sales value','turnover','amount received','transaction amount'],
+ REVENUE:['revenue','total revenue','revenue amount','sales','total sales','sales total'],
+ GROSS:['gross','gross sales','gross revenue','sales before discounts','pre discount sales','pre-discount sales'],
+ GROSS_REVENUE:['gross revenue','gross sales','gross amount','gross merchandise value','gmv'],
+ NET_REVENUE:['net revenue','net sales','net amount','revenue after discounts'],
+ COST:['total cost','total costs','cost','cost amount','total expense','total expenses'],
+ COGS:['cogs','cost of goods sold','cost of sales','direct product cost'],
+ OPERATING_EXPENSE:['operating expense','operating expenses','opex','operational expenses','overhead'],
+ OTHER_COST:['other cost','other costs','expense amount','expenses'],
+ QUANTITY:['quantity','qty','units','units sold','sold quantity'],
+ ORDER:['order id','order number','order no','sales order id'],
+ INVOICE:['invoice id','invoice number','invoice no'],
+ LINE_ITEM:['line item id','line id','order item id','invoice line id','line number'],
+ TRANSACTION:['transaction id','transaction number','payment id','payment reference'],
+ CUSTOMER:['customer id','client id','buyer id','customer number','customer name','client name','buyer name'],
+ PRODUCT:['product id','sku','item id','product code','product name','item name'],
+ TIME:['date','time','timestamp','order date','invoice date','transaction date','created at','posting date'],
+ CATEGORY:['category','product category','department','expense category'],
+ GEOGRAPHY:['geography','location','country','region','state','province','city','territory','market'],
+ STATUS:['status','order status','invoice status','payment status','transaction status'],
+ REFUND:['refund','refund amount','refunded amount','refund total','refund value'],
+ DISCOUNT:['discount','discount amount','discount total','discount value'],
+ RETURN_AMOUNT:['return amount','returned amount','returns value','return value'],
+ RETURN_QUANTITY:['return quantity','returned quantity','returned units','return qty'],
+ TAX:['tax','tax amount','vat amount','sales tax','gst amount'],
+ SHIPPING:['shipping amount','shipping charge','delivery charge','freight amount'],
+ CURRENCY:['currency','currency code','transaction currency','invoice currency'],
+ IDENTIFIER:['identifier','unique id','record identifier','record id','row id','reference','reference number','document id'],
+ IGNORE:[]
 };
 const normalize=(value:string)=>value.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
+const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
+const numeric=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
+function namesOf(source:DashboardPreparedData|readonly string[]){return Array.isArray(source)?source:(source as DashboardPreparedData).columns.map(column=>column.name);}
 export function identifyFinanceFields(source:DashboardPreparedData|readonly string[],previous:readonly {sourceField:string;canonicalConcept:string}[]=[]):FinanceFieldInterpretation[]{
- const names=Array.isArray(source)?source:(source as DashboardPreparedData).columns.map(c=>c.name);
- const prior=new Map(previous.filter(m=>FINANCE_FIELD_ROLES.includes(m.canonicalConcept as FinanceFieldRole)).map(m=>[m.sourceField,m.canonicalConcept as FinanceFieldRole]));
+ const names=namesOf(source),data=Array.isArray(source)?null:source as DashboardPreparedData;
+ const prior=new Map(previous.filter(mapping=>FINANCE_FIELD_ROLES.includes(mapping.canonicalConcept as FinanceFieldRole)).map(mapping=>[mapping.sourceField,mapping.canonicalConcept as FinanceFieldRole]));
  return names.map(sourceField=>{
-  const key=normalize(sourceField);
-  const exact=Object.entries(aliases).flatMap(([role,list])=>list.includes(key)?[{role:role as FinanceFieldRole,score:0.98,evidence:'Exact Finance field-name match: '+sourceField}]:[]);
+  const key=normalize(sourceField),exact=Object.entries(aliases).flatMap(([role,list])=>list.includes(key)?[{role:role as FinanceFieldRole,score:0.98,evidence:'Exact Finance field-name match: '+sourceField}]:[]);
   const ranked=exact.length?exact:Object.entries(aliases).flatMap(([role,list])=>list.flatMap(alias=>{
    const tokens=normalize(alias).split(' '),parts=key.split(' '),overlap=tokens.filter(token=>parts.includes(token)).length;
-   return overlap>0?[{role:role as FinanceFieldRole,score:Math.min(0.89,0.65+0.24*overlap/tokens.length),evidence:'Possible Finance interpretation from partial field-name match: "'+alias+'". Explicit confirmation is required.'}]:[];
+   return overlap>0?[{role:role as FinanceFieldRole,score:Math.min(0.88,0.62+0.25*overlap/tokens.length),evidence:'Possible Finance interpretation from partial field-name match: "'+alias+'".'}]:[];
   }));
   ranked.sort((a,b)=>b.score-a.score);
-  const top=ranked[0],ties=ranked.filter(item=>top&&item.score===top.score),saved=prior.get(sourceField);
-  if(saved)return {sourceField,role:saved,confidence:1,evidence:['Preserved previously confirmed Finance interpretation.'],alternatives:[...new Set(ranked.map(x=>x.role).filter(x=>x!==saved))].slice(0,3),ambiguous:false,confirmed:true};
-  const ambiguous=ties.length>1;
-  const accepted=Boolean(top&&!ambiguous&&top.score>=FINANCE_AUTO_CONFIRM_THRESHOLD);
-  return {sourceField,role:accepted?top!.role:null,confidence:top?.score??0,evidence:ranked.slice(0,3).map(x=>x.evidence),alternatives:[...new Set(ranked.map(x=>x.role))].slice(0,4),ambiguous,confirmed:accepted};
+  const column=data?.columns.find(item=>item.name===sourceField),values=data?.rows.map(row=>row[sourceField])??[];
+  const complete=values.length>0&&values.every(present),distinctCount=new Set(values.filter(present).map(value=>JSON.stringify(value))).size,unique=complete&&distinctCount===values.length;
+  const isNumeric=Boolean(column?.dataType==='NUMBER'&&complete&&values.every(numeric));
+  const enriched=ranked.map(item=>{
+   let score=item.score,evidence=item.evidence;
+   if(['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING','QUANTITY','RETURN_QUANTITY'].includes(item.role)){
+    if(column?.dataType!=='NUMBER'){score=Math.min(score,0.72);evidence+=' Prepared values are not typed as a numeric measure.';}
+    else if(!complete){score=Math.min(score,0.84);evidence+=' Some prepared values are missing; only complete measures can be aggregated.';}
+    else if(!isNumeric){score=Math.min(score,0.5);evidence+=' Values are not consistently finite numbers.';}
+    if(isNumeric&&['QUANTITY','RETURN_QUANTITY'].includes(item.role)&&values.some(value=>(value as number)<0)){score=Math.min(score,0.82);evidence+=' Negative quantity values require review.';}
+   }
+   if(['ORDER','INVOICE','LINE_ITEM','TRANSACTION','IDENTIFIER'].includes(item.role)&&!unique){score=Math.min(score,0.82);evidence+=' Values do not form a complete unique key in this prepared version.';}
+   if(item.role==='TIME'&&column?.dataType!=='DATE'){score=Math.min(score,0.78);evidence+=' Prepared values do not establish a typed date field.';}
+   if(item.role==='CURRENCY'&&complete){const codes=new Set(values.map(value=>String(value).trim().toUpperCase()));if([...codes].every(value=>/^[A-Z]{3}$/.test(value)))evidence+=' Values contain ISO-style currency codes: '+[...codes].slice(0,8).join(', ')+'.';else score=Math.min(score,0.84);}
+   return {...item,score,evidence};
+  }).sort((a,b)=>b.score-a.score);
+  const saved=prior.get(sourceField),top=enriched[0],ties=enriched.filter(item=>top&&item.score===top.score);
+  if(saved)return {sourceField,role:saved,confidence:1,evidence:['Preserved previously confirmed Finance interpretation.'],alternatives:[...new Set(enriched.map(item=>item.role).filter(role=>role!==saved))].slice(0,4),ambiguous:false,confirmed:true,dataType:column?.dataType,complete,distinctCount,unique,numeric:isNumeric};
+  const ambiguous=ties.length>1,accepted=Boolean(top&&!ambiguous&&top.score>=FINANCE_AUTO_CONFIRM_THRESHOLD);
+  return {sourceField,role:accepted?top!.role:null,confidence:top?.score??0,evidence:enriched.slice(0,3).map(item=>item.evidence),alternatives:[...new Set(enriched.map(item=>item.role))].slice(0,5),ambiguous,confirmed:accepted,dataType:column?.dataType,complete,distinctCount,unique,numeric:isNumeric};
  });
+}
+export type FinanceInterpretation={
+ version:1;fields:FinanceFieldInterpretation[];autoConfirmedMappings:{sourceField:string;canonicalConcept:FinanceFieldRole;confidence:number;evidence:string[]}[];
+ confirmedMappings:{sourceField:string;canonicalConcept:FinanceFieldRole;confidence:number;evidence:string[]}[];
+ rowGrain:{level:'LINE_ITEM'|'DOCUMENT'|'TRANSACTION'|'RECORD'|'UNKNOWN';keyFields:string[];evidence:string};
+ currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';evidence:string};
+ repeatedDocumentTotals:{fields:string[];documentField:string|null;repeatedFields:string[];evidence:string[]};
+ warnings:string[];notes:string[];
+};
+export function interpretFinance(data:DashboardPreparedData,overrides:Record<string,FinanceFieldRole>={}):FinanceInterpretation{
+ const fields=identifyFinanceFields(data).map(field=>{
+  const role=overrides[field.sourceField];
+  return role?{...field,role,confidence:1,confirmed:true,ambiguous:false,evidence:['Explicit Finance field interpretation override.']}:field;
+ });
+ const autoConfirmedMappings=fields.filter(field=>field.role&&field.confirmed).map(field=>({sourceField:field.sourceField,canonicalConcept:field.role!,confidence:field.confidence,evidence:field.evidence}));
+ const confirmedMappings=autoConfirmedMappings;
+ const find=(role:FinanceFieldRole)=>fields.filter(field=>field.role===role);
+ const documents=[...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].filter(field=>field.unique);
+ const lineFields=find('LINE_ITEM').filter(field=>field.unique);
+ let rowGrain:FinanceInterpretation['rowGrain']={level:'UNKNOWN',keyFields:[],evidence:'Prepared values do not establish a unique transaction, document or line-item grain.'};
+ if(lineFields.length===1&&documents.length===1)rowGrain={level:'LINE_ITEM',keyFields:[documents[0].sourceField,lineFields[0].sourceField],evidence:'A complete unique document and line-item key establishes line-item grain.'};
+ else if(documents.length===1)rowGrain={level:documents[0].role==='TRANSACTION'?'TRANSACTION':'DOCUMENT',keyFields:[documents[0].sourceField],evidence:'A complete unique document/transaction identifier establishes one row per document or transaction.'};
+ else {const uniqueId=fields.find(field=>field.role==='IDENTIFIER'&&field.unique);if(uniqueId)rowGrain={level:'RECORD',keyFields:[uniqueId.sourceField],evidence:'A complete unique record identifier establishes record-level grain.'};}
+ const currencyFields=find('CURRENCY'),currencyField=currencyFields.length===1?currencyFields[0].sourceField:null;
+ const currencyValues=currencyField?[...new Set(data.rows.map(row=>String(row[currencyField]??'').trim().toUpperCase()).filter(value=>/^[A-Z]{3}$/.test(value)))]:[];
+ const currency:FinanceInterpretation['currency']={field:currencyField,values:currencyValues,mode:currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED',evidence:currencyField?'Currency codes were read from the prepared currency field.': 'No unambiguous currency-code field was established; monetary values are not assigned an invented currency.'};
+ const monetary=fields.filter(field=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'].includes(String(field.role))&&field.numeric);
+ const repeated:string[]=[],repeatedEvidence:string[]=[];
+ const documentField=documents.length===1?documents[0].sourceField:null;
+ if(documentField){
+  for(const field of monetary){
+   const groups=new Map<string,number[]>();
+   for(const row of data.rows){const id=row[documentField],value=row[field.sourceField];if(!present(id)||!numeric(value))continue;const key=String(id);groups.set(key,[...(groups.get(key)??[]),value]);}
+   const repeatedGroups=[...groups.values()].filter(values=>values.length>1&&values.every(value=>value===values[0]));
+   if(repeatedGroups.length){repeated.push(field.sourceField);repeatedEvidence.push(field.sourceField+' repeats an identical amount within '+repeatedGroups.length+' document group(s); summing every line could double-count document totals.');}
+  }
+ }
+ const warnings:string[]=[];
+ if(rowGrain.level==='UNKNOWN')warnings.push('Row grain could not be established from a complete unique key.');
+ if(repeated.length)warnings.push('Repeated document-level monetary values were detected. Affected totals are withheld unless the source row relationship proves safe aggregation.');
+ if(currency.mode==='MULTI')warnings.push('Multiple currencies are present. Financial totals must remain separated by currency.');
+ if(!currency.field)warnings.push('No currency field was established; monetary totals are shown without an asserted currency.');
+ const notes:string[]=[];
+ if(!find('REFUND').length)notes.push('No separate refund field was present; no refund adjustment was applied.');
+ if(!find('DISCOUNT').length)notes.push('No separate discount field was present; no discount adjustment was applied.');
+ if(!find('TAX').length)notes.push('No separate tax field was present; no tax adjustment was applied.');
+ if(!find('SHIPPING').length)notes.push('No separate shipping field was present; no shipping adjustment was applied.');
+ if(find('COST').length&&!find('COGS').length)notes.push('Recorded costs were recognized, but COGS was not separately established.');
+ return {version:1,fields,autoConfirmedMappings,confirmedMappings,rowGrain,currency,repeatedDocumentTotals:{fields:monetary.map(field=>field.sourceField),documentField,repeatedFields:repeated,evidence:repeatedEvidence},warnings,notes};
 }
 export function correctFinanceField(fields:FinanceFieldInterpretation[],sourceField:string,role:FinanceFieldRole|null):FinanceFieldInterpretation[]{
  if(!fields.some(field=>field.sourceField===sourceField))throw new Error('FINANCE_FIELD_NOT_FOUND');
