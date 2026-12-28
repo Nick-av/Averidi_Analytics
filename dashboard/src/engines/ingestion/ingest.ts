@@ -167,8 +167,8 @@ function canonicalRow(row:DashboardRow,headers:string[]){return JSON.stringify(h
 
 /** Recognize only explicit row-record keys; document/order/customer IDs may repeat across line items. */
 function dedicatedRowIdentityHeader(name:string){
-  const compact=name.trim().toLowerCase().replace(/[\\s_-]+/g,'');
-  return /^(?:record|row|entry|lineitem)(?:id|key|identifier)$/.test(compact);
+  const compact=name.trim().toLowerCase().replace(/[\s_-]+/g,'');
+  return /^(?:record|row|entry|lineitem|rowrecord|recordrow)(?:id|key|identifier)$/.test(compact);
 }
 
 /** Validate an explicitly selected import identity without deleting or merging any rows. */
