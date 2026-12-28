@@ -3,6 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { prepareDashboardRows, prepareDashboardFile, DashboardIngestValidationError,validateRowIdentity } from "../src/engines/ingestion/ingest";
 import { createPreparedDatasetManifest, isPreparedDatasetManifest,isDuplicateDecisionDocument } from "../src/engines/ingestion/prepared-manifest";
+import {analysisConfirmationSchema} from "../src/engines/analysis/query-contracts";
+import {analyzeDashboardData} from "../src/engines/analysis/pipeline";
 
 test("ingestion normalizes independent source rows", () => {
   const result = prepareDashboardRows([{Order:"A1",Revenue:125},{Order:"A2",Revenue:75}]);
@@ -147,4 +149,15 @@ test("a conflicting row identity permanently prevents automatic removal for that
  assert.equal(result.rows.length,3);
  assert.deepEqual(result.duplicateResolution,{detected:2,removed:0,retained:2,unresolved:2,identityField:"record_key",sourceRowCount:3});
  assert.deepEqual(result.duplicateDecisions?.map(item=>item.decision),["RETAINED_UNRESOLVED","RETAINED_UNRESOLVED"]);
+});
+
+
+test("unresolved duplicates continue to fail the governed analysis quality gate",()=>{
+ const prepared=prepareDashboardRows([{order_id:"O1",amount:10},{order_id:"O1",amount:10}]);
+ const confirmation=analysisConfirmationSchema.parse({confirmedMappings:[
+  {sourceField:"order_id",canonicalConcept:"ORDER"},{sourceField:"amount",canonicalConcept:"REVENUE"}
+ ],metricRules:{versionId:"duplicate-gate-v1",grain:"RECORD",currency:"USD",currencyMode:"SINGLE",revenueBasis:"NET",costBasis:"COGS",refundsIncluded:true,discountsIncluded:true,taxIncluded:false,shippingIncluded:false,cancellationTreatment:"ALREADY_EXCLUDED",returnTreatment:"ALREADY_NETTED",rowAmountsConfirmed:true}});
+ const analysis=analyzeDashboardData(prepared,"duplicate-gate-v1",confirmation,{filters:[],compare:false},prepared.rows,"FINANCE");
+ assert.equal(analysis.quality.status,"FAIL");
+ assert.ok(analysis.quality.issues.some(issue=>issue.code==="DUPLICATE_ROWS_UNRESOLVED"));
 });
