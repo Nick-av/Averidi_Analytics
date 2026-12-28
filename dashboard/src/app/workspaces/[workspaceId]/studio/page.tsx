@@ -736,19 +736,19 @@ export default function DashboardStudioPage() {
           </label></details>
         </>:null}
         </details>
-        <details><summary>Advanced: choose how existing data is updated</summary>
+        {uploadDatasetId?<details><summary>Advanced: choose how existing data is updated</summary>
         {selectedTemplate!=="SALES"?<section aria-label="How this file updates your data" style={{border:"1px solid #ccd4de",borderRadius:8,padding:12,display:"grid",gap:8}}><h4 style={{margin:0}}>How should this file update the dataset?</h4><label>Update method
           <select value={uploadMode} disabled={uploadBusy||!uploadDatasetId} onChange={event=>setUploadMode(event.target.value as "REPLACE"|"APPEND"|"SYNCHRONIZE")} style={{display:"block",padding:8,width:"100%"}}>
             <option value="REPLACE">Replace current data</option>
             {uploadDatasetId?<><option value="APPEND">Add new records (Append)</option><option value="SYNCHRONIZE">Synchronize from a complete snapshot</option></>:null}
           </select>
         </label>
-        <p style={{margin:0}}>{!uploadDatasetId?'This creates a new dataset from the uploaded file.':uploadMode==='REPLACE'?'The uploaded file becomes the new dataset after validation. The previous verified version stays in version history.':uploadMode==='APPEND'?'New records are added. Identical records are skipped, and records with an existing ID but changed values are rejected for review.':'Use only when this file contains the complete, authoritative record set. New and changed records are applied; records missing from the file are removed from the active version after validation.'}</p>
+        <p style={{margin:0}}>{uploadMode==='REPLACE'?'The uploaded file becomes the new version after validation. The previous verified version stays in history.':uploadMode==='APPEND'?'New records are added. Identical records are skipped, and records with an existing ID but changed values are rejected for review.':'Use only when this file contains the complete, authoritative record set. New and changed records are applied; records missing from the file are removed from the active version after validation.'}</p>
         {uploadMode!=="REPLACE"&&uploadDatasetId?<label>Unique record identity field
           <input required maxLength={120} placeholder="e.g. order_id" value={recordIdentityField} disabled={uploadBusy} onChange={event=>setRecordIdentityField(event.target.value)} style={{display:"block",padding:8,width:"100%"}}/>
           <small>This field must identify each record uniquely in both the current dataset and the uploaded file.</small>
         </label>:null}</section>:<p>Sales files use the protected Sales source and validation path. Dashboard-specific Sales interpretation remains separate.</p>}
-        </details>
+        </details>:null}
         <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
           <button type="button" onClick={previewUpload} disabled={!canUpload||!uploadFile||previewBusy||uploadBusy}>{previewBusy?"Checking…":"Refresh preview"}</button>
         </div>
