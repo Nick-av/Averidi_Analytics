@@ -3,6 +3,9 @@ import {rowGrains} from "../../engines/understanding/row-grain";
 import { z } from "zod";
 import { UNKNOWN_METRIC_SEMANTICS } from "../../engines/metrics/metric-catalog";
 import {salesConfirmedConcepts,salesMetricRulesShape,addSalesMetricRuleIssues} from '../../engines/sales/metric-rules';
+import {financeMetricRulesShape} from '../../engines/finance/contracts';
+import {marketingMetricRulesShape} from '../../engines/marketing/contracts';
+import {operationsMetricRulesShape} from '../../engines/operation/contracts';
 
 /**
  * Accepted canonical concepts for explicit field confirmation.
@@ -66,27 +69,15 @@ export const metricRulesSchema = z.object({
   customerHistoryConfirmed:z.boolean().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).nullable(),
   currencyMode: z.enum(["SINGLE","MULTI","UNSPECIFIED"]),
-  revenueBasis: z.enum(["NET","GROSS","UNKNOWN"]),
-  costBasis: z.enum(["COGS","UNKNOWN"]),
-  refundsIncluded: z.boolean().nullable(),
-  discountsIncluded: z.boolean().nullable(),
-  taxIncluded: z.boolean().nullable(),
-  shippingIncluded: z.boolean().nullable(),
-  cancellationTreatment: z.enum(["UNKNOWN","ALREADY_EXCLUDED","EXCLUDE_ROWS"]),
-  returnTreatment: z.enum(["UNKNOWN","ALREADY_NETTED","DEDUCT_RETURNED_UNITS"]),
-  marketingAttribution:z.enum(["UNCONFIRMED","SOURCE_REPORTED"]).optional(),
-  marketingSpendDeduplicated:z.boolean().optional(),
-  marketingAcquisitionsConfirmed:z.boolean().optional(),
+  ...financeMetricRulesShape,
+  ...marketingMetricRulesShape,
   inventorySnapshotConfirmed:z.boolean().optional(),
   inventorySnapshotUniqueProducts:z.boolean().optional(),
   inventoryDemandPeriodDays:z.number().int().min(1).max(366).optional(),
   inventoryLeadTimeDays:z.number().positive().max(365).optional(),
   inventorySafetyDays:z.number().min(0).max(365).optional(),
   inventoryTurnoverPeriodConfirmed:z.boolean().optional(),
-  operationsPeriodConfirmed:z.boolean().optional(),
-  operationsHoursBasisConfirmed:z.boolean().optional(),
-  operationsCycleTimeBasisConfirmed:z.boolean().optional(),
-  operationsErrorsAreDefectiveUnits:z.boolean().optional(),
+  ...operationsMetricRulesShape,
 }).strict().superRefine((value,ctx)=>{
   addSalesMetricRuleIssues(value,ctx);
   if(value.currencyMode==="SINGLE"&&!value.currency)ctx.addIssue({code:"custom",message:"A single-currency dataset requires a currency."});
