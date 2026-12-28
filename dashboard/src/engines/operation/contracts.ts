@@ -1,5 +1,7 @@
 import {z} from "zod";
 import type {MetricContext,MetricOutcome} from "../metrics/metric-engine";
+import {z} from "zod";
+import {fieldConfirmationSchema,metricRulesBaseSchema} from "../../features/datasets/metric-rules";
 
 /** Canonical Operations field concepts owned by the Operations dashboard after Studio handoff. */
 export const OPERATIONS_FIELD_CONCEPTS = [
@@ -25,7 +27,10 @@ export const operationsMetricRulesShape = {
   operationsCycleTimeBasisConfirmed: z.boolean().optional(),
   operationsErrorsAreDefectiveUnits: z.boolean().optional(),
 } as const;
-export const operationsMetricRulesSchema = z.object({versionId:z.string().min(1).max(128),...operationsMetricRulesShape}).passthrough();
+export const operationsMetricRulesSchema = metricRulesBaseSchema.extend(operationsMetricRulesShape);
+const operationsMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()});
+export const operationsAnalysisConfirmationSchema=z.object({confirmedMappings:z.array(operationsMappingSchema).min(1).max(100),metricRules:operationsMetricRulesSchema}).strict();
+export type OperationsAnalysisConfirmation=z.infer<typeof operationsAnalysisConfirmationSchema>;
 export type OperationsMetricRules = z.infer<typeof operationsMetricRulesSchema>;
 
 export type OperationsCalculationContract = {
