@@ -174,7 +174,7 @@ test('Unconfirmed supporting Operations metrics remain unavailable without block
 
 
 test('A partial Operations result is enough to make the Operations dashboard available',async()=>{
- const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours\\n10,4\\n15,5\\n'),fileName:'operations-partial-dashboard.csv'});
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours\n10,4\n15,5\n'),fileName:'operations-partial-dashboard.csv'});
  const confirmation=analysisConfirmationSchema.parse({
   confirmedMappings:[{sourceField:'completed_units',canonicalConcept:'OPERATIONS_COMPLETED'},{sourceField:'labor_hours',canonicalConcept:'OPERATIONS_HOURS'}],
   metricRules:{versionId:'operations-partial-v1',grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN'}
