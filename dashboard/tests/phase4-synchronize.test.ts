@@ -14,3 +14,8 @@ test("incomplete snapshot and repeated identities cannot be synchronized silentl
  assert.throws(()=>prepareDashboardSynchronization([{id:"A"}],[{id:"B"}],"id",{completeSnapshot:false}),DashboardIngestValidationError);
  assert.throws(()=>prepareDashboardSynchronization([{id:"A"}],[{id:"B"},{id:"B"}],"id",{completeSnapshot:true}),DashboardIngestValidationError);
 });
+
+test("synchronize preserves numeric-looking explicitly selected row identity values",()=>{
+ const result=prepareDashboardSynchronization([{external_key:"001",amount:10}],[{external_key:"002",amount:20}],"external_key",{completeSnapshot:true});
+ assert.deepEqual(result.prepared.rows.map(row=>row.external_key),["002"]);
+});
