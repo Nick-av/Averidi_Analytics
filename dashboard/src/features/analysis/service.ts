@@ -1,8 +1,7 @@
 import {isSalesEngineVersion,type SalesSnapshot} from '../../engines/sales/contracts';
 import {calculateFinanceFromContract} from '../../engines/finance/metrics';
 import {prepareFinanceAnalysisConfirmation} from '../finance/preparation';
-import {readOperationsConfiguration} from '../../engines/operation/configuration';
-import {operationsMetricRulesSchema} from '../../engines/operation/contracts';
+import {prepareOperationsAnalysisConfirmation} from '../operation/preparation';
 import {workspacePolicy} from '../permissions/policy';
 import {currentSourceQuality} from '../data-model/source-quality-status';
 import {redactSourceQuality} from '../data-model/source-quality';
@@ -34,18 +33,12 @@ export async function loadAnalysisInput(workspaceId:string,datasetId:string,vers
   confirmation=prepareFinanceAnalysisConfirmation(version.semantics,version.id);
  }else if(dataset.dashboardType==='MARKETING'){
   const {prepareMarketingAnalysisConfirmation}=await import('../marketing/preparation');
-  confirmation=prepareMarketingAnalysisConfirmation(version.semantics,version.id);
+  confirmation=prepareMarketingAnalysisConfirmation(version.semantics,version.id) as unknown as import('../../engines/analysis/query-contracts').AnalysisConfirmation;
+ }else if(dataset.dashboardType==='OPERATIONS'){
+  confirmation=prepareOperationsAnalysisConfirmation(version.semantics,version.id) as unknown as import('../../engines/analysis/query-contracts').AnalysisConfirmation;
  }else{
-  const root=version.semantics&&typeof version.semantics==='object'&&!Array.isArray(version.semantics)?version.semantics as Record<string,unknown>:{};
-  const operations=dataset.dashboardType==='OPERATIONS'?readOperationsConfiguration(version.semantics):null;
-  if(operations&&Array.isArray(operations.confirmedMappings)&&operations.confirmedMappings.length>0&&operations.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
-  const confirmationSource=operations?{...root,
-   confirmedMappings:operations.confirmedMappings??root.confirmedMappings,
-   metricRules:operations.metricRules
-  }:version.semantics;
-  const domainRules=operations?operationsMetricRulesSchema.safeParse(operations.metricRules):null;
-  const parsed=analysisConfirmationSchema.safeParse(confirmationSource);
-  if((operations&&(!domainRules?.success||domainRules.data.versionId!==version.id))||!parsed.success||parsed.data.metricRules.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
+  const parsed=analysisConfirmationSchema.safeParse(version.semantics);
+  if(!parsed.success||parsed.data.metricRules.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
   confirmation=parsed.data;
  }
  return {dataset,version,confirmation};
