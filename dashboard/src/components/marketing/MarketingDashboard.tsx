@@ -78,8 +78,10 @@ function MarketingBreakdownPanel({ widget, locale }: { widget: MarketingWidget; 
 export default function MarketingDashboard({ data, title, locale = 'en-US', loading, error, children }: MarketingDashboardProps) {
   const outcomes = data?.analysis.outcomes ?? [];
   const widgets = data?.widgets ?? [];
-  const trends = widgets.filter(widget => widget.kind === 'LINE');
-  const breakdowns = widgets.filter(widget => ['BAR', 'HORIZONTAL_BAR', 'DONUT', 'TABLE'].includes(widget.kind));
+  const trendIds = new Set(data?.visualization?.sections.trends ?? widgets.filter(widget => widget.kind === 'LINE').map(widget => widget.id));
+  const breakdownIds = new Set(data?.visualization?.sections.breakdowns ?? widgets.filter(widget => ['BAR', 'HORIZONTAL_BAR', 'DONUT', 'TABLE'].includes(widget.kind)).map(widget => widget.id));
+  const trends = widgets.filter(widget => trendIds.has(widget.id));
+  const breakdowns = widgets.filter(widget => breakdownIds.has(widget.id));
   const attributionOutcomes = outcomes.filter(outcome => ['ATTRIBUTED_REVENUE', 'ATTRIBUTED_CONVERSIONS', 'MARKETING_ROAS', 'MARKETING_ROI', 'MARKETING_CAC'].includes(outcome.key));
   const attributionReady = attributionOutcomes.some(outcome => outcome.status === 'READY');
   return (
