@@ -7,7 +7,7 @@ export function exportDashboardMetricReport(data:DashboardWidgetData&{analysisId
   const placement=placementByWidget.get(w.id);
   const visualization=data.visualization;
   const visualSection=visualization?.sections.kpis.includes(w.id)?'KPI':visualization?.sections.trends.includes(w.id)?'TREND':visualization?.sections.breakdowns.includes(w.id)?'BREAKDOWN':'';
-  const chart=w.chart;
+  const chart='chart' in w ? w.chart : undefined;
   const chartPolicy=visualization?.chartPolicy;
   const values=w.kind==='KPI'?[{label:'',value:w.outcome.value,status:w.outcome.status,reason:w.outcome.reason,rowCount:w.outcome.lineage.rowCount,comparison:data.analysis.comparison?.[w.metricKey],missing:false}]:w.series;
   const periods=data.analysis.comparisonPeriods;
