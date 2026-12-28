@@ -45,7 +45,7 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
    const core=definition.template==='SALES'&&isSalesCoreMetric(widget.metricKey);
    const cacheKey=dimension.field+':'+groupKey+':'+String(core);
    let result=core?salesGroups.get(cacheKey):undefined;
-   if(!result){if(definition.template==='FINANCIAL'){const finance=calculateFinanceAnalysis({...prepared,rows,duplicateCount:0},versionId,confirmation,analysis.quality.status,scopedQuery);result={...analysis,...finance};}else result=analyzeDashboardData({...prepared,rows,duplicateCount:0},versionId,confirmation,scopedQuery,prepared.rows,operationsOwned?'OPERATIONS':core?'SALES_CHART':'ALL');if(core)salesGroups.set(cacheKey,result);}
+   if(!result){if(definition.template==='FINANCIAL'){const finance=calculateFinanceAnalysis({...prepared,rows,duplicateCount:0},versionId,confirmation,analysis.quality.status,scopedQuery);result={...analysis,...finance};}else result=analyzeDashboardData({...prepared,rows,duplicateCount:0},versionId,confirmation,scopedQuery,prepared.rows,marketingOwned?'MARKETING':operationsOwned?'OPERATIONS':core?'SALES_CHART':'ALL');if(core)salesGroups.set(cacheKey,result);}
    const m=result.outcomes.find(m=>m.key===widget.metricKey)!;
    const second=widget.kind==='SALES_TREND'?result.outcomes.find(metric=>metric.key==='PROFIT'):undefined;
    const extraKeys=salesPolicy?.extraMetricKeys??[];
