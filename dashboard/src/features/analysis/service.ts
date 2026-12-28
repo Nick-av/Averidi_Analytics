@@ -1,6 +1,7 @@
 import {isSalesEngineVersion,type SalesSnapshot} from '../../engines/sales/contracts';
 import {calculateFinanceMetrics} from '../../engines/finance/metrics';
 import {readOperationsConfiguration} from '../../engines/operation/configuration';
+import {operationsMetricRulesSchema} from '../../engines/operation/contracts';
 import {workspacePolicy} from '../permissions/policy';
 import {currentSourceQuality} from '../data-model/source-quality-status';
 import {redactSourceQuality} from '../data-model/source-quality';
@@ -40,8 +41,9 @@ export async function loadAnalysisInput(workspaceId:string,datasetId:string,vers
    confirmedMappings:operations.confirmedMappings??root.confirmedMappings,
    metricRules:operations.metricRules??root.metricRules
   }:version.semantics;
+  const domainRules=operations?operationsMetricRulesSchema.safeParse(operations.metricRules):null;
   const parsed=analysisConfirmationSchema.safeParse(confirmationSource);
-  if(!parsed.success||parsed.data.metricRules.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
+  if((operations&&(!domainRules?.success||domainRules.data.versionId!==version.id))||!parsed.success||parsed.data.metricRules.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
   confirmation=parsed.data;
  }
  return {dataset,version,confirmation};
