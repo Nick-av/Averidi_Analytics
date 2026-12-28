@@ -92,7 +92,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      const refreshedDataset=refreshedData.datasets.find(item=>item.id===handoffDatasetId);
      if(!refreshedDataset||refreshedDataset.latestVersionId!==handoffVersionId)throw new Error('The prepared Operations version changed. Return to Studio and reload the dataset.');
      const defaultRules={versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED'};
-     const currentRules=refreshedDataset.operationsRulesStale?defaultRules:refreshedDataset.metricRules??defaultRules;
+     const currentRules:Record<string,unknown>=refreshedDataset.operationsRulesStale?defaultRules:refreshedDataset.metricRules??defaultRules;
      const ruleKeys=OPERATIONS_RULE_FIELDS.map(field=>field.key);
      const invalidatedRuleKeys=ruleKeys.filter(key=>found.operationsMappingsStale===true||found.operationsRulesStale===true||
       typeof found.metricRules?.[key]==='boolean'&&typeof currentRules[key]!=='boolean');
