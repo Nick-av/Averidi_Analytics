@@ -5,9 +5,11 @@ import {analysisConfirmationSchema,type AnalysisConfirmation} from '../../engine
 export function prepareFinanceAnalysisConfirmation(semantics:unknown,versionId:string):AnalysisConfirmation{
  const root=semantics&&typeof semantics==='object'&&!Array.isArray(semantics)?semantics as Record<string,unknown>:{};
  const finance=readFinanceConfiguration(semantics);
- const source={...root,confirmedMappings:finance.confirmedMappings??root.confirmedMappings,metricRules:finance.metricRules??root.metricRules};
+ if(finance.versionId!==undefined&&finance.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
+ // The configuration reader already performs legacy fallback only when a scoped
+ // property is absent. Preserve explicit nulls so stale settings stay invalidated.
+ const source={...root,confirmedMappings:finance.confirmedMappings,metricRules:finance.metricRules};
  const parsed=analysisConfirmationSchema.safeParse(source);
  if(!parsed.success||parsed.data.metricRules.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
- if(finance.versionId!==undefined&&finance.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
  return parsed.data;
 }
