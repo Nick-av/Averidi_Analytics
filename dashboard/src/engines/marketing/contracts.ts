@@ -45,6 +45,6 @@ export type MarketingMetricRules = z.infer<typeof marketingMetricRulesSchema>;
 export type MarketingCalculationContract = {
   versionId: string;
   context: MetricContext;
-  policy: Omit<MarketingMetricRules,"versionId">;
+  policy: MarketingMetricRules;
 };
 export type MarketingCalculationResult = MetricOutcome[];
