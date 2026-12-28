@@ -59,6 +59,27 @@ export function generateDashboardConfig(template:DashboardTemplateKey,metrics:Me
  });
  if(template==='FINANCIAL'&&financeCategoryField&&ready.has('COST')&&!widgets.some(widget=>widget.id==='finance-cost-by-category'))
   widgets.push({id:'finance-cost-by-category',kind:'BAR',dimensionField:financeCategoryField,metricKey:'COST',title:'Cost by category',visible:true,order:widgets.length});
+ if(template==='MARKETING'){
+  const marketingDateField=confirmedDimensions.find(d=>d.role==='DATE')?.field;
+  const campaignField=confirmedDimensions.find(d=>d.role==='DIMENSION'&&d.concept==='CAMPAIGN')?.field;
+  const channelField=confirmedDimensions.find(d=>d.role==='DIMENSION'&&d.concept==='CHANNEL')?.field;
+  const addMarketingWidget=(id:string,kind:DashboardWidgetKind,metricKey:MetricKey,title:string,dimensionField:string)=>{
+   if(!widgets.some(widget=>widget.id===id||widget.metricKey===metricKey&&widget.dimensionField===dimensionField))
+    widgets.push({id,kind,metricKey,title,dimensionField,visible:true,order:widgets.length});
+  };
+  if(marketingDateField){
+   for(const [key,id] of [['MARKETING_SPEND','marketing-spend-trend'],['ATTRIBUTED_REVENUE','marketing-attributed-revenue-trend'],['ATTRIBUTED_CONVERSIONS','marketing-conversions-trend']] as const)
+    if(ready.has(key))addMarketingWidget(id,'LINE',key,definitions.find(m=>m.key===key)!.label+' over time',marketingDateField);
+  }
+  if(channelField){
+   if(ready.has('MARKETING_SPEND'))addMarketingWidget('marketing-spend-by-channel','BAR','MARKETING_SPEND','Marketing spend by channel',channelField);
+   if(ready.has('ATTRIBUTED_REVENUE'))addMarketingWidget('marketing-revenue-by-channel','BAR','ATTRIBUTED_REVENUE','Attributed revenue by channel',channelField);
+  }
+  if(campaignField){
+   if(ready.has('MARKETING_SPEND'))addMarketingWidget('marketing-spend-by-campaign','BAR','MARKETING_SPEND','Marketing spend by campaign',campaignField);
+   if(ready.has('ATTRIBUTED_CONVERSIONS'))addMarketingWidget('marketing-conversions-by-campaign','BAR','ATTRIBUTED_CONVERSIONS','Attributed conversions by campaign',campaignField);
+  }
+ }
  return {schemaVersion:1,template,templateVersion:1,name:name?.trim().slice(0,120)||selected.name,widgets};
 }
 export function customizeDashboardConfig(original:DashboardConfig,input:{widgets?:Array<{id:string;visible?:boolean;order?:number;title?:string}>;name?:string;sectionTitles?:Partial<Record<DashboardSectionKey,string>>}):DashboardConfig{
