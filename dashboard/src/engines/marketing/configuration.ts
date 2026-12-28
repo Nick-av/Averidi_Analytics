@@ -1,4 +1,5 @@
-export type MarketingConfiguration={versionId?:string;confirmedMappings?:unknown;metricRules?:unknown;attribution?:unknown;[key:string]:unknown};
+import type {MarketingMetricRules} from './contracts';
+export type MarketingConfiguration={versionId?:string;confirmedMappings?:unknown;metricRules?:MarketingMetricRules|null;attribution?:unknown;[key:string]:unknown};
 function record(value:unknown):Record<string,unknown>{return value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};}
 /** Read Marketing-owned settings, falling back to legacy root settings for existing Marketing datasets. */
 export function readMarketingConfiguration(semantics:unknown):MarketingConfiguration{
