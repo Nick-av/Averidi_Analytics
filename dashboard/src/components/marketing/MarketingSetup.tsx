@@ -232,6 +232,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  const marketingJourneyStage:DashboardJourneyStage=job?.result?.viewId?'DASHBOARD_READY':confirmed&&started?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION';
  return <DashboardSetupFrame title="Marketing dashboard" description="Add your data in Studio, confirm any marketing details that need your input, and create your Marketing dashboard." objective="Marketing" journeyStage={job?.result?.viewId?'DASHBOARD_READY':job?.result?.requiredQuestionsUnanswered?.length?'DOMAIN_CONFIRMATION':busy||confirmed||analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
   <DashboardPreparationProgress
+   upload={{status:'complete',detail:'Your data is ready.'}}
    validation={{status:autoStart&&handoffDatasetId&&handoffVersionId?'complete':'waiting',detail:autoStart&&handoffDatasetId&&handoffVersionId?'Your data has passed Studio checks.':'Waiting for data from Studio.'}}
    preparation={{status:datasetInfo?'complete':'waiting',detail:datasetInfo?'Studio has finished preparing your data.':'Starts when your data is ready.'}}
    calculation={{status:busy?'active':analysis?.status==='READY'?'complete':analysis?'attention':confirmed?'active':'waiting',detail:busy?'Calculating your available results…':analysis?'Your results are ready.':confirmed?'Starting calculations…':'Starts after the required details are confirmed.'}}}
