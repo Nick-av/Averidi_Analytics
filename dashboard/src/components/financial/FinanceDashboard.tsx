@@ -79,8 +79,10 @@ function FinanceBreakdownPanel({ widget, locale }: { widget: FinanceWidget; loca
 export default function FinanceDashboard({ data, title, locale = 'en-US', loading, error, children }: FinanceDashboardProps) {
   const outcomes = data?.analysis.outcomes ?? [];
   const widgets = data?.widgets ?? [];
-  const trends = widgets.filter(widget => widget.kind === 'LINE');
-  const breakdowns = widgets.filter(widget => ['BAR', 'HORIZONTAL_BAR', 'DONUT', 'TABLE'].includes(widget.kind));
+  const trendIds = new Set(data?.visualization?.sections.trends ?? widgets.filter(widget => widget.kind === 'LINE').map(widget => widget.id));
+  const breakdownIds = new Set(data?.visualization?.sections.breakdowns ?? widgets.filter(widget => ['BAR', 'HORIZONTAL_BAR', 'DONUT', 'TABLE'].includes(widget.kind)).map(widget => widget.id));
+  const trends = widgets.filter(widget => trendIds.has(widget.id));
+  const breakdowns = widgets.filter(widget => breakdownIds.has(widget.id));
   return (
     <section className={styles.financeDashboard} aria-label="Finance dashboard">
       {children}
