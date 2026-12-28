@@ -1,6 +1,6 @@
 import {z} from "zod";
 import {comparisonOptionsSchema} from "../metrics/comparison-periods";
-import {salesEngineConfirmationSchema} from "../sales/metric-rules";
+import {salesEngineConfirmationSchema,salesMetricRulesSchema} from "../sales/metric-rules";
 export const analysisQuerySchema=z.object({
  filters:z.array(z.object({type:z.enum(['CATEGORY','DATE_RANGE','MISSING']),field:z.string().min(1).max(120),value:z.string().max(512),end:z.string().max(512).optional()}).strict().refine(filter=>filter.type!=='MISSING'||filter.value===''&&filter.end===undefined,'Missing-value filters cannot specify a category or end date.')).max(12).default([]),
  compare:z.boolean().default(false),
@@ -8,7 +8,7 @@ export const analysisQuerySchema=z.object({
 }).strict().superRefine((value,ctx)=>{if(value.comparison&&!value.compare)ctx.addIssue({code:'custom',message:'Enable comparison before choosing comparison options.'});});
 export type AnalysisQuery=z.infer<typeof analysisQuerySchema>;
 
-import {metricRulesSchema,fieldConfirmationSchema} from "../../features/datasets/metric-rules";
+import {fieldConfirmationSchema} from "../../features/datasets/metric-rules";
 
 import {resolveComparisonPeriods} from "../metrics/comparison-periods";
 export const ANALYSIS_ENGINE_VERSION=8;
@@ -23,7 +23,7 @@ export function analysisEngineVersionForDashboard(dashboardType?:string|null,tem
  if(selected==='MARKETING')return MARKETING_ANALYSIS_ENGINE_VERSION;
  return ANALYSIS_ENGINE_VERSION;
 }
-export const analysisConfirmationSchema=z.object({salesEngine:salesEngineConfirmationSchema.optional(),confirmedMappings:z.array(fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()})).min(1).max(100),metricRules:metricRulesSchema}).passthrough();
+export const analysisConfirmationSchema=z.object({salesEngine:salesEngineConfirmationSchema.optional(),confirmedMappings:z.array(fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()})).min(1).max(100),metricRules:salesMetricRulesSchema}).passthrough();
 export type AnalysisConfirmation=z.infer<typeof analysisConfirmationSchema>;
 export function analysisComparisonPeriods(query:AnalysisQuery){
  if(!query.compare)return null;
