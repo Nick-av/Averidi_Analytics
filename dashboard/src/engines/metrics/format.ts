@@ -1,4 +1,4 @@
-export type DashboardMetricDisplayFormat="CURRENCY"|"COUNT"|"PERCENT"|"MULTIPLE";
+export type DashboardMetricDisplayFormat="CURRENCY"|"COUNT"|"PERCENT"|"MULTIPLE"|"HOURS"|"COMPLETED_PER_HOUR"|"HOURS_PER_COMPLETION";
 
 /** Format governed metric values without conflating ratios, percentages and counts. */
 export function formatDashboardMetricValue(
@@ -12,8 +12,13 @@ export function formatDashboardMetricValue(
   ?{style:"currency",currency}
   :format==="PERCENT"
    ?{style:"percent",maximumFractionDigits:2}
-   :format==="MULTIPLE"
+   :format==="MULTIPLE"||format==="COMPLETED_PER_HOUR"||format==="HOURS_PER_COMPLETION"
     ?{minimumFractionDigits:1,maximumFractionDigits:2}
     :{maximumFractionDigits:4};
- return new Intl.NumberFormat(locale,options).format(value)+(format==="MULTIPLE"?"x":"");
+ const formatted=new Intl.NumberFormat(locale,options).format(value);
+ if(format==="MULTIPLE")return formatted+"x";
+ if(format==="HOURS")return formatted+" h";
+ if(format==="COMPLETED_PER_HOUR")return formatted+" completions/h";
+ if(format==="HOURS_PER_COMPLETION")return formatted+" h/completion";
+ return formatted;
 }
