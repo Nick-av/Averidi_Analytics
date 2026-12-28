@@ -19,7 +19,7 @@ export const DASHBOARD_TEMPLATES:{key:DashboardTemplateKey;name:string;descripti
  {key:"FINANCIAL",name:"Financial performance",description:"Revenue, cost and profitability where defined.",primary:["REVENUE","COST","PROFIT"],supporting:["GROSS_MARGIN"],minimum:1},
  {key:"PRODUCT",name:"Product performance",description:"Product volume, net revenue, gross profit, margin and contribution.",primary:["UNITS"],supporting:["REVENUE","AVERAGE_UNIT_PRICE","PROFIT","GROSS_MARGIN","PRODUCT_REVENUE_SHARE","PRODUCT_PROFIT_SHARE"],minimum:1},
  {key:"MARKETING",name:"Marketing performance",description:"Supported commercial outcomes; no inferred ad attribution.",primary:["MARKETING_SPEND","ATTRIBUTED_CONVERSIONS","ATTRIBUTED_REVENUE"],supporting:["MARKETING_CONVERSION_RATE","MARKETING_ROAS","MARKETING_ROI","MARKETING_CAC"],minimum:1},
- {key:"OPERATIONS",name:"Operations overview",description:"Completed work, labor productivity, cycle time and operational quality from confirmed source measures.",primary:["OPERATIONS_COMPLETED_TOTAL","OPERATIONS_PRODUCTIVITY"],supporting:["OPERATIONS_LABOR_HOURS","OPERATIONS_AVG_CYCLE_HOURS","OPERATIONS_ERRORS_TOTAL","OPERATIONS_DEFECT_RATE"],minimum:1},
+ {key:"OPERATIONS",name:"Operations overview",description:"Available completed-work, labor, cycle-time and operational-quality metrics from confirmed source measures.",primary:["OPERATIONS_COMPLETED_TOTAL","OPERATIONS_PRODUCTIVITY"],supporting:["OPERATIONS_LABOR_HOURS","OPERATIONS_AVG_CYCLE_HOURS","OPERATIONS_ERRORS_TOTAL","OPERATIONS_DEFECT_RATE"],minimum:1},
  {key:"CUSTOM",name:"Custom dashboard",description:"Start with confirmed metrics, then add approved charts and rearrange the layout.",primary:[],supporting:[],minimum:0},
  {key:"INVENTORY",name:"Inventory overview",description:"Latest stock levels, zero-stock exposure and confirmed product demand.",primary:["INVENTORY_STOCK_ON_HAND","INVENTORY_STOCKOUT_PRODUCTS","INVENTORY_STOCKOUT_RATE"],supporting:["INVENTORY_VALUE_TOTAL","INVENTORY_TURNOVER","INVENTORY_DEMAND_UNITS","INVENTORY_REORDER_PRODUCTS","INVENTORY_REORDER_GAP"],minimum:1},
 ];
@@ -28,13 +28,14 @@ export function confirmedDashboardMetricKeys(metrics:MetricOutcome[]){
 }
 export function recommendDashboardTemplates(metrics:MetricOutcome[],marketingReady=false,operationsReady=false,inventoryReady=false){
  const ready=confirmedDashboardMetricKeys(metrics);
- const operationsEligible=ready.has("OPERATIONS_COMPLETED_TOTAL")&&ready.has("OPERATIONS_PRODUCTIVITY");
+ const operationsKeys=[...DASHBOARD_TEMPLATES.find(template=>template.key==="OPERATIONS")!.primary,...DASHBOARD_TEMPLATES.find(template=>template.key==="OPERATIONS")!.supporting];
+ const operationsEligible=operationsKeys.some(key=>ready.has(key));
  const inventoryEligible=ready.has("INVENTORY_STOCK_ON_HAND")&&ready.has("INVENTORY_STOCKOUT_RATE");
  const marketingEligible=ready.has("MARKETING_SPEND")&&ready.has("ATTRIBUTED_REVENUE")&&ready.has("MARKETING_ROI");
  return DASHBOARD_TEMPLATES.map(t=>{
   const salesSelection=t.key==="SALES"?salesDashboardMetricSelection(ready):null;
-  const supported=salesSelection?.supported??t.primary.filter(key=>ready.has(key));
-  const missing=salesSelection?.missing??t.primary.filter(key=>!ready.has(key));
+  const supported=salesSelection?.supported??(t.key==="OPERATIONS"?[...t.primary,...t.supporting].filter(key=>ready.has(key)):t.primary.filter(key=>ready.has(key)));
+  const missing=salesSelection?.missing??(t.key==="OPERATIONS"?[...t.primary,...t.supporting].filter(key=>!ready.has(key)):t.primary.filter(key=>!ready.has(key)));
   const specializedGap=(t.key==="INVENTORY"&&!inventoryEligible)||(t.key==="MARKETING"&&!marketingEligible)||(t.key==="OPERATIONS"&&!operationsEligible);
   const available=(t.key==="SALES"?salesSelection!.available:t.key==="CUSTOM"?ready.size>0:t.key==="MARKETING"?marketingEligible:t.key==="OPERATIONS"?operationsEligible:t.key==="INVENTORY"?inventoryEligible:supported.length>=t.minimum)&&!specializedGap;
   return {key:t.key,name:t.name,description:t.description,available,supported,missing,reason:available?null:specializedGap?"This template requires confirmed domain-specific metrics that are not yet part of the governed catalog.":"The required business metrics are not yet available."};
