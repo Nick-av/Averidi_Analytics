@@ -146,7 +146,7 @@ import {recommendDashboardTemplates,generateDashboardConfig} from '../src/engine
 test('Operations confirmations refine only metrics supported by mapped fields and never gate dashboard generation',()=>{
  const mapped=new Set(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED']);
  assert.deepEqual(requiredOperationsQuestions({}),[]);
- assert.deepEqual(optionalOperationsQuestions(mapped,{}),['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits']);
+ assert.deepEqual(optionalOperationsQuestions(mapped,{}),['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits','operationsLaborPopulationConfirmed','operationsCyclePopulationConfirmed','operationsInspectionPopulationConfirmed']);
  assert.equal(operationsQuestionIsApplicable('operationsPeriodConfirmed',mapped),true);
  assert.equal(operationsQuestionIsApplicable('operationsHoursBasisConfirmed',mapped),true);
  assert.deepEqual(requiredOperationsQuestions({operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true}),[]);
@@ -154,8 +154,8 @@ test('Operations confirmations refine only metrics supported by mapped fields an
 
 test('Operations asks only confirmations whose dependent measures are present',()=>{
  const mapped=new Set(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS']);
- assert.deepEqual(optionalOperationsQuestions(mapped,{}),['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed']);
- assert.deepEqual(optionalOperationsQuestions(mapped,{operationsCycleTimeBasisConfirmed:false}),['operationsPeriodConfirmed','operationsHoursBasisConfirmed']);
+ assert.deepEqual(optionalOperationsQuestions(mapped,{}),['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsLaborPopulationConfirmed','operationsCyclePopulationConfirmed']);
+ assert.deepEqual(optionalOperationsQuestions(mapped,{operationsCycleTimeBasisConfirmed:false}),['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsLaborPopulationConfirmed']);
  assert.deepEqual(optionalOperationsQuestions(new Set(['OPERATIONS_COMPLETED']),{}),[]);
  assert.equal(operationsQuestionIsApplicable('operationsErrorsAreDefectiveUnits',mapped),false);
 });
@@ -170,7 +170,7 @@ test('Unconfirmed supporting Operations metrics remain unavailable without block
    {sourceField:'defective_units',canonicalConcept:'OPERATIONS_ERRORS'},
    {sourceField:'inspected_units',canonicalConcept:'OPERATIONS_INSPECTED'},
   ],
-  metricRules:{versionId:'operations-optional-v1',grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false,operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true},
+  metricRules:{versionId:'operations-optional-v1',grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false,operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true,operationsLaborPopulationConfirmed:true},
  });
  const result=analyzeDashboardData(prepared,'operations-optional-v1',confirmation,undefined,undefined,'OPERATIONS');
  const byKey=new Map(result.outcomes.map(outcome=>[outcome.key,outcome]));
