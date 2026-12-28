@@ -263,7 +263,7 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
       }
     }
   }
-  // Resolve only exact repeats carrying a dedicated row/transaction identity.
+  // Resolve only exact repeats carrying one unambiguous, dedicated row-record identity.
   // Order and invoice identifiers are deliberately excluded: repeated document
   // identifiers commonly represent legitimate line items or split transactions.
   const identityCandidates=columns.filter(column=>dedicatedRowIdentityHeader(column.name));
