@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {UNKNOWN_METRIC_SEMANTICS} from '../metrics/metric-catalog';
 import type {MetricSemantics} from '../metrics/metric-engine';
 import type {UnitRules} from '../metrics/units';
-import {metricRulesSchema} from '../../features/datasets/metric-rules';
+import {metricRulesBaseSchema} from '../../features/datasets/metric-rules';
 
 /** Sales-owned field concepts and confirmation rules. */
 export const salesConfirmedConcepts = [
@@ -51,7 +51,11 @@ export function addSalesMetricRuleIssues(value:{salesPlanningPeriodStart?:string
 }
 
 /** Sales-owned validation layered over neutral dataset metadata. */
-export const salesMetricRulesSchema=metricRulesSchema.extend(salesMetricRulesShape).superRefine(addSalesMetricRuleIssues);
+export const salesMetricRulesSchema=metricRulesBaseSchema.extend(salesMetricRulesShape).superRefine((value,ctx)=>{
+ if(value.currencyMode==='SINGLE'&&!value.currency)ctx.addIssue({code:'custom',message:'A single-currency dataset requires a currency.'});
+ if(value.currencyMode!=='SINGLE'&&value.currency)ctx.addIssue({code:'custom',message:'Currency may only be set for confirmed single-currency data.'});
+ addSalesMetricRuleIssues(value,ctx);
+});
 
 
 /** Sales-owned adapter for legacy commercial assumptions consumed by Sales/core metrics. */
