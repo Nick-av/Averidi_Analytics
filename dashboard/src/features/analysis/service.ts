@@ -14,7 +14,7 @@ import {requireWorkspaceRole,type VerifiedDashboardActor} from '../../server/wor
 import {requireDashboardEntitlement} from '../subscriptions/entitlements';
 import {type DashboardPreparedData} from '../../engines/ingestion/ingest';
 import {loadPreparedDatasetVersion} from '../../engines/ingestion/load-prepared';
-import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,FINANCE_ANALYSIS_ENGINE_VERSION,MARKETING_ANALYSIS_ENGINE_VERSION,analysisEngineVersionForDashboard,analysisConfirmationSchema,analyzeDashboardData,retainedTextFields,type AnalysisQuery,type DashboardAnalysis} from '../../engines/analysis/pipeline';
+import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,FINANCE_ANALYSIS_ENGINE_VERSION,MARKETING_ANALYSIS_ENGINE_VERSION,analysisEngineVersionForDashboard,analyzeDashboardData,retainedTextFields,type AnalysisQuery,type DashboardAnalysis} from '../../engines/analysis/pipeline';
 import {columnarEnabled,readColumnarFrame,columnarMetricAnalysis} from '../../engines/columnar/engine';
 
 export async function requireAnalysisAccess(actor:VerifiedDashboardActor,workspaceId:string,role:'EDITOR'|'VIEWER'){
@@ -33,9 +33,9 @@ export async function loadAnalysisInput(workspaceId:string,datasetId:string,vers
   confirmation=prepareFinanceAnalysisConfirmation(version.semantics,version.id);
  }else if(dataset.dashboardType==='MARKETING'){
   const {prepareMarketingAnalysisConfirmation}=await import('../marketing/preparation');
-  confirmation=prepareMarketingAnalysisConfirmation(version.semantics,version.id) as unknown as import('../../engines/analysis/query-contracts').AnalysisConfirmation;
+  confirmation=prepareMarketingAnalysisConfirmation(version.semantics,version.id);
  }else if(dataset.dashboardType==='OPERATIONS'){
-  confirmation=prepareOperationsAnalysisConfirmation(version.semantics,version.id) as unknown as import('../../engines/analysis/query-contracts').AnalysisConfirmation;
+  confirmation=prepareOperationsAnalysisConfirmation(version.semantics,version.id);
  }else{
   const parsed=salesAnalysisConfirmationSchema.safeParse(version.semantics);
   if(!parsed.success||parsed.data.metricRules.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
