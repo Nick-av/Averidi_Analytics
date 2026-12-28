@@ -18,3 +18,12 @@ export function dashboardMetricGovernanceVersion(definition:MetricDefinition,pol
  };
  return "v1-"+createHash("sha256").update(JSON.stringify(canonical)).digest("hex").slice(0,20);
 }
+
+
+/** Domain-neutral governance identity for a domain-owned metric policy. */
+export function dashboardDomainMetricGovernanceVersion(
+ definition:MetricDefinition,domain:string,policy:Readonly<Record<string,unknown>>
+):string{
+ const canonical={domain,key:definition.key,formula:definition.formula,requires:definition.requires,format:definition.format,policy};
+ return "v1-"+createHash("sha256").update(JSON.stringify(canonical)).digest("hex").slice(0,20);
+}
