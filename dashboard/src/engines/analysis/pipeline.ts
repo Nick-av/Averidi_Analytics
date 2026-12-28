@@ -41,7 +41,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  // for Sales scopes and never acts as the validation contract for other domains.
  const salesConfirmation=(scope==='ALL'||scope==='SALES_CHART')?salesAnalysisConfirmationSchema.parse(confirmation):null;
  const salesRules=salesConfirmation?.metricRules;
- let rules=confirmation.metricRules as DashboardMetricRules & Record<string,any>;
+ let rules:DashboardMetricRules=confirmation.metricRules;
  if(salesRules&& (scope==='ALL'||scope==='SALES_CHART'))for(const m of mappings){const rule=salesRules.units?.[m.sourceField];if(rule)(m as typeof m&{unit?:string}).unit=canonicalUnit(rule).label;}
  const isolated=scope==='FINANCE'||scope==='MARKETING'||scope==='OPERATIONS';
  const normalized=isolated?{rows:prepared.rows,units:new Map<string,string>()}:normalizeBusinessUnits(prepared.rows,mappings,rules.units);let historical=isolated?historyRows:normalizeBusinessUnits(historyRows,mappings,rules.units).rows;
