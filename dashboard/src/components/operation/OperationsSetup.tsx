@@ -71,7 +71,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     const confirmedChoices=Object.fromEntries(found.confirmedMappings.filter(item=>OPERATIONS_ALLOWED_FIELD_CONCEPTS.has(item.canonicalConcept)).map(item=>[item.sourceField,item.canonicalConcept]));
     const choices={...suggestedChoices,...confirmedChoices};
     setFieldChoices(choices);
-    const suggestions=suggestoperationsAnswers(found.operationsRulesStale?null:found.metricRules);
+    const suggestions=suggestoperationsAnswers(found.operationsRulesStale||found.operationsMappingsStale?null:found.metricRules);
     setAssumptions(suggestions.assumptions);
     setRuleChoices(Object.fromEntries(OPERATIONS_RULE_FIELDS.map(field=>{const value=suggestions.answers[field.key];return [field.key,typeof value==='boolean'?String(value):''];})));
     setEditedRuleChoices(new Set());
@@ -243,7 +243,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    setRuleChoices(current=>({...current,...Object.fromEntries([...invalidatedQuestions].map(key=>[key,'']))}));
    setAssumptions(current=>current.map(item=>{
     if(invalidatedQuestions.has(item.key))return {...item,value:'Unresolved',evidence:'The supporting Operations field mapping changed. Confirm this assumption before relying on its dependent metric.',inferred:false};
-    if(editedRuleChoices.has(item.key))return {...item,value:ruleChoices[item.key]==='true'?'Yes':ruleChoices[item.key]==='false'?'No':'Unresolved',evidence:'Confirmed by you for the current Operations field mappings.',inferred:false};
+    if(editedRuleChoices.has(item.key))return {...item,value:ruleChoices[item.key]==='true'?'Yes':ruleChoices[item.key]==='false'?'No':'Unresolved',evidence:ruleChoices[item.key]===''?'You cleared this answer; it remains unconfirmed.':'Confirmed by you for the current Operations field mappings.',inferred:false};
     return item;
    }));
    const rules={
