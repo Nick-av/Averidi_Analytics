@@ -2,7 +2,7 @@ import {OPERATIONS_METRIC_DEFINITIONS} from "./metric-definitions";
 import {createHash} from "node:crypto";
 import {projectDashboardBusinessRows} from "./canonical-metric-rows";
 import {eligibleMetricMappings,type MetricContext,type MetricDefinition,type MetricOutcome} from "./metric-engine";
-import type {OperationsMetricRules} from "./contracts";
+import type {OperationsMetricRules,OperationsCalculationContract,OperationsCalculationResult} from "./contracts";
 
 /** Governed operations metrics only use explicitly confirmed period-aligned totals.
  * Never infer working time or completion status from arbitrary IDs/row labels. */
@@ -53,4 +53,9 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,policy:Ope
   if(value===null||!Number.isFinite(value))return reject("A denominator is zero or the calculated result is invalid.","UNAVAILABLE");
   return {key:definition.key,status:"READY",value,reason:null,definition,lineage};
  });
+}
+
+/** Domain entry point that accepts only Operations-owned policy and its metric context. */
+export function calculateOperationsFromContract(contract:OperationsCalculationContract):OperationsCalculationResult{
+ return calculateDashboardOperationsMetrics(contract.context,contract.policy);
 }
