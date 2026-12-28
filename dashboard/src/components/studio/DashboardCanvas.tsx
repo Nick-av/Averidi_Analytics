@@ -4,10 +4,7 @@ import SalesInsights from '../sales/SalesInsights';
 import { useEffect, useState, useRef, type CSSProperties, type DragEvent, type PointerEvent } from 'react';
 import { addDashboardWidget, type DashboardWidgetKind, type DashboardConfig } from '../../engines/generation/dashboard-templates';
 import type { DashboardAnalysis, AnalysisQuery } from '../../engines/analysis/pipeline';
-import type { DashboardWidgetData } from '../../engines/visualization/widgets';
 import SourceQualitySummary from '../data/SourceQualitySummary';
-import type { SourceQualityAssessment } from '../../features/data-model/source-quality';
-import type { DashboardTargetAnnotations } from '../../features/monitoring/contracts';
 import DashboardLayoutEditor, { useDashboardLayout } from './DashboardLayoutEditor';
 import { positionWidget } from '../../features/views/layout';
 import { useWorkspaceRole, useWorkspacePermission } from '../workspace/WorkspacePermissions';
@@ -15,6 +12,10 @@ import styles from './DashboardCanvas.module.css';
 import SalesDashboard from '../sales/SalesDashboard';
 import CategoryDonut from './CategoryDonut';
 import type { SalesDashboardData } from '../sales/contracts';
+import type { DashboardViewData } from './dashboard-view-contracts';
+import FinanceDashboard from '../financial/FinanceDashboard';
+import MarketingDashboard from '../marketing/MarketingDashboard';
+import OperationsDashboard from '../operation/OperationsDashboard';
 import { dashboardAuthenticatedFetch } from '../../lib/dashboard-authenticated-fetch';
 import DashboardExploration from './DashboardExploration';
 import { chartDrilldownQuery } from '../../engines/visualization/drilldown';
@@ -61,10 +62,8 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
     const [showRows, setShowRows] = useState(false);
     const salesQueryBeforeDrill = useRef<AnalysisQuery | null>(null);
     const [newMetric, setNewMetric] = useState(''), [newKind, setNewKind] = useState<DashboardWidgetKind>('KPI'), [newDimension, setNewDimension] = useState('');
-    const [data, setData] = useState<(SalesDashboardData & {
-        targets?: DashboardTargetAnnotations;
-        qualityAssessment?: SourceQualityAssessment;
-    }) | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(false), [query, setQuery] = useState<AnalysisQuery>({ filters: [], compare: false });
+    const [data, setData] = useState<DashboardViewData | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(false), [query, setQuery] = useState<AnalysisQuery>({ filters: [], compare: false });
+    const salesData = data as SalesDashboardData | null;
     const [salesHighContrast,setSalesHighContrast]=useState(false);useEffect(()=>setSalesHighContrast(salesContrastPreference()),[]);
     const [salesBreakdowns,setSalesBreakdowns]=useState<import('../../engines/sales/hierarchy').SalesBreakdowns>({}),[salesDetails,setSalesDetails]=useState(false);
     const salesSourceBinding=useRef(sourceVersionId+':'+viewId);
@@ -77,7 +76,7 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
     const salesFilterDimensions = [{ concept: 'GEOGRAPHY', label: 'Region' }, { concept: 'CATEGORY', label: 'Category' }, { concept: 'CUSTOMER_SEGMENT', label: 'Segment' }] as const;
     function selectSalesDimension(concept: typeof salesFilterDimensions[number]['concept'], selected: string) {
         const dimension = dimensions.find(d => d.field===salesBreakdowns[concept as 'GEOGRAPHY'|'CATEGORY'])??dimensions.find(d => d.concept === concept && d.role === 'DIMENSION');
-        if(selected==='::clear:'){const fields=data?.hierarchy?.[concept as 'GEOGRAPHY'|'CATEGORY']?.map(d=>d.field)??[];setQuery(q=>({...q,filters:q.filters.filter(f=>!fields.includes(f.field))}));return;}
+        if(selected==='::clear:'){const fields=salesData?.hierarchy?.[concept as 'GEOGRAPHY'|'CATEGORY']?.map(d=>d.field)??[];setQuery(q=>({...q,filters:q.filters.filter(f=>!fields.includes(f.field))}));return;}
         if (!dimension)
             return;
         setError('');
@@ -275,8 +274,8 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
  </>;
     const freshnessPanel = <DashboardFreshness workspaceId={workspaceId} viewId={viewId}/>;
     if (definition.template === 'SALES')
-        return editMode ? <>{freshnessPanel}<section aria-label="Sales dashboard editing"><p>Sales insights, filters and drilldowns are available in View mode. The dedicated Sales visual arrangement is not editable here; use the dashboard editor to rename the dashboard.</p></section></> : <>{freshnessPanel}<SalesDashboard highContrast={salesHighContrast} workspaceId={workspaceId} data={data} query={query} loading={loading} exporting={exporting} error={error} role={workspaceRole} canExport={canExport} canSeeData={canSeeData} canSeeAnalysis={canSeeAnalysis} canSeeReports={canSeeReports} canSeeMonitoring={canSeeMonitoring} locale={presentation?.locale} onDetails={()=>setSalesDetails(true)} onBreakdown={(concept,field)=>{const levels=data?.hierarchy?.[concept]??[];const at=levels.findIndex(d=>d.field===field),current=levels.findIndex(d=>d.field===(salesBreakdowns[concept]??data?.widgets.find(w=>w.id===(concept==='GEOGRAPHY'?'sales-region-map':'sales-revenue-category'))?.dimensionField));if(at>=0&&at<current){const children=levels.slice(at+1).map(d=>d.field);setQuery(q=>({...q,filters:q.filters.filter(f=>!children.includes(f.field))}));}setSalesBreakdowns(b=>({...b,[concept]:field}));}} onDimension={selectSalesDimension} onDates={applySalesDateRange} onClearDates={clearSalesDateRange} onExport={download} onRetry={() => setRetryRevision(value => value + 1)} onDrilldown={drilldown}/>{salesDetails?<SalesInsights highContrast={salesHighContrast} onContrastChange={value=>{setSalesHighContrast(value);saveSalesContrast(value);}} setupUrl={canSeeAnalysis?`/dashboard/app/workspaces/${encodeURIComponent(workspaceId)}/studio?sales=1&view=${encodeURIComponent(viewId)}&review=1`:undefined} onChangeFilters={clear=>{setSalesDetails(false);if(clear){setQuery({filters:[],compare:false});setSalesBreakdowns({});}else requestAnimationFrame(()=>document.querySelector('[data-sales-dashboard]')?.shadowRoot?.querySelector<HTMLButtonElement>('.filter.date')?.click());}} canExport={canExport} onExport={download} data={data} locale={presentation?.locale} onClose={()=>setSalesDetails(false)}/>:null}{showRows ? <section aria-label="Selected sales records" style={{ padding: 16 }}><button type="button" onClick={() => {setShowRows(false);if(salesQueryBeforeDrill.current){setQuery(salesQueryBeforeDrill.current);salesQueryBeforeDrill.current=null;}}}>Close selected records</button><DashboardExploration api={api} query={query} onQuery={setQuery} showRows={showRows} onShowRows={setShowRows} revision={updatedAt + ':' + reloadKey + ':' + sourceVersionId}/></section> : null}</>;
-     return <section className="av-dashboard-results" aria-label="Dashboard results"><div className={undefined}>{freshnessPanel}
+        return editMode ? <>{freshnessPanel}<section aria-label="Sales dashboard editing"><p>Sales insights, filters and drilldowns are available in View mode. The dedicated Sales visual arrangement is not editable here; use the dashboard editor to rename the dashboard.</p></section></> : <>{freshnessPanel}<SalesDashboard highContrast={salesHighContrast} workspaceId={workspaceId} data={salesData} query={query} loading={loading} exporting={exporting} error={error} role={workspaceRole} canExport={canExport} canSeeData={canSeeData} canSeeAnalysis={canSeeAnalysis} canSeeReports={canSeeReports} canSeeMonitoring={canSeeMonitoring} locale={presentation?.locale} onDetails={()=>setSalesDetails(true)} onBreakdown={(concept,field)=>{const levels=data?.hierarchy?.[concept]??[];const at=levels.findIndex(d=>d.field===field),current=levels.findIndex(d=>d.field===(salesBreakdowns[concept]??data?.widgets.find(w=>w.id===(concept==='GEOGRAPHY'?'sales-region-map':'sales-revenue-category'))?.dimensionField));if(at>=0&&at<current){const children=levels.slice(at+1).map(d=>d.field);setQuery(q=>({...q,filters:q.filters.filter(f=>!children.includes(f.field))}));}setSalesBreakdowns(b=>({...b,[concept]:field}));}} onDimension={selectSalesDimension} onDates={applySalesDateRange} onClearDates={clearSalesDateRange} onExport={download} onRetry={() => setRetryRevision(value => value + 1)} onDrilldown={drilldown}/>{salesDetails?<SalesInsights highContrast={salesHighContrast} onContrastChange={value=>{setSalesHighContrast(value);saveSalesContrast(value);}} setupUrl={canSeeAnalysis?`/dashboard/app/workspaces/${encodeURIComponent(workspaceId)}/studio?sales=1&view=${encodeURIComponent(viewId)}&review=1`:undefined} onChangeFilters={clear=>{setSalesDetails(false);if(clear){setQuery({filters:[],compare:false});setSalesBreakdowns({});}else requestAnimationFrame(()=>document.querySelector('[data-sales-dashboard]')?.shadowRoot?.querySelector<HTMLButtonElement>('.filter.date')?.click());}} canExport={canExport} onExport={download} data={salesData} locale={presentation?.locale} onClose={()=>setSalesDetails(false)}/>:null}{showRows ? <section aria-label="Selected sales records" style={{ padding: 16 }}><button type="button" onClick={() => {setShowRows(false);if(salesQueryBeforeDrill.current){setQuery(salesQueryBeforeDrill.current);salesQueryBeforeDrill.current=null;}}}>Close selected records</button><DashboardExploration api={api} query={query} onQuery={setQuery} showRows={showRows} onShowRows={setShowRows} revision={updatedAt + ':' + reloadKey + ':' + sourceVersionId}/></section> : null}</>;
+     const genericDashboard = <section className="av-dashboard-results" aria-label="Dashboard results"><div className={undefined}>{freshnessPanel}
  <div className={undefined}>
   {<h2>{definition.name}</h2>}
   {!editMode ? dashboardTools : null}
@@ -317,4 +316,8 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
   </article>;
             })}{null}</div>{null}</> : null}
  </div></div></section>;
+    if (definition.template === 'FINANCIAL') return <FinanceDashboard data={data}>{genericDashboard}</FinanceDashboard>;
+    if (definition.template === 'MARKETING') return <MarketingDashboard data={data}>{genericDashboard}</MarketingDashboard>;
+    if (definition.template === 'OPERATIONS') return <OperationsDashboard data={data}>{genericDashboard}</OperationsDashboard>;
+    return genericDashboard;
 }
