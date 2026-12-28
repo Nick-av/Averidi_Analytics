@@ -93,8 +93,9 @@ test("XLSX ingestion selects a worksheet explicitly when multiple contain data",
 
 test("row identity aliases recognize only explicit record-level keys",()=>{
  for(const field of ["record_key","row_key","line_item_key","entry_key","record_identifier","rowIdentifier","line item id","entry-id","row_record_id"]){
-  const result=prepareDashboardRows([{[field]:"R1",amount:10},{[field]:"R1",amount:10}]);
+  const result=prepareDashboardRows([{[field]:"001",amount:10},{[field]:"001",amount:10}]);
   assert.equal(result.duplicateResolution?.identityField,field,field);
+  assert.equal(result.rows[0][field],"001",field+" must retain leading zeroes");
   assert.equal(result.rows.length,1,field);
   assert.equal(result.duplicateResolution?.removed,1,field);
   assert.equal(result.duplicateResolution?.unresolved,0,field);
