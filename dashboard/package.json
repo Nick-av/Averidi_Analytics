@@ -216,7 +216,7 @@
     "test:reverse-proxy": "node --test tests/reverse-proxy-config.test.mjs",
     "verify:reverse-proxy": "npm run test:reverse-proxy",
     "test:domain-engine-isolation": "node --import tsx --test tests/dashboard-engine-version-isolation.test.ts",
-    "test:engine-dependency-boundary": "node --test tests/engine-dependency-boundary.test.ts",
+    "test:engine-dependency-boundary": "node --import tsx --test tests/engine-dependency-boundary.test.ts",
     "verify:phase5": "npm run check:isolation && npm run test:engine-dependency-boundary"
   },
   "dependencies": {
