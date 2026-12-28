@@ -214,8 +214,8 @@ export default function DashboardStudioPage() {
     if(selectedTemplate!=="SALES"&&uploadMode!=="REPLACE"&&(!uploadDatasetId||!recordIdentityField.trim())){setUploadMessage("Choose existing data and a column that uniquely identifies each record.");return;}
     if(uploadDatasetId&&(selectedTemplate!=="SALES"||!!uploadTargetView)){
       const datasetName=uploadTargetView?.name??datasets.find(item=>item.id===uploadDatasetId)?.name??'this dataset';
-      const effect=uploadMode==='REPLACE'?'Replace all current records with the uploaded file after it passes validation. The previous verified version remains in history.':uploadMode==='APPEND'?'Add records that are not already present. Identical records are skipped; an existing record with changed values is rejected rather than counted twice.':'Treat this file as the complete, authoritative record set. New and changed records are applied, and records missing from this file are removed from the active version.';
-      const confirmation=`Update ${datasetName} using ${uploadFile.name} (${uploadPreview.rowCount.toLocaleString()} uploaded records)?\n\n${effect}\n\nThe current version remains active until processing succeeds. Earlier verified versions can be restored while retained.`;
+      const effect=uploadMode==='REPLACE'?'Replace all current records with the uploaded file after it passes the data checks. Your previous verified data remains in history.':uploadMode==='APPEND'?'Add records that are not already present. Identical records are skipped; an existing record with changed values is rejected rather than counted twice.':'Treat this file as the complete, authoritative record set. New and changed records are applied, and records missing from this file are removed from the active version.';
+      const confirmation=`Update ${datasetName} using ${uploadFile.name} (${uploadPreview.rowCount.toLocaleString()} uploaded records)?\n\n${effect}\n\nYour current data stays active until preparation succeeds. Earlier verified data versions can be restored while they are kept.`;
       if(!window.confirm(confirmation))return;
     }
     setReadyUpload(null);setUploadBusy(true);setUploadPercent(null);setUploadStage("REGISTERING");setUploadMessage("");
@@ -280,7 +280,7 @@ export default function DashboardStudioPage() {
         if(stopped)return;
         const lifecycle=resolveDatasetVersionLifecycle(data.versions,processingUpload!.versionId);
         if(lifecycle.kind==="missing"){setUploadMessage("The uploaded version could not be found. Refresh the dataset list.");setUploadStage("FAILED");setProcessingUpload(null);return;}
-        if(lifecycle.kind==="ready"){setSelectedDataset(processingUpload!.datasetId);setHistoryDatasetId(processingUpload!.datasetId);setReadyUpload(processingUpload!);setUploadMessage("Data preparation is complete. Opening your selected dashboard…");setUploadStage("IDLE");setProcessingUpload(null);setReloadKey(key=>key+1);return;}
+        if(lifecycle.kind==="ready"){setSelectedDataset(processingUpload!.datasetId);setHistoryDatasetId(processingUpload!.datasetId);setReadyUpload(processingUpload!);setUploadMessage("Your data is ready. Opening your dashboard…");setUploadStage("IDLE");setProcessingUpload(null);setReloadKey(key=>key+1);return;}
         if(lifecycle.kind==="failed"){setUploadMessage("Dataset processing failed. Review its version history before retrying.");setUploadStage("FAILED");setProcessingUpload(null);return;}
       }catch(error){if(!stopped)setUploadMessage(error instanceof Error?error.message:"Unable to check processing status.");}
       if(!stopped)timer=setTimeout(check,2500);
@@ -378,7 +378,7 @@ export default function DashboardStudioPage() {
         if(!statusResponse.ok)throw new Error('Unable to check source preparation status.');
         const job=await statusResponse.json() as {status:string;errorCode?:string|null;version?:{id:string;status:string}|null};
         if(stopped)return;
-        if(job.version){setProcessingUpload({datasetId:processingConnector!.datasetId,versionId:job.version.id});setProcessingConnector(null);setUploadMessage('Import received. Checking and preparing your data…');setUploadStage('QUEUED');setReloadKey(value=>value+1);return;}
+        if(job.version){setProcessingUpload({datasetId:processingConnector!.datasetId,versionId:job.version.id});setProcessingConnector(null);setUploadMessage('Data received. Checking and preparing it…');setUploadStage('QUEUED');setReloadKey(value=>value+1);return;}
         if(['FAILED','CANCELLED'].includes(job.status)){setUploadMessage('The source could not be imported. Your previous verified data remains unchanged.');setUploadStage('FAILED');setProcessingConnector(null);return;}
         if(['COMPLETED','SUCCEEDED'].includes(job.status)){setUploadMessage('The source import finished, but its prepared version was not found. Refresh the connection and try again.');setUploadStage('FAILED');setProcessingConnector(null);return;}
       }catch(error){if(!stopped)setUploadMessage(error instanceof Error?error.message:'Unable to check source preparation status.');}
@@ -796,12 +796,12 @@ export default function DashboardStudioPage() {
             {datasets.filter(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate)).map(dataset=><option key={dataset.id} value={dataset.id}>{dataset.name}</option>)}
           </select>
         </label>
-        <button type="button" className="av-button-primary" disabled={!canAnalyze||!datasetForReview||datasetForReview.status!=="READY"||!!datasetForReview.dashboardType&&datasetForReview.dashboardType!==selectedTemplate||!datasetForReview.latestVersionId||!!processingUpload||uploadBusy} onClick={()=>{if(datasetForReview?.status==="READY"&&(!datasetForReview.dashboardType||datasetForReview.dashboardType===selectedTemplate)&&datasetForReview.latestVersionId){setReadyUpload({datasetId:datasetForReview.id,versionId:datasetForReview.latestVersionId});setUploadMessage("Opening your selected dashboard with the prepared dataset version…");}}}>Continue with this data</button>
+        <button type="button" className="av-button-primary" disabled={!canAnalyze||!datasetForReview||datasetForReview.status!=="READY"||!!datasetForReview.dashboardType&&datasetForReview.dashboardType!==selectedTemplate||!datasetForReview.latestVersionId||!!processingUpload||uploadBusy} onClick={()=>{if(datasetForReview?.status==="READY"&&(!datasetForReview.dashboardType||datasetForReview.dashboardType===selectedTemplate)&&datasetForReview.latestVersionId){setReadyUpload({datasetId:datasetForReview.id,versionId:datasetForReview.latestVersionId});setUploadMessage("Opening your selected dashboard with ready-to-use data…");}}}>Continue with this data</button>
         </div>
       </details>:null}
       {!datasetsLoading&&!datasetError&&!datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<p>No ready-to-use data is available for this dashboard yet. Add a file above; Studio will prepare it automatically.</p>:null}
 
-    </>:<p role="status">Choose a dashboard type above so we can prepare your file correctly.</p>}
+    </>:<p role="status">Choose a dashboard above so we can prepare your data correctly.</p>}
     </section>:null}
     {!showSetup&&loading?<section className="av-card" role="status" aria-live="polite"><h2>Opening your dashboard</h2><p>We’re loading its saved metrics and layout.</p></section>:null}
     {!showSetup&&dashboardReadyMessage&&!loading&&!loadError?<p role="status" aria-live="polite" style={{padding:12,background:"#eaf5f0",borderRadius:10}}>{dashboardReadyMessage}</p>:null}
