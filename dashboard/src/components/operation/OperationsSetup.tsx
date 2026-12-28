@@ -45,6 +45,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
  const [confirmationLoading,setConfirmationLoading]=useState(false);
  const [confirming,setConfirming]=useState(false);
  const [confirmed,setConfirmed]=useState(false);
+ const [createdViewId,setCreatedViewId]=useState<string|null>(null);
  const deliveredView=useRef<string|null>(null);
  const autoConfiguredVersion=useRef<string|null>(null);
  const onCreatedRef=useRef(onCreated);
@@ -157,8 +158,14 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      if(result?.viewId){
       if(deliveredView.current!==result.viewId){
        deliveredView.current=result.viewId;
-       setMessage('Operations dashboard created successfully.');
-       onCreatedRef.current(result.viewId);
+       if(result.optionalQuestionsUnanswered?.length){
+        setCreatedViewId(result.viewId);
+        setMessage('Operations dashboard created with the available metrics. You can review the optional confirmations below or open the dashboard now.');
+       }else{
+        setCreatedViewId(null);
+        setMessage('Operations dashboard created successfully.');
+        onCreatedRef.current(result.viewId);
+       }
       }
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
@@ -224,7 +231,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   if(changedConcepts.has('OPERATIONS_COMPLETED')||changedConcepts.has('OPERATIONS_HOURS'))affectedQuestions.add('operationsHoursBasisConfirmed');
   if(changedConcepts.has('OPERATIONS_COMPLETED')||changedConcepts.has('OPERATIONS_CYCLE_HOURS'))affectedQuestions.add('operationsCycleTimeBasisConfirmed');
   if(changedConcepts.has('OPERATIONS_ERRORS')||changedConcepts.has('OPERATIONS_INSPECTED'))affectedQuestions.add('operationsErrorsAreDefectiveUnits');
-  setConfirming(true);setConfirmed(false);setMessage('');
+  setConfirming(true);setConfirmed(false);setCreatedViewId(null);setMessage('');
   try{
    const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',versionId:handoffVersionId,mappings})});
    if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations field meanings could not be saved.');
@@ -312,8 +319,9 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     <li>Defect rate requires confirmation that error counts represent distinct defective inspected units, not incidents or repeated errors.</li>
     <li>Working time, completion status and defect meaning are never inferred from arbitrary IDs or row labels.</li>
    </ul></details>
+   {createdViewId?<p><button type="button" disabled={busy||confirming} onClick={()=>onCreatedRef.current(createdViewId)}>Open Operations dashboard</button></p>:null}
    {needsStudio?<p><button type="button" onClick={onExit}>Return to Studio to select the current data</button></p>:null}
-   {canRetry?<p><button type="button" onClick={()=>{setMessage('Retrying Operations analysis for the same current data version…');setJob(null);setRetryNonce(value=>value+1);}}>Retry Operations analysis</button></p>:null}
+   {canRetry?<p><button type="button" onClick={()=>{setCreatedViewId(null);setMessage('Retrying Operations analysis for the same current data version…');setJob(null);setRetryNonce(value=>value+1);}}>Retry Operations analysis</button></p>:null}
   </section>
  </DashboardSetupFrame>;
 }
