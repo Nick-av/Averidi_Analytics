@@ -318,6 +318,6 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
  </div></div></section>;
     if (definition.template === 'FINANCIAL') return <FinanceDashboard data={data} title={definition.name} locale={presentation?.locale} loading={loading} error={error}>{freshnessPanel}{!editMode ? dashboardTools : null}{editMode && canManage ? dashboardEditTools : null}</FinanceDashboard>;
     if (definition.template === 'MARKETING') return <MarketingDashboard data={data} title={definition.name} locale={presentation?.locale} loading={loading} error={error}>{freshnessPanel}{!editMode ? dashboardTools : null}{editMode && canManage ? dashboardEditTools : null}</MarketingDashboard>;
-    if (definition.template === 'OPERATIONS') return <OperationsDashboard data={data}>{genericDashboard}</OperationsDashboard>;
+    if (definition.template === 'OPERATIONS') return <OperationsDashboard data={data} title={definition.name} locale={presentation?.locale} loading={loading} error={error}>{freshnessPanel}{!editMode ? dashboardTools : null}{editMode && canManage ? dashboardEditTools : null}</OperationsDashboard>;
     return genericDashboard;
 }
