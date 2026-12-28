@@ -3,6 +3,9 @@ import {normalizeBusinessUnits} from '../../engines/metrics/units';
 import {readFinanceConfiguration,mergeFinanceConfiguration} from '../../engines/finance/configuration';
 import {readMarketingConfiguration,mergeMarketingConfiguration} from '../../engines/marketing/configuration';
 import {readOperationsConfiguration,mergeOperationsConfiguration} from '../../engines/operation/configuration';
+import {financeMetricRulesSchema} from '../../engines/finance/contracts';
+import {marketingMetricRulesSchema} from '../../engines/marketing/contracts';
+import {operationsMetricRulesSchema} from '../../engines/operation/contracts';
 import {grainSuggestionSchema} from "../../engines/understanding/row-grain";
 import {setAuditActor} from '../audit/context';
 import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,FINANCE_ANALYSIS_ENGINE_VERSION,MARKETING_ANALYSIS_ENGINE_VERSION,analysisEngineVersionForDashboard} from "../../engines/analysis/pipeline";
@@ -42,17 +45,17 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const operationsConfig=dataset.dashboardType==="OPERATIONS"?readOperationsConfiguration(semantics):null;
     const operationsMappingsStale=Boolean(operationsConfig&&Array.isArray(operationsConfig.confirmedMappings)&&operationsConfig.confirmedMappings.length>0&&operationsConfig.versionId!==latest?.id);
     const financeMappingsStale=Boolean(financeConfig&&financeConfig.versionId&&financeConfig.versionId!==latest?.id);
-    const financeRules=financeConfig?metricRulesSchema.safeParse(financeConfig.metricRules):null;
+    const financeRules=financeConfig?financeMetricRulesSchema.safeParse(financeConfig.metricRules):null;
     const financeRulesStale=Boolean(financeRules&&financeRules.success&&financeRules.data.versionId!==latest?.id);
     const marketingMappingsStale=Boolean(marketingConfig&&marketingConfig.versionId&&marketingConfig.versionId!==latest?.id);
-    const marketingRules=marketingConfig?metricRulesSchema.safeParse(marketingConfig.metricRules):null;
+    const marketingRules=marketingConfig?marketingMetricRulesSchema.safeParse(marketingConfig.metricRules):null;
     const marketingRulesStale=Boolean(marketingRules&&marketingRules.success&&marketingRules.data.versionId!==latest?.id);
-    const operationsRules=operationsConfig?metricRulesSchema.safeParse(operationsConfig.metricRules):null;
+    const operationsRules=operationsConfig?operationsMetricRulesSchema.safeParse(operationsConfig.metricRules):null;
     const operationsRulesStale=Boolean(operationsRules&&operationsRules.success&&operationsRules.data.versionId!==latest?.id);
     const domainConfig=financeConfig??marketingConfig??operationsConfig;
     const domainMappingsStale=operationsMappingsStale||financeMappingsStale||marketingMappingsStale;
     const confirmed=domainConfig
-      ?!domainMappingsStale&&!operationsRulesStale&&!financeRulesStale&&!marketingRulesStale&&Array.isArray(domainConfig.confirmedMappings)&&domainConfig.confirmedMappings.length>0&&metricRulesSchema.safeParse(domainConfig.metricRules).success
+      ?!domainMappingsStale&&!operationsRulesStale&&!financeRulesStale&&!marketingRulesStale&&Array.isArray(domainConfig.confirmedMappings)&&domainConfig.confirmedMappings.length>0&&(financeConfig?financeMetricRulesSchema.safeParse(domainConfig.metricRules).success:marketingConfig?marketingMetricRulesSchema.safeParse(domainConfig.metricRules).success:operationsMetricRulesSchema.safeParse(domainConfig.metricRules).success)
       :Boolean(semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"confirmationRequired" in semantics&&semantics.confirmationRequired===false);
     const rawFields=semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"fields" in semantics&&Array.isArray(semantics.fields)?semantics.fields:[];
     // Return only proposed field names and business concepts, never row values or raw metadata.
@@ -294,8 +297,11 @@ export async function confirmWorkspaceDatasetMetricRules(
   const operationsScope=inputRecord.scope==="OPERATIONS";
   const scoped=financeScope||marketingScope||operationsScope;
   const rulesInput=scoped?inputRecord.rules:input;
+  const domainRulesValid=financeScope?financeMetricRulesSchema.safeParse(rulesInput).success:
+    marketingScope?marketingMetricRulesSchema.safeParse(rulesInput).success:
+    operationsScope?operationsMetricRulesSchema.safeParse(rulesInput).success:true;
   const parsed=metricRulesSchema.safeParse(rulesInput);
-  if(!parsed.success)return {ok:false as const,error:"INVALID_RULES" as const};
+  if(!parsed.success||!domainRulesValid)return {ok:false as const,error:"INVALID_RULES" as const};
   return dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
     const dataset=await tx.dashboardDataset.findFirst({
       where:{id:datasetId,workspaceId,status:"READY"},
