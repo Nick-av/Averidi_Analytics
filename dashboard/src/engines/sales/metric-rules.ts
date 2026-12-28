@@ -62,6 +62,7 @@ export const salesMetricRulesSchema=metricRulesBaseSchema.extend(salesMetricRule
  addNeutralMetricRuleIssues(value,ctx);
  addSalesMetricRuleIssues(value,ctx);
 });
+export type SalesMetricRules=z.infer<typeof salesMetricRulesSchema>;
 
 
 /** Sales-owned adapter for legacy commercial assumptions consumed by Sales/core metrics. */
