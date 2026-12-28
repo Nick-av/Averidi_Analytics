@@ -103,7 +103,7 @@ export default function DashboardStudioPage() {
   const [connectorPreviewBusy,setConnectorPreviewBusy]=useState(false);
   const [connectorPreview,setConnectorPreview]=useState<DatasetPreview|null>(null);
   const [connectorPreviewRevision,setConnectorPreviewRevision]=useState("");
-  const [processingConnector,setProcessingConnector]=useState<{datasetId:string;jobId:string}|null>(null);
+  const [processingConnector,setProcessingConnector]=useState<{datasetId:string;jobId:string;connectorId:string}|null>(null);
   const [autoPreviewConnector,setAutoPreviewConnector]=useState("");
   const [uploadDatasetId,setUploadDatasetId]=useState("");
   const [uploadViewId,setUploadViewId]=useState("");
@@ -376,7 +376,7 @@ export default function DashboardStudioPage() {
       const response=await dashboardAuthenticatedFetch(`${workspaceApi}/connectors/${encodeURIComponent(selectedConnectorId)}/import`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({connectorRevision:connectorPreviewRevision})});
       if(!response.ok){const body:{error?:string}=await response.json().catch(()=>({}));throw new Error(body.error==='CONNECTOR_DISCONNECTED'?'Reconnect this source before importing.':body.error==='CONNECTOR_CHANGED'?'This connection changed after the preview. Preview it again before importing.':body.error==='IMPORT_IN_PROGRESS'?'An import is already running for this source. Check its status before trying again.':'Unable to start the import. Your current data has not been replaced.');}
       const result:{datasetId:string;jobId:string}=await response.json();
-      setProcessingConnector({datasetId:result.datasetId,jobId:result.jobId});setUploadMessage('Import confirmed. We’re preparing your data.');setConnectorPreview(null);setUploadStage('QUEUED');
+      setProcessingConnector({datasetId:result.datasetId,jobId:result.jobId,connectorId:selectedConnectorId});setUploadMessage('Import confirmed. We’re preparing your data.');setConnectorPreview(null);setUploadStage('QUEUED');
     }catch(error){setUploadMessage(error instanceof Error?error.message:'Unable to import this source.');}
     finally{setConnectorBusy(false);}
   }
@@ -385,19 +385,18 @@ export default function DashboardStudioPage() {
     let stopped=false;let timer:ReturnType<typeof setTimeout>;
     async function check(){
       try{
-        const [versionsResponse,jobsResponse]=await Promise.all([
+        const [versionsResponse,statusResponse]=await Promise.all([
           dashboardAuthenticatedFetch(`${workspaceApi}/datasets/${encodeURIComponent(processingConnector!.datasetId)}/versions`,{credentials:'same-origin',cache:'no-store'}),
-          dashboardAuthenticatedFetch(`${workspaceApi}/jobs`,{credentials:'same-origin',cache:'no-store'})
+          dashboardAuthenticatedFetch(`${workspaceApi}/connectors/${encodeURIComponent(processingConnector!.connectorId)}/import/${encodeURIComponent(processingConnector!.jobId)}`,{credentials:'same-origin',cache:'no-store'})
         ]);
-        if(!versionsResponse.ok||!jobsResponse.ok)throw new Error('Unable to check source preparation status.');
+        if(!versionsResponse.ok||!statusResponse.ok)throw new Error('Unable to check source preparation status.');
         const versions=await versionsResponse.json() as {versions:Array<{id:string;status:string;importSummary?:Record<string,unknown>|null}>};
-        const jobs=await jobsResponse.json() as {jobs:Array<{id:string;status:string;errorCode?:string|null}>};
+        const job=await statusResponse.json() as {status:string;errorCode?:string|null};
         if(stopped)return;
         const version=versions.versions.find(item=>item.importSummary?.jobId===processingConnector!.jobId);
         if(version){setProcessingUpload({datasetId:processingConnector!.datasetId,versionId:version.id});setProcessingConnector(null);setUploadMessage('Import received. Checking and preparing your data…');setUploadStage('QUEUED');setReloadKey(value=>value+1);return;}
-        const job=jobs.jobs.find(item=>item.id===processingConnector!.jobId);
-        if(job&&['FAILED','CANCELLED'].includes(job.status)){setUploadMessage('The source could not be imported. Your previous verified data remains unchanged.');setUploadStage('FAILED');setProcessingConnector(null);return;}
-        if(job&&['SUCCEEDED','COMPLETED'].includes(job.status)){setUploadMessage('The source import finished, but its prepared version was not found. Refresh the connection and try again.');setUploadStage('FAILED');setProcessingConnector(null);return;}
+        if(['FAILED','CANCELLED'].includes(job.status)){setUploadMessage('The source could not be imported. Your previous verified data remains unchanged.');setUploadStage('FAILED');setProcessingConnector(null);return;}
+        if(['COMPLETED','SUCCEEDED'].includes(job.status)){setUploadMessage('The source import finished, but its prepared version was not found. Refresh the connection and try again.');setUploadStage('FAILED');setProcessingConnector(null);return;}
       }catch(error){if(!stopped)setUploadMessage(error instanceof Error?error.message:'Unable to check source preparation status.');}
       if(!stopped)timer=setTimeout(check,2500);
     }
