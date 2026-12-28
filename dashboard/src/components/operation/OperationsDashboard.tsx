@@ -1,11 +1,109 @@
 'use client';
 
-import type { OperationsDashboardProps } from './operations-dashboard-contracts';
+import type { OperationsDashboardProps, OperationsDashboardData } from './operations-dashboard-contracts';
+import type { MetricOutcome } from '../../engines/metrics/metric-engine';
+import { formatDashboardMetricValue } from '../../engines/metrics/format';
+import styles from './OperationsDashboard.module.css';
 
-/**
- * Operations renderer boundary. Its domain-owned composition is introduced in
- * the Operations visual-system phase; until then it preserves the shared view.
- */
-export default function OperationsDashboard({ children }: OperationsDashboardProps) {
-  return <>{children}</>;
+const OPERATIONS_METRICS = [
+  { key: 'OPERATIONS_COMPLETED_TOTAL', label: 'Completed work' },
+  { key: 'OPERATIONS_LABOR_HOURS', label: 'Labor hours' },
+  { key: 'OPERATIONS_PRODUCTIVITY', label: 'Productivity' },
+  { key: 'OPERATIONS_AVG_CYCLE_HOURS', label: 'Average cycle time' },
+  { key: 'OPERATIONS_ERRORS_TOTAL', label: 'Operational errors' },
+  { key: 'OPERATIONS_DEFECT_RATE', label: 'Defect rate' },
+] as const;
+
+type OperationsWidget = OperationsDashboardData['widgets'][number];
+type OperationsComparison = NonNullable<OperationsDashboardData['analysis']['comparison']>[string];
+
+function metricValue(outcome: MetricOutcome, locale: string) {
+  return formatDashboardMetricValue(outcome.value, outcome.definition.format, locale, outcome.lineage.currency);
+}
+
+function OperationsMetricCard({ outcome, label, locale, comparison }: { outcome?: MetricOutcome; label: string; locale: string; comparison?: OperationsComparison }) {
+  return (
+    <article className={styles.kpiCard}>
+      <h3>{label}</h3>
+      {outcome?.status === 'READY' ? <strong className={styles.kpiValue}>{metricValue(outcome, locale)}</strong> : <strong className={styles.kpiValue}>Unavailable</strong>}
+      {outcome?.reason ? <p className={styles.reason}>{outcome.reason}</p> : null}
+      {outcome && comparison ? <p className={styles.reason}>Previous period: {formatDashboardMetricValue(comparison.previous, outcome.definition.format, locale, outcome.lineage.currency)} · Change: {comparison.percentage === null ? 'Unavailable' : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(comparison.percentage)}</p> : null}
+      {outcome ? <details className={styles.details}><summary>Calculation basis</summary>
+        <p>{outcome.definition.description}</p><p>{outcome.definition.formula}</p>
+        <p>Source rows: {outcome.lineage.rowCount}</p><p>Source fields: {outcome.lineage.fields.join(', ') || 'Unavailable'}</p>
+      </details> : <p className={styles.reason}>This metric is not available in the current governed Operations result.</p>}
+    </article>
+  );
+}
+
+function OperationsTrendPanel({ widget, locale, comparison }: { widget: OperationsWidget; locale: string; comparison?: OperationsComparison }) {
+  const points = widget.series;
+  const valid = points.filter(point => point.value !== null && Number.isFinite(point.value));
+  const values = valid.map(point => point.value as number);
+  const min = Math.min(0, ...values), max = Math.max(0, ...values), span = max - min || 1;
+  const coordinates = valid.map((point, index) => `${12 + index * 616 / Math.max(1, valid.length - 1)},${184 - ((point.value as number) - min) / span * 160}`).join(' ');
+  return (
+    <article className={styles.panel}>
+      <h3>{widget.title}</h3><p className={styles.muted}>Grouped by confirmed date field: {widget.dimensionField}</p>
+      {comparison ? <p className={styles.reason}>Previous period: {formatDashboardMetricValue(comparison.previous, widget.outcome.definition.format, locale, widget.outcome.lineage.currency)} · Change: {comparison.percentage === null ? 'Unavailable' : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(comparison.percentage)}</p> : null}
+      {widget.outcome.status === 'READY' && valid.length > 1 && valid.length === points.length ? <svg className={styles.chart} role="img" aria-label={`${widget.title} trend`} viewBox="0 0 640 210">
+        <line x1="8" x2="632" y1="184" y2="184" stroke="currentColor" opacity=".18"/>
+        <polyline fill="none" stroke="#326b91" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={coordinates}/>
+        {valid.map((point, index) => <circle key={point.groupKey} cx={12 + index * 616 / Math.max(1, valid.length - 1)} cy={184 - ((point.value as number) - min) / span * 160} r="4" fill="#326b91"><title>{point.label}: {formatDashboardMetricValue(point.value, widget.outcome.definition.format, locale, widget.outcome.lineage.currency)}</title></circle>)}
+      </svg> : <p className={styles.reason}>{widget.outcome.reason ?? 'Not enough complete observations to draw this trend.'}</p>}
+      <table className={styles.chartTable}><thead><tr><th scope="col">Period</th><th scope="col">{widget.title}</th></tr></thead>
+        <tbody>{points.map(point => <tr key={point.groupKey}><th scope="row">{point.label}</th><td>{formatDashboardMetricValue(point.value, widget.outcome.definition.format, locale, widget.outcome.lineage.currency)}{point.reason ? ` — ${point.reason}` : ''}</td></tr>)}</tbody>
+      </table>
+      <details className={styles.details}><summary>Calculation details</summary><p>{widget.outcome.definition.description}</p><p>{widget.outcome.definition.formula}</p><p>Source fields: {widget.outcome.lineage.fields.join(', ') || 'Unavailable'}</p><p>Dataset version: {widget.outcome.lineage.datasetVersionId}</p><p>{widget.outcome.lineage.rowCount} contributing rows</p></details>
+    </article>
+  );
+}
+
+function OperationsBreakdownPanel({ widget, locale }: { widget: OperationsWidget; locale: string }) {
+  const values = widget.series.map(point => point.value).filter((value): value is number => value !== null && Number.isFinite(value));
+  const max = Math.max(1, ...values.map(value => Math.abs(value)));
+  return (
+    <article className={styles.panel}>
+      <h3>{widget.title}</h3><p className={styles.muted}>Grouped by confirmed {widget.dimensionField} field.</p>
+      <table className={styles.chartTable}><thead><tr><th scope="col">{widget.dimensionField}</th><th scope="col">{widget.outcome.definition.label}</th></tr></thead>
+        <tbody>{widget.series.map(point => <tr key={point.groupKey}><th scope="row"><span className={styles.barTrack} aria-hidden="true"><span className={styles.barFill} style={{ width: `${point.value === null ? 0 : Math.abs(point.value) / max * 100}%` }}/></span>{point.label}</th><td>{formatDashboardMetricValue(point.value, widget.outcome.definition.format, locale, widget.outcome.lineage.currency)}</td></tr>)}</tbody>
+      </table>
+      <details className={styles.details}><summary>Calculation details</summary><p>{widget.outcome.definition.description}</p><p>{widget.outcome.definition.formula}</p><p>Source fields: {widget.outcome.lineage.fields.join(', ') || 'Unavailable'}</p></details>
+    </article>
+  );
+}
+
+export default function OperationsDashboard({ data, title, locale = 'en-US', loading, error, children }: OperationsDashboardProps) {
+  const outcomes = data?.analysis.outcomes ?? [];
+  const widgets = data?.widgets ?? [];
+  const trends = widgets.filter(widget => widget.kind === 'LINE');
+  const breakdowns = widgets.filter(widget => ['BAR', 'HORIZONTAL_BAR', 'DONUT', 'TABLE'].includes(widget.kind));
+  return (
+    <section className={styles.operationsDashboard} aria-label="Operations dashboard">
+      {children}
+      <header className={styles.header}><div><h2>{title}</h2><p className={styles.muted}>Operational throughput, labor efficiency, cycle time and quality</p></div></header>
+      {loading ? <p role="status" className={styles.status}>Calculating Operations metrics…</p> : null}
+      {error ? <p role="alert" className={styles.status}>{error}</p> : null}
+      {data ? <>
+        <div className={styles.quality}>
+          <span>{data.analysis.quality.selectedRows.toLocaleString(locale)} selected source rows</span>
+          <span>Calculation quality: {data.analysis.quality.status}</span>
+          <span>Period basis: explicitly confirmed</span>
+        </div>
+        <section aria-label="Operations KPIs"><h3>Operations overview</h3><div className={styles.kpiGrid}>
+          {OPERATIONS_METRICS.map(metric => <OperationsMetricCard key={metric.key} label={metric.label} outcome={outcomes.find(item => item.key === metric.key)} locale={locale} comparison={data.analysis.comparison?.[metric.key]}/>)}
+        </div></section>
+        {trends.length ? <section aria-label="Operations trends"><h3>Operational trends</h3><div className={styles.panelGrid}>{trends.map(widget => <OperationsTrendPanel key={widget.id} widget={widget} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/>)}</div></section> : null}
+        {breakdowns.length ? <section aria-label="Operations breakdowns"><h3>Workload and quality breakdowns</h3><div className={styles.panelGrid}>{breakdowns.map(widget => <OperationsBreakdownPanel key={widget.id} widget={widget} locale={locale}/>)}</div></section> : null}
+        <section className={styles.notice} aria-label="Operations measurement safeguards">
+          <h3>Operational measurement safeguards</h3>
+          <p>Completed work, labor hours and cycle hours are compared only when their source fields represent the same confirmed observation period. Productivity is completed work divided by productive labor hours. Average cycle time is recorded cycle hours divided by completed work.</p>
+          <p>Defect rate is shown only when error counts are explicitly confirmed to represent defective inspected units. Incident counts, repeated errors and unverified capacity are not substituted for quality measurements.</p>
+          {outcomes.filter(outcome => outcome.status !== 'READY').length ? <ul>{outcomes.filter(outcome => outcome.status !== 'READY').map(outcome => <li key={outcome.key}><strong>{outcome.definition.label}:</strong> {outcome.reason ?? 'Not available under the current confirmed inputs.'}</li>)}</ul> : <p className={styles.reason}>All displayed Operations metrics passed their current domain calculation checks.</p>}
+          {data.analysis.quality.issues.length ? <ul>{data.analysis.quality.issues.map((issue, index) => <li key={issue.code + index}>{issue.message}</li>)}</ul> : null}
+          {data.analysis.quality.warnings.length ? <ul>{data.analysis.quality.warnings.map((warning, index) => <li key={warning.code + index}>{warning.message}</li>)}</ul> : null}
+        </section>
+      </> : !loading && !error ? <p className={styles.status}>Operations data is not available yet.</p> : null}
+    </section>
+  );
 }
