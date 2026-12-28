@@ -1,4 +1,5 @@
-type OperationsConfiguration={versionId?:unknown;confirmedMappings?:unknown;metricRules?:unknown};
+import type {OperationsMetricRules} from './contracts';
+export type OperationsConfiguration={versionId?:string;confirmedMappings?:unknown;metricRules?:OperationsMetricRules|null};
 function record(value:unknown):Record<string,unknown>{return value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};}
 export function readOperationsConfiguration(semantics:unknown):OperationsConfiguration{
  const root=record(semantics),nested=record(root.operations);
