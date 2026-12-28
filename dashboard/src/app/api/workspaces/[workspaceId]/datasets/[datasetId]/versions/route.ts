@@ -87,9 +87,12 @@ export async function POST(request:Request,context:Ctx){
  let importInputMetadata:Record<string,unknown>={sourceChecksum:uploadedInput.checksum,sourceBytes:uploadedInput.bytes};
  let summary:Record<string,unknown>={mode,inputBytes:bytes.length};
  try{
-  let incoming=await prepareDashboardFile({bytes,fileName:file.name,worksheetName,csvDelimiter,preserveTextFields});
-  importInputMetadata={...importInputMetadata,rawContentHash:String((incoming.profile.provenance as {rawContentHash:string}).rawContentHash),preparedContentHash:incoming.contentHash,inputRows:incoming.rows.length};
-  if(preserveTextFields.some(field=>!incoming.columns.some(column=>column.name===field)))return respond("INVALID_TEXT_FIELDS",400);
+  let incoming:Awaited<ReturnType<typeof prepareDashboardFile>>|undefined;
+  if(mode==="APPEND"||mode==="SYNCHRONIZE"){
+   incoming=await prepareDashboardFile({bytes,fileName:file.name,worksheetName,csvDelimiter,preserveTextFields,stage:"IMPORT_REGISTRATION"});
+   importInputMetadata={...importInputMetadata,rawContentHash:String((incoming!.profile.provenance as {rawContentHash:string}).rawContentHash),preparedContentHash:incoming!.contentHash,inputRows:incoming!.rawRows.length};
+   if(preserveTextFields.some(field=>!incoming!.columns.some(column=>column.name===field)))return respond("INVALID_TEXT_FIELDS",400);
+  }
   if(mode==="APPEND"||mode==="SYNCHRONIZE"){
    if(!expectedActiveVersionId)return respond("IMPORT_REQUIRES_ACTIVE_VERSION",409);
    const active=await dashboardDb.dashboardDatasetVersion.findFirst({
@@ -107,20 +110,20 @@ export async function POST(request:Request,context:Ctx){
    // Preserve the union of existing and newly selected text fields while rebuilding
    // the prior source; otherwise numeric-looking identifiers can be coerced on merge.
    const requestedTextFields=[...new Set([...previousTextFields,...preserveTextFields,recordIdentityField!])];
-   const prior=await prepareDashboardFile({bytes:previousBytes,fileName:"active."+active.sourceFormat.toLowerCase(),worksheetName:active.sourceWorksheetName??undefined,csvDelimiter:previousDelimiter===","||previousDelimiter===";"||previousDelimiter==="\t"?previousDelimiter:undefined,preserveTextFields:requestedTextFields});
-   const effectiveTextFields=requestedTextFields.filter(field=>prior.columns.some(column=>column.name===field)||incoming.columns.some(column=>column.name===field));
+   const prior=await prepareDashboardFile({bytes:previousBytes,fileName:"active."+active.sourceFormat.toLowerCase(),worksheetName:active.sourceWorksheetName??undefined,csvDelimiter:previousDelimiter===","||previousDelimiter===";"||previousDelimiter==="\t"?previousDelimiter:undefined,preserveTextFields:requestedTextFields,stage:"IMPORT_REGISTRATION"});
+   const effectiveTextFields=requestedTextFields.filter(field=>prior.columns.some(column=>column.name===field)||incoming!.columns.some(column=>column.name===field));
    if(effectiveTextFields.length>100)return respond("INVALID_TEXT_FIELDS",400);
    // Re-prepare the incoming rows with the same effective preservation rules as
    // the existing source so APPEND/SYNCHRONIZE cannot mix coerced and preserved values.
-   incoming=await prepareDashboardFile({bytes,fileName:file.name,worksheetName,csvDelimiter,preserveTextFields:effectiveTextFields});
+   incoming=await prepareDashboardFile({bytes,fileName:file.name,worksheetName,csvDelimiter,preserveTextFields:effectiveTextFields,stage:"IMPORT_REGISTRATION"});
    importInputMetadata={...importInputMetadata,rawContentHash:String((incoming.profile.provenance as {rawContentHash:string}).rawContentHash),preparedContentHash:incoming.contentHash,inputRows:incoming.rawRows.length};
-   const merged=mode==="APPEND"?prepareDashboardAppend(prior.rows,incoming.rows,recordIdentityField!):prepareDashboardSynchronization(prior.rows,incoming.rows,recordIdentityField!,{completeSnapshot:true});
+   const merged=mode==="APPEND"?prepareDashboardAppend(prior.rows,incoming!.rows,recordIdentityField!):prepareDashboardSynchronization(prior.rows,incoming.rows,recordIdentityField!,{completeSnapshot:true});
    bytes=Buffer.from(JSON.stringify(merged.prepared.rows));
    if(bytes.length>dashboardMaxFileBytes())return respond("COMBINED_DATASET_TOO_LARGE",413);
    format="json";storedWorksheet=undefined;
    summary=mode==="APPEND"?{mode:"APPEND",parentVersionId:expectedActiveVersionId,outputRows:merged.prepared.rows.length,outputContentHash:merged.prepared.contentHash,inputRows:incoming.rows.length,previousRows:prior.rows.length,addedRows:(merged as ReturnType<typeof prepareDashboardAppend>).addedRows,duplicateRowsSkipped:(merged as ReturnType<typeof prepareDashboardAppend>).duplicateRowsSkipped,overlapRows:(merged as ReturnType<typeof prepareDashboardAppend>).overlapRows,preserveTextFields:effectiveTextFields}:{mode:"SYNCHRONIZE",parentVersionId:expectedActiveVersionId,outputRows:merged.prepared.rows.length,outputContentHash:merged.prepared.contentHash,inputRows:incoming.rows.length,previousRows:prior.rows.length,addedRows:(merged as ReturnType<typeof prepareDashboardSynchronization>).added,updatedRows:(merged as ReturnType<typeof prepareDashboardSynchronization>).updated,removedRows:(merged as ReturnType<typeof prepareDashboardSynchronization>).removed,preserveTextFields:effectiveTextFields};
   }else{
-   summary={mode:"REPLACE",inputRows:incoming.rows.length,outputRows:incoming.rows.length,outputContentHash:incoming.contentHash,rawContentHash:String((incoming.profile.provenance as {rawContentHash:string}).rawContentHash),processedContentHash:incoming.contentHash,preserveTextFields,...(csvDelimiter?{csvDelimiter}:{})};
+   summary={mode:"REPLACE",inputBytes:bytes.length,preserveTextFields,...(csvDelimiter?{csvDelimiter}:{})};
   }
   // Store only the basename-like label for customer-facing version history; never a path.
   const sourceFileName=sanitizeDatasetSourceFileName(file.name);
