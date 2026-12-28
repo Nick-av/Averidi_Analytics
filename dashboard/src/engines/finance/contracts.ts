@@ -1,19 +1,12 @@
 import {z} from "zod";
 import type {DashboardPreparedData} from "../ingestion/ingest";
 import type {AnalysisQuery} from "../analysis/query-contracts";
-import {fieldConfirmationSchema} from "../../features/datasets/metric-rules";
+import {fieldConfirmationSchema,metricRulesBaseSchema,addNeutralMetricRuleIssues} from "../../features/datasets/metric-rules";
 import {rowGrains} from "../understanding/row-grain";
 import {unitRulesSchema} from "../metrics/units";
 
 /** Finance-owned calculation assumptions plus neutral dataset metadata Finance consumes. */
-export const financeMetricRulesSchema = z.object({
-  versionId:z.string().min(1).max(128),
-  grain:z.enum(rowGrains),
-  timezone:z.string().min(1).max(80).refine(value=>{try{new Intl.DateTimeFormat("en-US",{timeZone:value});return true;}catch{return false;}},"Invalid business timezone").nullable().optional(),
-  units:unitRulesSchema.optional(),
-  rowAmountsConfirmed:z.boolean().optional(),
-  currency:z.string().regex(/^[A-Z]{3}$/).nullable(),
-  currencyMode:z.enum(["SINGLE","MULTI","UNSPECIFIED"]),
+export const financeMetricRulesShape = {
   revenueBasis:z.enum(["NET","GROSS","UNKNOWN"]),
   costBasis:z.enum(["COGS","UNKNOWN"]),
   refundsIncluded:z.boolean().nullable(),
@@ -22,10 +15,8 @@ export const financeMetricRulesSchema = z.object({
   shippingIncluded:z.boolean().nullable(),
   cancellationTreatment:z.enum(["UNKNOWN","ALREADY_EXCLUDED","EXCLUDE_ROWS"]),
   returnTreatment:z.enum(["UNKNOWN","ALREADY_NETTED","DEDUCT_RETURNED_UNITS"]),
-}).superRefine((value,ctx)=>{
-  if(value.currencyMode==="SINGLE"&&!value.currency)ctx.addIssue({code:"custom",message:"A single-currency dataset requires a currency."});
-  if(value.currencyMode!=="SINGLE"&&value.currency)ctx.addIssue({code:"custom",message:"Currency may only be set for confirmed single-currency data."});
-});
+} as const;
+export const financeMetricRulesSchema = metricRulesBaseSchema.extend(financeMetricRulesShape).strip().superRefine(addNeutralMetricRuleIssues);
 export type FinanceMetricRules = z.infer<typeof financeMetricRulesSchema>;
 
 const financeMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({
