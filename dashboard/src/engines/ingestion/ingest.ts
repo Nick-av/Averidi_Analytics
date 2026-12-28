@@ -268,23 +268,38 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
   // identifiers commonly represent legitimate line items or split transactions.
   const identityCandidates=columns.filter(column=>dedicatedRowIdentityHeader(column.name));
   const identityColumn=identityCandidates.length===1?identityCandidates[0].name:null;
-  const exactSeen=new Set<string>();let duplicateCount=0,removedDuplicates=0,unresolvedDuplicates=0,identityConflicts=0;
-  const identityRows=new Map<string,string>();
+  const exactSeen=new Set<string>();let duplicateCount=0,detectedDuplicates=0,removedDuplicates=0,unresolvedDuplicates=0;
+  const identityRows=new Map<string,{signature:string;conflicted:boolean}>();
   const keepIndexes:number[]=[];
   const duplicateDecisions:NonNullable<DashboardPreparedData['duplicateDecisions']>=[];
   for(let index=0;index<rows.length;index++){
     const row=rows[index],signature=canonicalRow(row,headers),identity=identityColumn?row[identityColumn]:null;
-    const exactDuplicate=exactSeen.has(signature);if(exactDuplicate)duplicateCount++;else exactSeen.add(signature);
+    const exactDuplicate=exactSeen.has(signature);
+    if(exactDuplicate)duplicateCount++;else exactSeen.add(signature);
     if(identityColumn&&identity!==null&&identity!==undefined&&String(identity).trim()!==''){
       const id=String(identity),prior=identityRows.get(id);
-      if(prior===signature){removedDuplicates++;duplicateDecisions.push({sourceRowIndex:index,decision:'REMOVED',reason:'Exact row repeated with the same dedicated row identity.',identityField:identityColumn});continue;}
-      if(prior!==undefined){identityConflicts++;unresolvedDuplicates++;duplicateDecisions.push({sourceRowIndex:index,decision:'RETAINED_UNRESOLVED',reason:'The same row identity contains different values.',identityField:identityColumn});keepIndexes.push(index);continue;}
-      identityRows.set(id,signature);
+      if(prior){
+        detectedDuplicates++;
+        if(prior.signature===signature&&!prior.conflicted){
+          removedDuplicates++;
+          duplicateDecisions.push({sourceRowIndex:index,decision:'REMOVED',reason:'Exact row repeated with the same dedicated row identity.',identityField:identityColumn});
+          continue;
+        }
+        prior.conflicted=true;
+        unresolvedDuplicates++;
+        duplicateDecisions.push({sourceRowIndex:index,decision:'RETAINED_UNRESOLVED',reason:'The same row identity has conflicting source values; all rows for this identity are retained.',identityField:identityColumn});
+        keepIndexes.push(index);
+        continue;
+      }
+      identityRows.set(id,{signature,conflicted:false});
+    }else if(exactDuplicate){
+      detectedDuplicates++;
+      unresolvedDuplicates++;
+      duplicateDecisions.push({sourceRowIndex:index,decision:'RETAINED_UNRESOLVED',reason:'Exact row repeated without a populated, unambiguous dedicated row-level identity.',identityField:identityColumn});
     }
-    if(exactDuplicate&&(identity===null||identity===undefined||String(identity).trim()==='')){unresolvedDuplicates++;duplicateDecisions.push({sourceRowIndex:index,decision:'RETAINED_UNRESOLVED',reason:'Exact row repeated without a dedicated row-level identity.',identityField:identityColumn});}
     keepIndexes.push(index);
   }
-  const duplicateResolution={detected:duplicateCount+identityConflicts,removed:removedDuplicates,retained:duplicateCount+identityConflicts-removedDuplicates,unresolved:unresolvedDuplicates,identityField:identityColumn,sourceRowCount:rawRows.length};
+  const duplicateResolution={detected:detectedDuplicates,removed:removedDuplicates,retained:detectedDuplicates-removedDuplicates,unresolved:unresolvedDuplicates,identityField:identityColumn,sourceRowCount:rawRows.length};
   const preparedRows=keepIndexes.map(index=>rows[index]);
   rows.splice(0,rows.length,...preparedRows);
   const fields:Record<string,unknown>=Object.create(null);
