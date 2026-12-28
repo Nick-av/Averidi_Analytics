@@ -1,6 +1,6 @@
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import type {AnalysisConfirmation,AnalysisQuery} from '../analysis/query-contracts';
-import type {FinanceMetricRules,FinanceCalculationContract} from './contracts';
+import type {FinanceMetricRules,FinanceAnalysisConfirmation,FinanceCalculationContract} from './contracts';
 import {financeMetricRulesSchema} from './contracts';
 import type {MetricOutcome,MetricMapping} from '../metrics/metric-engine';
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[]};
@@ -8,9 +8,9 @@ import {FINANCE_METRIC_DEFINITIONS} from './metric-definitions';
 import {dashboardBusinessDay} from '../metrics/business-period';
 import {analysisComparisonPeriods,effectiveAnalysisFilters} from '../analysis/query-contracts';
 const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Number.isFinite(row[field])?row[field] as number:null;
-export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,qualityStatus:'PASS'|'FAIL'='PASS',query:AnalysisQuery={filters:[],compare:false}):FinanceMetricOutcome[]{
+export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId:string,confirmation:FinanceAnalysisConfirmation,qualityStatus:'PASS'|'FAIL'='PASS',query:AnalysisQuery={filters:[],compare:false}):FinanceMetricOutcome[]{
  const mappings:MetricMapping[]=confirmation.confirmedMappings.map(m=>({sourceField:m.sourceField,canonicalConcept:m.canonicalConcept,status:'CONFIRMED',role:m.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE'}));
- const rules=confirmation.metricRules as AnalysisConfirmation['metricRules'] & FinanceMetricRules,names=new Set(prepared.columns.map(c=>c.name));
+ const rules=confirmation.metricRules,names=new Set(prepared.columns.map(c=>c.name));
  const field=(concept:string)=>{const found=mappings.filter(m=>m.canonicalConcept===concept&&m.role!=='IGNORE'&&names.has(m.sourceField));return found.length===1?found[0].sourceField:null;};
  const mappingAmbiguity=(concepts:string[])=>{const duplicates=concepts.filter(concept=>mappings.filter(m=>m.canonicalConcept===concept&&m.role!=='IGNORE'&&names.has(m.sourceField)).length>1);return duplicates.length?'More than one Finance field is confirmed for '+duplicates.join(', ')+'. Correct the field interpretations so each calculation uses one source field.':null;};
  const staleMappingIssue=(concepts:string[])=>{const stale=confirmation.confirmedMappings.filter(mapping=>concepts.includes(mapping.canonicalConcept)&&!names.has(mapping.sourceField));return stale.length?'Confirmed Finance fields are missing from this dataset version: '+stale.map(mapping=>mapping.sourceField).join(', ')+'. Reinterpret the current dataset version.':null;};
@@ -111,7 +111,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
 /** Finance-owned comparison: both periods are recalculated from source rows with
  * identical non-date filters and the same confirmed Finance assumptions. */
 export function calculateFinanceAnalysis(
- prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,
+ prepared:DashboardPreparedData,versionId:string,confirmation:FinanceAnalysisConfirmation,
  qualityStatus:'PASS'|'FAIL',query:AnalysisQuery
 ){
  const periods=analysisComparisonPeriods(query);
@@ -135,5 +135,6 @@ export function calculateFinanceAnalysis(
 export function calculateFinanceFromContract(contract:FinanceCalculationContract):FinanceMetricOutcome[]{
  const parsed=financeMetricRulesSchema.safeParse(contract.confirmation.metricRules);
  if(!parsed.success||parsed.data.versionId!==contract.versionId)throw Error("INVALID_FINANCE_CONTRACT");
- return calculateFinanceMetrics(contract.prepared,contract.versionId,contract.confirmation,contract.qualityStatus,contract.query);
+ const confirmation:FinanceAnalysisConfirmation={...contract.confirmation,metricRules:parsed.data as FinanceAnalysisConfirmation["metricRules"]};
+ return calculateFinanceMetrics(contract.prepared,contract.versionId,confirmation,contract.qualityStatus,contract.query);
 }
