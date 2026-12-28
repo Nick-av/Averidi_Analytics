@@ -6,6 +6,7 @@ import {readOperationsConfiguration,mergeOperationsConfiguration,invalidateOpera
 import {financeMetricRulesSchema,type FinanceMetricRules} from '../../engines/finance/contracts';
 import {marketingMetricRulesSchema,type MarketingMetricRules} from '../../engines/marketing/contracts';
 import {operationsMetricRulesSchema,type OperationsMetricRules} from '../../engines/operation/contracts';
+import {salesMetricRulesSchema} from '../../engines/sales/metric-rules';
 import {grainSuggestionSchema} from "../../engines/understanding/row-grain";
 import {setAuditActor} from '../audit/context';
 import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,FINANCE_ANALYSIS_ENGINE_VERSION,MARKETING_ANALYSIS_ENGINE_VERSION,analysisEngineVersionForDashboard} from "../../engines/analysis/pipeline";
@@ -135,7 +136,7 @@ export async function createWorkspaceDataset(actor: VerifiedDashboardActor, work
 /** Legacy unscoped Sales and Inventory settings plus shared transport metadata. */
 function invalidateSalesAndInventoryRules(value:unknown,changedFields:Set<string>,changedConcepts:Set<string>){
   if(value===null||value===undefined)return value;
-  const parsed=metricRulesSchema.safeParse(value);
+  const parsed=salesMetricRulesSchema.safeParse(value);
   const source:Record<string,unknown>=parsed.success?parsed.data:
     value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
   const next:Record<string,unknown>={...source};
@@ -298,7 +299,7 @@ export async function confirmWorkspaceDatasetMetricRules(
   const domainRulesValid=financeScope?financeMetricRulesSchema.safeParse(rulesInput).success:
     marketingScope?marketingMetricRulesSchema.safeParse(rulesInput).success:
     operationsScope?operationsMetricRulesSchema.safeParse(rulesInput).success:true;
-  const parsed=metricRulesSchema.safeParse(rulesInput);
+  const parsed=(scoped?metricRulesSchema:salesMetricRulesSchema).safeParse(rulesInput);
   if(!parsed.success||!domainRulesValid)return {ok:false as const,error:"INVALID_RULES" as const};
   return dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
     const dataset=await tx.dashboardDataset.findFirst({
