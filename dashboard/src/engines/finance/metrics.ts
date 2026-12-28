@@ -1,5 +1,5 @@
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
-import type {AnalysisQuery} from '../analysis/query-contracts';
+import type {AnalysisConfirmation,AnalysisQuery} from '../analysis/query-contracts';
 import type {FinanceAnalysisConfirmation,FinanceCalculationContract} from './contracts';
 import {financeMetricRulesSchema} from './contracts';
 import type {MetricOutcome,MetricMapping} from '../metrics/metric-engine';
@@ -132,7 +132,7 @@ export function calculateFinanceAnalysis(
 }
 
 /** Domain entry point: validates Finance policy before invoking the Finance calculator. */
-export function calculateFinanceFromContract(contract:FinanceCalculationContract):FinanceMetricOutcome[]{
+export function calculateFinanceFromContract(contract:Omit<FinanceCalculationContract,"confirmation">&{confirmation:AnalysisConfirmation}):FinanceMetricOutcome[]{
  const parsed=financeMetricRulesSchema.safeParse(contract.confirmation.metricRules);
  if(!parsed.success||parsed.data.versionId!==contract.versionId)throw Error("INVALID_FINANCE_CONTRACT");
  const confirmation:FinanceAnalysisConfirmation={...contract.confirmation,metricRules:parsed.data as FinanceAnalysisConfirmation["metricRules"]};
