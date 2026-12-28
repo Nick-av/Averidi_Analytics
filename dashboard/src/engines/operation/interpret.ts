@@ -14,6 +14,8 @@ export type OperationsInterpretation={
  autoConfirmedMappings:{sourceField:string;canonicalConcept:OperationsConcept;confidence:number;evidence:string}[];
  confirmedMappings:{sourceField:string;canonicalConcept:OperationsConcept;confidence:number;evidence:string}[];
  ambiguousFields:string[];warnings:string[];
+ rowGrain:{level:'LINE_ITEM'|'ORDER'|'RECORD'|'UNKNOWN';keyField:string|null;evidence:string};
+ populationEvidence:{workforceFields:string[];workScopeFields:string[];inspectionFields:string[]};
 };
 
 /** Preserve the origin of unchanged mappings; only actual corrections become user-confirmed. */
@@ -80,6 +82,30 @@ function headerCandidates(name:string):Array<{concept:OperationsConcept;score:nu
  const hasDowntimeHours=found.some(candidate=>candidate.concept==='OPERATIONS_DOWNTIME_HOURS');
  const resolved=hasDowntimeHours?found.filter(candidate=>candidate.concept!=='OPERATIONS_DOWNTIME'):found;
  return resolved.sort((a,b)=>b.score-a.score);
+}
+
+/** Infer row grain only when a complete unique operational key supports it. */
+export function inferOperationsStructure(data:DashboardPreparedData):Pick<OperationsInterpretation,'rowGrain'|'populationEvidence'>{
+ const uniqueColumns=data.columns.filter(column=>{
+  const values=data.rows.map(row=>row[column.name]);
+  return values.length>0&&values.every(value=>value!==null&&value!==undefined&&String(value).trim()!=='')&&new Set(values.map(value=>JSON.stringify(value))).size===values.length;
+ });
+ const lineItem=uniqueColumns.find(column=>/line.?item|job.?line|task.?line|work.?order.?line/i.test(column.name));
+ const order=uniqueColumns.find(column=>/work.?order|production.?order|job.?id|task.?id/i.test(column.name));
+ const record=uniqueColumns.find(column=>/record.?id|row.?id|operation.?id|process.?id|production.?run.?id/i.test(column.name));
+ const key=lineItem??order??record;
+ const rowGrain:OperationsInterpretation['rowGrain']=key
+  ?{level:lineItem?'LINE_ITEM':order?'ORDER':'RECORD',keyField:key.name,evidence:'A complete unique '+(lineItem?'line-item':order?'order':'record')+' key was found in the prepared rows.'}
+  :{level:'UNKNOWN',keyField:null,evidence:'No complete unique operational line, order or record key establishes row grain; dependent duplicate-sensitive aggregations must not assume one row per job.'};
+ const names=data.columns.map(column=>column.name);
+ return {
+  rowGrain,
+  populationEvidence:{
+   workforceFields:names.filter(name=>/employee|operator|worker|technician|staff|crew|team|shift/i.test(name)),
+   workScopeFields:names.filter(name=>/work.?order|production.?order|job.?id|task.?id|work.?center|machine|equipment|facility|plant|production.?line/i.test(name)),
+   inspectionFields:names.filter(name=>/inspection|inspector|quality.?check|lot|batch|sample/i.test(name)),
+  }
+ };
 }
 
 /** Interpret the prepared Operations dataset independently; never changes source or prepared rows. */
@@ -153,5 +179,5 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
  if(!resolvedFields.some(field=>field.concept==='OPERATIONS_HOURS'))warnings.push('No unambiguous labor-hours field was identified; productivity remains unavailable until a valid field is confirmed.');
  const persistedFields=new Set(Object.keys(overrides));
  const autoConfirmedMappings=confirmedMappings.filter(mapping=>resolvedFields.find(field=>field.name===mapping.sourceField)?.confirmationStatus==='AUTO_CONFIRMED'&&!persistedFields.has(mapping.sourceField));
- return {version:1,fields:resolvedFields,autoConfirmedMappings,confirmedMappings,ambiguousFields:[...ambiguousFields],warnings};
+ return {version:1,fields:resolvedFields,autoConfirmedMappings,confirmedMappings,ambiguousFields:[...ambiguousFields],warnings,...inferOperationsStructure(data)};
 }
