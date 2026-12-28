@@ -7,7 +7,7 @@ import {Prisma} from '@prisma/client';
 import {dashboardDb} from '../../server/db';
 import {dashboardStorageKey,readDashboardObject} from '../../server/storage';
 import {prepareDashboardFile,dashboardMaxFileBytes} from '../../engines/ingestion/ingest';
-import {usableConnectorCredential,ensureGoogleSheetsRefreshSchedule} from '../../features/connectors/service';
+import {usableConnectorCredential,ensureGoogleSheetsRefreshSchedule,suspendUnconfirmedGoogleSheetsRefreshSchedule} from '../../features/connectors/service';
 import {connectorConfiguration,type ConnectorProvider,ConnectorError,assertProviderConfigured} from '../../features/connectors/contracts';
 import {readConnectorSnapshot} from '../../features/connectors/readers';
 import {connectorTransport,type ConnectorTransport} from '../../features/connectors/http';
@@ -21,6 +21,10 @@ export async function processConnectorRefresh(job:DashboardProcessorJob,signal?:
  const sourceId=p.sourceId,datasetId=p.datasetId,versionId=workerArtifactId(job.id,'connector-version'),key=dashboardStorageKey(job.workspaceId,datasetId,versionId);
  const initial=await dashboardDb.dashboardConnectorConfiguration.findFirst({where:{sourceId,workspaceId:job.workspaceId,enabled:true,source:{datasets:{some:{id:datasetId,status:{not:'ARCHIVED'}}}}}});
  if(!initial)throw Error('CONNECTOR_DISCONNECTED');const custom=initial.provider==='CUSTOM_API'||marketingProvider(initial.provider);if(custom)assertCustomSourcesEnabled();else assertProviderConfigured(initial.provider as ConnectorProvider);
+ if(initial.provider==='GOOGLE_SHEETS'){
+  const queued=await dashboardDb.dashboardJob.findUnique({where:{id:job.id},select:{idempotencyKey:true}});
+  if(queued?.idempotencyKey.startsWith('schedule_')&&await suspendUnconfirmedGoogleSheetsRefreshSchedule(job.workspaceId,initial.id))return {skipped:true,reason:'FIRST_IMPORT_REQUIRES_CONFIRMATION'};
+ }
  await dashboardDb.$transaction(async tx=>{
   await assertWorkerLease(tx,job,signal);
   await tx.$queryRaw`SELECT id FROM "DashboardConnectorConfiguration" WHERE id=${initial.id} FOR UPDATE`;
