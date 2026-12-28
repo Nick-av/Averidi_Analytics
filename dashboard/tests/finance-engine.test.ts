@@ -231,3 +231,17 @@ test('Finance comparison leaves zero-baseline percentage and unavailable periods
  assert.equal(result.comparison?.COST?.previous,0);
  assert.equal(result.comparison?.COST?.percentage,null);
 });
+
+
+test('Finance partial-period comparisons align the previous period to observed elapsed days',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('date,order_id,revenue,cogs\\n2026-01-01,A,100,40\\n2026-01-02,B,200,80\\n2026-01-03,C,300,120\\n2026-01-04,D,400,160\\n'),fileName:'finance-partial-comparison.csv'});
+ const confirmation=analysisConfirmationSchema.parse({confirmedMappings:[
+  {sourceField:'date',canonicalConcept:'TIME'},{sourceField:'order_id',canonicalConcept:'ORDER'},
+  {sourceField:'revenue',canonicalConcept:'REVENUE'},{sourceField:'cogs',canonicalConcept:'COST'}],metricRules:{versionId:'finance-v1',grain:'ORDER',currency:'USD',currencyMode:'SINGLE',timezone:'UTC',revenueBasis:'NET',costBasis:'COGS',refundsIncluded:true,discountsIncluded:true,taxIncluded:false,shippingIncluded:false,cancellationTreatment:'ALREADY_EXCLUDED',returnTreatment:'ALREADY_NETTED',rowAmountsConfirmed:true}});
+ const result=calculateFinanceAnalysis(prepared,'finance-v1',confirmation,'PASS',{filters:[{type:'DATE_RANGE',field:'date',value:'2026-01-03',end:'2026-01-04'}],compare:true,comparison:{mode:'PREVIOUS_PERIOD',through:'2026-01-03'}});
+ assert.equal(result.outcomes.find(metric=>metric.key==='REVENUE')?.value,300);
+ assert.equal(result.comparison?.REVENUE?.current,300);
+ assert.equal(result.comparison?.REVENUE?.previous,100);
+ assert.deepEqual(result.comparisonPeriods?.current,{start:'2026-01-03',end:'2026-01-03'});
+ assert.deepEqual(result.comparisonPeriods?.previous,{start:'2026-01-01',end:'2026-01-01'});
+});
