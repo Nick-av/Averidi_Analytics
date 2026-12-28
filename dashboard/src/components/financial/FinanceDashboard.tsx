@@ -1,5 +1,7 @@
 'use client';
 
+import { DashboardLayoutGrid, DashboardLayoutItem } from '../studio/DashboardLayoutGrid';
+import type { DashboardLayoutPage } from '../../features/views/layout';
 import type { FinanceDashboardProps } from './finance-dashboard-contracts';
 import type { MetricOutcome } from '../../engines/metrics/metric-engine';
 import type { DashboardViewData } from '../studio/dashboard-view-contracts';
@@ -76,13 +78,15 @@ function FinanceBreakdownPanel({ widget, locale }: { widget: FinanceWidget; loca
   );
 }
 
-export default function FinanceDashboard({ data, title, locale = 'en-US', loading, error, children }: FinanceDashboardProps) {
+export default function FinanceDashboard({ data, title, locale = 'en-US', loading, error, children, layoutPage }: FinanceDashboardProps) {
   const outcomes = data?.analysis.outcomes ?? [];
   const widgets = data?.widgets ?? [];
   const trendIds = new Set(data?.visualization?.sections.trends ?? widgets.filter(widget => widget.kind === 'LINE').map(widget => widget.id));
   const breakdownIds = new Set(data?.visualization?.sections.breakdowns ?? widgets.filter(widget => ['BAR', 'HORIZONTAL_BAR', 'DONUT', 'TABLE'].includes(widget.kind)).map(widget => widget.id));
-  const trends = widgets.filter(widget => trendIds.has(widget.id));
-  const breakdowns = widgets.filter(widget => breakdownIds.has(widget.id));
+  const onPage = (id: string) => !layoutPage || layoutPage.widgets.some(placement => placement.widgetId === id);
+  const trends = widgets.filter(widget => trendIds.has(widget.id) && onPage(widget.id));
+  const breakdowns = widgets.filter(widget => breakdownIds.has(widget.id) && onPage(widget.id));
+  const kpiWidgets = widgets.filter(widget => widget.kind === 'KPI' && onPage(widget.id));
   return (
     <section className={styles.financeDashboard} aria-label="Finance dashboard">
       {children}
@@ -95,10 +99,15 @@ export default function FinanceDashboard({ data, title, locale = 'en-US', loadin
           <span>Reporting currency: {outcomes.find(item => item.lineage.currency)?.lineage.currency ?? 'Not confirmed'}</span>
           <span>Calculation quality: {data.analysis.quality.status}</span>
         </div>
-        <div className={styles.kpiGrid}>{FINANCE_METRICS.map(metric => <FinanceMetricCard key={metric.key} label={metric.label} outcome={outcomes.find(item => item.key === metric.key)} locale={locale} comparison={data.analysis.comparison?.[metric.key]}/>)}</div>
-        {widgets.filter(widget => widget.kind === 'KPI' && !FINANCE_METRICS.some(metric => metric.key === widget.metricKey)).length ? <section aria-label="Additional Finance metrics"><h3>Additional financial metrics</h3><div className={styles.kpiGrid}>{widgets.filter(widget => widget.kind === 'KPI' && !FINANCE_METRICS.some(metric => metric.key === widget.metricKey)).map(widget => <FinanceMetricCard key={widget.id} label={widget.title} outcome={widget.outcome} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/>)}</div></section> : null}
-        {trends.length ? <section aria-label="Financial trends"><h3>Financial trends</h3><div className={styles.panelGrid}>{trends.map(widget => <FinanceTrendPanel key={widget.id} widget={widget} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/>)}</div></section> : null}
-        {breakdowns.length ? <section aria-label="Financial breakdowns"><h3>Financial breakdowns</h3><div className={styles.panelGrid}>{breakdowns.map(widget => <FinanceBreakdownPanel key={widget.id} widget={widget} locale={locale}/>)}</div></section> : null}
+        <DashboardLayoutGrid>
+          {kpiWidgets.length ? <h3 style={{ gridColumn: '1 / -1' }}>Financial overview</h3> : null}
+          {FINANCE_METRICS.map(metric => { const widget = kpiWidgets.find(item => item.metricKey === metric.key); return widget ? <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><FinanceMetricCard label={metric.label} outcome={outcomes.find(item => item.key === metric.key)} locale={locale} comparison={data.analysis.comparison?.[metric.key]}/></DashboardLayoutItem> : null; })}
+          {kpiWidgets.filter(widget => !FINANCE_METRICS.some(metric => metric.key === widget.metricKey)).map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><FinanceMetricCard label={widget.title} outcome={widget.outcome} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/></DashboardLayoutItem>)}
+          {trends.length ? <h3 style={{ gridColumn: '1 / -1' }}>Financial trends</h3> : null}
+          {trends.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><FinanceTrendPanel widget={widget} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/></DashboardLayoutItem>)}
+          {breakdowns.length ? <h3 style={{ gridColumn: '1 / -1' }}>Financial breakdowns</h3> : null}
+          {breakdowns.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><FinanceBreakdownPanel widget={widget} locale={locale}/></DashboardLayoutItem>)}
+        </DashboardLayoutGrid>
         <section className={styles.panel} aria-label="Finance calculation safeguards">
           <h3>Finance calculation safeguards</h3>
           <p>Calculation quality: {data.analysis.quality.status}. Finance calculations independently enforce confirmed financial mappings, currency consistency, row grain and revenue/cost treatment.</p>
