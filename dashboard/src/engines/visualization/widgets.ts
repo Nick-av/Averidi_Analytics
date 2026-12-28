@@ -38,6 +38,31 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
   const cost=analysis.outcomes.find(item=>item.key==='COST');
   if(categoryField&&cost?.status==='READY')appendFinancePanel({id:'finance-cost-by-category',kind:'BAR',metricKey:'COST',title:'Cost by category',visible:true,order:presentationWidgets.length,dimensionField:categoryField});
  }
+ // Add domain-owned Marketing panels for older saved definitions without mutating persistence.
+ if(marketingOwned){
+  const dateField=analysis.dimensions.find(d=>d.role==='DATE')?.field;
+  const campaignField=analysis.dimensions.find(d=>d.role==='DIMENSION'&&d.concept==='CAMPAIGN')?.field;
+  const channelField=analysis.dimensions.find(d=>d.role==='DIMENSION'&&d.concept==='CHANNEL')?.field;
+  const appendMarketingPanel=(widget:DashboardWidget)=>{
+   if(!presentationWidgets.some(existing=>existing.id===widget.id||existing.metricKey===widget.metricKey&&existing.dimensionField===widget.dimensionField))
+    presentationWidgets.push(widget);
+  };
+  const ready=(key:string)=>analysis.outcomes.find(item=>item.key===key)?.status==='READY';
+  if(dateField&&confirmation.metricRules.timezone){
+   for(const [key,id] of [['MARKETING_SPEND','marketing-spend-trend'],['ATTRIBUTED_REVENUE','marketing-attributed-revenue-trend'],['ATTRIBUTED_CONVERSIONS','marketing-conversions-trend']] as const){
+    const metric=analysis.outcomes.find(item=>item.key===key);
+    if(metric?.status==='READY')appendMarketingPanel({id,kind:'LINE',metricKey:key,title:metric.definition.label+' over time',visible:true,order:presentationWidgets.length,dimensionField:dateField});
+   }
+  }
+  if(channelField){
+   if(ready('MARKETING_SPEND'))appendMarketingPanel({id:'marketing-spend-by-channel',kind:'BAR',metricKey:'MARKETING_SPEND',title:'Marketing spend by channel',visible:true,order:presentationWidgets.length,dimensionField:channelField});
+   if(ready('ATTRIBUTED_REVENUE'))appendMarketingPanel({id:'marketing-revenue-by-channel',kind:'BAR',metricKey:'ATTRIBUTED_REVENUE',title:'Attributed revenue by channel',visible:true,order:presentationWidgets.length,dimensionField:channelField});
+  }
+  if(campaignField){
+   if(ready('MARKETING_SPEND'))appendMarketingPanel({id:'marketing-spend-by-campaign',kind:'BAR',metricKey:'MARKETING_SPEND',title:'Marketing spend by campaign',visible:true,order:presentationWidgets.length,dimensionField:campaignField});
+   if(ready('ATTRIBUTED_CONVERSIONS'))appendMarketingPanel({id:'marketing-conversions-by-campaign',kind:'BAR',metricKey:'ATTRIBUTED_CONVERSIONS',title:'Attributed conversions by campaign',visible:true,order:presentationWidgets.length,dimensionField:campaignField});
+  }
+ }
  return {analysis,widgets:presentationWidgets.filter(w=>w.visible).sort((a,b)=>a.order-b.order).map(widget=>{
   const outcome=analysis.outcomes.find(m=>m.key===widget.metricKey)!;
   if(widget.kind==='KPI'||outcome.status!=='READY')return {...widget,outcome,series:[]};
