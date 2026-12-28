@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareDashboardFile} from '../src/engines/ingestion/ingest';
-import {interpretOperations,operationsMappingConfirmationSource} from '../src/engines/operation/interpret';
+import {interpretOperations,operationsMappingConfirmationSource,inferOperationsStructure} from '../src/engines/operation/interpret';
 import {mergeOperationsConfiguration,readOperationsConfiguration} from '../src/engines/operation/configuration';
 import {analysisConfirmationSchema} from '../src/engines/analysis/query-contracts';
 import {fieldConfirmationSchema} from '../src/features/datasets/metric-rules';
@@ -210,4 +210,16 @@ test('Operations confirmation source is preserved for unchanged mappings and cor
  assert.equal(operationsMappingConfirmationSource('completed_units','OPERATIONS_HOURS',saved,suggestions),'USER');
  assert.equal(operationsMappingConfirmationSource('total_cycle_hours','OPERATIONS_CYCLE_HOURS',saved,suggestions),'AUTO');
  assert.equal(operationsMappingConfirmationSource('ambiguous_field','OPERATIONS_HOURS',saved,suggestions),'USER');
+});
+
+test('Operations infers row grain only from complete unique operational keys and reports population fields',async()=>{
+ const keyed=await prepareDashboardFile({bytes:Buffer.from('work_order_id,work_order_line_id,operator_id,inspection_lot\nA,1,W1,L1\nA,2,W2,L2\n'),fileName:'operations-grain.csv'});
+ const structure=inferOperationsStructure(keyed);
+ assert.equal(structure.rowGrain.level,'LINE_ITEM');
+ assert.equal(structure.rowGrain.keyField,'work_order_line_id');
+ assert.deepEqual(structure.populationEvidence.workforceFields,['operator_id']);
+ assert.deepEqual(structure.populationEvidence.workScopeFields,['work_order_id']);
+ assert.deepEqual(structure.populationEvidence.inspectionFields,['inspection_lot']);
+ const ambiguous=await prepareDashboardFile({bytes:Buffer.from('work_order_id,operator_id\nA,W1\nA,W2\n'),fileName:'operations-grain-unknown.csv'});
+ assert.equal(inferOperationsStructure(ambiguous).rowGrain.level,'UNKNOWN');
 });
