@@ -5,8 +5,8 @@ export type OperationsAnswers=Partial<Record<OperationsQuestionKey,boolean|strin
 export type OperationsAssumption={key:OperationsQuestionKey;label:string;value:string;evidence:string;inferred:boolean};
 
 export const operationsQuestions:readonly OperationsQuestion[]=[
- {key:'operationsPeriodConfirmed',label:'Do the operational measures cover the same reporting period and avoid duplicated totals?',detail:'Matching date labels alone do not prove that totals cover the same period or are not repeated.',requiredFor:'All Operations metrics'},
- {key:'operationsHoursBasisConfirmed',label:'Do labor hours refer to the same completed-work period?',detail:'Labor productivity is only valid when completed work and labor hours cover the same period and population.',requiredFor:'Labor hours and productivity'},
+ {key:'operationsPeriodConfirmed',label:'Do the operational measures cover the same reporting period and avoid duplicated totals?',detail:'Matching date labels alone do not prove that totals cover the same period or are not repeated.',requiredFor:'Productivity, cycle time and defect rate'},
+ {key:'operationsHoursBasisConfirmed',label:'Do labor hours refer to the same completed-work period?',detail:'Labor productivity is only valid when completed work and labor hours cover the same period and population.',requiredFor:'Productivity'},
  {key:'operationsCycleTimeBasisConfirmed',label:'Do cycle hours represent total hours for the completed jobs being counted?',detail:'A duration field does not establish whether it is total elapsed time, per-stage time, or an average.',requiredFor:'Average cycle time'},
  {key:'operationsErrorsAreDefectiveUnits',label:'Do error counts represent distinct defective inspected units, not incidents or repeated errors?',detail:'Defect rate requires defective units and inspected units from a compatible population.',requiredFor:'Defect rate'}
 ];
