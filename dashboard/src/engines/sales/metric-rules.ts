@@ -22,6 +22,13 @@ export const salesEngineConfirmationSchema=z.object({version:z.union([z.literal(
 
 const confirmedCalendarDate=(value:string)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const date=new Date(value+'T00:00:00.000Z');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;};
 export const salesMetricRulesShape={
+ customerHistoryConfirmed:z.boolean().optional(),
+ inventorySnapshotConfirmed:z.boolean().optional(),
+ inventorySnapshotUniqueProducts:z.boolean().optional(),
+ inventoryDemandPeriodDays:z.number().int().min(1).max(366).optional(),
+ inventoryLeadTimeDays:z.number().positive().max(365).optional(),
+ inventorySafetyDays:z.number().min(0).max(365).optional(),
+ inventoryTurnoverPeriodConfirmed:z.boolean().optional(),
  salesHistoryConfirmed:z.boolean().optional(),
  salesTargetAmount:z.number().finite().positive().optional(),
  salesBudgetAmount:z.number().finite().min(0).optional(),
