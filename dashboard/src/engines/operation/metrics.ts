@@ -18,20 +18,20 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,policy:Ope
   if(!ctx.rows.length)return reject("No operational records available.","UNAVAILABLE");
   if(!["CONFIRMED","AUTO_CONFIRMED"].includes(ctx.grainStatus))return reject("Confirm row grain.");
   const periodSensitiveMetric=["OPERATIONS_PRODUCTIVITY","OPERATIONS_AVG_CYCLE_HOURS","OPERATIONS_DEFECT_RATE"].includes(definition.key);
-  if(periodSensitiveMetric&&policy.operationsPeriodConfirmed!==true)return reject("Confirm operational fields measure the same observation period and are not duplicated.");
+  if(periodSensitiveMetric&&policy.operationsPeriodConfirmed!==true)return reject("Confirm operational fields measure the same observation period and are not duplicated.",policy.operationsPeriodConfirmed===false?"UNAVAILABLE":"NEEDS_CONFIRMATION");
   if(matched.some(xs=>xs.length!==1))return reject("Confirm exactly one source field for each required operational measure.");
   if(definition.requires.includes("OPERATIONS_HOURS")&&policy.operationsHoursBasisConfirmed!==true)
-   return reject("Confirm labor hours refer to the same completed-work period.");
+   return reject("Confirm labor hours refer to the same completed-work period.",policy.operationsHoursBasisConfirmed===false?"UNAVAILABLE":"NEEDS_CONFIRMATION");
   if(definition.key==="OPERATIONS_PRODUCTIVITY"&&policy.operationsLaborPopulationConfirmed!==true)
-   return reject("Confirm completed work and labor hours cover the same workers, teams or operating population.");
+   return reject("Confirm completed work and labor hours cover the same workers, teams or operating population.","UNAVAILABLE");
   if(definition.requires.includes("OPERATIONS_CYCLE_HOURS")&&policy.operationsCycleTimeBasisConfirmed!==true)
-   return reject("Confirm cycle hours are total hours of the counted completed jobs.");
+   return reject("Confirm cycle hours are total hours of the counted completed jobs.",policy.operationsCycleTimeBasisConfirmed===false?"UNAVAILABLE":"NEEDS_CONFIRMATION");
   if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&policy.operationsCyclePopulationConfirmed!==true)
-   return reject("Confirm cycle-time totals cover the same jobs or units counted as completed.");
+   return reject("Confirm cycle-time totals cover the same jobs or units counted as completed.","UNAVAILABLE");
   if(definition.key==="OPERATIONS_DEFECT_RATE"&&policy.operationsErrorsAreDefectiveUnits!==true)
-   return reject("Confirm error counts represent defective inspected units (not incidents or repeated errors).");
+   return reject("Confirm error counts represent defective inspected units (not incidents or repeated errors).",policy.operationsErrorsAreDefectiveUnits===false?"UNAVAILABLE":"NEEDS_CONFIRMATION");
   if(definition.key==="OPERATIONS_DEFECT_RATE"&&policy.operationsInspectionPopulationConfirmed!==true)
-   return reject("Confirm defective and inspected units refer to the same inspection population.");
+   return reject("Confirm defective and inspected units refer to the same inspection population.","UNAVAILABLE");
   const totals=new Map<string,number>();
   for(const concept of definition.requires){
    let total=0;
