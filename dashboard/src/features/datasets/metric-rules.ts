@@ -54,8 +54,10 @@ export function validateFieldConfirmations(input: unknown, availableFields: read
   return {mappings:parsed.data.mappings};
 }
 
-// Independent, version-bound confirmation of business calculation assumptions.
-// Never infer consent from profile confidence or a field-name suggestion.
+// Shared version-bound transport envelope: dataset identity, row grain, timezone,
+// units and currency metadata. Domain-owned rules pass through this envelope and
+// are validated by Finance, Marketing or Operations at their own boundaries.
+// Sales/core metric compatibility rules remain here to preserve existing behaviour.
 export const metricRulesSchema = z.object({
   versionId: z.string().min(1).max(128),
   timezone: z.string().min(1).max(80).refine(value=>{try{new Intl.DateTimeFormat("en-US",{timeZone:value});return true;}catch{return false;}},"Invalid business timezone").nullable().optional(),
