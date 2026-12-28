@@ -367,7 +367,7 @@ export type DashboardPreparationStage="PREVIEW"|"IMPORT_REGISTRATION"|"PROFILE_W
 export type DashboardPreparationConfig={worksheetName?:string;csvDelimiter?:DashboardCsvDelimiter;preserveTextFields?:readonly string[];preserveAllText?:boolean};
 export function normalizeDashboardPreparationConfig(input:DashboardPreparationConfig):DashboardPreparationConfig{
   const fields=input.preserveAllText?undefined:[...new Set((input.preserveTextFields??[]).filter(field=>typeof field==="string"&&field.length>0))];
-  return {...(input.worksheetName?.trim()?{worksheetName:input.worksheetName.trim()}:{}),...(input.csvDelimiter===","||input.csvDelimiter===";"||input.csvDelimiter==="\\t"?{csvDelimiter:input.csvDelimiter}:{}),...(fields?.length?{preserveTextFields:fields}:{}),...(input.preserveAllText?{preserveAllText:true}:{})};
+  return {...(input.worksheetName?.trim()?{worksheetName:input.worksheetName.trim()}:{}),...(input.csvDelimiter===","||input.csvDelimiter===";"||input.csvDelimiter==="\t"?{csvDelimiter:input.csvDelimiter}:{}),...(fields?.length?{preserveTextFields:fields}:{}),...(input.preserveAllText?{preserveAllText:true}:{})};
 }
 
 export async function prepareDashboardFile(input:{bytes:Buffer;fileName:string;worksheetName?:string;csvDelimiter?:DashboardCsvDelimiter;preserveTextFields?:readonly string[];preserveAllText?:boolean;stage?:DashboardPreparationStage}):Promise<DashboardPreparedData>{
@@ -378,7 +378,7 @@ export async function prepareDashboardFile(input:{bytes:Buffer;fileName:string;w
     let prepared:DashboardPreparedData;
     if(ext===".csv"){
       const text=decodeDatasetText(bytes,'CSV');
-      if(text.includes('\\0'))throw new DashboardIngestValidationError("The CSV contains binary data.");
+      if(text.includes('\0'))throw new DashboardIngestValidationError("The CSV contains binary data.");
       prepared=prepare(parseCsv(text,config.csvDelimiter),config.preserveAllText?"ALL":config.preserveTextFields);
     }else if(ext===".json"){
       const text=decodeDatasetText(bytes,'JSON');let parsed:unknown;try{parsed=JSON.parse(text)}catch{throw new DashboardIngestValidationError("The JSON file could not be parsed.")}
@@ -398,7 +398,7 @@ export async function prepareDashboardFile(input:{bytes:Buffer;fileName:string;w
       prepared=prepare(matrix,config.preserveAllText?"ALL":config.preserveTextFields);
     }else throw new DashboardIngestValidationError("Averidi Dashboard accepts CSV, XLSX, or JSON data files.");
     preparedRows=prepared.rows.length;return prepared;
-  }finally{console.info("DASHBOARD_PREPARATION_METRICS",{stage:input.stage??"UNSPECIFIED",format:ext.replace(/^\\./,"").toUpperCase()||"UNKNOWN",sourceBytes:bytes.length,durationMs:Date.now()-startedAt,preparedRows});}
+  }finally{console.info("DASHBOARD_PREPARATION_METRICS",{stage:input.stage??"UNSPECIFIED",format:ext.slice(1).toUpperCase()||"UNKNOWN",sourceBytes:bytes.length,durationMs:Date.now()-startedAt,preparedRows});}
 }
 
 export function dashboardSafeFileName(name:string){return path.basename(name).replace(/[^a-zA-Z0-9._ -]/g,"_").slice(0,120)||"dataset.csv"}
