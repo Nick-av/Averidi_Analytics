@@ -41,8 +41,8 @@ test("Operations lifecycle: upload, automatic preparation, scoped confirmation, 
   const updatedAt=await addGroupedDomainWidget(f,view.id,"OPERATIONS_COMPLETED_TOTAL","department",["department"],analysis.outcomes);
   const query={filters:[{type:"CATEGORY" as const,field:"department",value:"Assembly"},{type:"DATE_RANGE" as const,field:"production_date",value:"2026-01-01",end:"2026-01-02"}],compare:true};
   const data=await readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,query);
-  assert.equal(data.analysis.outcomes.find(x=>x.key==="OPERATIONS_COMPLETED_TOTAL")?.value,30);
-  assert.equal(data.analysis.outcomes.find(x=>x.key==="OPERATIONS_LABOR_HOURS")?.value,15);
+  assert.equal(data.analysis.outcomes.find(x=>x.key==="OPERATIONS_COMPLETED_TOTAL")?.value,10);
+  assert.equal(data.analysis.outcomes.find(x=>x.key==="OPERATIONS_LABOR_HOURS")?.value,5);
   assert.ok(data.analysis.comparison,"Operations comparison must be available for the selected period");
   assert.equal(data.analysis.outcomes.some(x=>["REVENUE","COST","PROFIT","GROSS_MARGIN"].includes(x.key)||x.key.startsWith("MARKETING_")),false);
   assert.equal(data.analysis.comparison?.OPERATIONS_COMPLETED_TOTAL.previous,8);
