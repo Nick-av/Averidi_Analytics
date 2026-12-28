@@ -102,6 +102,7 @@ export default function DashboardStudioPage() {
   const [connectorBusy,setConnectorBusy]=useState(false);
   const [connectorPreviewBusy,setConnectorPreviewBusy]=useState(false);
   const [connectorPreview,setConnectorPreview]=useState<DatasetPreview|null>(null);
+  const [connectorPreviewRevision,setConnectorPreviewRevision]=useState("");
   const [processingConnector,setProcessingConnector]=useState<{datasetId:string;jobId:string}|null>(null);
   const [autoPreviewConnector,setAutoPreviewConnector]=useState("");
   const [uploadDatasetId,setUploadDatasetId]=useState("");
@@ -206,7 +207,7 @@ export default function DashboardStudioPage() {
     let active=true;setConnectionsLoading(true);
     dashboardAuthenticatedFetch(`${workspaceApi}/connectors`,{credentials:'same-origin',cache:'no-store'})
       .then(async response=>{if(!response.ok)throw new Error(response.status===403?'You do not have permission to view data connections.':'Unable to load data connections.');return response.json() as Promise<{connectors:StudioConnector[]}>;})
-      .then(data=>{if(active)setConnections(data.connectors);})
+      .then(data=>{if(active)setConnections(data.connectors.filter(connection=>connection.provider==='GOOGLE_SHEETS'||connection.provider==='SHOPIFY'));})
       .catch(error=>{if(active)setUploadMessage(error instanceof Error?error.message:'Unable to load data connections.');})
       .finally(()=>{if(active)setConnectionsLoading(false);});
     return ()=>{active=false;};
@@ -302,11 +303,11 @@ export default function DashboardStudioPage() {
 
   async function previewConnectorData(id=selectedConnectorId){
     if(!id||connectorPreviewBusy||connectorBusy)return;
-    setConnectorPreviewBusy(true);setConnectorPreview(null);setUploadMessage('');
+    setConnectorPreviewBusy(true);setConnectorPreview(null);setConnectorPreviewRevision('');setUploadMessage('');
     try{
       const response=await dashboardAuthenticatedFetch(`${workspaceApi}/connectors/${encodeURIComponent(id)}/preview`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
       if(!response.ok){const body:{error?:string}=await response.json().catch(()=>({}));throw new Error(body.error==='CONNECTOR_DISCONNECTED'?'Reconnect this source before previewing.':body.error==='CONNECTOR_AUTH_REQUIRED'?'Access has expired. Reconnect this source.':body.error==='CONNECTOR_EMPTY_SNAPSHOT'?'No data was found. Check the source and try again.':body.error==='CONNECTOR_PERMISSION_REQUIRED'?'This account does not have permission to read the selected data.':'Unable to preview this source. Check the connection and try again.');}
-      const data:DatasetPreview=await response.json();setConnectorPreview(data);
+      const data:DatasetPreview & {connectorRevision:string}=await response.json();setConnectorPreview(data);setConnectorPreviewRevision(data.connectorRevision);
     }catch(error){setUploadMessage(error instanceof Error?error.message:'Unable to preview this source.');}
     finally{setConnectorPreviewBusy(false);}
   }
@@ -347,7 +348,7 @@ export default function DashboardStudioPage() {
       }
       const created=await dashboardAuthenticatedFetch(`${workspaceApi}/connectors`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:connectorName.trim()||(connectorProvider==='GOOGLE_SHEETS'?'Google Sheets':'Shopify'),provider:connectorProvider,configuration})});
       if(!created.ok){const body:{error?:string}=await created.json().catch(()=>({}));throw new Error(body.error==='CONNECTOR_NOT_CONFIGURED'?'This connection is not configured yet. Contact your workspace administrator.':'Unable to create the connection. Check the details and your permissions.');}
-      const body:{connectorId:string}=await created.json();setSelectedConnectorId(body.connectorId);setConnectorPreview(null);
+      const body:{connectorId:string}=await created.json();setSelectedConnectorId(body.connectorId);setConnectorPreview(null);setConnectorPreviewRevision('');
       const authorization=await dashboardAuthenticatedFetch(`${workspaceApi}/connectors/${encodeURIComponent(body.connectorId)}/authorize`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
       if(!authorization.ok){const error:{error?:string}=await authorization.json().catch(()=>({}));throw new Error(error.error==='CONNECTOR_NOT_CONFIGURED'?'This connection is not configured yet. Contact your workspace administrator.':'Unable to start secure authorization. The connection was saved; select it below to retry.');}
       const result:{authorizationUrl:string}=await authorization.json();const authUrl=new URL(result.authorizationUrl);
@@ -372,8 +373,8 @@ export default function DashboardStudioPage() {
     if(sourceDataset.activeVersionId&&!window.confirm(`Import the latest data from ${selectedConnection?.source.name??'this source'}? The current verified version stays active until the new import is prepared successfully.`))return;
     setConnectorBusy(true);setUploadMessage('');
     try{
-      const response=await dashboardAuthenticatedFetch(`${workspaceApi}/connectors/${encodeURIComponent(selectedConnectorId)}/import`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:'{}'});
-      if(!response.ok){const body:{error?:string}=await response.json().catch(()=>({}));throw new Error(body.error==='CONNECTOR_DISCONNECTED'?'Reconnect this source before importing.':body.error==='IMPORT_IN_PROGRESS'?'An import is already running for this source. Check its status before trying again.':'Unable to start the import. Your current data has not been replaced.');}
+      const response=await dashboardAuthenticatedFetch(`${workspaceApi}/connectors/${encodeURIComponent(selectedConnectorId)}/import`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({connectorRevision:connectorPreviewRevision})});
+      if(!response.ok){const body:{error?:string}=await response.json().catch(()=>({}));throw new Error(body.error==='CONNECTOR_DISCONNECTED'?'Reconnect this source before importing.':body.error==='CONNECTOR_CHANGED'?'This connection changed after the preview. Preview it again before importing.':body.error==='IMPORT_IN_PROGRESS'?'An import is already running for this source. Check its status before trying again.':'Unable to start the import. Your current data has not been replaced.');}
       const result:{datasetId:string;jobId:string}=await response.json();
       setProcessingConnector({datasetId:result.datasetId,jobId:result.jobId});setUploadMessage('Import confirmed. We’re preparing your data.');setConnectorPreview(null);setUploadStage('QUEUED');
     }catch(error){setUploadMessage(error instanceof Error?error.message:'Unable to import this source.');}
@@ -680,7 +681,7 @@ export default function DashboardStudioPage() {
         <h3 style={{margin:0}}>1. Connect your source</h3>
         {!canManageConnectors?<p role="status">Your workspace role does not allow you to add or authorize connections. Ask a workspace owner or editor with connection access.</p>:null}
         {canReadConnectors?<label>Use an existing connection
-          <select value={selectedConnectorId} disabled={connectionsLoading||connectorBusy} onChange={event=>{setSelectedConnectorId(event.target.value);setConnectorPreview(null);setUploadMessage('');}} style={{display:'block',width:'100%',padding:9,marginTop:6}}>
+          <select value={selectedConnectorId} disabled={connectionsLoading||connectorBusy} onChange={event=>{setSelectedConnectorId(event.target.value);setConnectorPreview(null);setConnectorPreviewRevision('');setUploadMessage('');}} style={{display:'block',width:'100%',padding:9,marginTop:6}}>
             <option value="">Choose a connected source</option>
             {connections.map(connection=><option key={connection.id} value={connection.id}>{connection.source.name} · {connection.enabled?'Connected':'Reconnect required'}</option>)}
           </select>
