@@ -21,6 +21,8 @@ import type {DashboardJourneyStage} from '../../../../components/studio/dashboar
 import DashboardDataPreview from '../../../../components/studio/DashboardDataPreview';
 import {datasetVersionChangeLabel,datasetVersionImportModeLabel,datasetVersionRecordCount,datasetVersionSourceLabel,datasetVersionStatusLabel} from '../../../../features/datasets/version-history';
 import {datasetRequestId} from '../../../../engines/sales/upload-intent';
+type StudioConnectorProvider='GOOGLE_SHEETS'|'SHOPIFY';
+type StudioConnector={id:string;provider:StudioConnectorProvider;enabled:boolean;source:{name:string;status:string;lastErrorCode:string|null;datasets:Array<{id:string;name:string;activeVersionId:string|null}>}};
 const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string}[]=[
  {key:'SALES',name:'Sales'},
  {key:'MARKETING',name:'Marketing'},
@@ -77,6 +79,7 @@ const readWorkspaceResource=dashboardAuthenticatedFetch;
 export default function DashboardStudioPage() {
   const presentation=useWorkspacePresentation();
   const canUpload=useWorkspacePermission('datasets.write'),canAnalyze=useWorkspacePermission('analysis.manage'),canManageDashboard=useWorkspacePermission('views.manage');
+  const canReadConnectors=useWorkspacePermission('connectors.read'),canManageConnectors=useWorkspacePermission('connectors.manage');
   const [layoutResetKey,setLayoutResetKey]=useState(0);
   const [layoutDirty,setLayoutDirty]=useState(false);
   const updateLayoutDirty=useCallback((dirty:boolean)=>setLayoutDirty(dirty),[]);
@@ -88,6 +91,19 @@ export default function DashboardStudioPage() {
   const [views,setViews]=useState<View[]>([]);
   const [datasets,setDatasets]=useState<Dataset[]>([]);
   const [dataEntryMethod,setDataEntryMethod]=useState<"upload"|"connect">("upload");
+  const [connections,setConnections]=useState<StudioConnector[]>([]);
+  const [connectionsLoading,setConnectionsLoading]=useState(false);
+  const [selectedConnectorId,setSelectedConnectorId]=useState("");
+  const [connectorProvider,setConnectorProvider]=useState<StudioConnectorProvider>('GOOGLE_SHEETS');
+  const [connectorName,setConnectorName]=useState('');
+  const [spreadsheetInput,setSpreadsheetInput]=useState('');
+  const [sheetRange,setSheetRange]=useState('');
+  const [shopifyStore,setShopifyStore]=useState('');
+  const [connectorBusy,setConnectorBusy]=useState(false);
+  const [connectorPreviewBusy,setConnectorPreviewBusy]=useState(false);
+  const [connectorPreview,setConnectorPreview]=useState<DatasetPreview|null>(null);
+  const [processingConnector,setProcessingConnector]=useState<{datasetId:string;jobId:string}|null>(null);
+  const [autoPreviewConnector,setAutoPreviewConnector]=useState("");
   const [uploadDatasetId,setUploadDatasetId]=useState("");
   const [uploadViewId,setUploadViewId]=useState("");
   const [uploadName,setUploadName]=useState("");
@@ -129,8 +145,10 @@ export default function DashboardStudioPage() {
   }
   useEffect(()=>{
     const sync=()=>{const query=new URLSearchParams(window.location.search);const section=query.get('section');setStudioSection(section==='view'||section==='create'||section==='data'?section:query.has('create')?'create':query.has('view')?'view':'create');setDashboardMode(query.get('mode')==='edit'?'edit':'view');};
-    if(new URLSearchParams(window.location.search).has('sales'))setSelectedTemplate('SALES');
-    {const auto=new URLSearchParams(window.location.search).get('auto');if(auto==='MARKETING'||auto==='FINANCIAL'||auto==='OPERATIONS')setSelectedTemplate(auto);}
+    const query=new URLSearchParams(window.location.search);
+    if(query.has('sales'))setSelectedTemplate('SALES');
+    {const auto=query.get('auto');if(auto==='MARKETING'||auto==='FINANCIAL'||auto==='OPERATIONS')setSelectedTemplate(auto);}
+    const connected=query.get('connector');if(connected){setDataEntryMethod('connect');setSelectedConnectorId(connected);setAutoPreviewConnector(connected);setStudioSection('data');try{const saved=sessionStorage.getItem('averidi-studio-connector-objective');if(saved==='SALES'||saved==='MARKETING'||saved==='FINANCIAL'||saved==='OPERATIONS')setSelectedTemplate(saved);sessionStorage.removeItem('averidi-studio-connector-objective');}catch{}}
     sync();window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync);
   },[]);
   const [datasetPoll,setDatasetPoll]=useState(0);
@@ -182,6 +200,17 @@ export default function DashboardStudioPage() {
       .finally(()=>{if(active)setDatasetsLoading(false);});
     return ()=>{active=false;};
   },[workspaceApi,reloadKey,datasetPoll,selectedTemplate]);
+
+  useEffect(()=>{
+    if(dataEntryMethod!=='connect'||!canReadConnectors)return;
+    let active=true;setConnectionsLoading(true);
+    dashboardAuthenticatedFetch(`${workspaceApi}/connectors`,{credentials:'same-origin',cache:'no-store'})
+      .then(async response=>{if(!response.ok)throw new Error(response.status===403?'You do not have permission to view data connections.':'Unable to load data connections.');return response.json() as Promise<{connectors:StudioConnector[]}>;})
+      .then(data=>{if(active)setConnections(data.connectors);})
+      .catch(error=>{if(active)setUploadMessage(error instanceof Error?error.message:'Unable to load data connections.');})
+      .finally(()=>{if(active)setConnectionsLoading(false);});
+    return ()=>{active=false;};
+  },[dataEntryMethod,workspaceApi,canReadConnectors,reloadKey]);
 
   async function uploadData(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault();
@@ -271,6 +300,88 @@ export default function DashboardStudioPage() {
   },[processingUpload,workspaceApi,selectedTemplate]);
 
 
+  async function previewConnectorData(id=selectedConnectorId){
+    if(!id||connectorPreviewBusy||connectorBusy)return;
+    setConnectorPreviewBusy(true);setConnectorPreview(null);setUploadMessage('');
+    try{
+      const response=await dashboardAuthenticatedFetch(`${workspaceApi}/connectors/${encodeURIComponent(id)}/preview`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
+      if(!response.ok){const body:{error?:string}=await response.json().catch(()=>({}));throw new Error(body.error==='CONNECTOR_DISCONNECTED'?'Reconnect this source before previewing.':body.error==='CONNECTOR_AUTH_REQUIRED'?'Access has expired. Reconnect this source.':body.error==='CONNECTOR_EMPTY_SNAPSHOT'?'No data was found. Check the source and try again.':body.error==='CONNECTOR_PERMISSION_REQUIRED'?'This account does not have permission to read the selected data.':'Unable to preview this source. Check the connection and try again.');}
+      const data:DatasetPreview=await response.json();setConnectorPreview(data);
+    }catch(error){setUploadMessage(error instanceof Error?error.message:'Unable to preview this source.');}
+    finally{setConnectorPreviewBusy(false);}
+  }
+  async function connectSource(){
+    if(!canManageConnectors||connectorBusy||!selectedTemplate)return;
+    setConnectorBusy(true);setUploadMessage('');
+    try{
+      let configuration:Record<string,string>={};
+      if(connectorProvider==='GOOGLE_SHEETS'){
+        const entered=spreadsheetInput.trim();let spreadsheetId=entered;
+        if(entered.startsWith('https://')){
+          const url=new URL(entered);
+          if(url.hostname!=='docs.google.com')throw new Error('Paste a valid Google Sheets URL or spreadsheet ID.');
+          const match=url.pathname.match(/^\\/spreadsheets\\/d\\/([A-Za-z0-9_-]{10,200})(?:\\/|$)/);
+          if(!match)throw new Error('Paste a valid Google Sheets URL or spreadsheet ID.');
+          spreadsheetId=match[1];
+        }
+        const tab=sheetRange.trim();
+        const range=!tab?'A:ZZ':/!|:/.test(tab)?tab:`'${tab.replace(/'/g,"''")}'!A:ZZ`;
+        configuration={spreadsheetId,range};
+      }else{
+        let shop=shopifyStore.trim().toLowerCase().replace(/^https?:\\/\\//,'').replace(/\\/.*$/,'');
+        const admin=/admin\\.shopify\\.com\\/store\\/([a-z0-9-]+)/.exec(shopifyStore.toLowerCase());if(admin)shop=admin[1];
+        if(shop&&!shop.endsWith('.myshopify.com'))shop=`${shop}.myshopify.com`;
+        configuration={shop};
+      }
+      const created=await dashboardAuthenticatedFetch(`${workspaceApi}/connectors`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:connectorName.trim()||(connectorProvider==='GOOGLE_SHEETS'?'Google Sheets':'Shopify'),provider:connectorProvider,configuration})});
+      if(!created.ok){const body:{error?:string}=await created.json().catch(()=>({}));throw new Error(body.error==='CONNECTOR_NOT_CONFIGURED'?'This connection is not configured yet. Contact your workspace administrator.':'Unable to create the connection. Check the details and your permissions.');}
+      const body:{connectorId:string}=await created.json();setSelectedConnectorId(body.connectorId);setConnectorPreview(null);
+      const authorization=await dashboardAuthenticatedFetch(`${workspaceApi}/connectors/${encodeURIComponent(body.connectorId)}/authorize`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
+      if(!authorization.ok){const error:{error?:string}=await authorization.json().catch(()=>({}));throw new Error(error.error==='CONNECTOR_NOT_CONFIGURED'?'This connection is not configured yet. Contact your workspace administrator.':'Unable to start secure authorization. The connection was saved; select it below to retry.');}
+      const result:{authorizationUrl:string}=await authorization.json();const authUrl=new URL(result.authorizationUrl);
+      if(authUrl.protocol!=='https:')throw new Error('The provider returned an invalid sign-in address.');
+      try{sessionStorage.setItem('averidi-studio-connector-objective',selectedTemplate);}catch{}
+      window.location.assign(authUrl.href);
+    }catch(error){setUploadMessage(error instanceof Error?error.message:'Unable to connect this source.');setConnectorBusy(false);setReloadKey(value=>value+1);}
+  }
+  async function confirmConnectorImport(){
+    if(!selectedConnectorId||!connectorPreview||!selectedTemplate||connectorBusy||processingConnector)return;
+    const selectedConnection=connections.find(item=>item.id===selectedConnectorId);
+    const sourceDataset=selectedConnection?.source.datasets[0];
+    if(!sourceDataset){setUploadMessage('The connected source has no available dataset. Reconnect it or contact support.');return;}
+    if(sourceDataset.activeVersionId&&!window.confirm(`Import the latest data from ${selectedConnection?.source.name??'this source'}? The current verified version stays active until the new import is prepared successfully.`))return;
+    setConnectorBusy(true);setUploadMessage('');
+    try{
+      const response=await dashboardAuthenticatedFetch(`${workspaceApi}/connectors/${encodeURIComponent(selectedConnectorId)}/import`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:'{}'});
+      if(!response.ok){const body:{error?:string}=await response.json().catch(()=>({}));throw new Error(body.error==='CONNECTOR_DISCONNECTED'?'Reconnect this source before importing.':body.error==='IMPORT_IN_PROGRESS'?'An import is already running for this source. Check its status before trying again.':'Unable to start the import. Your current data has not been replaced.');}
+      const result:{datasetId:string;jobId:string}=await response.json();
+      setProcessingConnector({datasetId:result.datasetId,jobId:result.jobId});setUploadMessage('Import confirmed. We’re preparing your data.');setConnectorPreview(null);setUploadStage('QUEUED');
+    }catch(error){setUploadMessage(error instanceof Error?error.message:'Unable to import this source.');}
+    finally{setConnectorBusy(false);}
+  }
+  useEffect(()=>{
+    if(!processingConnector)return;
+    let stopped=false;let timer:ReturnType<typeof setTimeout>;
+    async function check(){
+      try{
+        const [versionsResponse,jobsResponse]=await Promise.all([
+          dashboardAuthenticatedFetch(`${workspaceApi}/datasets/${encodeURIComponent(processingConnector!.datasetId)}/versions`,{credentials:'same-origin',cache:'no-store'}),
+          dashboardAuthenticatedFetch(`${workspaceApi}/jobs`,{credentials:'same-origin',cache:'no-store'})
+        ]);
+        if(!versionsResponse.ok||!jobsResponse.ok)throw new Error('Unable to check source preparation status.');
+        const versions=await versionsResponse.json() as {versions:Array<{id:string;status:string;importSummary?:Record<string,unknown>|null}>};
+        const jobs=await jobsResponse.json() as {jobs:Array<{id:string;status:string;errorCode?:string|null}>};
+        if(stopped)return;
+        const version=versions.versions.find(item=>item.importSummary?.jobId===processingConnector!.jobId);
+        if(version){setProcessingUpload({datasetId:processingConnector!.datasetId,versionId:version.id});setProcessingConnector(null);setUploadMessage('Import received. Checking and preparing your data…');setUploadStage('QUEUED');setReloadKey(value=>value+1);return;}
+        const job=jobs.jobs.find(item=>item.id===processingConnector!.jobId);
+        if(job&&['FAILED','CANCELLED'].includes(job.status)){setUploadMessage('The source could not be imported. Your previous verified data remains unchanged.');setUploadStage('FAILED');setProcessingConnector(null);return;}
+        if(job&&['SUCCEEDED','COMPLETED'].includes(job.status)){setUploadMessage('The source import finished, but its prepared version was not found. Refresh the connection and try again.');setUploadStage('FAILED');setProcessingConnector(null);return;}
+      }catch(error){if(!stopped)setUploadMessage(error instanceof Error?error.message:'Unable to check source preparation status.');}
+      if(!stopped)timer=setTimeout(check,2500);
+    }
+    void check();return ()=>{stopped=true;clearTimeout(timer);};
+  },[processingConnector,workspaceApi]);
   async function previewUpload(){
     if(!canUpload||!uploadFile||previewBusy||uploadBusy)return;
     setPreviewBusy(true);setUploadMessage("");setUploadPreview(null);
@@ -460,7 +571,7 @@ export default function DashboardStudioPage() {
 
   const uploadableDatasets=datasets.filter(dataset=>dataset.status!=="ARCHIVED"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate)&&!views.some(item=>item.datasetId===dataset.id&&item.definition.template!==selectedTemplate));
   const uploadableViews=views.filter(item=>item.definition.template===selectedTemplate&&uploadableDatasets.some(dataset=>dataset.id===item.datasetId));
-  const journeyStage:DashboardJourneyStage=!showSetup?'DASHBOARD_READY':studioSection==='create'||!selectedTemplate?'OBJECTIVE_SELECTION':uploadBusy||!!processingUpload||!!uploadFile?'DATA_REVIEW':!selectedDataset?'DATA_SELECTION':'DATA_REVIEW';
+  const journeyStage:DashboardJourneyStage=!showSetup?'DASHBOARD_READY':studioSection==='create'||!selectedTemplate?'OBJECTIVE_SELECTION':uploadBusy||!!processingUpload||!!processingConnector||!!uploadFile?'DATA_REVIEW':!selectedDataset?'DATA_SELECTION':'DATA_REVIEW';
   const journeyObjective=DASHBOARD_TEMPLATES.find(template=>template.key===selectedTemplate)?.name;
   if(readyUpload&&selectedTemplate&&(['SALES','MARKETING','FINANCIAL','OPERATIONS'] as DashboardTemplateKey[]).includes(selectedTemplate)){
     if(selectedTemplate==='SALES'){
