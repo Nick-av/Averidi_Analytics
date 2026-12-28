@@ -6,7 +6,8 @@ export {analysisQuerySchema,type AnalysisQuery} from "./query-contracts";
 import {normalizeBusinessUnits,canonicalUnit} from '../metrics/units';
 import {calculateProductMetrics} from '../metrics/customer-product-metrics';
 import {calculateSalesAnalysisExtendedMetrics,calculateSalesCustomerMetrics,prepareSalesAnalysisPopulation,salesChartAnalysisResult} from '../sales/custom-measures';
-import {salesMeasureConcepts,salesDimensionConcepts,salesMetricRulesToEngineSemantics} from '../sales/metric-rules';
+import {salesMetricRulesToEngineSemantics} from '../sales/metric-rules';
+import {isMeasureConcept,isDimensionConcept} from './mapping-roles';
 import {salesAnalysisConfirmationSchema} from '../sales/contracts';
 import type {DashboardMetricRules} from '../../features/datasets/metric-rules';
 import {z} from 'zod';
@@ -30,13 +31,11 @@ import {comparisonOptionsSchema,resolveComparisonPeriods,type ComparisonPeriods}
 
 
 
-const measures=new Set(['REVENUE','GROSS','COST','QUANTITY','TAX','SHIPPING',...salesMeasureConcepts,'MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','INVENTORY_ON_HAND','INVENTORY_DEMAND','INVENTORY_STOCKOUT','INVENTORY_COGS','INVENTORY_VALUE','INVENTORY_AVG_VALUE','OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','OPERATIONS_DOWNTIME','OPERATIONS_DOWNTIME_HOURS','OPERATIONS_CAPACITY']);
-const dimensions=new Set(['PRODUCT','CUSTOMER',...salesDimensionConcepts,'CUSTOMER_SEGMENT','CATEGORY','SUBCATEGORY','CHANNEL','CAMPAIGN','GEOGRAPHY','STATUS','CURRENCY','TIME']);
-export function confirmedDimensions(confirmation:AnalysisConfirmation,scope:'ALL'|'SALES_CHART'|'FINANCE'|'MARKETING'|'OPERATIONS'='ALL'){return confirmation.confirmedMappings.filter(m=>dimensions.has(m.canonicalConcept)&&(scope==='MARKETING'||m.canonicalConcept!=='CAMPAIGN')).map(m=>({field:m.sourceField,concept:m.canonicalConcept,role:m.canonicalConcept==='TIME'?'DATE' as const:'DIMENSION' as const}));}
-export function retainedTextFields(confirmation:AnalysisConfirmation){return confirmation.confirmedMappings.filter(m=>!measures.has(m.canonicalConcept)&&m.canonicalConcept!=='IGNORE'&&m.canonicalConcept!=='TIME').map(m=>m.sourceField);}
+export function confirmedDimensions(confirmation:AnalysisConfirmation,scope:'ALL'|'SALES_CHART'|'FINANCE'|'MARKETING'|'OPERATIONS'='ALL'){return confirmation.confirmedMappings.filter(m=>isDimensionConcept(m.canonicalConcept)&&(scope==='MARKETING'||m.canonicalConcept!=='CAMPAIGN')).map(m=>({field:m.sourceField,concept:m.canonicalConcept,role:m.canonicalConcept==='TIME'?'DATE' as const:'DIMENSION' as const}));}
+export function retainedTextFields(confirmation:AnalysisConfirmation){return confirmation.confirmedMappings.filter(m=>!isMeasureConcept(m.canonicalConcept)&&m.canonicalConcept!=='IGNORE'&&m.canonicalConcept!=='TIME').map(m=>m.sourceField);}
 export type DashboardAnalysis={frame?:import('../columnar/engine').ColumnarFrame;engineVersion:number;quality:{status:'FAIL'|'PASS';issues:{code:string;message:string}[];warnings:{code:string;message:string}[];sourceRows:number;selectedRows:number;duplicateRows:number};outcomes:MetricOutcome[];dimensions:ReturnType<typeof confirmedDimensions>;comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null;comparisonPeriods?:ComparisonPeriods};
 export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,query:AnalysisQuery={filters:[],compare:false},historyRows:DashboardRow[]=prepared.rows,scope:'ALL'|'SALES_CHART'|'FINANCE'|'MARKETING'|'OPERATIONS'='ALL'):DashboardAnalysis{
- const mappings=confirmation.confirmedMappings.map(m=>({...m,status:'CONFIRMED',role:m.canonicalConcept==='IGNORE'?'IGNORE':measures.has(m.canonicalConcept)?'MEASURE':'DIMENSION'}));
+ const mappings=confirmation.confirmedMappings.map(m=>({...m,status:'CONFIRMED',role:m.canonicalConcept==='IGNORE'?'IGNORE':isMeasureConcept(m.canonicalConcept)?'MEASURE':'DIMENSION'}));
  // Shared orchestration reads only neutral metadata. Sales policy is parsed only
  // for Sales scopes and never acts as the validation contract for other domains.
  const salesConfirmation=(scope==='ALL'||scope==='SALES_CHART')?salesAnalysisConfirmationSchema.parse(confirmation):null;
