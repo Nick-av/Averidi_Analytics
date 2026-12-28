@@ -63,15 +63,8 @@ export const metricRulesBaseSchema = z.object({
   grain: z.enum(rowGrains),
   rowAmountsConfirmed:z.boolean().optional(),
   units:unitRulesSchema.optional(),
-  customerHistoryConfirmed:z.boolean().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).nullable(),
   currencyMode: z.enum(["SINGLE","MULTI","UNSPECIFIED"]),
-  inventorySnapshotConfirmed:z.boolean().optional(),
-  inventorySnapshotUniqueProducts:z.boolean().optional(),
-  inventoryDemandPeriodDays:z.number().int().min(1).max(366).optional(),
-  inventoryLeadTimeDays:z.number().positive().max(365).optional(),
-  inventorySafetyDays:z.number().min(0).max(365).optional(),
-  inventoryTurnoverPeriodConfirmed:z.boolean().optional(),
 }).passthrough();
 
 export function addNeutralMetricRuleIssues(value:{currencyMode:"SINGLE"|"MULTI"|"UNSPECIFIED";currency:string|null},ctx:z.RefinementCtx){
