@@ -107,3 +107,32 @@ export function isPreparedDatasetManifest(value: unknown): value is ReturnType<t
   }
   return true;
 }
+
+/** Validate the duplicate-decision artifact as a complete, version-bound audit record. */
+export function isDuplicateDecisionDocument(
+ value:unknown,sourceVersionId:string,sourceRowCount:number,
+ resolution?:{detected:number;removed:number;retained:number;unresolved:number;identityField:string|null;sourceRowCount:number}
+):value is {contract:"averidi.studio.duplicate-decisions";contractVersion:1;sourceVersionId:string;decisions:Array<{sourceRowIndex:number;decision:"REMOVED"|"RETAINED_UNRESOLVED";reason:string;identityField:string|null}>}{
+ if(!value||typeof value!=="object"||Array.isArray(value))return false;
+ const document=value as Record<string,unknown>;
+ if(document.contract!=="averidi.studio.duplicate-decisions"||document.contractVersion!==1||document.sourceVersionId!==sourceVersionId||!Array.isArray(document.decisions))return false;
+ const decisions=document.decisions as unknown[];
+ if(!decisions.every(decision=>{
+  if(!decision||typeof decision!=="object"||Array.isArray(decision))return false;
+  const item=decision as Record<string,unknown>;
+  return Number.isSafeInteger(item.sourceRowIndex)&&Number(item.sourceRowIndex)>=0&&Number(item.sourceRowIndex)<sourceRowCount&&
+   (item.decision==="REMOVED"||item.decision==="RETAINED_UNRESOLVED")&&typeof item.reason==="string"&&item.reason.trim().length>0&&
+   (item.identityField===null||typeof item.identityField==="string"&&item.identityField.length>0);
+ }))return false;
+ if(new Set(decisions.map(decision=>(decision as Record<string,unknown>).sourceRowIndex)).size!==decisions.length)return false;
+ if(resolution){
+  const removed=decisions.filter(decision=>(decision as Record<string,unknown>).decision==="REMOVED").length;
+  const unresolved=decisions.length-removed;
+  if(resolution.sourceRowCount!==sourceRowCount||resolution.detected!==resolution.removed+resolution.retained||
+     resolution.removed!==removed||resolution.unresolved!==unresolved||resolution.unresolved>resolution.retained||
+     decisions.length!==resolution.detected||
+     decisions.some(decision=>(decision as Record<string,unknown>).identityField!==resolution.identityField))return false;
+ }
+ return true;
+}
+
