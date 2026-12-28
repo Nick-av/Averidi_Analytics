@@ -68,6 +68,13 @@ export const definitionSchema = z.object({
     const widgetIds = new Set(data.widgets.map(widget => widget.id));
     const sectionIds = [...data.visualization.sections.kpis,...data.visualization.sections.trends,...data.visualization.sections.breakdowns];
     if (new Set(sectionIds).size !== sectionIds.length || sectionIds.some(id => !widgetIds.has(id))) ctx.addIssue({code:"custom",message:"Domain visualization sections must reference unique existing widgets."});
+    const widgetById = new Map(data.widgets.map(widget => [widget.id,widget]));
+    if (data.visualization.sections.kpis.some(id => widgetById.get(id)?.kind !== "KPI") ||
+        data.visualization.sections.trends.some(id => widgetById.get(id)?.kind !== "LINE") ||
+        data.visualization.sections.breakdowns.some(id => {
+          const kind = widgetById.get(id)?.kind;
+          return !kind || kind === "KPI" || kind === "LINE" || kind === "SALES_TREND";
+        })) ctx.addIssue({code:"custom",message:"Domain visualization sections must match their widget presentation kinds."});
   }
   if (data.auto?.labels && Object.keys(data.auto.labels).length>40) ctx.addIssue({code:"custom",message:"Too many automatic dashboard widget labels."});
   if (data.auto?.panelOrder && new Set(data.auto.panelOrder).size!==data.auto.panelOrder.length) ctx.addIssue({code:"custom",message:"Duplicate automatic dashboard section ordering."});
