@@ -2,16 +2,12 @@ import {OPERATIONS_METRIC_DEFINITIONS} from "./metric-definitions";
 import {createHash} from "node:crypto";
 import {projectDashboardBusinessRows} from "./canonical-metric-rows";
 import {eligibleMetricMappings,type MetricContext,type MetricDefinition,type MetricOutcome} from "./metric-engine";
+import type {OperationsMetricRules} from "./contracts";
 
 /** Governed operations metrics only use explicitly confirmed period-aligned totals.
  * Never infer working time or completion status from arbitrary IDs/row labels. */
 
-export type OperationsPolicy={
- operationsPeriodConfirmed?:boolean;
- operationsHoursBasisConfirmed?:boolean;
- operationsCycleTimeBasisConfirmed?:boolean;
- operationsErrorsAreDefectiveUnits?:boolean;
-};
+export type OperationsPolicy=OperationsMetricRules;
 export function calculateDashboardOperationsMetrics(ctx:MetricContext,policy:OperationsPolicy):MetricOutcome[]{
  const projected=projectDashboardBusinessRows(ctx.rows,ctx.mappings);
  return OPERATIONS_METRIC_DEFINITIONS.map(definition=>{
