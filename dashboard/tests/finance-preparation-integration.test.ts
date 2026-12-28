@@ -39,6 +39,7 @@ test("Finance lifecycle: upload, automatic preparation, scoped confirmation, Fin
   assert.equal(data.analysis.outcomes.find(x=>x.key==="REVENUE")?.value,100);
   assert.equal(data.analysis.outcomes.find(x=>x.key==="PROFIT")?.value,60);\n  assert.equal(data.analysis.comparison?.REVENUE.previous,50);
   assert.ok(data.analysis.comparison,"Finance-owned comparison results must be attached to the dashboard analysis");
+  assert.equal(data.analysis.outcomes.some(x=>x.key.startsWith("MARKETING_")||x.key.startsWith("OPERATIONS_")),false);
   assert.equal(data.analysis.comparison.REVENUE.current,100);
   assert.equal(data.analysis.comparison.REVENUE.previous,50);\n  const grouped=await (await import("../src/features/analysis/views")).readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,{filters:[{type:"DATE_RANGE",field:"order_date",value:"2026-01-01",end:"2026-01-02"}],compare:false});\n  const revenueChart=grouped.widgets.find(w=>w.metricKey==="REVENUE"&&w.kind==="BAR");\n  assert.deepEqual(revenueChart?.series.map(point=>[point.label,point.value]),[["Assembly",100],["Packaging",200]]);
   const nextVersion=await uploadDomainVersion(f,second,"finance-lifecycle-v2.csv");
