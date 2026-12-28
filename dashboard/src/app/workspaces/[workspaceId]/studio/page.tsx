@@ -21,11 +21,11 @@ import type {DashboardJourneyStage} from '../../../../components/studio/dashboar
 import DashboardDataPreview from '../../../../components/studio/DashboardDataPreview';
 import {datasetVersionChangeLabel,datasetVersionImportModeLabel,datasetVersionRecordCount,datasetVersionSourceLabel,datasetVersionStatusLabel} from '../../../../features/datasets/version-history';
 import {datasetRequestId} from '../../../../engines/sales/upload-intent';
-const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string;description:string}[]=[
- {key:'SALES',name:'Sales',description:'Revenue, orders, average order value, profit and top products, customers and regions.'},
- {key:'MARKETING',name:'Marketing',description:'Spend, impressions, clicks, conversions and return on ad spend by channel and campaign.'},
- {key:'FINANCIAL',name:'Finance',description:'Revenue, costs, profit and margins over time and by segment, product or region.'},
- {key:'OPERATIONS',name:'Operations',description:'Volumes, lead and delivery times, costs and defect rates by supplier, carrier or location.'},
+const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string}[]=[
+ {key:'SALES',name:'Sales'},
+ {key:'MARKETING',name:'Marketing'},
+ {key:'FINANCIAL',name:'Finance'},
+ {key:'OPERATIONS',name:'Operations'},
 ];
 
 type Widget=DashboardWidget;
@@ -460,7 +460,7 @@ export default function DashboardStudioPage() {
 
   const uploadableDatasets=datasets.filter(dataset=>dataset.status!=="ARCHIVED"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate)&&!views.some(item=>item.datasetId===dataset.id&&item.definition.template!==selectedTemplate));
   const uploadableViews=views.filter(item=>item.definition.template===selectedTemplate&&uploadableDatasets.some(dataset=>dataset.id===item.datasetId));
-  const journeyStage:DashboardJourneyStage=!showSetup?'DASHBOARD_READY':studioSection==='create'||!selectedTemplate?'OBJECTIVE_SELECTION':uploadBusy||!!processingUpload||!!uploadFile?'DATA_REVIEW':!selectedDataset?'DATA_SELECTION':'DATA_REVIEW';
+  const journeyStage:DashboardJourneyStage=!showSetup?'DASHBOARD_READY':studioSection==='create'||!selectedTemplate?'OBJECTIVE_SELECTION':uploadBusy||!!processingUpload?'DASHBOARD_GENERATION':uploadPreview?'DATA_REVIEW':uploadFile?'DATA_REVIEW':'DATA_SELECTION';
   const journeyObjective=DASHBOARD_TEMPLATES.find(template=>template.key===selectedTemplate)?.name;
   if(readyUpload&&selectedTemplate&&(['SALES','MARKETING','FINANCIAL','OPERATIONS'] as DashboardTemplateKey[]).includes(selectedTemplate)){
     if(selectedTemplate==='SALES'){
@@ -525,14 +525,13 @@ export default function DashboardStudioPage() {
       {([['create','Choose objective'],['data','Add data'],['view','View dashboard']] as const).map(([section,label])=><button key={section} type="button" aria-pressed={studioSection===section} onClick={()=>navigateStudioSection(section)} style={{padding:'11px 18px',borderRadius:9,border:'1px solid #174f76',background:studioSection===section?'#174f76':'#fff',color:studioSection===section?'#fff':'#174f76',fontWeight:700}}>{label}</button>)}
     </nav>
     {showSetup?<section className="av-studio-setup" aria-label={studioSection==='data'?'Upload and review data':'Dashboard setup'} style={{padding:20,border:'1px solid #d6e1eb',borderRadius:14,background:'#fafcff',marginTop:12}}><h2>{studioSection==='data'?'Add your business data':'Choose your business objective'}</h2>
-    <p>{studioSection==='data'?'Add a file or choose a prepared dataset. Studio will process new uploads in the background and hand over the selected version when ready.':'Choose what you want to understand. Add your data and Studio will validate and prepare it in the background before handing it to your selected dashboard.'}</p>
+    {studioSection==='data'?<p>Add a file or connect a source. We’ll check your data, then continue automatically when it’s ready.</p>:null}
     {(studioSection==='create'||studioSection==='data'&&!selectedTemplate)?<>
     <section aria-label="Choose dashboard type" style={{marginTop:24,padding:20,border:'1px solid #ccd4de',borderRadius:12}}>
-      <h2>What would you like to understand about your business?</h2>
-      <p>Choose an objective. You’ll use the same guided setup for every dashboard type.</p>
+      <h2>Choose your dashboard</h2>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:12}}>
         {OFFERED_TEMPLATES.map(template=><button key={template.key} type="button" aria-pressed={selectedTemplate===template.key} onClick={()=>{setReadyUpload(null);setUploadDatasetId("");setUploadViewId("");registrationRequestId.current="";setUploadMode("REPLACE");setRecordIdentityField("");setSelectedTemplate(template.key);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');if(template.key==='SALES')url.searchParams.set('sales','1');else url.searchParams.set('auto',template.key);window.history.replaceState(null,'',url);}} style={{padding:16,textAlign:'left',border:selectedTemplate===template.key?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:selectedTemplate===template.key?'#eef5fc':'transparent',color:'inherit',cursor:'pointer'}}>
-          <strong>{template.name}</strong><span style={{display:'block',marginTop:8}}>{template.description}</span>
+          <strong>{template.name}</strong>
         </button>)}
       </div>
       {selectedTemplate?<p role="status">Selected: {DASHBOARD_TEMPLATES.find(t=>t.key===selectedTemplate)?.name}. Add your data below to continue.</p>:null}
@@ -550,7 +549,7 @@ export default function DashboardStudioPage() {
       {dataEntryMethod==='upload'?<>
       {!canUpload?<p role="status">Your workspace role does not allow uploads. Ask a workspace owner or an editor with data access to upload this file.</p>:null}
       <form onSubmit={uploadData} style={{display:"grid",gap:10,margin:"16px 0",padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
-        <h3 style={{margin:0}}>Add your business data</h3>
+        <h3 style={{margin:0}}>1. Add your data</h3>
         <fieldset disabled={!canUpload||uploadBusy||!!processingUpload} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:10}}><legend style={{fontWeight:600}}>Choose a file</legend>
         <label>Dashboard to update (optional)
           <select value={uploadViewId} onChange={event=>{const viewId=event.target.value;const target=uploadableViews.find(item=>item.id===viewId);setUploadViewId(viewId);if(target)setUploadDatasetId(target.datasetId);setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy||loading||loadError} style={{display:"block",width:"100%",padding:8}}>
@@ -569,8 +568,8 @@ export default function DashboardStudioPage() {
         {!uploadDatasetId?<label>Name for this data
           <input required maxLength={120} value={uploadName} onChange={event=>setUploadName(event.target.value)} disabled={uploadBusy} placeholder="e.g. Monthly sales" style={{display:"block",width:"100%",padding:8}}/>
         </label>:null}
-        <label>CSV, JSON or Excel (.xlsx) file
-          <small>Accepted formats: CSV, JSON, and unencrypted XLSX. We detect the file format and preview its contents automatically. Default limits: 25 MiB, 50,000 rows, 100 columns.</small>
+        <label>Your file
+          <small>Choose a CSV, JSON or Excel file. We’ll preview it automatically.</small>
           <input required={!uploadFile} type="file" accept=".csv,.json,.xlsx" disabled={uploadBusy||previewBusy} onChange={event=>{const file=event.target.files?.[0]??null;setUploadFile(file);if(file&&!uploadName.trim()&&!uploadDatasetId)setUploadName(file.name.replace(/\.[^.]+$/, "").slice(0,120));setUploadWorksheet("");setCsvDelimiter("auto");setUploadWorksheets([]);setUploadPreview(null);setPreserveTextFields([]);setUploadStage("IDLE");setUploadMessage("");}} style={{display:"block",marginTop:6}}/>
         </label>
         {uploadFile?<p role="status">Selected file: <strong>{uploadFile.name}</strong>. Your file stays selected while you use Studio.</p>:null}
@@ -601,17 +600,18 @@ export default function DashboardStudioPage() {
           <small>This field must identify each record uniquely in both the current dataset and the uploaded file.</small>
         </label>:null}</section>:<p>Sales files use the protected Sales source and validation path. Dashboard-specific Sales interpretation remains separate.</p>}
         <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
-          <button type="button" onClick={previewUpload} disabled={!canUpload||!uploadFile||previewBusy||uploadBusy}>{previewBusy?"Checking…":"Preview file again"}</button>
-          <button type="submit" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>{uploadBusy?"Uploading…":processingUpload?"Processing data…":"Upload my data"}</button>
+          <button type="button" onClick={previewUpload} disabled={!canUpload||!uploadFile||previewBusy||uploadBusy}>{previewBusy?"Checking…":"Refresh preview"}</button>
         </div>
         </fieldset>
         {uploadPreview?<section aria-label="File preview">
-          <p><strong>{uploadPreview.rowCount}</strong> source rows, <strong>{uploadPreview.columns.length}</strong> fields, <strong>{uploadPreview.duplicateCount}</strong> exact duplicate candidates.</p>
-          {uploadPreview.profile?.duplicateResolution?<p role="status">Automatic duplicate assessment: {uploadPreview.profile.duplicateResolution.removed} safely removed, {uploadPreview.profile.duplicateResolution.retained} retained, {uploadPreview.profile.duplicateResolution.unresolved} unresolved.</p>:null}
-          {uploadPreview.profile?.emptyColumns?.length?<p role="note">Empty columns were identified and preserved: {uploadPreview.profile.emptyColumns.join(", ")}.</p>:null}
-          {uploadPreview.profile?.qualityIssues?.length?<p role="note">Automatic quality checks identified {uploadPreview.profile.qualityIssues.reduce((total,issue)=>total+(issue.count??0),0)} values requiring attention across {uploadPreview.profile.qualityIssues.length} fields. Original values are preserved; unsafe conversions are not used in analysis.</p>:null}
-          <p>Averidi detected your field types automatically. You can upload without reviewing individual columns.</p>
-          <p role="status">{uploadPreview.columns.filter(column=>column.dataType==="TEXT").length} text, {uploadPreview.columns.filter(column=>column.dataType==="DATE").length} date, {uploadPreview.columns.filter(column=>column.dataType==="NUMBER").length} number, and {uploadPreview.columns.filter(column=>column.dataType==="BOOLEAN").length} boolean fields recognized.</p>
+          <h3>2. Preview your data</h3>
+          <p><strong>{uploadPreview.rowCount.toLocaleString()}</strong> rows and <strong>{uploadPreview.columns.length}</strong> columns found. Check the sample below before uploading.</p>
+          <details><summary>More about these data checks</summary>
+          {uploadPreview.profile?.duplicateResolution?<p role="status">Possible duplicates: {uploadPreview.profile.duplicateResolution.removed} removed, {uploadPreview.profile.duplicateResolution.retained} retained, {uploadPreview.profile.duplicateResolution.unresolved} need review.</p>:null}
+          {uploadPreview.profile?.emptyColumns?.length?<p role="note">Empty columns: {uploadPreview.profile.emptyColumns.join(", ")}.</p>:null}
+          {uploadPreview.profile?.qualityIssues?.length?<p role="note">We found {uploadPreview.profile.qualityIssues.reduce((total,issue)=>total+(issue.count??0),0)} values to check across {uploadPreview.profile.qualityIssues.length} columns. Original values are preserved.</p>:null}
+          <p>Detected column types: {uploadPreview.columns.filter(column=>column.dataType==="TEXT").length} text, {uploadPreview.columns.filter(column=>column.dataType==="DATE").length} date, {uploadPreview.columns.filter(column=>column.dataType==="NUMBER").length} number, and {uploadPreview.columns.filter(column=>column.dataType==="BOOLEAN").length} yes/no.</p>
+          </details>
           <details><summary>Advanced: change how a field is interpreted</summary>
           {selectedTemplate!=="SALES"?<fieldset style={{display:"grid",gap:6,padding:10}}><legend>Keep selected fields as text</legend>
           {uploadPreview.columns.map(column=><label key={column.name} style={{display:"flex",alignItems:"center",gap:8}}>
@@ -622,7 +622,12 @@ export default function DashboardStudioPage() {
           {uploadPreview.profile?.uncertainDateFields?.length?<p role="note">Date formats could not be determined confidently for: {uploadPreview.profile.uncertainDateFields.join(", ")}. Original values were preserved as text. Review the source format before calculating date-based metrics.</p>:null}
           {uploadPreview.profile?.fields&&Object.entries(uploadPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<p role="note">Some columns contain empty or missing values. Dashboard-specific field interpretation will account for these values after handover.</p>:null}
           <DashboardDataPreview columns={uploadPreview.columns} rows={uploadPreview.preview} maxColumns={10} maxRows={5} ariaLabel="File preview table" formatCell={(value,column)=>previewCell(value,column.dataType??"")}/>
-          <small>Preview only; no dataset data has been saved yet.</small>
+          <small>Nothing is saved until you confirm the upload.</small>
+          <div style={{marginTop:14,display:"grid",gap:8}}>
+            <h3 style={{margin:0}}>3. Confirm and upload</h3>
+            <p style={{margin:0}}>When the upload and data checks are complete, Studio will continue to your dashboard setup automatically.</p>
+            <button type="submit" className="av-button-primary" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>{uploadBusy?"Uploading…":processingUpload?"Preparing data…":"Confirm and upload"}</button>
+          </div>
         </section>:null}
         {uploadStage==="TRANSFERRING"&&uploadPercent!==null?<div aria-label="File upload progress"><progress value={uploadPercent} max={100} style={{width:"100%"}}/>{uploadPercent}% uploaded</div>:null}
         {processingUpload?<p role="status">File received. Checking dataset processing status…</p>:null}
