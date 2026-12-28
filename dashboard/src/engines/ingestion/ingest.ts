@@ -165,6 +165,28 @@ function dateWithOrder(value:string,order:DateOrder|null){
 function quantile(values:number[],q:number){if(!values.length)return null;const a=[...values].sort((x,y)=>x-y),p=(a.length-1)*q,l=Math.floor(p),u=Math.ceil(p);return l===u?a[l]:a[l]+(a[u]-a[l])*(p-l)}
 function canonicalRow(row:DashboardRow,headers:string[]){return JSON.stringify(headers.map(h=>row[h]??null))}
 
+/** Recognize only explicit row-record keys; document/order/customer IDs may repeat across line items. */
+function dedicatedRowIdentityHeader(name:string){
+  const compact=name.trim().toLowerCase().replace(/[\\s_-]+/g,'');
+  return /^(?:record|row|entry|lineitem)(?:id|key|identifier)$/.test(compact);
+}
+
+/** Validate an explicitly selected import identity without deleting or merging any rows. */
+export function validateRowIdentity(rows:DashboardRow[],identityField:string){
+  const field=identityField.trim();
+  if(!field||field.length>120)throw new DashboardIngestValidationError("Choose one valid row identity field.");
+  const seen=new Set<string>();
+  for(const row of rows){
+    if(!Object.prototype.hasOwnProperty.call(row,field))throw new DashboardIngestValidationError("The selected row identity field is missing from a prepared record.");
+    const value=row[field];
+    if(value===null||value===undefined||String(value).trim()==="")throw new DashboardIngestValidationError("Every prepared record needs a nonempty row identity.");
+    const key=String(value).trim();
+    if(seen.has(key))throw new DashboardIngestValidationError("The selected row identity field must be unique across the prepared dataset.");
+    seen.add(key);
+  }
+}
+
+
 function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[]):DashboardPreparedData{
   if(matrix.length<2)throw new DashboardIngestValidationError("The dataset needs a header row and at least one data row.");
   const headers=uniqueHeaders(matrix[0]);
@@ -244,7 +266,7 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
   // Resolve only exact repeats carrying a dedicated row/transaction identity.
   // Order and invoice identifiers are deliberately excluded: repeated document
   // identifiers commonly represent legitimate line items or split transactions.
-  const identityCandidates=columns.filter(column=>/^(?:record|row|line[ _-]?item|entry)[ _-]?(?:id|key)$/i.test(column.name));
+  const identityCandidates=columns.filter(column=>dedicatedRowIdentityHeader(column.name));
   const identityColumn=identityCandidates.length===1?identityCandidates[0].name:null;
   const exactSeen=new Set<string>();let duplicateCount=0,removedDuplicates=0,unresolvedDuplicates=0,identityConflicts=0;
   const identityRows=new Map<string,string>();
