@@ -592,7 +592,7 @@ export default function DashboardStudioPage() {
 
   const uploadableDatasets=datasets.filter(dataset=>dataset.status!=="ARCHIVED"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate)&&!views.some(item=>item.datasetId===dataset.id&&item.definition.template!==selectedTemplate));
   const uploadableViews=views.filter(item=>item.definition.template===selectedTemplate&&uploadableDatasets.some(dataset=>dataset.id===item.datasetId));
-  const journeyStage:DashboardJourneyStage=!showSetup?'DASHBOARD_READY':studioSection==='create'||!selectedTemplate?'OBJECTIVE_SELECTION':uploadBusy||!!processingUpload||!!processingConnector||!!uploadFile?'DATA_REVIEW':!selectedDataset?'DATA_SELECTION':'DATA_REVIEW';
+  const journeyStage:DashboardJourneyStage=!showSetup?'DASHBOARD_READY':studioSection==='create'||!selectedTemplate?'OBJECTIVE_SELECTION':uploadBusy||!!processingUpload||!!processingConnector?'DASHBOARD_GENERATION':uploadFile||!!uploadPreview||!!connectorPreview?'DATA_REVIEW':!selectedDataset?'DATA_SELECTION':'DATA_REVIEW';
   const journeyObjective=DASHBOARD_TEMPLATES.find(template=>template.key===selectedTemplate)?.name;
   if(readyUpload&&selectedTemplate&&(['SALES','MARKETING','FINANCIAL','OPERATIONS'] as DashboardTemplateKey[]).includes(selectedTemplate)){
     if(selectedTemplate==='SALES'){
