@@ -51,7 +51,14 @@ export function generateDashboardConfig(template:DashboardTemplateKey,metrics:Me
  const candidateKeys=[...selected.primary,...selected.supporting];
  const keys=(template==="CUSTOM"?definitions.map(m=>m.key).filter(k=>ready.has(k)).slice(0,3):candidateKeys.filter(k=>ready.has(k)||template==="CUSTOMER"&&metrics.some(m=>m.key===k&&m.requiresPeriod===true))).filter((key,index,all)=>all.indexOf(key)===index).slice(0,30);
  const selectedKeys=keys.slice(0,30);
- const widgets:DashboardWidget[]=selectedKeys.map((key,index)=>({id:"metric-"+key.toLowerCase(),kind:productField?"BAR":"KPI",dimensionField:productField,metricKey:key,title:definitions.find(m=>m.key===key)!.label+(productField?" by product":""),visible:true,order:index}));
+ const financeDateField=template==='FINANCIAL'?confirmedDimensions.find(d=>d.role==='DATE')?.field:undefined;
+ const financeCategoryField=template==='FINANCIAL'?confirmedDimensions.find(d=>d.role==='DIMENSION'&&d.concept==='CATEGORY')?.field:undefined;
+ const widgets:DashboardWidget[]=selectedKeys.map((key,index)=>{
+  const financeTrend=template==='FINANCIAL'&&Boolean(financeDateField)&&['REVENUE','COST'].includes(key);
+  return {id:financeTrend?'finance-'+key.toLowerCase()+'-trend':"metric-"+key.toLowerCase(),kind:productField?"BAR":financeTrend?"LINE":"KPI",dimensionField:productField??(financeTrend?financeDateField:undefined),metricKey:key,title:definitions.find(m=>m.key===key)!.label+(productField?" by product":financeTrend?" over time":""),visible:true,order:index};
+ });
+ if(template==='FINANCIAL'&&financeCategoryField&&ready.has('COST')&&!widgets.some(widget=>widget.id==='finance-cost-by-category'))
+  widgets.push({id:'finance-cost-by-category',kind:'BAR',dimensionField:financeCategoryField,metricKey:'COST',title:'Cost by category',visible:true,order:widgets.length});
  return {schemaVersion:1,template,templateVersion:1,name:name?.trim().slice(0,120)||selected.name,widgets};
 }
 export function customizeDashboardConfig(original:DashboardConfig,input:{widgets?:Array<{id:string;visible?:boolean;order?:number;title?:string}>;name?:string;sectionTitles?:Partial<Record<DashboardSectionKey,string>>}):DashboardConfig{
