@@ -1,5 +1,5 @@
 import {readFinanceConfiguration} from '../../engines/finance/configuration';
-import {analysisConfirmationSchema,type AnalysisConfirmation} from '../../engines/analysis/query-contracts';
+import {analysisConfirmationSchema} from '../../engines/analysis/query-contracts';
 import {financeMetricRulesSchema,type FinanceAnalysisConfirmation} from '../../engines/finance/contracts';
 
 /** Finance-owned preparation of the exact prepared version's confirmed analysis contract. */
