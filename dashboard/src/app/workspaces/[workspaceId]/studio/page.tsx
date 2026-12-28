@@ -19,7 +19,6 @@ import {DASHBOARD_TEMPLATES,type DashboardTemplateKey,type DashboardConfig,type 
 import DashboardSetupFrame from '../../../../components/studio/DashboardSetupFrame';
 import type {DashboardJourneyStage} from '../../../../components/studio/dashboard-journey-contracts';
 import DashboardDataPreview from '../../../../components/studio/DashboardDataPreview';
-import {datasetVersionChangeLabel,datasetVersionImportModeLabel,datasetVersionRecordCount,datasetVersionSourceLabel,datasetVersionStatusLabel} from '../../../../features/datasets/version-history';
 import {datasetRequestId} from '../../../../engines/sales/upload-intent';
 type StudioConnectorProvider='GOOGLE_SHEETS'|'SHOPIFY';
 type StudioConnector={id:string;provider:StudioConnectorProvider;enabled:boolean;source:{name:string;status:string;lastErrorCode:string|null;datasets:Array<{id:string;name:string;activeVersionId:string|null}>}};
@@ -71,9 +70,6 @@ function previewCell(value:unknown,type:string){
 function uploadErrorMessage(body:{error?:string;message?:string},status:number){
  return (status===401?"Your session expired. It may have been refreshed; retry this action. If it fails again, sign in again.":status===403?"Your workspace role does not allow this action.":undefined)??body.message??(body.error&&uploadErrors[body.error])??("Upload failed (HTTP "+status+"). Please try again.");
 }
-type DatasetVersion={id:string;version:number;status:string;importMode:string;rowCount:number|null;sourceFormat:string;createdAt:string;importSummary:Record<string,unknown>|null};
-
-
 const readWorkspaceResource=dashboardAuthenticatedFetch;
 
 export default function DashboardStudioPage() {
@@ -123,13 +119,6 @@ export default function DashboardStudioPage() {
   const [previewBusy,setPreviewBusy]=useState(false);
   const [uploadPreview,setUploadPreview]=useState<DatasetPreview|null>(null);
   const [preserveTextFields,setPreserveTextFields]=useState<string[]>([]);
-  const [historyDatasetId,setHistoryDatasetId]=useState("");
-  const [versionHistory,setVersionHistory]=useState<DatasetVersion[]>([]);
-  const [activeHistoryVersionId,setActiveHistoryVersionId]=useState<string|null>(null);
-  const [rollbackTarget,setRollbackTarget]=useState("");
-  const [rollbackBusy,setRollbackBusy]=useState(false);
-  const [historyMessage,setHistoryMessage]=useState("");
-
   const [datasetError,setDatasetError]=useState("");
   const [selectedDataset,setSelectedDataset]=useState("");
   const [selectedTemplate,setSelectedTemplate]=useState<DashboardTemplateKey|null>(null);
@@ -196,7 +185,7 @@ export default function DashboardStudioPage() {
         if(!response.ok)throw new Error(response.status===401?"Sign in to view datasets.":response.status===402?"An active Dashboard subscription is required.":response.status===403?"Dataset access denied.":"Unable to load workspace datasets.");
         return response.json() as Promise<{datasets:Dataset[]}>;
       })
-      .then(data=>{if(active){const loaded=data.datasets;setDatasets(loaded);setHistoryDatasetId(previous=>loaded.some(item=>item.id===previous)?previous:loaded[0]?.id??"");setSelectedDataset(previous=>loaded.some(item=>item.id===previous&&item.status==="READY"&&(!item.dashboardType||item.dashboardType===selectedTemplate))?previous:loaded.find(item=>item.status==="READY"&&(!item.dashboardType||item.dashboardType===selectedTemplate))?.id??"");}})
+      .then(data=>{if(active){const loaded=data.datasets;setDatasets(loaded);setSelectedDataset(previous=>loaded.some(item=>item.id===previous&&item.status==="READY"&&(!item.dashboardType||item.dashboardType===selectedTemplate))?previous:loaded.find(item=>item.status==="READY"&&(!item.dashboardType||item.dashboardType===selectedTemplate))?.id??"");}})
       .catch(error=>{if(active){setDatasetError(error instanceof Error?error.message:"Unable to load datasets. Previously loaded data is retained; retry when your session is available.");}})
       .finally(()=>{if(active)setDatasetsLoading(false);});
     return ()=>{active=false;};
@@ -445,32 +434,6 @@ export default function DashboardStudioPage() {
     return ()=>{clearTimeout(timer);controller.abort();};
   },[uploadFile,uploadWorksheet,csvDelimiter,preserveTextFields,workspaceApi,canUpload]);
 
-  useEffect(()=>{
-    let active=true;
-    if(!historyDatasetId){setVersionHistory([]);setActiveHistoryVersionId(null);return;}
-    dashboardAuthenticatedFetch(`${workspaceApi}/datasets/${encodeURIComponent(historyDatasetId)}/versions`,{credentials:"same-origin",cache:"no-store"})
-      .then(async response=>{if(!response.ok)throw new Error("Unable to load version history.");return response.json() as Promise<{activeVersionId:string|null;versions:DatasetVersion[]}>;})
-      .then(data=>{if(active){setVersionHistory(data.versions);setActiveHistoryVersionId(data.activeVersionId);setRollbackTarget(previous=>data.versions.some(v=>v.id===previous&&v.status==="READY")?previous:data.activeVersionId??"");}})
-      .catch(error=>{if(active)setHistoryMessage(error instanceof Error?error.message:"History unavailable.");});
-    return ()=>{active=false;};
-  },[workspaceApi,historyDatasetId,reloadKey]);
-
-  async function restoreVersion(){
-    if(!historyDatasetId||!rollbackTarget||rollbackBusy)return;
-    const target=versionHistory.find(version=>version.id===rollbackTarget);
-    if(!target||target.status!=="READY")return;
-    if(!window.confirm(`Restore Version ${target.version} as the active dataset? Dashboards will use its records after restoration. The current version remains in history, and any pending import will be cancelled.`))return;
-    setRollbackBusy(true);setHistoryMessage("");
-    try{
-      const response=await dashboardAuthenticatedFetch(`${workspaceApi}/datasets/${encodeURIComponent(historyDatasetId)}/rollback`,{
-        method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({versionId:rollbackTarget}),
-      });
-      if(!response.ok){const body:{error?:string}=await response.json().catch(()=>({}));throw new Error(`Restore failed (${body.error??response.status})`);}
-      setHistoryMessage("Verified dataset version restored.");setReloadKey(value=>value+1);
-    }catch(error){setHistoryMessage(error instanceof Error?error.message:"Unable to restore version.");}
-    finally{setRollbackBusy(false);}
-  }
-
   const datasetForReview=datasets.find(dataset=>dataset.id===selectedDataset);
   const view=views.find(x=>x.id===selected);
   function reloadDashboards(){
@@ -649,6 +612,7 @@ export default function DashboardStudioPage() {
     </section>:null}
     <nav className="av-studio-tabs" aria-label="Studio actions" style={{display:'flex',gap:8,flexWrap:'wrap'}}>
       {([['create','Choose objective'],['data','Add data'],['view','View dashboard']] as const).map(([section,label])=><button key={section} type="button" aria-pressed={studioSection===section} onClick={()=>navigateStudioSection(section)} style={{padding:'11px 18px',borderRadius:9,border:'1px solid #174f76',background:studioSection===section?'#174f76':'#fff',color:studioSection===section?'#fff':'#174f76',fontWeight:700}}>{label}</button>)}
+      <a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/data"} style={{padding:'11px 18px',borderRadius:9,border:'1px solid #174f76',color:'#174f76',fontWeight:700,textDecoration:'none'}}>Manage data</a>
     </nav>
     {showSetup?<section className="av-studio-setup" aria-label={studioSection==='data'?'Upload and review data':'Dashboard setup'} style={{padding:20,border:'1px solid #d6e1eb',borderRadius:14,background:'#fafcff',marginTop:12}}><h2>{studioSection==='data'?'Add your business data':'Choose your business objective'}</h2>
     {studioSection==='data'?<p>Add a file or connect a source. We’ll check your data, then continue automatically when it’s ready.</p>:null}
@@ -730,6 +694,7 @@ export default function DashboardStudioPage() {
       <form onSubmit={uploadData} style={{display:"grid",gap:10,margin:"16px 0",padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
         <h3 style={{margin:0}}>1. Add your data</h3>
         <fieldset disabled={!canUpload||uploadBusy||!!processingUpload} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:10}}><legend style={{fontWeight:600}}>Choose a file</legend>
+        <details><summary>Advanced: update existing data</summary>
         <label>Dashboard to update (optional)
           <select value={uploadViewId} onChange={event=>{const viewId=event.target.value;const target=uploadableViews.find(item=>item.id===viewId);setUploadViewId(viewId);if(target)setUploadDatasetId(target.datasetId);setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy||loading||loadError} style={{display:"block",width:"100%",padding:8}}>
             <option value="">Choose a dataset directly or create a new one</option>
@@ -744,6 +709,7 @@ export default function DashboardStudioPage() {
           </select>
           <small>Choose an existing dataset to replace, append or synchronize its records. Leave this as a new dataset for a first upload.</small>
         </label>
+        </details>
         {!uploadDatasetId?<label>Name for this data
           <input required maxLength={120} value={uploadName} onChange={event=>setUploadName(event.target.value)} disabled={uploadBusy} placeholder="e.g. Monthly sales" style={{display:"block",width:"100%",padding:8}}/>
         </label>:null}
@@ -768,6 +734,7 @@ export default function DashboardStudioPage() {
           <input value={uploadWorksheet} maxLength={120} disabled={uploadBusy||previewBusy} onChange={event=>{setUploadWorksheet(event.target.value);setUploadPreview(null);setPreserveTextFields([]);}} placeholder="Optional" style={{display:"block",width:"100%",padding:8}}/>
         </label></details>
         </details>
+        <details><summary>Advanced: choose how existing data is updated</summary>
         {selectedTemplate!=="SALES"?<section aria-label="How this file updates your data" style={{border:"1px solid #ccd4de",borderRadius:8,padding:12,display:"grid",gap:8}}><h4 style={{margin:0}}>How should this file update the dataset?</h4><label>Update method
           <select value={uploadMode} disabled={uploadBusy||!uploadDatasetId} onChange={event=>setUploadMode(event.target.value as "REPLACE"|"APPEND"|"SYNCHRONIZE")} style={{display:"block",padding:8,width:"100%"}}>
             <option value="REPLACE">Replace current data</option>
@@ -779,6 +746,7 @@ export default function DashboardStudioPage() {
           <input required maxLength={120} placeholder="e.g. order_id" value={recordIdentityField} disabled={uploadBusy} onChange={event=>setRecordIdentityField(event.target.value)} style={{display:"block",padding:8,width:"100%"}}/>
           <small>This field must identify each record uniquely in both the current dataset and the uploaded file.</small>
         </label>:null}</section>:<p>Sales files use the protected Sales source and validation path. Dashboard-specific Sales interpretation remains separate.</p>}
+        </details>
         <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
           <button type="button" onClick={previewUpload} disabled={!canUpload||!uploadFile||previewBusy||uploadBusy}>{previewBusy?"Checking…":"Refresh preview"}</button>
         </div>
@@ -815,33 +783,12 @@ export default function DashboardStudioPage() {
         {uploadMessage?<p role="status">{uploadMessage}</p>:null}
       </form>
       </>:null}
-      <section aria-label="Dataset version history" style={{padding:12,border:"1px solid #ccd4de",borderRadius:8,margin:"12px 0"}}>
-        <h3 style={{marginTop:0}}>Version history</h3>
-        <p>Each successful upload creates a separate version. The active version supplies your dashboards. New uploads do not replace it until processing and validation succeed. You can restore an earlier verified version.</p>
-        <label>Dataset
-          <select value={historyDatasetId} onChange={event=>{setHistoryDatasetId(event.target.value);setHistoryMessage("");}} style={{display:"block",padding:8,maxWidth:"100%"}}>
-            {datasets.map(dataset=><option key={dataset.id} value={dataset.id}>{dataset.name}</option>)}
-          </select>
-        </label>
-        {versionHistory.length>0?<div role="region" aria-label="Dataset version history" tabIndex={0} style={{overflowX:"auto",marginTop:12}}><table><thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Source file</th><th scope="col">Update type</th><th scope="col">Records</th><th scope="col">Changes</th><th scope="col">Uploaded</th></tr></thead>
-          <tbody>{versionHistory.map(version=><tr key={version.id}>
-            <td>{version.version}{activeHistoryVersionId===version.id?" (active)":""}</td>
-            <td>{datasetVersionStatusLabel(version.status)}</td><td>{datasetVersionSourceLabel(version.importSummary,version.sourceFormat)}</td><td>{datasetVersionImportModeLabel(version.importMode)}</td><td>{datasetVersionRecordCount(version.rowCount,version.importSummary,version.status)}</td><td>{datasetVersionChangeLabel(version.importMode,version.importSummary,version.version,version.status)}</td><td>{new Date(version.createdAt).toLocaleString(presentation?.locale??'en-US',presentation?{timeZone:presentation.timezone}:undefined)}</td>
-          </tr>)}</tbody></table></div>:<p>No versions recorded yet.</p>}
-        {versionHistory.some(version=>version.status==="READY")?<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginTop:12}}>
-          <label>Verified version
-            <select value={rollbackTarget} onChange={event=>setRollbackTarget(event.target.value)} disabled={rollbackBusy}>
-              {versionHistory.filter(version=>version.status==="READY").map(version=><option key={version.id} value={version.id}>Version {version.version}{version.id===activeHistoryVersionId?" (active)":""}</option>)}
-            </select>
-          </label>
-          <button type="button" onClick={restoreVersion} disabled={!canUpload||rollbackBusy||!rollbackTarget||rollbackTarget===activeHistoryVersionId}>{rollbackBusy?"Restoring…":"Restore version"}</button>
-        </div>:null}
-        {historyMessage?<p role="status">{historyMessage}</p>:null}
-      </section>
+      <p style={{marginTop:16}}><a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/data"}>Manage data, view version history or restore an earlier version</a></p>
       {datasetsLoading?<p role="status">Loading prepared datasets…</p>:null}
       {datasetError?<div role="alert"><p>{datasetError} Previously loaded datasets have not been deleted.</p><button type="button" onClick={()=>setDatasetPoll(value=>value+1)} disabled={datasetsLoading}>Retry loading datasets</button></div>:null}
-      {!datasetsLoading&&!datasetError&&datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<div style={{marginTop:16,padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
-        <h3>Use a prepared dataset</h3>
+      {!datasetsLoading&&!datasetError&&datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<details style={{marginTop:16,padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
+        <summary>Use existing data</summary>
+        <div style={{paddingTop:10}}><p>Choose data that is already prepared for this dashboard.</p>
         <p>Choose a successfully prepared dataset to hand it directly to the selected dashboard. New uploads are handed over automatically when background preparation finishes.</p>
         <label>Prepared dataset
           <select aria-label="Prepared dataset for the selected dashboard" value={selectedDataset} onChange={event=>setSelectedDataset(event.target.value)} style={{display:"block",padding:10,margin:"8px 0 12px",maxWidth:"100%"}}>
@@ -849,7 +796,8 @@ export default function DashboardStudioPage() {
           </select>
         </label>
         <button type="button" className="av-button-primary" disabled={!canAnalyze||!datasetForReview||datasetForReview.status!=="READY"||!!datasetForReview.dashboardType&&datasetForReview.dashboardType!==selectedTemplate||!datasetForReview.latestVersionId||!!processingUpload||uploadBusy} onClick={()=>{if(datasetForReview?.status==="READY"&&(!datasetForReview.dashboardType||datasetForReview.dashboardType===selectedTemplate)&&datasetForReview.latestVersionId){setReadyUpload({datasetId:datasetForReview.id,versionId:datasetForReview.latestVersionId});setUploadMessage("Opening your selected dashboard with the prepared dataset version…");}}}>Continue with prepared dataset</button>
-      </div>:null}
+        </div>
+      </details>:null}
       {!datasetsLoading&&!datasetError&&!datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<p>No prepared datasets are available for this dashboard yet. Upload a file above; Studio will prepare it in the background.</p>:null}
 
     </>:<p role="status">Choose a dashboard type above so we can prepare your file correctly.</p>}
