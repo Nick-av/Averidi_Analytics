@@ -336,11 +336,11 @@ export async function confirmWorkspaceDatasetMetricRules(
     const mappings=(financeScope?financeConfig.confirmedMappings:marketingScope?marketingConfig.confirmedMappings:operationsScope?operationsConfig.confirmedMappings:original.confirmedMappings) as {sourceField:string;canonicalConcept:string}[]|undefined??[];
     if(!operationsScope)try{normalizeBusinessUnits([],mappings,parsed.data.units);}catch{return {ok:false as const,error:'INVALID_RULES' as const};}
     const retained=financeScope
-      ?mergeFinanceConfiguration(original,{...financeConfig,versionId:parsed.data.versionId,metricRules:parsed.data})
+      ?mergeFinanceConfiguration(original,{...financeConfig,versionId:parsed.data.versionId,metricRules:parsed.data as FinanceMetricRules})
       :marketingScope
-        ?mergeMarketingConfiguration(original,{...marketingConfig,versionId:parsed.data.versionId,metricRules:parsed.data})
+        ?mergeMarketingConfiguration(original,{...marketingConfig,versionId:parsed.data.versionId,metricRules:parsed.data as MarketingMetricRules})
         :operationsScope
-        ?mergeOperationsConfiguration(original,{...operationsConfig,versionId:parsed.data.versionId,metricRules:parsed.data})
+        ?mergeOperationsConfiguration(original,{...operationsConfig,versionId:parsed.data.versionId,metricRules:parsed.data as OperationsMetricRules})
         :{...original,metricRules:parsed.data,confirmationRequired:true};
     await tx.dashboardDatasetVersion.update({
       where:{id:latest.id},data:{semantics:retained as Prisma.InputJsonValue,semanticRevision:{increment:1}},
