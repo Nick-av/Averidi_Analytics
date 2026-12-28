@@ -5,7 +5,7 @@ function record(value:unknown):Record<string,unknown>{return value&&typeof value
 export function readMarketingConfiguration(semantics:unknown):MarketingConfiguration{
  const root=record(semantics),scoped=record(root.marketing);
  if(Object.keys(scoped).length)return {...scoped,confirmedMappings:scoped.confirmedMappings!==undefined?scoped.confirmedMappings:root.confirmedMappings,metricRules:scoped.metricRules!==undefined?scoped.metricRules:root.metricRules} as MarketingConfiguration;
- return {confirmedMappings:root.confirmedMappings,metricRules:root.metricRules};
+ return {confirmedMappings:root.confirmedMappings,metricRules:root.metricRules as MarketingMetricRules|null|undefined};
 }
 /** Update Marketing-owned settings without mutating Finance, Sales or shared settings. */
 export function mergeMarketingConfiguration(semantics:unknown,update:MarketingConfiguration):Record<string,unknown>{
