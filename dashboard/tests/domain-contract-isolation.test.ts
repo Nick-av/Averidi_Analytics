@@ -65,11 +65,15 @@ test("domain configuration invalidation does not clear another domain's rules",(
  assert.equal(finance.revenueBasis,"UNKNOWN");
  assert.equal(finance.marketingAttribution,"SOURCE_REPORTED");
  assert.equal(finance.operationsHoursBasisConfirmed,true);
+ const financeStatus=invalidateFinanceMetricRules(mixed,new Set(["STATUS"])) as Record<string,unknown>;
+ assert.equal(financeStatus.cancellationTreatment,"UNKNOWN");
  const marketing=invalidateMarketingMetricRules(mixed,new Set(["MARKETING_SPEND"])) as Record<string,unknown>;
- assert.equal(marketing.marketingAttribution,"UNCONFIRMED");
+ assert.equal(marketing.marketingAttribution,"SOURCE_REPORTED");
  assert.equal("marketingSpendDeduplicated" in marketing,false);
  assert.equal(marketing.revenueBasis,"NET");
  assert.equal(marketing.operationsHoursBasisConfirmed,true);
+ const marketingCampaign=invalidateMarketingMetricRules(mixed,new Set(["CAMPAIGN"])) as Record<string,unknown>;
+ assert.equal(marketingCampaign.marketingAttribution,"UNCONFIRMED");
  const operations=invalidateOperationsMetricRules(mixed,new Set(["OPERATIONS_HOURS"])) as Record<string,unknown>;
  assert.equal("operationsHoursBasisConfirmed" in operations,false);
  assert.equal(operations.marketingAttribution,"SOURCE_REPORTED");
