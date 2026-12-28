@@ -113,6 +113,7 @@ export async function POST(request:Request,context:Ctx){
    // Re-prepare the incoming rows with the same effective preservation rules as
    // the existing source so APPEND/SYNCHRONIZE cannot mix coerced and preserved values.
    incoming=await prepareDashboardFile({bytes,fileName:file.name,worksheetName,csvDelimiter,preserveTextFields:effectiveTextFields});
+   importInputMetadata={...importInputMetadata,rawContentHash:String((incoming.profile.provenance as {rawContentHash:string}).rawContentHash),preparedContentHash:incoming.contentHash,inputRows:incoming.rawRows.length};
    const merged=mode==="APPEND"?prepareDashboardAppend(prior.rows,incoming.rows,recordIdentityField!):prepareDashboardSynchronization(prior.rows,incoming.rows,recordIdentityField!,{completeSnapshot:true});
    bytes=Buffer.from(JSON.stringify(merged.prepared.rows));
    if(bytes.length>dashboardMaxFileBytes())return respond("COMBINED_DATASET_TOO_LARGE",413);
