@@ -221,7 +221,7 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
   const uncertainDates:string[]=[];
   const columns:DashboardColumn[]=headers.map(name=>{
     const values=rows.map(row=>row[name]);
-    const protectedText=identifierHeader(name)||values.some(value=>typeof value==="string"&&/^0[0-9]+$/.test(value))||preserveTextFields==="ALL"||preserveTextFields.includes(name);
+    const protectedText=identifierHeader(name)||dedicatedRowIdentityHeader(name)||values.some(value=>typeof value==="string"&&/^0[0-9]+$/.test(value))||preserveTextFields==="ALL"||preserveTextFields.includes(name);
     if(protectedText)return {name,dataType:"TEXT"};
     const present=values.filter(value=>!isMissingCell(value));
     const dateLike=present.filter(value=>typeof value==="string"&&ambiguousDateLike(value));
