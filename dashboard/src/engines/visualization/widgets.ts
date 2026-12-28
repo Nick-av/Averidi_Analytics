@@ -7,6 +7,7 @@ export {salesFilterOptions,salesDateExtent} from '../sales/dashboard-presentatio
 import type {DashboardPreparedData} from '../ingestion/ingest';
 import {analyzeDashboardData,type AnalysisConfirmation,type AnalysisQuery} from '../analysis/pipeline';
 import {calculateFinanceAnalysis} from '../finance/metrics';
+import {buildDomainChartContract,resolveDomainVisualizationConfig} from './domain-visual-contracts';
 export function buildDashboardWidgets(definition:DashboardConfig,prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,query:AnalysisQuery,freshness?:{refreshedAt:string;calculatedAt:string}){
  const salesGroups=new Map<string,ReturnType<typeof analyzeDashboardData>>();
  const financeOwned=definition.template==='FINANCIAL';
@@ -120,8 +121,8 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
   }).filter(point=>point.rowCount>0);
   const ranked=definition.template==='SALES'?rankSalesWidgetSeries(series,widget.id):null;
   if(ranked)return {...widget,outcome,series:ranked.series,...(ranked.profitRanked?{profitRanked:ranked.profitRanked}:{})};
-  return {...widget,outcome,series};
- })};
+  return {...widget,outcome,series,chart:buildDomainChartContract(definition.template,widget,dimension, outcome.definition.format)};
+ }),visualization:resolveDomainVisualizationConfig(definition.template,presentationWidgets,definition.visualization)};
 }
 export type DashboardWidgetData=ReturnType<typeof buildDashboardWidgets>;
 
