@@ -27,6 +27,15 @@ test('Operations interpreter identifies high-confidence operational measures fro
  assert.equal(result.autoConfirmedMappings.some(mapping=>['OPERATIONS_DOWNTIME','OPERATIONS_DOWNTIME_HOURS','OPERATIONS_CAPACITY'].includes(mapping.canonicalConcept)),false);
 });
 
+test('Operations recognizes generic category, process identifiers and tentative status fields',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('category,process_id,status\\nAssembly,P-1,Complete\\nPackaging,P-2,Running\\n'),fileName:'operations-dimensions.csv'});
+ const result=interpretOperations(prepared);
+ assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='category')?.canonicalConcept,'CATEGORY');
+ assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='process_id')?.canonicalConcept,'IDENTIFIER');
+ assert.ok(result.fields.find(field=>field.name==='status')?.candidates.some(candidate=>candidate.concept==='STATUS'));
+ assert.equal(result.autoConfirmedMappings.some(mapping=>mapping.sourceField==='status'),false);
+});
+
 test('Ambiguous duplicate candidates are not silently confirmed',async()=>{
  const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,units_completed,labor_hours\n10,10,4\n15,15,5\n'),fileName:'operations-ambiguous.csv'});
  const result=interpretOperations(prepared);
