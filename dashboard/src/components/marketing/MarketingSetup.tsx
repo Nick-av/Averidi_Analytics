@@ -58,7 +58,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
    .then(async data=>{
     if(!active)return;
     const found=data.datasets.find(item=>item.id===handoffDatasetId);
-    if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Marketing dataset version is no longer active. Return to Studio and select the current current data.');
+    if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Marketing dataset version is no longer active. Return to Studio and select the current data.');
     const configKey=handoffDatasetId+':'+handoffVersionId;
     if(autoConfiguredVersion.current===configKey)return;
     autoConfiguredVersion.current=configKey;
@@ -157,7 +157,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
      else if(result?.requiredQuestionsUnanswered?.length){setConfirmed(false);const labels=result.requiredQuestionsUnanswered.map(key=>marketingQuestions.find(question=>question.key===key)?.label??key);setMessage('Analysis completed, but dashboard creation needs these Marketing answers: '+labels.join('; ')+'. Review the questions below and confirm again to recalculate.');}
      else if(result?.templateUnavailable){setConfirmed(false);setMessage('The current data does not yet contain the confirmed Marketing metrics required by this dashboard. Review the unresolved Marketing rules and available results below.');}
-     else setMessage('Marketing analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
+     else setMessage('Marketing analysis completed without returning a dashboard ID. Return to Studio to review your data and try again.');
      return;
     }
     if(['FAILED','CANCELLED'].includes(currentJob?.status??'')){
@@ -269,7 +269,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
    {busy?<p role="status">{message||'Preparing Marketing dashboard…'}</p>:message?<p role="status">{message}</p>:null}
    {analysis?<section aria-label="Your available Marketing results"><h3>Your available Marketing results</h3><p>{marketingReady?'The core source-attributed marketing metrics are available.':'The dashboard requires governed, source-supported marketing outcomes. Unconfirmed attribution or duplicated spend cannot be treated as valid results.'}</p><ul>{MARKETING_METRICS.map(metric=>{const outcome=outcomes.find(item=>item.key===metric.key);return <li key={metric.key}><strong>{metric.label}:</strong> {outcome?.status==='READY'&&typeof outcome.value==='number'?formatDashboardMetricValue(outcome.value,outcome.definition?.format??'COUNT','en-US',outcome.lineage?.currency??null):outcome?.reason??outcome?.status??'Not available for this current data'}</li>;})}</ul>{job?.result?.optionalQuestionsUnanswered?.includes('marketingAcquisitionsConfirmed')?<p role="status">CAC confirmation is optional for dashboard generation. CAC remains unavailable until source-attributed unique new-customer counts are confirmed without overlap across rows.</p>:null}</section>:null}
    <details><summary>Marketing calculation requirements</summary><ul><li>Conversions and revenue must be attributed by the source; attribution is never inferred.</li><li>Marketing spend must be confirmed as non-duplicated across source rows.</li><li>Currency must be confirmed as a single currency for monetary calculations; currency conversion is not assumed.</li><li>CAC requires source-attributed unique new customers, confirmed without overlap; conversions and repeat customers do not count as new acquisitions.</li><li>ROI is revenue-based and must not be presented as net-profit ROI.</li></ul></details>
-   {needsStudio?<p><a className="av-button-primary" href={root+'/studio'}>Return to Studio to select the current current data</a></p>:null}
+   {needsStudio?<p><a className="av-button-primary" href={root+'/studio'}>Return to Studio to select the current data</a></p>:null}
    {started&&confirmed&&job?.status==='COMPLETED'&&!job.result?.viewId&&canAnalyze?<button type="button" disabled={busy} onClick={()=>{setJob(null);setAnalysis(null);setMessage('Retrying Marketing analysis for the same current data…');setRetryNonce(value=>value+1);}}>Retry Marketing analysis</button>:null}
   </section>
  </DashboardSetupFrame>;
