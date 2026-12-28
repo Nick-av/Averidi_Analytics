@@ -96,7 +96,11 @@ export async function completeConnectorAuthorization(actor:VerifiedDashboardActo
   await tx.dashboardConnectorConfiguration.update({where:{id},data:{enabled:true,oauthAttemptId:null,refreshNotBefore:null}});
   await tx.dashboardDataSource.update({where:{id:found.sourceId},data:{status:'CONNECTED',lastCheckedAt:new Date(),lastErrorCode:null}});
  });
- // First import requires an explicit preview confirmation. Existing schedules remain intact on reconnect.
+ // First import requires explicit confirmation. Existing imported sources keep their recurring refresh schedule.
+ if(provider==='GOOGLE_SHEETS'){
+  const dataset=await dashboardDb.dashboardDataset.findFirst({where:{workspaceId,sourceId:found.sourceId,status:{not:'ARCHIVED'}},select:{activeVersionId:true}});
+  if(dataset?.activeVersionId)await ensureGoogleSheetsRefreshSchedule(workspaceId,id);
+ }
  return {connected:true,connectorId:id};
 }
 export async function setConnectorApiCredential(actor:VerifiedDashboardActor,workspaceId:string,id:string,input:unknown,transport:ConnectorTransport=connectorTransport){
@@ -129,12 +133,14 @@ export async function previewConnector(actor:VerifiedDashboardActor,workspaceId:
  const rows=await readConnectorSnapshot(provider,connectorConfiguration(provider,connector.configuration),credential);
  const bytes=Buffer.from(JSON.stringify(rows));
  const prepared=await prepareDashboardFile({bytes,fileName:'connector.json',preserveAllText:true,stage:'PREVIEW'});
- return {connectorId:id,provider,rowCount:prepared.rows.length,columns:prepared.columns,preview:prepared.preview,duplicateCount:prepared.duplicateCount,profile:prepared.profile};
+ return {connectorId:id,connectorRevision:connector.updatedAt.toISOString(),provider,rowCount:prepared.rows.length,columns:prepared.columns,preview:prepared.preview,duplicateCount:prepared.duplicateCount,profile:prepared.profile};
 }
-export async function queueConnectorImport(actor:VerifiedDashboardActor,workspaceId:string,id:string,key:string){
+export async function queueConnectorImport(actor:VerifiedDashboardActor,workspaceId:string,id:string,key:string,expectedRevision:string){
  await editor(actor,workspaceId);
  const found=await connection(workspaceId,id);
+ assertProviderConfigured(found.provider as ConnectorProvider);
  if(!found.enabled)throw Error('CONNECTOR_DISCONNECTED');
+ if(!expectedRevision||found.updatedAt.toISOString()!==expectedRevision)throw Error('CONNECTOR_CHANGED');
  const dataset=await dashboardDb.dashboardDataset.findFirst({where:{workspaceId,sourceId:found.sourceId,status:{not:'ARCHIVED'}},select:{id:true}});
  if(!dataset)throw Error('DATASET_UNAVAILABLE');
  const job=await enqueueActorDashboardJob(actor,workspaceId,'SOURCE_REFRESH',{sourceId:found.sourceId,datasetId:dataset.id},key);
