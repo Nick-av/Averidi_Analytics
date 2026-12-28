@@ -1,4 +1,4 @@
-import type { DashboardTemplateKey, DashboardWidget, DashboardWidgetKind } from '../generation/dashboard-templates';
+import type { DashboardTemplateKey, DashboardWidget } from '../generation/dashboard-templates';
 
 export type GovernedVisualDomain = 'FINANCIAL' | 'MARKETING' | 'OPERATIONS';
 export type DomainVisualSection = 'KPI' | 'TREND' | 'BREAKDOWN';
