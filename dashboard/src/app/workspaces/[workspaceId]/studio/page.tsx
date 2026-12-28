@@ -149,7 +149,7 @@ export default function DashboardStudioPage() {
     const query=new URLSearchParams(window.location.search);
     if(query.has('sales'))setSelectedTemplate('SALES');
     {const auto=query.get('auto');if(auto==='MARKETING'||auto==='FINANCIAL'||auto==='OPERATIONS')setSelectedTemplate(auto);}
-    const connected=query.get('connector');if(connected){setDataEntryMethod('connect');setSelectedConnectorId(connected);setAutoPreviewConnector(connected);setStudioSection('data');try{const saved=sessionStorage.getItem('averidi-studio-connector-objective');if(saved==='SALES'||saved==='MARKETING'||saved==='FINANCIAL'||saved==='OPERATIONS')setSelectedTemplate(saved);sessionStorage.removeItem('averidi-studio-connector-objective');}catch{}}
+    const connected=query.get('connector');if(connected){setDataEntryMethod('connect');setSelectedConnectorId(connected);setAutoPreviewConnector(connected);setStudioSection('data');try{const saved=sessionStorage.getItem('averidi-studio-connector-objective');if(saved==='SALES'||saved==='MARKETING'||saved==='FINANCIAL'||saved==='OPERATIONS'){setSelectedTemplate(saved);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');if(saved==='SALES')url.searchParams.set('sales','1');else url.searchParams.set('auto',saved);window.history.replaceState(null,'',url);}sessionStorage.removeItem('averidi-studio-connector-objective');}catch{}}
     sync();window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync);
   },[]);
   const [datasetPoll,setDatasetPoll]=useState(0);
