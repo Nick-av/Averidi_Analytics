@@ -9,7 +9,7 @@ import {definitionSchema} from "../src/features/views/validation";
 const rules={versionId:"ops-v1",grain:"RECORD",currency:null,currencyMode:"UNSPECIFIED",revenueBasis:"UNKNOWN",costBasis:"UNKNOWN",
  refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:"ALREADY_EXCLUDED",
  returnTreatment:"ALREADY_NETTED",operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true,
- operationsCycleTimeBasisConfirmed:true,operationsErrorsAreDefectiveUnits:true};
+ operationsCycleTimeBasisConfirmed:true,operationsErrorsAreDefectiveUnits:true,operationsLaborPopulationConfirmed:true,operationsCyclePopulationConfirmed:true,operationsInspectionPopulationConfirmed:true};
 const mappings=[
  ["department","CATEGORY"],["completed","OPERATIONS_COMPLETED"],["hours","OPERATIONS_HOURS"],
  ["cycle","OPERATIONS_CYCLE_HOURS"],["errors","OPERATIONS_ERRORS"],["inspected","OPERATIONS_INSPECTED"]
@@ -77,4 +77,16 @@ test("negative and fractional counts and ambiguous confirmed fields are rejected
  assert.equal(bad.analysis.outcomes.find(x=>x.key==="OPERATIONS_ERRORS_TOTAL")?.status,"UNAVAILABLE");
  const {analysis}=await calculate();
  assert.equal(analysis.outcomes.filter(x=>["REVENUE","COST","PROFIT","GROSS_MARGIN","ORDERS","CUSTOMERS","UNITS","AVERAGE_ORDER_VALUE","AVERAGE_UNIT_PRICE"].includes(x.key)).length,9);
+});
+
+test("population compatibility is independently required for ratio metrics",async()=>{
+ const labor=await calculate({operationsLaborPopulationConfirmed:false});
+ assert.equal(labor.analysis.outcomes.find(x=>x.key==="OPERATIONS_COMPLETED_TOTAL")?.status,"READY");
+ assert.equal(labor.analysis.outcomes.find(x=>x.key==="OPERATIONS_LABOR_HOURS")?.status,"READY");
+ assert.equal(labor.analysis.outcomes.find(x=>x.key==="OPERATIONS_PRODUCTIVITY")?.status,"NEEDS_CONFIRMATION");
+ const cycle=await calculate({operationsCyclePopulationConfirmed:false});
+ assert.equal(cycle.analysis.outcomes.find(x=>x.key==="OPERATIONS_AVG_CYCLE_HOURS")?.status,"NEEDS_CONFIRMATION");
+ const inspection=await calculate({operationsInspectionPopulationConfirmed:false});
+ assert.equal(inspection.analysis.outcomes.find(x=>x.key==="OPERATIONS_ERRORS_TOTAL")?.status,"READY");
+ assert.equal(inspection.analysis.outcomes.find(x=>x.key==="OPERATIONS_DEFECT_RATE")?.status,"NEEDS_CONFIRMATION");
 });
