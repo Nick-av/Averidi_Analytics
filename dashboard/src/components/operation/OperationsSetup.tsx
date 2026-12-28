@@ -263,14 +263,14 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   ['FAILED','CANCELLED'].includes(job.status)||
   job.status==='COMPLETED'&&!job.result?.viewId
  ));
- return <DashboardSetupFrame title="Operations dashboard" description="Add your data in Studio, confirm any operations details that need your input, and create your Operations dashboard." objective="Operations" journeyStage={job?.result?.viewId?'DASHBOARD_READY':busy||confirmed||analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
+ return <DashboardSetupFrame title="Operations dashboard" description="Add your data in Studio, confirm any operations details that need your input, and create your Operations dashboard." objective="Operations" journeyStage={job?.result?.viewId?'DASHBOARD_READY':job?.result?.requiredQuestionsUnanswered?.length?'DOMAIN_CONFIRMATION':busy||confirmed||analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
   <DashboardPreparationProgress
    validation={{status:confirmationLoading?'active':datasetInfo?'complete':'waiting',detail:confirmationLoading?'Checking your data…':datasetInfo?'Your data is ready for dashboard setup.':'Waiting for data from Studio.'}}
    preparation={{status:datasetInfo?'complete':'waiting',detail:datasetInfo?'Studio has finished preparing your data.':'Starts when your data is ready.'}}
-   calculation={{status:busy?'active':analysis?'complete':confirmed?'active':'waiting',detail:busy?'Calculating your available results…':analysis?'Your results are ready.':confirmed?'Starting calculations…':'Starts after the required details are confirmed.'}}}
+   calculation={{status:busy?'active':analysis?.status==='READY'?'complete':analysis?'attention':confirmed?'active':'waiting',detail:busy?'Calculating your available results…':analysis?'Your results are ready.':confirmed?'Starting calculations…':'Starts after the required details are confirmed.'}}}
    generation={{status:job?.result?.viewId?'complete':job?.status==='FAILED'||job?.status==='CANCELLED'?'attention':analysis?.status==='READY'?'active':'waiting',detail:job?.result?.viewId?'Your Operations dashboard is ready.':job?.status==='FAILED'||job?.status==='CANCELLED'?'Dashboard creation needs attention.':analysis?.status==='READY'?'Preparing your dashboard from the available results.':'Starts after the required details are confirmed.'}}
   />
-<a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
+<a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Choose a different objective</button></>}>
   {autoStart&&handoffDatasetId&&handoffVersionId?<section className="av-card" aria-label="Operations field and rule confirmations" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Confirm Operations fields and rules</h2>
    <p>These Operations-specific meanings and assumptions are confirmed here, after Studio hands over the current data version.</p>
