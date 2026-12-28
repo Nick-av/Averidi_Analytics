@@ -67,7 +67,7 @@ export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:Mark
 /** Domain entry point that accepts only Marketing-owned policy and its metric context. */
 export function calculateMarketingFromContract(contract:MarketingCalculationContract):MarketingCalculationResult{
  if(contract.versionId!==contract.context.versionId)throw Error("INVALID_MARKETING_CONTRACT");
- const parsed=marketingMetricRulesSchema.safeParse({versionId:contract.versionId,...contract.policy});
+ const parsed=marketingMetricRulesSchema.safeParse(contract.policy);
  if(!parsed.success||parsed.data.versionId!==contract.versionId)throw Error("INVALID_MARKETING_CONTRACT");
  const {versionId:_versionId,...policy}=parsed.data;
  return calculateDashboardMarketingMetrics(contract.context,policy);
