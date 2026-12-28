@@ -4,6 +4,9 @@ import {metricRulesSchema,metricRulesToEngineSemantics} from "../src/features/da
 import {financeMetricRulesSchema} from "../src/engines/finance/contracts";
 import {marketingMetricRulesSchema} from "../src/engines/marketing/contracts";
 import {operationsMetricRulesSchema} from "../src/engines/operation/contracts";
+import {invalidateFinanceMetricRules} from "../src/engines/finance/configuration";
+import {invalidateMarketingMetricRules} from "../src/engines/marketing/configuration";
+import {invalidateOperationsMetricRules} from "../src/engines/operation/configuration";
 
 const transportRules={
  versionId:"version-1",grain:"RECORD",currency:null,currencyMode:"UNSPECIFIED",
@@ -46,4 +49,27 @@ test("shared adapter preserves legacy Sales/core semantics without validating do
  assert.equal(semantics.costBasis,"COGS");
  assert.equal(semantics.marketingAttribution,undefined);
  assert.equal(semantics.operationsPeriodConfirmed,undefined);
+});
+
+test("domain configuration invalidation does not clear another domain's rules",()=>{
+ const mixed={revenueBasis:"NET",marketingAttribution:"SOURCE_REPORTED",marketingSpendDeduplicated:true,
+  operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true,operationsCycleTimeBasisConfirmed:true,
+  operationsErrorsAreDefectiveUnits:true};
+ const finance=invalidateFinanceMetricRules(mixed,new Set(["REVENUE"])) as Record<string,unknown>;
+ assert.equal(finance.revenueBasis,"UNKNOWN");
+ assert.equal(finance.marketingAttribution,"SOURCE_REPORTED");
+ assert.equal(finance.operationsHoursBasisConfirmed,true);
+ const marketing=invalidateMarketingMetricRules(mixed,new Set(["MARKETING_SPEND"])) as Record<string,unknown>;
+ assert.equal(marketing.marketingAttribution,"UNCONFIRMED");
+ assert.equal("marketingSpendDeduplicated" in marketing,false);
+ assert.equal(marketing.revenueBasis,"NET");
+ assert.equal(marketing.operationsHoursBasisConfirmed,true);
+ const operations=invalidateOperationsMetricRules(mixed,new Set(["OPERATIONS_HOURS"])) as Record<string,unknown>;
+ assert.equal("operationsHoursBasisConfirmed" in operations,false);
+ assert.equal(operations.marketingAttribution,"SOURCE_REPORTED");
+ assert.equal(operations.revenueBasis,"NET");
+ assert.equal(operations.operationsPeriodConfirmed,true);
+ const changedVersion=invalidateOperationsMetricRules(mixed,new Set(),true) as Record<string,unknown>;
+ assert.equal("operationsPeriodConfirmed" in changedVersion,false);
+ assert.equal("operationsErrorsAreDefectiveUnits" in changedVersion,false);
 });
