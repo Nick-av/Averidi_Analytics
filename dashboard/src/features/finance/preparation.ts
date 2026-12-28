@@ -1,5 +1,6 @@
 import {readFinanceConfiguration} from '../../engines/finance/configuration';
 import {analysisConfirmationSchema,type AnalysisConfirmation} from '../../engines/analysis/query-contracts';
+import {financeMetricRulesSchema} from '../../engines/finance/contracts';
 
 /** Finance-owned preparation of the exact prepared version's confirmed analysis contract. */
 export function prepareFinanceAnalysisConfirmation(semantics:unknown,versionId:string):AnalysisConfirmation{
@@ -9,7 +10,8 @@ export function prepareFinanceAnalysisConfirmation(semantics:unknown,versionId:s
  // The configuration reader already performs legacy fallback only when a scoped
  // property is absent. Preserve explicit nulls so stale settings stay invalidated.
  const source={...root,confirmedMappings:finance.confirmedMappings,metricRules:finance.metricRules};
+ const domainRules=financeMetricRulesSchema.safeParse(finance.metricRules);
  const parsed=analysisConfirmationSchema.safeParse(source);
- if(!parsed.success||parsed.data.metricRules.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
+ if(!domainRules.success||domainRules.data.versionId!==versionId||!parsed.success||parsed.data.metricRules.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
  return parsed.data;
 }
