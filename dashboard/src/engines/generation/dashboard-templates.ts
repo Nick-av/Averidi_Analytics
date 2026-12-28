@@ -59,6 +59,25 @@ export function generateDashboardConfig(template:DashboardTemplateKey,metrics:Me
  });
  if(template==='FINANCIAL'&&financeCategoryField&&ready.has('COST')&&!widgets.some(widget=>widget.id==='finance-cost-by-category'))
   widgets.push({id:'finance-cost-by-category',kind:'BAR',dimensionField:financeCategoryField,metricKey:'COST',title:'Cost by category',visible:true,order:widgets.length});
+ if(template==='OPERATIONS'){
+  const operationsDateField=confirmedDimensions.find(d=>d.role==='DATE')?.field;
+  const categoryField=confirmedDimensions.find(d=>d.role==='DIMENSION'&&d.concept==='CATEGORY')?.field;
+  const statusField=confirmedDimensions.find(d=>d.role==='DIMENSION'&&d.concept==='STATUS')?.field;
+  const addOperationsWidget=(id:string,kind:DashboardWidgetKind,metricKey:MetricKey,title:string,dimensionField:string)=>{
+   if(!widgets.some(widget=>widget.id===id||widget.metricKey===metricKey&&widget.dimensionField===dimensionField))
+    widgets.push({id,kind,metricKey,title,dimensionField,visible:true,order:widgets.length});
+  };
+  if(operationsDateField){
+   for(const [key,id] of [['OPERATIONS_COMPLETED_TOTAL','operations-completed-trend'],['OPERATIONS_LABOR_HOURS','operations-labor-hours-trend'],['OPERATIONS_ERRORS_TOTAL','operations-errors-trend'],['OPERATIONS_AVG_CYCLE_HOURS','operations-cycle-hours-trend']] as const)
+    if(ready.has(key))addOperationsWidget(id,'LINE',key,definitions.find(m=>m.key===key)!.label+' over time',operationsDateField);
+  }
+  if(categoryField){
+   if(ready.has('OPERATIONS_COMPLETED_TOTAL'))addOperationsWidget('operations-completed-by-category','BAR','OPERATIONS_COMPLETED_TOTAL','Completed work by category',categoryField);
+   if(ready.has('OPERATIONS_ERRORS_TOTAL'))addOperationsWidget('operations-errors-by-category','BAR','OPERATIONS_ERRORS_TOTAL','Operational errors by category',categoryField);
+  }
+  if(statusField&&ready.has('OPERATIONS_COMPLETED_TOTAL'))
+   addOperationsWidget('operations-completed-by-status','BAR','OPERATIONS_COMPLETED_TOTAL','Completed work by status',statusField);
+ }
  if(template==='MARKETING'){
   const marketingDateField=confirmedDimensions.find(d=>d.role==='DATE')?.field;
   const campaignField=confirmedDimensions.find(d=>d.role==='DIMENSION'&&d.concept==='CAMPAIGN')?.field;
