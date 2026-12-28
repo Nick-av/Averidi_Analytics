@@ -27,10 +27,10 @@ export async function suspendUnconfirmedGoogleSheetsRefreshSchedule(workspaceId:
   if(!current||current.provider!=='GOOGLE_SHEETS')return false;
   const dataset=await tx.dashboardDataset.findFirst({where:{workspaceId,sourceId:current.sourceId,status:{not:'ARCHIVED'}},select:{id:true,activeVersionId:true}});
   if(!dataset||dataset.activeVersionId)return false;
-  if(current.refreshScheduleId){
-   await tx.dashboardJobSchedule.updateMany({where:{id:current.refreshScheduleId,workspaceId},data:{enabled:false}});
-   await tx.dashboardConnectorConfiguration.updateMany({where:{id,workspaceId,refreshScheduleId:current.refreshScheduleId},data:{refreshScheduleId:null}});
-  }
+  const schedules=await tx.dashboardJobSchedule.findMany({where:{workspaceId,kind:'SOURCE_REFRESH',enabled:true},select:{id:true,payload:true}});
+  const staleScheduleIds=schedules.filter(schedule=>{const payload=schedule.payload&&typeof schedule.payload==='object'&&!Array.isArray(schedule.payload)?schedule.payload as Record<string,unknown>:{};return payload.sourceId===current.sourceId&&payload.datasetId===dataset.id;}).map(schedule=>schedule.id);
+  if(staleScheduleIds.length)await tx.dashboardJobSchedule.updateMany({where:{id:{in:staleScheduleIds},workspaceId},data:{enabled:false}});
+  if(current.refreshScheduleId)await tx.dashboardConnectorConfiguration.updateMany({where:{id,workspaceId,refreshScheduleId:current.refreshScheduleId},data:{refreshScheduleId:null}});
   const scheduled=await tx.dashboardJob.findMany({where:{workspaceId,kind:'SOURCE_REFRESH',status:'QUEUED',idempotencyKey:{startsWith:'schedule_'}},select:{id:true,payload:true}});
   const staleIds=scheduled.filter(job=>{const payload=job.payload&&typeof job.payload==='object'&&!Array.isArray(job.payload)?job.payload as Record<string,unknown>:{};return payload.sourceId===current.sourceId&&payload.datasetId===dataset.id;}).map(job=>job.id);
   if(staleIds.length)await tx.dashboardJob.updateMany({where:{id:{in:staleIds},status:'QUEUED'},data:{status:'CANCELLED',finishedAt:new Date()}});
@@ -118,9 +118,8 @@ export async function completeConnectorAuthorization(actor:VerifiedDashboardActo
  // First import requires explicit confirmation. Existing imported sources keep their recurring refresh schedule.
  if(provider==='GOOGLE_SHEETS'){
   const dataset=await dashboardDb.dashboardDataset.findFirst({where:{workspaceId,sourceId:found.sourceId,status:{not:'ARCHIVED'}},select:{id:true,activeVersionId:true}});
-  const legacyScheduleId=found.refreshScheduleId;
   if(dataset?.activeVersionId)await ensureGoogleSheetsRefreshSchedule(workspaceId,id);
-  else if(dataset&&legacyScheduleId)await suspendUnconfirmedGoogleSheetsRefreshSchedule(workspaceId,id);
+  else if(dataset)await suspendUnconfirmedGoogleSheetsRefreshSchedule(workspaceId,id);
  }
  return {connected:true,connectorId:id};
 }
