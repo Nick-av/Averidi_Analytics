@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareDashboardFile} from '../src/engines/ingestion/ingest';
-import {interpretOperations} from '../src/engines/operation/interpret';
+import {interpretOperations,operationsMappingConfirmationSource} from '../src/engines/operation/interpret';
 import {mergeOperationsConfiguration,readOperationsConfiguration} from '../src/engines/operation/configuration';
 import {analysisConfirmationSchema} from '../src/engines/analysis/query-contracts';
 import {fieldConfirmationSchema} from '../src/features/datasets/metric-rules';
@@ -20,6 +20,8 @@ test('Operations interpreter identifies high-confidence operational measures fro
  assert.ok(result.fields.find(field=>field.name==='work_order_id')?.candidates.some(candidate=>candidate.concept==='ORDER'));
  assert.ok(result.fields.find(field=>field.name==='work_center')?.candidates.some(candidate=>candidate.concept==='CATEGORY'));
  assert.ok(result.fields.find(field=>field.name==='downtime_hours')?.candidates.some(candidate=>candidate.concept==='OPERATIONS_DOWNTIME_HOURS'));
+ assert.equal(result.fields.find(field=>field.name==='downtime_hours')?.concept,'OPERATIONS_DOWNTIME_HOURS');
+ assert.equal(result.fields.find(field=>field.name==='downtime_hours')?.ambiguous,false);
  assert.ok(result.fields.find(field=>field.name==='downtime')?.candidates.some(candidate=>candidate.concept==='OPERATIONS_DOWNTIME'));
  assert.ok(result.fields.find(field=>field.name==='production_capacity')?.candidates.some(candidate=>candidate.concept==='OPERATIONS_CAPACITY'));
  assert.equal(result.autoConfirmedMappings.some(mapping=>['OPERATIONS_DOWNTIME','OPERATIONS_DOWNTIME_HOURS','OPERATIONS_CAPACITY'].includes(mapping.canonicalConcept)),false);
@@ -164,4 +166,22 @@ test('Unconfirmed supporting Operations metrics remain unavailable without block
  assert.equal(byKey.get('OPERATIONS_AVG_CYCLE_HOURS')?.status,'NEEDS_CONFIRMATION');
  assert.equal(byKey.get('OPERATIONS_DEFECT_RATE')?.status,'NEEDS_CONFIRMATION');
  assert.equal(recommendDashboardTemplates(result.outcomes).find(template=>template.key==='OPERATIONS')?.available,true);
+});
+
+
+test('Operations confirmation source is preserved for unchanged mappings and corrections are user-confirmed',()=>{
+ const saved=[
+  {sourceField:'completed_units',canonicalConcept:'OPERATIONS_COMPLETED',confirmationSource:'AUTO' as const},
+  {sourceField:'labor_hours',canonicalConcept:'OPERATIONS_HOURS',confirmationSource:'USER' as const},
+ ];
+ const suggestions=[
+  {sourceField:'completed_units',proposedConcept:'OPERATIONS_COMPLETED',confirmationStatus:'AUTO_CONFIRMED'},
+  {sourceField:'labor_hours',proposedConcept:'OPERATIONS_HOURS',confirmationStatus:'USER_CONFIRMED'},
+  {sourceField:'total_cycle_hours',proposedConcept:'OPERATIONS_CYCLE_HOURS',confirmationStatus:'AUTO_CONFIRMED'},
+ ];
+ assert.equal(operationsMappingConfirmationSource('completed_units','OPERATIONS_COMPLETED',saved,suggestions),'AUTO');
+ assert.equal(operationsMappingConfirmationSource('labor_hours','OPERATIONS_HOURS',saved,suggestions),'USER');
+ assert.equal(operationsMappingConfirmationSource('completed_units','OPERATIONS_HOURS',saved,suggestions),'USER');
+ assert.equal(operationsMappingConfirmationSource('total_cycle_hours','OPERATIONS_CYCLE_HOURS',saved,suggestions),'AUTO');
+ assert.equal(operationsMappingConfirmationSource('ambiguous_field','OPERATIONS_HOURS',saved,suggestions),'USER');
 });
