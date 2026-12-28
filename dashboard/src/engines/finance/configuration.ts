@@ -7,7 +7,7 @@ export function readFinanceConfiguration(semantics:unknown):FinanceConfiguration
  const root=record(semantics);
  const scoped=record(root.finance);
  if(Object.keys(scoped).length)return {...scoped,confirmedMappings:scoped.confirmedMappings!==undefined?scoped.confirmedMappings:root.confirmedMappings,metricRules:scoped.metricRules!==undefined?scoped.metricRules:root.metricRules} as FinanceConfiguration;
- return {confirmedMappings:root.confirmedMappings,metricRules:root.metricRules};
+ return {confirmedMappings:root.confirmedMappings,metricRules:root.metricRules as FinanceMetricRules|null|undefined};
 }
 
 /** Update Finance-owned settings without mutating or replacing any other dashboard's settings. */
