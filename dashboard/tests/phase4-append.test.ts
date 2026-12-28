@@ -31,3 +31,8 @@ test("repeating the same append does not increase row count or revenue",()=>{
  assert.equal(twice.addedRows,0);
  assert.equal(twice.duplicateRowsSkipped,2);
 });
+
+test("append preserves numeric-looking explicitly selected row identity values",()=>{
+ const result=prepareDashboardAppend([{external_key:"001",amount:10}],[{external_key:"002",amount:20}],"external_key");
+ assert.deepEqual(result.prepared.rows.map(row=>row.external_key),["001","002"]);
+});
