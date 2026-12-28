@@ -17,7 +17,8 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,policy:Ope
   if(ctx.qualityStatus==="FAIL")return reject("Data-quality checks failed.","UNAVAILABLE");
   if(!ctx.rows.length)return reject("No operational records available.","UNAVAILABLE");
   if(!["CONFIRMED","AUTO_CONFIRMED"].includes(ctx.grainStatus))return reject("Confirm row grain.");
-  if(policy.operationsPeriodConfirmed!==true)return reject("Confirm operational fields measure the same observation period and are not duplicated.");
+  const periodSensitiveMetric=["OPERATIONS_PRODUCTIVITY","OPERATIONS_AVG_CYCLE_HOURS","OPERATIONS_DEFECT_RATE"].includes(definition.key);
+  if(periodSensitiveMetric&&policy.operationsPeriodConfirmed!==true)return reject("Confirm operational fields measure the same observation period and are not duplicated.");
   if(matched.some(xs=>xs.length!==1))return reject("Confirm exactly one source field for each required operational measure.");
   if(definition.requires.includes("OPERATIONS_HOURS")&&policy.operationsHoursBasisConfirmed!==true)
    return reject("Confirm labor hours refer to the same completed-work period.");
