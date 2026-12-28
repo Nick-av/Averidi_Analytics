@@ -2,8 +2,6 @@ import {z} from "zod";
 import type {DashboardPreparedData} from "../ingestion/ingest";
 import type {AnalysisQuery} from "../analysis/query-contracts";
 import {fieldConfirmationSchema,metricRulesBaseSchema,addNeutralMetricRuleIssues} from "../../features/datasets/metric-rules";
-import {rowGrains} from "../understanding/row-grain";
-import {unitRulesSchema} from "../metrics/units";
 
 /** Finance-owned calculation assumptions plus neutral dataset metadata Finance consumes. */
 export const financeMetricRulesShape = {
