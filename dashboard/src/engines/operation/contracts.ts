@@ -29,6 +29,7 @@ export const operationsMetricRulesSchema = z.object({versionId:z.string().min(1)
 export type OperationsMetricRules = z.infer<typeof operationsMetricRulesSchema>;
 
 export type OperationsCalculationContract = {
+  versionId: string;
   context: MetricContext;
   policy: Omit<OperationsMetricRules,"versionId">;
 };
