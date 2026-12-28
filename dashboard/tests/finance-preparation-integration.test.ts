@@ -27,7 +27,7 @@ test("Finance lifecycle: upload, automatic preparation, scoped confirmation, Fin
   const semantics=stored.semantics as Record<string,unknown>;
   assert.equal((semantics.finance as Record<string,unknown>).versionId,versionId);
   assert.equal(semantics.marketing,undefined);assert.equal(semantics.operations,undefined);
-  const {analysis}=await analyzeDomainVersion(f,versionId,"FINANCIAL");
+  const {analysis}=await analyzeDomainVersion(f,versionId);
   assert.equal(analysis.engineVersion,FINANCE_ANALYSIS_ENGINE_VERSION);
   assert.equal(analysis.outcomes.find(x=>x.key==="REVENUE")?.value,300);
   assert.equal(analysis.outcomes.find(x=>x.key==="COST")?.value,160);
@@ -46,7 +46,7 @@ test("Finance lifecycle: upload, automatic preparation, scoped confirmation, Fin
   const nextVersion=await uploadDomainVersion(f,second,"finance-lifecycle-v2.csv");\n  await assert.rejects(async ()=> (await import("../src/features/analysis/views")).readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,{filters:[],compare:false}),/STALE_ANALYSIS/);
   await assert.rejects(()=>import("../src/features/analysis/service").then(m=>m.requestDatasetAnalysis(f.actor,f.workspace.id,f.dataset.id,versionId)),/VERSION_CONFLICT|CONFIRMATION_REQUIRED/);
   await confirmDomainVersion(f,nextVersion,mappings,rules,"FINANCE");
-  const next=await analyzeDomainVersion(f,nextVersion,"FINANCIAL");
+  const next=await analyzeDomainVersion(f,nextVersion);
   const refreshed=await (await import("../src/features/analysis/views")).refreshWorkspaceDashboard(f.actor,f.workspace.id,view.id,updatedAt);
   const current=await (await import("../src/features/analysis/views")).readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,{filters:[],compare:false});
   assert.equal(current.analysisId,next.analysis.id);
