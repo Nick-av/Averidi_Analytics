@@ -143,6 +143,7 @@ export async function queueConnectorImport(actor:VerifiedDashboardActor,workspac
  if(!expectedRevision||found.updatedAt.toISOString()!==expectedRevision)throw Error('CONNECTOR_CHANGED');
  const dataset=await dashboardDb.dashboardDataset.findFirst({where:{workspaceId,sourceId:found.sourceId,status:{not:'ARCHIVED'}},select:{id:true}});
  if(!dataset)throw Error('DATASET_UNAVAILABLE');
+ if(await dashboardDb.dashboardDatasetVersion.findFirst({where:{datasetId:dataset.id,status:'PENDING'},select:{id:true}}))throw Error('IMPORT_IN_PROGRESS');
  const job=await enqueueActorDashboardJob(actor,workspaceId,'SOURCE_REFRESH',{sourceId:found.sourceId,datasetId:dataset.id},key);
  return {jobId:job.id,datasetId:dataset.id,status:job.status};
 }
