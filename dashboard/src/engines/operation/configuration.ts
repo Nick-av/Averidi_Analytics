@@ -15,3 +15,16 @@ export function mergeOperationsConfiguration(semantics:unknown,update:Operations
  const root=record(semantics),existing=record(root.operations);
  return {...root,operations:{...existing,...update}};
 }
+
+
+/** Invalidate only Operations-owned assumptions; a version change clears all of them. */
+export function invalidateOperationsMetricRules(value:unknown,changedConcepts:ReadonlySet<string>,versionChanged=false){
+ if(value===null||value===undefined)return value;
+ const next=record(value);
+ const has=(...concepts:string[])=>concepts.some(concept=>changedConcepts.has(concept));
+ if(versionChanged||[...changedConcepts].some(concept=>concept.startsWith('OPERATIONS_'))||has('TIME','PERIOD','DAY'))delete next.operationsPeriodConfirmed;
+ if(versionChanged||has('OPERATIONS_HOURS','OPERATIONS_COMPLETED'))delete next.operationsHoursBasisConfirmed;
+ if(versionChanged||has('OPERATIONS_CYCLE_HOURS','OPERATIONS_COMPLETED'))delete next.operationsCycleTimeBasisConfirmed;
+ if(versionChanged||has('OPERATIONS_ERRORS','OPERATIONS_INSPECTED'))delete next.operationsErrorsAreDefectiveUnits;
+ return next;
+}
