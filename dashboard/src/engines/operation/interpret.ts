@@ -16,6 +16,22 @@ export type OperationsInterpretation={
  ambiguousFields:string[];warnings:string[];
 };
 
+/** Preserve the origin of unchanged mappings; only actual corrections become user-confirmed. */
+export function operationsMappingConfirmationSource(
+ sourceField:string,
+ canonicalConcept:OperationsConcept,
+ existingMappings:readonly {sourceField:string;canonicalConcept:string;confirmationSource?:'AUTO'|'USER'}[],
+ suggestions:readonly {sourceField:string;proposedConcept:string;confirmationStatus:string}[],
+):'AUTO'|'USER'{
+ const existing=existingMappings.find(mapping=>mapping.sourceField===sourceField);
+ if(existing?.canonicalConcept===canonicalConcept)return existing.confirmationSource==='AUTO'?'AUTO':'USER';
+ if(!existing){
+  const suggestion=suggestions.find(mapping=>mapping.sourceField===sourceField);
+  if(suggestion?.proposedConcept===canonicalConcept&&suggestion.confirmationStatus==='AUTO_CONFIRMED')return 'AUTO';
+ }
+ return 'USER';
+}
+
 const normalize=(value:string)=>value.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
 const aliases:Partial<Record<OperationsConcept,string[]>>={
  OPERATIONS_COMPLETED:['completed units','units completed','completed work','work completed','completed jobs','jobs completed','completed tasks','tasks completed','production volume','units produced','production quantity','output units','finished units','good units produced'],
@@ -58,7 +74,11 @@ function headerCandidates(name:string):Array<{concept:OperationsConcept;score:nu
   if(/\b(defect|error|reject|scrap|quality)\b/.test(key))found.push({concept:'OPERATIONS_ERRORS',score:68,reason:'The header suggests a quality measure, but does not establish defective-unit counts.'});
   if(/\b(date|time|period|day|week|month)\b/.test(key))found.push({concept:'TIME',score:70,reason:'The header suggests a date or period; its operational event meaning needs confirmation.'});
  }
- return found.sort((a,b)=>b.score-a.score);
+ // A unit-qualified downtime header is more specific than the generic downtime concept.
+ // Keep the hours candidate without creating a false ambiguity between quantity and duration.
+ const hasDowntimeHours=found.some(candidate=>candidate.concept==='OPERATIONS_DOWNTIME_HOURS');
+ const resolved=hasDowntimeHours?found.filter(candidate=>candidate.concept!=='OPERATIONS_DOWNTIME'):found;
+ return resolved.sort((a,b)=>b.score-a.score);
 }
 
 /** Interpret the prepared Operations dataset independently; never changes source or prepared rows. */
