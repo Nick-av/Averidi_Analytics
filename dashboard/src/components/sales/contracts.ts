@@ -2,8 +2,8 @@ import type {SalesCustomResult} from '../../engines/sales/custom-measures';
 import type {SalesAvailability} from '../../engines/sales/availability';
 import type {SalesBreakdowns,SalesHierarchy} from '../../engines/sales/hierarchy';
 import type {AnalysisQuery} from '../../engines/analysis/pipeline';
-import type {DashboardWidgetData} from '../../engines/visualization/widgets';
-export type SalesDashboardData=DashboardWidgetData&{
+import type {DashboardViewData} from '../studio/dashboard-view-contracts';
+export type SalesDashboardData=DashboardViewData&{
  customMeasures?:SalesCustomResult[];availability?:Record<string,SalesAvailability>;hierarchy?:SalesHierarchy;breakdowns?:SalesBreakdowns;
  dimensionOptions?:Record<'GEOGRAPHY'|'CATEGORY'|'CUSTOMER_SEGMENT',string[]>;
  geographyCountry?:'US'|'OTHER'|'UNKNOWN';
