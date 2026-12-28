@@ -16,12 +16,16 @@ export const financeMetricRulesShape = {
 
 export const financeMetricRulesSchema = z.object({versionId:z.string().min(1).max(128),...financeMetricRulesShape}).passthrough();
 export type FinanceMetricRules = z.infer<typeof financeMetricRulesSchema>;
+/** Finance confirmation retains shared dataset transport metadata but narrows business rules to Finance's schema. */
+export type FinanceAnalysisConfirmation = Omit<AnalysisConfirmation,"metricRules"> & {
+  metricRules: AnalysisConfirmation["metricRules"] & FinanceMetricRules;
+};
 
 /** Finance calculation inputs are explicit and do not depend on Marketing or Operations policy. */
 export type FinanceCalculationContract = {
   prepared: DashboardPreparedData;
   versionId: string;
-  confirmation: AnalysisConfirmation;
+  confirmation: FinanceAnalysisConfirmation;
   qualityStatus: "PASS" | "FAIL";
   query?: AnalysisQuery;
 };
