@@ -35,6 +35,6 @@ export type OperationsMetricRules = z.infer<typeof operationsMetricRulesSchema>;
 export type OperationsCalculationContract = {
   versionId: string;
   context: MetricContext;
-  policy: Omit<OperationsMetricRules,"versionId">;
+  policy: OperationsMetricRules;
 };
 export type OperationsCalculationResult = MetricOutcome[];
