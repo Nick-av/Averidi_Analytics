@@ -25,6 +25,9 @@ export const operationsMetricRulesShape = {
   operationsHoursBasisConfirmed: z.boolean().optional(),
   operationsCycleTimeBasisConfirmed: z.boolean().optional(),
   operationsErrorsAreDefectiveUnits: z.boolean().optional(),
+  operationsLaborPopulationConfirmed: z.boolean().optional(),
+  operationsCyclePopulationConfirmed: z.boolean().optional(),
+  operationsInspectionPopulationConfirmed: z.boolean().optional(),
 } as const;
 export const operationsMetricRulesSchema = metricRulesBaseSchema.extend(operationsMetricRulesShape).strip().superRefine(addNeutralMetricRuleIssues);
 const operationsMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()});
