@@ -4,6 +4,7 @@ import {dashboardDb as db} from "../src/server/db";
 import {OPERATIONS_ANALYSIS_ENGINE_VERSION} from "../src/engines/analysis/pipeline";
 import {createDomainLifecycleFixture,uploadDomainVersion,confirmDomainVersion,analyzeDomainVersion,cleanupDomainLifecycleFixture,addGroupedDomainWidget} from "./fixtures/domain-lifecycle";
 import {generateWorkspaceDashboard,readWorkspaceDashboardData,refreshWorkspaceDashboard} from "../src/features/analysis/views";
+import {requestDatasetAnalysis} from "../src/features/analysis/service";
 after(()=>db.$disconnect());
 
 const mappings=[
@@ -43,7 +44,7 @@ test("Operations lifecycle: upload, automatic preparation, scoped confirmation, 
   assert.equal(data.analysis.outcomes.find(x=>x.key==="OPERATIONS_LABOR_HOURS")?.value,15);
   assert.ok(data.analysis.comparison,"Operations comparison must be available for the selected period");
   assert.equal(data.analysis.outcomes.some(x=>["REVENUE","COST","PROFIT","GROSS_MARGIN"].includes(x.key)||x.key.startsWith("MARKETING_")),false);\n  assert.equal(data.analysis.comparison?.OPERATIONS_COMPLETED_TOTAL.previous,8);\n  const grouped=await readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,{filters:[{type:"DATE_RANGE",field:"production_date",value:"2026-01-01",end:"2026-01-02"}],compare:false});\n  const completedChart=grouped.widgets.find(w=>w.metricKey==="OPERATIONS_COMPLETED_TOTAL"&&w.kind==="BAR");\n  assert.deepEqual(completedChart?.series.map(point=>[point.label,point.value]),[["Assembly",10],["Packaging",20]]);
-  const nextVersion=await uploadDomainVersion(f,second,"operations-lifecycle-v2.csv");
+  const nextVersion=await uploadDomainVersion(f,second,"operations-lifecycle-v2.csv");\n  await assert.rejects(()=>requestDatasetAnalysis(f.actor,f.workspace.id,f.dataset.id,versionId,"OPERATIONS"),/VERSION_CONFLICT|CONFIRMATION_REQUIRED/);\n  await assert.rejects(()=>readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,{filters:[],compare:false}),/STALE_ANALYSIS/);
   await confirmDomainVersion(f,nextVersion,mappings,rules,"OPERATIONS");
   const next=await analyzeDomainVersion(f,nextVersion,"OPERATIONS");
   const refreshed=await refreshWorkspaceDashboard(f.actor,f.workspace.id,view.id,updatedAt);
