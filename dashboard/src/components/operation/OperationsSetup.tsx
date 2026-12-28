@@ -5,6 +5,7 @@ import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fet
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
+import type {DashboardJourneyStage} from '../studio/dashboard-journey-contracts';
 import {OPERATIONS_FIELD_CONCEPTS,OPERATIONS_BASE_FIELD_CONCEPTS,OPERATIONS_METRICS} from '../../engines/operation/contracts';
 import {OPERATIONS_RULE_FIELDS,operationsQuestions,operationsQuestionFieldContext,type OperationsAssumption} from '../../engines/operation/questions';
 import {suggestoperationsAnswers} from '../../engines/operation/smart-defaults';
@@ -261,7 +262,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   ['FAILED','CANCELLED'].includes(job.status)||
   job.status==='COMPLETED'&&!job.result?.viewId
  ));
- return <DashboardSetupFrame title="Operations dashboard" description="Analyze completed work, labor productivity, cycle time and quality only from confirmed operational meanings and the exact prepared dataset version." objective="Operations" currentStep={job?.result?.viewId?5:analysis?4:3} actions={<><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
+ return <DashboardSetupFrame title="Operations dashboard" description="Analyze completed work, labor productivity, cycle time and quality only from confirmed operational meanings and the exact prepared dataset version." objective="Operations" journeyStage={job?.result?.viewId?'DASHBOARD_READY':analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
   {autoStart&&handoffDatasetId&&handoffVersionId?<section className="av-card" aria-label="Operations field and rule confirmations" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Confirm Operations fields and rules</h2>
    <p>These Operations-specific meanings and assumptions are confirmed here, after Studio hands over the prepared dataset version.</p>
