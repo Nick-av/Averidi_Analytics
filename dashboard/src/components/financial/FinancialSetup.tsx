@@ -297,6 +297,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
  if(['RECORD','ORDER','INVOICE'].includes(String(financeAnswers.grain??'RECORD'))&&financeAnswers.rowAmountsConfirmed!==true)requiredFinanceKeys.add('rowAmountsConfirmed');
  return <DashboardSetupFrame title="Finance dashboard" description="Add your data in Studio, confirm any finance details that need your input, and create your Finance dashboard." objective="Finance" journeyStage={job?.result?.viewId?'DASHBOARD_READY':analysis&&requiredFinanceKeys.size>0?'DOMAIN_CONFIRMATION':busy||confirmed||analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
   <DashboardPreparationProgress
+   upload={{status:'complete',detail:'Your data is ready.'}}
    validation={{status:autoStart&&handoffDatasetId&&handoffVersionId?'complete':'waiting',detail:autoStart&&handoffDatasetId&&handoffVersionId?'Your data has passed Studio checks.':'Waiting for data from Studio.'}}
    preparation={{status:datasetInfo?'complete':'waiting',detail:datasetInfo?'Studio has finished preparing your data.':'Starts when your data is ready.'}}
    calculation={{status:busy?'active':analysis?.status==='READY'?'complete':analysis?'attention':confirmed?'active':'waiting',detail:busy?'Calculating your available results…':analysis?'Your results are ready.':confirmed?'Starting calculations…':'Starts after the required details are confirmed.'}}}
