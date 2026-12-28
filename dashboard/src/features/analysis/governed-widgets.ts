@@ -48,7 +48,7 @@ export async function buildGovernedDashboardWidgets(
     return {...widget,outcome,series:[]};
    })
  }:buildDashboardWidgets(definition,prepared!,source.version.id,source.confirmation,query,freshness);
- let analysis=['FINANCIAL','OPERATIONS'].includes(definition.template)?calculated.analysis:await columnarMetricAnalysis(source.result.frame,{
+ let analysis=['FINANCIAL','MARKETING','OPERATIONS'].includes(definition.template)?calculated.analysis:await columnarMetricAnalysis(source.result.frame,{
   workspaceId:source.dataset.workspaceId,datasetId:source.dataset.id,
   versionId:source.version.id,semanticRevision:source.version.semanticRevision,
   sourceChecksum:source.version.checksum,engineVersion:source.run.engineVersion,
