@@ -7,7 +7,7 @@ import type {OperationsMetricRules} from "./contracts";
 /** Governed operations metrics only use explicitly confirmed period-aligned totals.
  * Never infer working time or completion status from arbitrary IDs/row labels. */
 
-export type OperationsPolicy=OperationsMetricRules;
+export type OperationsPolicy=Omit<OperationsMetricRules,'versionId'>;
 export function calculateDashboardOperationsMetrics(ctx:MetricContext,policy:OperationsPolicy):MetricOutcome[]{
  const projected=projectDashboardBusinessRows(ctx.rows,ctx.mappings);
  return OPERATIONS_METRIC_DEFINITIONS.map(definition=>{
