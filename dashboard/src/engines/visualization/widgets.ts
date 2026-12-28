@@ -105,7 +105,7 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
   const groupLimit=salesPolicy?.groupLimit??100;
   if(groups.size>groupLimit){
    if(definition.template!=='SALES')throw Error('TOO_MANY_CHART_GROUPS');
-   return {...widget,outcome:{...outcome,status:'UNAVAILABLE' as const,value:null,reason:`This chart has ${groups.size} groups, above its ${groupLimit}-group limit. Choose a filter above to narrow the chart; headline totals still include the full selection.`},series:[]};
+   return {...widget,outcome:{...outcome,status:'UNAVAILABLE' as const,value:null,reason:`This chart has ${groups.size} groups, above its ${groupLimit}-group limit. Choose a filter above to narrow the chart; headline totals still include the full selection.`},series:[],chart:buildDomainChartContract(definition.template,widget,dimension,outcome.definition.format)};
   }
   if(definition.template==='SALES'&&isSalesDateWidget(widget.kind,widget.id)&&[...groups.values()].some(group=>group.missing))throw Error('INVALID_DATE_VALUES');
   const series=[...groups].sort(([,a],[,b])=>a.label.localeCompare(b.label)||Number(a.missing)-Number(b.missing)).map(([groupKey,{label,missing,rows}])=>{
