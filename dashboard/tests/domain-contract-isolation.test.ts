@@ -40,7 +40,7 @@ test("Finance contract validates Finance rules independently",()=>{
 test("Marketing contract validates Marketing rules independently and preserves other metadata",()=>{
  const parsed=marketingMetricRulesSchema.safeParse(transportRules);
  assert.equal(parsed.success,true);
- if(parsed.success)assert.equal(parsed.data.revenueBasis,"GROSS");
+ if(parsed.success){assert.equal(parsed.data.marketingAttribution,"SOURCE_REPORTED");assert.equal("revenueBasis" in parsed.data,false);assert.equal("operationsPeriodConfirmed" in parsed.data,false);}
  assert.equal(marketingMetricRulesSchema.safeParse({...transportRules,marketingAttribution:"INFERRED"}).success,false);
 });
 
