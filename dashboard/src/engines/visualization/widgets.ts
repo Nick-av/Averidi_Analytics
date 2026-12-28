@@ -26,7 +26,7 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
   const dateField=analysis.dimensions.find(d=>d.role==='DATE')?.field;
   const categoryField=analysis.dimensions.find(d=>d.role==='DIMENSION'&&d.concept==='CATEGORY')?.field;
   const appendFinancePanel=(widget:DashboardWidget)=>{
-   if(!presentationWidgets.some(existing=>existing.id===widget.id||existing.metricKey===widget.metricKey&&existing.kind===widget.kind&&existing.dimensionField===widget.dimensionField))
+   if(!presentationWidgets.some(existing=>existing.id===widget.id||existing.metricKey===widget.metricKey&&existing.dimensionField===widget.dimensionField))
     presentationWidgets.push(widget);
   };
   if(dateField&&confirmation.metricRules.timezone){
