@@ -58,7 +58,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    .then(async data=>{
     if(!active)return;
     const found=data.datasets.find(item=>item.id===handoffDatasetId);
-    if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Operations dataset version is no longer active. Return to Studio and select the current current data.');
+    if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Operations dataset version is no longer active. Return to Studio and select the current data.');
     const interpretationResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/operations-interpretation?versionId='+encodeURIComponent(handoffVersionId),{cache:'no-store'});
     if(!interpretationResponse.ok)throw new Error(interpretationResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not interpret the prepared dataset fields.');
     const interpretationBody=await interpretationResponse.json() as {interpretation:{fields:{name:string;concept:string;confidence:number;evidence:string;confirmationStatus:'AUTO_CONFIRMED'|'USER_CONFIRMED'|'NEEDS_CONFIRMATION';alternatives:{concept:string;confidence:number;evidence:string}[];ambiguous:boolean}[];autoConfirmedMappings:{sourceField:string;canonicalConcept:OperationsConcept;confidence:number;evidence:string}[];ambiguousFields:string[];warnings:string[]}};
@@ -83,7 +83,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      for(const mapping of found.confirmedMappings)mappingsByField.set(mapping.sourceField,{canonicalConcept:mapping.canonicalConcept,confirmationSource:mapping.confirmationSource??'USER'});
      const mappings=[...mappingsByField].map(([sourceField,mapping])=>({sourceField,...mapping}));
      const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',versionId:handoffVersionId,mappings})});
-     if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not save clear column matches.');
+     if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not save the column meanings.');
      const refreshedResponse=await dashboardAuthenticatedFetch(api+'/datasets',{cache:'no-store'});
      if(!refreshedResponse.ok)throw new Error('Operations could not reload its saved confirmations after field interpretation.');
      const refreshedData=await refreshedResponse.json() as {datasets:OperationsDatasetInfo[]};
@@ -160,7 +160,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
      else if(result?.requiredQuestionsUnanswered?.length){setConfirmed(false);const labels=result.requiredQuestionsUnanswered.map(key=>operationsQuestions.find(question=>question.key===key)?.label??key);setMessage('Analysis completed, but dashboard creation needs these Operations answers: '+labels.join('; ')+'. Review the questions below and save to recalculate.');}
      else if(result?.templateUnavailable){setConfirmed(false);setMessage('The current data does not yet contain the confirmed Operations metrics required by this dashboard. Review reporting-period alignment, labor hours, cycle time and defect-count meaning here. Metrics requiring financial assumptions remain unavailable until confirmed within the relevant dashboard.');}
-     else setMessage('Operations analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
+     else setMessage('Operations analysis completed without returning a dashboard ID. Return to Studio to review your data and try again.');
      return;
     }
     if(['FAILED','CANCELLED'].includes(currentJob?.status??'')){
@@ -299,7 +299,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     <li>Defect rate requires confirmation that error counts represent distinct defective inspected units, not incidents or repeated errors.</li>
     <li>Working time, completion status and defect meaning are never inferred from arbitrary IDs or row labels.</li>
    </ul></details>
-   {needsStudio?<p><button type="button" onClick={onExit}>Return to Studio to select the current current data</button></p>:null}
+   {needsStudio?<p><button type="button" onClick={onExit}>Return to Studio to select the current data</button></p>:null}
    {canRetry?<p><button type="button" onClick={()=>{setMessage('Retrying Operations analysis for the same current data version…');setJob(null);setRetryNonce(value=>value+1);}}>Retry Operations analysis</button></p>:null}
   </section>
  </DashboardSetupFrame>;
