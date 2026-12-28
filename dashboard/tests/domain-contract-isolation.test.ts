@@ -6,7 +6,7 @@ import {marketingMetricRulesSchema} from "../src/engines/marketing/contracts";
 import {operationsMetricRulesSchema} from "../src/engines/operation/contracts";
 import {invalidateFinanceMetricRules} from "../src/engines/finance/configuration";
 import {invalidateMarketingMetricRules} from "../src/engines/marketing/configuration";
-import {invalidateOperationsMetricRules} from "../src/engines/operation/configuration";
+import {invalidateOperationsMetricRules,readOperationsConfiguration} from "../src/engines/operation/configuration";
 
 const transportRules={
  versionId:"version-1",grain:"RECORD",currency:null,currencyMode:"UNSPECIFIED",
@@ -72,4 +72,9 @@ test("domain configuration invalidation does not clear another domain's rules",(
  const changedVersion=invalidateOperationsMetricRules(mixed,new Set(),true) as Record<string,unknown>;
  assert.equal("operationsPeriodConfirmed" in changedVersion,false);
  assert.equal("operationsErrorsAreDefectiveUnits" in changedVersion,false);
+});
+
+test("Operations scoped null rules do not fall back to stale legacy root rules",()=>{
+ const config=readOperationsConfiguration({metricRules:{versionId:"legacy",operationsPeriodConfirmed:true},operations:{versionId:"version-2",metricRules:null}});
+ assert.equal(config.metricRules,null);
 });
