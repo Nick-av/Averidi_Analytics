@@ -37,7 +37,7 @@ export const marketingMetricRulesShape = {
   marketingSpendDeduplicated: z.boolean().optional(),
   marketingAcquisitionsConfirmed: z.boolean().optional(),
 } as const;
-export const marketingMetricRulesSchema = metricRulesBaseSchema.extend(marketingMetricRulesShape);
+export const marketingMetricRulesSchema = metricRulesBaseSchema.extend(marketingMetricRulesShape).strip();
 const marketingMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()});
 export const marketingAnalysisConfirmationSchema=z.object({confirmedMappings:z.array(marketingMappingSchema).min(1).max(100),metricRules:marketingMetricRulesSchema}).strict();
 export type MarketingAnalysisConfirmation=z.infer<typeof marketingAnalysisConfirmationSchema>;
