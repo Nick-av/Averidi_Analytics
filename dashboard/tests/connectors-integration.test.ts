@@ -46,6 +46,14 @@ test('all eight connectors: scoped credentials, OAuth/renewal/revocation, persis
      const adjusted=await db.dashboardConnectorConfiguration.findUniqueOrThrow({where:{id:created.connectorId}});
      assert.equal(adjusted.refreshIntervalSeconds,1800);
      assert.equal(adjusted.refreshScheduleId,null,'Choosing a refresh frequency must not start an unconfirmed import');
+     const legacySchedule=await scheduleDashboardJob(workspaceId,'SOURCE_REFRESH',{sourceId:created.sourceId,datasetId:created.datasetId},60,new Date(Date.now()-1000));
+     await dispatchDueDashboardSchedules();
+     const legacyJob=await claimDashboardJob();assert.ok(legacyJob);
+     const skipped=await processConnectorRefresh(legacyJob!,undefined,fixture.transport);
+     assert.deepEqual(skipped,{skipped:true,reason:'FIRST_IMPORT_REQUIRES_CONFIRMATION'});
+     await finishDashboardJob(legacyJob!.id,legacyJob!.leaseToken!,true,undefined,skipped);
+     assert.equal(await db.dashboardDatasetVersion.count({where:{datasetId:created.datasetId}}),0,'A legacy scheduled job must not import before customer confirmation');
+     assert.equal((await db.dashboardJobSchedule.findUniqueOrThrow({where:{id:legacySchedule.id}})).enabled,false);
     }
     await assert.rejects(()=>completeConnectorAuthorization(actor,workspaceId,created.connectorId,params,fixture.transport),/CONNECTOR_OAUTH_REJECTED/);
     const reference=await db.dashboardCredentialReference.findFirstOrThrow({where:{connectorId:created.connectorId}});
