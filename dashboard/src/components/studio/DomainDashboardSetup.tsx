@@ -5,7 +5,6 @@ import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fet
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from './DashboardSetupFrame';
-import type {DashboardJourneyStage} from './dashboard-journey-contracts';
 import type {DashboardTemplateKey} from '../../engines/generation/dashboard-templates';
 
 type AnalysisState={id:string;status:string;quality?:{status?:string};outcomes?:Array<{key:string;label?:string;status:string;value?:number|null;reason?:string}>}|null;
@@ -109,7 +108,7 @@ export default function DomainDashboardSetup({workspaceId,template,title,descrip
  },[api,autoStart,canAnalyze,canCreate,handoffDatasetId,handoffVersionId,template,title]);
 
  const outcomes=analysis?.outcomes??[];
- return <DashboardSetupFrame title={title} description={description} journeyStage={'DASHBOARD_GENERATION' as DashboardJourneyStage} objective={title}>
+ return <DashboardSetupFrame title={title} description={description} journeyStage="DASHBOARD_GENERATION" objective={title}>
   <section className="av-card" aria-live="polite" aria-label={title+' preparation status'} style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Preparing your {title.toLowerCase()}</h2>
    <p>Studio has handed off the prepared dataset version. This workflow uses that exact dataset and version; it does not upload or clean the file again.</p>
