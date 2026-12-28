@@ -41,7 +41,8 @@ test("Operations lifecycle: upload, automatic preparation, scoped confirmation, 
   const data=await readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,query);
   assert.equal(data.analysis.outcomes.find(x=>x.key==="OPERATIONS_COMPLETED_TOTAL")?.value,30);
   assert.equal(data.analysis.outcomes.find(x=>x.key==="OPERATIONS_LABOR_HOURS")?.value,15);
-  assert.ok(data.analysis.comparison,"Operations comparison must be available for the selected period");\n  assert.equal(data.analysis.comparison?.OPERATIONS_COMPLETED_TOTAL.previous,8);\n  const grouped=await readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,{filters:[{type:"DATE_RANGE",field:"production_date",value:"2026-01-01",end:"2026-01-02"}],compare:false});\n  const completedChart=grouped.widgets.find(w=>w.metricKey==="OPERATIONS_COMPLETED_TOTAL"&&w.kind==="BAR");\n  assert.deepEqual(completedChart?.series.map(point=>[point.label,point.value]),[["Assembly",10],["Packaging",20]]);
+  assert.ok(data.analysis.comparison,"Operations comparison must be available for the selected period");
+  assert.equal(data.analysis.outcomes.some(x=>["REVENUE","COST","PROFIT","GROSS_MARGIN"].includes(x.key)||x.key.startsWith("MARKETING_")),false);\n  assert.equal(data.analysis.comparison?.OPERATIONS_COMPLETED_TOTAL.previous,8);\n  const grouped=await readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,{filters:[{type:"DATE_RANGE",field:"production_date",value:"2026-01-01",end:"2026-01-02"}],compare:false});\n  const completedChart=grouped.widgets.find(w=>w.metricKey==="OPERATIONS_COMPLETED_TOTAL"&&w.kind==="BAR");\n  assert.deepEqual(completedChart?.series.map(point=>[point.label,point.value]),[["Assembly",10],["Packaging",20]]);
   const nextVersion=await uploadDomainVersion(f,second,"operations-lifecycle-v2.csv");
   await confirmDomainVersion(f,nextVersion,mappings,rules,"OPERATIONS");
   const next=await analyzeDomainVersion(f,nextVersion,"OPERATIONS");
