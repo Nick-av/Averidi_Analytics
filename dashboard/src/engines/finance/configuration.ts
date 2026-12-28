@@ -30,5 +30,6 @@ export function invalidateFinanceMetricRules(value:unknown,changedConcepts:Reado
  if(has('TAX'))next.taxIncluded=null;
  if(has('SHIPPING'))next.shippingIncluded=null;
  if(has('REFUND','RETURN_QUANTITY'))next.returnTreatment='UNKNOWN';
+ if(has('STATUS'))next.cancellationTreatment='UNKNOWN';
  return next;
 }
