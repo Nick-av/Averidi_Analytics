@@ -44,8 +44,9 @@ export async function confirmDomainVersion(fixture:Awaited<ReturnType<typeof cre
  if(!metric.ok)throw Error("METRIC_CONFIRMATION_FAILED:"+metric.error);
 }
 
-export async function analyzeDomainVersion(fixture:Awaited<ReturnType<typeof createDomainLifecycleFixture>>,versionId:string,template:"FINANCIAL"|"MARKETING"|"OPERATIONS"){
- const queued=await requestDatasetAnalysis(fixture.actor,fixture.workspace.id,fixture.dataset.id,versionId,template);
+export async function analyzeDomainVersion(fixture:Awaited<ReturnType<typeof createDomainLifecycleFixture>>,versionId:string){
+ // The dataset type selects the independent engine; dashboard generation is a separate lifecycle step.
+ const queued=await requestDatasetAnalysis(fixture.actor,fixture.workspace.id,fixture.dataset.id,versionId);
  const processed=await runDashboardWorkerOnce();
  if(processed.status!=="COMPLETED")throw Error("ANALYSIS_WORKER_FAILED:"+processed.status);
  const read=await readDatasetAnalysis(fixture.actor,fixture.workspace.id,fixture.dataset.id,versionId);
