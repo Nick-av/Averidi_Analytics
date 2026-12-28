@@ -2,37 +2,50 @@ import {z} from "zod";
 import type {DashboardPreparedData} from "../ingestion/ingest";
 import type {AnalysisQuery} from "../analysis/query-contracts";
 import {fieldConfirmationSchema,metricRulesBaseSchema,addNeutralMetricRuleIssues} from "../../features/datasets/metric-rules";
+import type {FinanceInterpretation} from "./interpret";
 
-/** Finance-owned calculation assumptions plus neutral dataset metadata Finance consumes. */
+/** Legacy assumptions remain readable during migration, but are no longer required for calculation. */
 export const financeMetricRulesShape = {
-  revenueBasis:z.enum(["NET","GROSS","UNKNOWN"]),
-  costBasis:z.enum(["COGS","UNKNOWN"]),
-  refundsIncluded:z.boolean().nullable(),
-  discountsIncluded:z.boolean().nullable(),
-  taxIncluded:z.boolean().nullable(),
-  shippingIncluded:z.boolean().nullable(),
-  cancellationTreatment:z.enum(["UNKNOWN","ALREADY_EXCLUDED","EXCLUDE_ROWS"]),
-  returnTreatment:z.enum(["UNKNOWN","ALREADY_NETTED","DEDUCT_RETURNED_UNITS"]),
+  revenueBasis:z.enum(["NET","GROSS","UNKNOWN"]).optional(),
+  costBasis:z.enum(["COGS","UNKNOWN"]).optional(),
+  refundsIncluded:z.boolean().nullable().optional(),
+  discountsIncluded:z.boolean().nullable().optional(),
+  taxIncluded:z.boolean().nullable().optional(),
+  shippingIncluded:z.boolean().nullable().optional(),
+  cancellationTreatment:z.enum(["UNKNOWN","ALREADY_EXCLUDED","EXCLUDE_ROWS"]).optional(),
+  returnTreatment:z.enum(["UNKNOWN","ALREADY_NETTED","DEDUCT_RETURNED_UNITS"]).optional(),
 } as const;
-export const financeMetricRulesSchema = metricRulesBaseSchema.extend(financeMetricRulesShape).strip().superRefine(addNeutralMetricRuleIssues);
+export const financeMetricRulesSchema = metricRulesBaseSchema.extend(financeMetricRulesShape).passthrough().superRefine(addNeutralMetricRuleIssues);
 export type FinanceMetricRules = z.infer<typeof financeMetricRulesSchema>;
 
 const financeMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({
   status:z.literal("CONFIRMED").optional(),
   role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional(),
 });
-/** Finance confirmation is a standalone domain contract; it contains no Sales, Marketing or Operations policy. */
 export const financeAnalysisConfirmationSchema=z.object({
   confirmedMappings:z.array(financeMappingSchema).min(1).max(100),
   metricRules:financeMetricRulesSchema,
 }).strict();
 export type FinanceAnalysisConfirmation=z.infer<typeof financeAnalysisConfirmationSchema>;
 
-/** Complete Finance calculation boundary. Shared transport supplies only prepared rows and version identity. */
+export const financeInterpretationSchema=z.object({
+ version:z.literal(1),
+ fields:z.array(z.object({sourceField:z.string(),role:z.string().nullable(),confidence:z.number().min(0).max(1),evidence:z.array(z.string()),alternatives:z.array(z.string()),ambiguous:z.boolean(),confirmed:z.boolean()})),
+ autoConfirmedMappings:z.array(z.object({sourceField:z.string(),canonicalConcept:z.string(),confidence:z.number(),evidence:z.array(z.string())})),
+ confirmedMappings:z.array(z.object({sourceField:z.string(),canonicalConcept:z.string(),confidence:z.number(),evidence:z.array(z.string())})),
+ rowGrain:z.object({level:z.enum(["LINE_ITEM","DOCUMENT","TRANSACTION","RECORD","UNKNOWN"]),keyFields:z.array(z.string()),evidence:z.string()}),
+ currency:z.object({field:z.string().nullable(),values:z.array(z.string()),mode:z.enum(["SINGLE","MULTI","UNSPECIFIED"]),evidence:z.string()}),
+ repeatedDocumentTotals:z.object({fields:z.array(z.string()),documentField:z.string().nullable(),repeatedFields:z.array(z.string()),evidence:z.array(z.string())}),
+ warnings:z.array(z.string()),notes:z.array(z.string()),
+});
+export type FinanceInterpretationContract=z.infer<typeof financeInterpretationSchema>;
+
+/** Finance calculation boundary: prepared rows, Finance policy and exact version identity. */
 export type FinanceCalculationContract = {
   prepared: DashboardPreparedData;
   versionId: string;
   confirmation: FinanceAnalysisConfirmation;
   qualityStatus: "PASS" | "FAIL";
   query?: AnalysisQuery;
+  interpretation?:FinanceInterpretation;
 };
