@@ -25,6 +25,8 @@ export function invalidateOperationsMetricRules(value:unknown,changedConcepts:Re
  if(versionChanged||[...changedConcepts].some(concept=>concept.startsWith('OPERATIONS_'))||has('TIME','PERIOD','DAY'))delete next.operationsPeriodConfirmed;
  if(versionChanged||has('OPERATIONS_HOURS','OPERATIONS_COMPLETED'))delete next.operationsHoursBasisConfirmed;
  if(versionChanged||has('OPERATIONS_CYCLE_HOURS','OPERATIONS_COMPLETED'))delete next.operationsCycleTimeBasisConfirmed;
- if(versionChanged||has('OPERATIONS_ERRORS','OPERATIONS_INSPECTED'))delete next.operationsErrorsAreDefectiveUnits;
+ if(versionChanged||has('OPERATIONS_ERRORS','OPERATIONS_INSPECTED')){delete next.operationsErrorsAreDefectiveUnits;delete next.operationsInspectionPopulationConfirmed;}
+ if(versionChanged||has('OPERATIONS_COMPLETED','OPERATIONS_HOURS'))delete next.operationsLaborPopulationConfirmed;
+ if(versionChanged||has('OPERATIONS_COMPLETED','OPERATIONS_CYCLE_HOURS'))delete next.operationsCyclePopulationConfirmed;
  return next;
 }
