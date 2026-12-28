@@ -9,7 +9,7 @@ import type {MarketingMetricRules} from "./contracts";
  * ROI here is revenue-based return on marketing spend, NOT net-profit ROI.
  * Do not mix row-grains or infer credit from channel names. */
 
-export type MarketingPolicy=MarketingMetricRules;
+export type MarketingPolicy=Omit<MarketingMetricRules,'versionId'>;
 export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:MarketingPolicy,semantics:MetricSemantics):MetricOutcome[]{
  const projected=projectDashboardBusinessRows(ctx.rows,ctx.mappings);
  return MARKETING_METRIC_DEFINITIONS.map(definition=>{
