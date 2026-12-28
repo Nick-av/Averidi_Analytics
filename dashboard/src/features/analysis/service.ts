@@ -39,7 +39,7 @@ export async function loadAnalysisInput(workspaceId:string,datasetId:string,vers
   if(operations&&Array.isArray(operations.confirmedMappings)&&operations.confirmedMappings.length>0&&operations.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
   const confirmationSource=operations?{...root,
    confirmedMappings:operations.confirmedMappings??root.confirmedMappings,
-   metricRules:operations.metricRules??root.metricRules
+   metricRules:operations.metricRules
   }:version.semantics;
   const domainRules=operations?operationsMetricRulesSchema.safeParse(operations.metricRules):null;
   const parsed=analysisConfirmationSchema.safeParse(confirmationSource);
