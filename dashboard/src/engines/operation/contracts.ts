@@ -16,6 +16,7 @@ export const OPERATIONS_METRICS=[
  {key:'OPERATIONS_DEFECT_RATE',label:'Defect rate'},
 ] as const;
 import {z} from "zod";
+import type {MetricContext,MetricOutcome} from "../metrics/metric-engine";
 
 /** Operations-owned observation-period and measure interpretation policy. */
 export const operationsMetricRulesShape = {
@@ -27,9 +28,8 @@ export const operationsMetricRulesShape = {
 export const operationsMetricRulesSchema = z.object({versionId:z.string().min(1).max(128),...operationsMetricRulesShape}).passthrough();
 export type OperationsMetricRules = z.infer<typeof operationsMetricRulesSchema>;
 
-export type OperationsCalculationContract<TPreparedRows = unknown, TMapping = unknown> = {
-  versionId: string;
-  rows: readonly TPreparedRows[];
-  mappings: readonly TMapping[];
-  rules: OperationsMetricRules;
+export type OperationsCalculationContract = {
+  context: MetricContext;
+  policy: Omit<OperationsMetricRules,"versionId">;
 };
+export type OperationsCalculationResult = MetricOutcome[];
