@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {readDashboardObject,dashboardStorageKey,dashboardWorkspaceArtifactKey} from '../../server/storage';
 import {prepareDashboardFile,type DashboardPreparedData,type DashboardRow} from './ingest';
-import {isPreparedDatasetManifest} from './prepared-manifest';
+import {isPreparedDatasetManifest,isDuplicateDecisionDocument} from './prepared-manifest';
 
 type DatasetIdentity={id:string;workspaceId:string};
 type VersionIdentity={
@@ -84,7 +84,7 @@ export async function loadPreparedDatasetVersion(input:{
    let duplicateDocument:unknown;try{duplicateDocument=JSON.parse(duplicateBytes.toString('utf8'))}catch{throw Error('PREPARED_DUPLICATE_ARTIFACT_INVALID')}
    if(!duplicateDocument||typeof duplicateDocument!=='object'||Array.isArray(duplicateDocument))throw Error('PREPARED_DUPLICATE_ARTIFACT_INVALID');
    const document=duplicateDocument as Record<string,unknown>;
-   if(document.contract!=='averidi.studio.duplicate-decisions'||document.contractVersion!==1||document.sourceVersionId!==version.id||!Array.isArray(document.decisions)||!document.decisions.every((decision:unknown)=>!!decision&&typeof decision==='object'&&!Array.isArray(decision)&&Number.isSafeInteger((decision as Record<string,unknown>).sourceRowIndex)&&typeof (decision as Record<string,unknown>).reason==='string'&&['REMOVED','RETAINED_UNRESOLVED'].includes(String((decision as Record<string,unknown>).decision))))throw Error('PREPARED_DUPLICATE_ARTIFACT_INVALID');
+   if(!isDuplicateDecisionDocument(document,version.id,Number((manifest.quality.profile.provenance as Record<string,unknown>).sourceRowCount)))throw Error('PREPARED_DUPLICATE_ARTIFACT_INVALID');
    duplicateDecisions=document.decisions as NonNullable<DashboardPreparedData['duplicateDecisions']>;
   }
   let rawRows:unknown,rows:unknown;try{rawRows=JSON.parse(rawBytes.toString('utf8'));rows=JSON.parse(processedBytes.toString('utf8'))}catch{throw Error('PREPARED_ARTIFACT_INVALID')}
@@ -101,7 +101,14 @@ export async function loadPreparedDatasetVersion(input:{
   if(duplicateResolution!==undefined){
    if(!duplicateResolution||typeof duplicateResolution!=='object'||Array.isArray(duplicateResolution))throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
    const duplicate=duplicateResolution as Record<string,unknown>;
-   if(!['detected','removed','retained','unresolved','sourceRowCount'].every(key=>Number.isSafeInteger(duplicate[key])&&Number(duplicate[key])>=0)||duplicate.sourceRowCount!==rawRows.length||Number(duplicate.removed)!==Number(duplicate.detected)-Number(duplicate.retained)||Number(duplicate.unresolved)>Number(duplicate.retained)||duplicate.identityField!==null&&typeof duplicate.identityField!=='string')throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
+   if(!['detected','removed','retained','unresolved','sourceRowCount'].every(key=>Number.isSafeInteger(duplicate[key])&&Number(duplicate[key])>=0)||duplicate.sourceRowCount!==rawRows.length||Number(duplicate.detected)!==Number(duplicate.removed)+Number(duplicate.retained)||Number(duplicate.unresolved)>Number(duplicate.retained)||(duplicate.identityField!==null&&typeof duplicate.identityField!=='string'))throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
+   if(!duplicateDecisions||!isDuplicateDecisionDocument({contract:'averidi.studio.duplicate-decisions',contractVersion:1,sourceVersionId:version.id,decisions:duplicateDecisions},version.id,rawRows.length,duplicate as NonNullable<DashboardPreparedData['duplicateResolution']>))throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
+   const kept=new Set((provenance.preparedSourceRowIndexes as number[])??[]);
+   for(const decision of duplicateDecisions){
+    if(decision.decision==='REMOVED'&&kept.has(decision.sourceRowIndex)||decision.decision==='RETAINED_UNRESOLVED'&&!kept.has(decision.sourceRowIndex))throw Error('PREPARED_DUPLICATE_LINEAGE_INVALID');
+   }
+   const removedIndexes=new Set(duplicateDecisions.filter(decision=>decision.decision==='REMOVED').map(decision=>decision.sourceRowIndex));
+   if(removedIndexes.size!==Number(duplicate.removed)||rawRows.every((_,index)=>kept.has(index)===removedIndexes.has(index)))throw Error('PREPARED_DUPLICATE_LINEAGE_INVALID');
   }
   return {rows,rawRows,columns:manifest.data.columns,profile:manifest.quality.profile,preview:rows.slice(0,20),duplicateCount:manifest.quality.duplicateCount,contentHash:manifest.data.contentHash,...(correctionLog?{correctionLog}:{}),...(manifest.quality.profile.duplicateResolution?{duplicateResolution:manifest.quality.profile.duplicateResolution as DashboardPreparedData['duplicateResolution']}:{ }),...(duplicateDecisions?{duplicateDecisions}:{})} satisfies DashboardPreparedData;
  }
