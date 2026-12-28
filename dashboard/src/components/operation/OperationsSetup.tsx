@@ -10,7 +10,7 @@ import type {DashboardJourneyStage} from '../studio/dashboard-journey-contracts'
 import {OPERATIONS_FIELD_CONCEPTS,OPERATIONS_BASE_FIELD_CONCEPTS,OPERATIONS_METRICS} from '../../engines/operation/contracts';
 import {OPERATIONS_RULE_FIELDS,operationsQuestions,operationsQuestionFieldContext,type OperationsAssumption} from '../../engines/operation/questions';
 import {suggestoperationsAnswers} from '../../engines/operation/smart-defaults';
-import type {OperationsConcept} from '../../engines/operation/interpret';
+import {operationsMappingConfirmationSource,type OperationsConcept} from '../../engines/operation/interpret';
 
 type OperationsOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
 type OperationsAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:OperationsOutcome[]}|null;
@@ -202,7 +202,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   const defaultRules={versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
   const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
    const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField&&OPERATIONS_ALLOWED_FIELD_CONCEPTS.has(item.canonicalConcept))?.canonicalConcept;
-   return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept,confirmationSource:'USER' as const}]:[];
+   return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept,confirmationSource:operationsMappingConfirmationSource(mapping.sourceField,canonicalConcept as OperationsConcept,datasetInfo.confirmedMappings,datasetInfo.suggestedMappings)}]:[];
   });
   if(!mappings.some(mapping=>['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED'].includes(mapping.canonicalConcept))){setMessage('Confirm at least one field used by an Operations metric before starting analysis. Downtime and capacity can be mapped as supporting fields.');return;}
   const previousByField=new Map(datasetInfo.confirmedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
