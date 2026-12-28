@@ -58,7 +58,7 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,policy:Ope
 /** Domain entry point that accepts only Operations-owned policy and its metric context. */
 export function calculateOperationsFromContract(contract:OperationsCalculationContract):OperationsCalculationResult{
  if(contract.versionId!==contract.context.versionId)throw Error("INVALID_OPERATIONS_CONTRACT");
- const parsed=operationsMetricRulesSchema.safeParse({versionId:contract.versionId,...contract.policy});
+ const parsed=operationsMetricRulesSchema.safeParse(contract.policy);
  if(!parsed.success||parsed.data.versionId!==contract.versionId)throw Error("INVALID_OPERATIONS_CONTRACT");
  const {versionId:_versionId,...policy}=parsed.data;
  return calculateDashboardOperationsMetrics(contract.context,policy);
