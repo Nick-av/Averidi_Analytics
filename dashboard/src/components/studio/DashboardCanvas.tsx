@@ -242,6 +242,7 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
         }
     }
     const dashboardTools = <>
+  {definition.template !== 'SALES' ? <DashboardLayoutEditor readOnly layout={layout} definition={definition} locked={layout.saving}/> : null}
   <SourceQualitySummary assessment={data?.qualityAssessment} label="Dashboard source quality"/>
   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
    <label>Filter by<select aria-label="Filter by" value={field} onChange={e => { setField(e.target.value); setValue(''); setEnd(''); setMissingOnly(false); }}><option value="">All records</option>{dimensions.map(d => <option key={d.field} value={d.field}>{d.field}</option>)}</select></label>
@@ -261,7 +262,7 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
   </details>
  </>;
  const dashboardEditTools = <>
-  {definition.template !== 'FINANCIAL' ? <DashboardLayoutEditor readOnly={readOnly || !editMode} layout={layout} definition={definition} locked={layout.saving}/> : null}
+  {definition.template !== 'SALES' ? <DashboardLayoutEditor readOnly={readOnly || !editMode} layout={layout} definition={definition} locked={layout.saving}/> : null}
   {data ? <details style={{ marginTop: 12 }}><summary>Add a widget</summary><label>Metric<select aria-label="Metric" value={newMetric} onChange={e => setNewMetric(e.target.value)}><option value="">Choose a metric</option>{data.analysis.outcomes.filter(m => m.status === 'READY').map(m => <option key={m.key} value={m.key}>{m.definition.label}</option>)}</select></label><label>Presentation<select aria-label="Presentation" value={newKind} onChange={e => setNewKind(e.target.value as DashboardWidgetKind)}>{['KPI', 'BAR', 'LINE', 'TABLE', 'HORIZONTAL_BAR'].map(k => <option key={k}>{k}</option>)}</select></label>{newKind !== 'KPI' ? <label>Group by<select aria-label="Group by" value={newDimension} onChange={e => setNewDimension(e.target.value)}><option value="">Choose a field</option>{dimensions.filter(d => newKind === 'LINE' ? d.role === 'DATE' : ['BAR', 'HORIZONTAL_BAR'].includes(newKind) ? d.role === 'DIMENSION' : true).map(d => <option key={d.field}>{d.field}</option>)}</select></label> : null}<button type="button" disabled={!canEdit || layout.dirty || !newMetric || definition.widgets.length >= 30} onClick={() => {
                 try {
                     onDefinitionChange(addDashboardWidget(definition, newMetric as Parameters<typeof addDashboardWidget>[1], newKind, newDimension || undefined, data.analysis.outcomes, dimensions.map(d => d.field)));
@@ -316,8 +317,8 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
   </article>;
             })}{null}</div>{null}</> : null}
  </div></div></section>;
-    if (definition.template === 'FINANCIAL') return <FinanceDashboard data={data} title={definition.name} locale={presentation?.locale} loading={loading} error={error}>{freshnessPanel}{!editMode ? dashboardTools : null}{editMode && canManage ? dashboardEditTools : null}</FinanceDashboard>;
-    if (definition.template === 'MARKETING') return <MarketingDashboard data={data} title={definition.name} locale={presentation?.locale} loading={loading} error={error}>{freshnessPanel}{!editMode ? dashboardTools : null}{editMode && canManage ? dashboardEditTools : null}</MarketingDashboard>;
-    if (definition.template === 'OPERATIONS') return <OperationsDashboard data={data} title={definition.name} locale={presentation?.locale} loading={loading} error={error}>{freshnessPanel}{!editMode ? dashboardTools : null}{editMode && canManage ? dashboardEditTools : null}</OperationsDashboard>;
+    if (definition.template === 'FINANCIAL') return <FinanceDashboard data={data} title={definition.name} locale={presentation?.locale} loading={loading} error={error} layoutPage={activePage}>{freshnessPanel}{!editMode ? dashboardTools : null}{editMode && canManage ? dashboardEditTools : null}</FinanceDashboard>;
+    if (definition.template === 'MARKETING') return <MarketingDashboard data={data} title={definition.name} locale={presentation?.locale} loading={loading} error={error} layoutPage={activePage}>{freshnessPanel}{!editMode ? dashboardTools : null}{editMode && canManage ? dashboardEditTools : null}</MarketingDashboard>;
+    if (definition.template === 'OPERATIONS') return <OperationsDashboard data={data} title={definition.name} locale={presentation?.locale} loading={loading} error={error} layoutPage={activePage}>{freshnessPanel}{!editMode ? dashboardTools : null}{editMode && canManage ? dashboardEditTools : null}</OperationsDashboard>;
     return genericDashboard;
 }
