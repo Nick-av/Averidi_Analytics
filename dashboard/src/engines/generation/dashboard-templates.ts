@@ -5,12 +5,13 @@ import {MARKETING_METRIC_DEFINITIONS} from "../marketing/metric-definitions";
 import {OPERATIONS_METRIC_DEFINITIONS} from "../operation/metric-definitions";
 import {FINANCE_METRIC_DEFINITIONS} from "../finance/metric-definitions";
 import {generateSalesDashboardConfig,salesDashboardMetricSelection} from "../sales/dashboard-presentation";
+import {resolveDomainVisualizationConfig,type DomainVisualizationConfig} from "../visualization/domain-visual-contracts";
 export type DashboardTemplateKey="SALES"|"EXECUTIVE"|"CUSTOMER"|"FINANCIAL"|"PRODUCT"|"MARKETING"|"OPERATIONS"|"INVENTORY"|"CUSTOM";
 export type DashboardWidgetKind="KPI"|"BAR"|"LINE"|"TABLE"|"HORIZONTAL_BAR"|"DONUT"|"SALES_TREND";
 export type DashboardWidget={id:string;kind:DashboardWidgetKind;metricKey:MetricKey;secondaryMetricKey?:MetricKey;title:string;visible:boolean;order:number;dimensionField?:string};
 export const DASHBOARD_SECTION_DEFAULTS={metrics:"Dashboard metrics and charts",inventory:"Inventory performance",operations:"Operations performance",marketing:"Marketing performance",product:"Product performance",customer:"Customer overview"} as const;
 export type DashboardSectionKey=keyof typeof DASHBOARD_SECTION_DEFAULTS;
-export type DashboardConfig={schemaVersion:1;template:DashboardTemplateKey;templateVersion:number;name:string;sectionTitles?:Partial<Record<DashboardSectionKey,string>>;widgets:DashboardWidget[];auto?:{engine:'AUTO';category:'MARKETING'|'FINANCE'|'OPERATIONS';hidden?:string[];order?:string[];breakdown?:string|null;shareChart?:'DONUT'|'BAR';trend?:string[]|null}};
+export type DashboardConfig={schemaVersion:1;template:DashboardTemplateKey;templateVersion:number;name:string;sectionTitles?:Partial<Record<DashboardSectionKey,string>>;widgets:DashboardWidget[];visualization?:DomainVisualizationConfig;auto?:{engine:'AUTO';category:'MARKETING'|'FINANCE'|'OPERATIONS';hidden?:string[];order?:string[];breakdown?:string|null;shareChart?:'DONUT'|'BAR';trend?:string[]|null}};
 export const DASHBOARD_TEMPLATES:{key:DashboardTemplateKey;name:string;description:string;primary:MetricKey[];supporting:MetricKey[];minimum:number}[]=[
  {key:"SALES",name:"Sales performance",description:"Revenue, orders and customer activity.",primary:[],supporting:[],minimum:0},
  {key:"EXECUTIVE",name:"Business overview",description:"A concise summary of the business.",primary:["REVENUE","ORDERS","CUSTOMERS"],supporting:["PROFIT","GROSS_MARGIN","UNITS"],minimum:2},
@@ -99,7 +100,7 @@ export function generateDashboardConfig(template:DashboardTemplateKey,metrics:Me
    if(ready.has('ATTRIBUTED_CONVERSIONS'))addMarketingWidget('marketing-conversions-by-campaign','BAR','ATTRIBUTED_CONVERSIONS','Attributed conversions by campaign',campaignField);
   }
  }
- return {schemaVersion:1,template,templateVersion:1,name:name?.trim().slice(0,120)||selected.name,widgets};
+ return {schemaVersion:1,template,templateVersion:1,name:name?.trim().slice(0,120)||selected.name,widgets,visualization:resolveDomainVisualizationConfig(template,widgets)};
 }
 export function customizeDashboardConfig(original:DashboardConfig,input:{widgets?:Array<{id:string;visible?:boolean;order?:number;title?:string}>;name?:string;sectionTitles?:Partial<Record<DashboardSectionKey,string>>}):DashboardConfig{
  if(input.sectionTitles!==undefined){if(!input.sectionTitles||typeof input.sectionTitles!=="object"||Array.isArray(input.sectionTitles))throw new Error("Invalid section titles.");for(const [key,value] of Object.entries(input.sectionTitles)){if(!(key in DASHBOARD_SECTION_DEFAULTS)||typeof value!=="string"||!value.trim()||value.length>80)throw new Error("Invalid section title.");}}
