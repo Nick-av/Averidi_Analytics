@@ -163,8 +163,10 @@ export async function getConnectorImportStatus(actor:VerifiedDashboardActor,work
  const job=await dashboardDb.dashboardJob.findFirst({where:{id:jobId,workspaceId,kind:'SOURCE_REFRESH'},select:{id:true,status:true,lastError:true,payload:true}});
  if(!job)throw Error('CONNECTOR_IMPORT_NOT_FOUND');
  const payload=job.payload&&typeof job.payload==='object'&&!Array.isArray(job.payload)?job.payload as Record<string,unknown>:{};
- if(payload.sourceId!==found.sourceId)throw Error('CONNECTOR_IMPORT_NOT_FOUND');
- return {jobId:job.id,status:job.status,errorCode:job.lastError};
+ if(payload.sourceId!==found.sourceId||typeof payload.datasetId!=='string')throw Error('CONNECTOR_IMPORT_NOT_FOUND');
+ const versions=await dashboardDb.dashboardDatasetVersion.findMany({where:{datasetId:payload.datasetId},orderBy:{version:'desc'},take:100,select:{id:true,status:true,importSummary:true}});
+ const version=versions.find(item=>{const summary=item.importSummary&&typeof item.importSummary==='object'&&!Array.isArray(item.importSummary)?item.importSummary as Record<string,unknown>:{};return summary.jobId===job.id;});
+ return {jobId:job.id,status:job.status,errorCode:job.lastError,version:version?{id:version.id,status:version.status}:null};
 }
 export async function setGoogleSheetsRefreshFrequency(actor:VerifiedDashboardActor,workspaceId:string,id:string,input:unknown){
  await editor(actor,workspaceId);
