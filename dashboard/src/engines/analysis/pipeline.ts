@@ -7,6 +7,8 @@ import {normalizeBusinessUnits,canonicalUnit} from '../metrics/units';
 import {calculateProductMetrics} from '../metrics/customer-product-metrics';
 import {calculateSalesAnalysisExtendedMetrics,calculateSalesCustomerMetrics,prepareSalesAnalysisPopulation,salesChartAnalysisResult} from '../sales/custom-measures';
 import {salesMeasureConcepts,salesDimensionConcepts,salesMetricRulesToEngineSemantics} from '../sales/metric-rules';
+import {salesAnalysisConfirmationSchema} from '../sales/contracts';
+import type {DashboardMetricRules} from '../../features/datasets/metric-rules';
 import {z} from 'zod';
 import {newRowGrainValid} from '../understanding/row-grain';
 import {selectAnalysisRows} from './selection';
@@ -35,8 +37,12 @@ export function retainedTextFields(confirmation:AnalysisConfirmation){return con
 export type DashboardAnalysis={frame?:import('../columnar/engine').ColumnarFrame;engineVersion:number;quality:{status:'FAIL'|'PASS';issues:{code:string;message:string}[];warnings:{code:string;message:string}[];sourceRows:number;selectedRows:number;duplicateRows:number};outcomes:MetricOutcome[];dimensions:ReturnType<typeof confirmedDimensions>;comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null;comparisonPeriods?:ComparisonPeriods};
 export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,query:AnalysisQuery={filters:[],compare:false},historyRows:DashboardRow[]=prepared.rows,scope:'ALL'|'SALES_CHART'|'FINANCE'|'MARKETING'|'OPERATIONS'='ALL'):DashboardAnalysis{
  const mappings=confirmation.confirmedMappings.map(m=>({...m,status:'CONFIRMED',role:m.canonicalConcept==='IGNORE'?'IGNORE':measures.has(m.canonicalConcept)?'MEASURE':'DIMENSION'}));
- let rules=confirmation.metricRules;
- if(scope==='ALL'||scope==='SALES_CHART')for(const m of mappings){const rule=rules.units?.[m.sourceField];if(rule)(m as typeof m&{unit?:string}).unit=canonicalUnit(rule).label;}
+ // Shared orchestration reads only neutral metadata. Sales policy is parsed only
+ // for Sales scopes and never acts as the validation contract for other domains.
+ const salesConfirmation=(scope==='ALL'||scope==='SALES_CHART')?salesAnalysisConfirmationSchema.parse(confirmation):null;
+ const salesRules=salesConfirmation?.metricRules;
+ let rules=confirmation.metricRules as DashboardMetricRules & Record<string,any>;
+ if(salesRules&& (scope==='ALL'||scope==='SALES_CHART'))for(const m of mappings){const rule=salesRules.units?.[m.sourceField];if(rule)(m as typeof m&{unit?:string}).unit=canonicalUnit(rule).label;}
  const isolated=scope==='FINANCE'||scope==='MARKETING'||scope==='OPERATIONS';
  const normalized=isolated?{rows:prepared.rows,units:new Map<string,string>()}:normalizeBusinessUnits(prepared.rows,mappings,rules.units);let historical=isolated?historyRows:normalizeBusinessUnits(historyRows,mappings,rules.units).rows;
  const periods=analysisComparisonPeriods(query);let filters=effectiveAnalysisFilters(query,periods);
@@ -100,7 +106,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   return salesChartAnalysisResult({
    outcomes:calculate(rows),rowCount:rows.length,quantityUnit:normalized.units.get('QUANTITY'),
    periods,filters:resolvedQuery.filters,normalizedRows:normalized.rows,dimensions:dims,timezone:rules.timezone,
-   currencyEnabled:Boolean(confirmation.salesEngine),mappings,historical,rules,calculate,
+   currencyEnabled:Boolean(salesConfirmation?.salesEngine),mappings,historical,rules:salesRules!,calculate,
    engineVersion:ANALYSIS_ENGINE_VERSION,quality
   });
  }
@@ -122,12 +128,12 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   }
   return {engineVersion:MARKETING_ANALYSIS_ENGINE_VERSION,quality,outcomes,dimensions:dims,comparison,...(periods?{comparisonPeriods:periods}:{})};
  }
- const inventory=calculateDashboardInventoryMetrics(metricsContext,rules);
+ const inventory=calculateDashboardInventoryMetrics(metricsContext,salesRules!);
  const totalFilters=filters.filter(f=>!mappings.some(m=>m.sourceField===f.field&&m.canonicalConcept==='PRODUCT'));
  const totals=historical.filter(row=>totalFilters.every(f=>f.type==='DATE_RANGE'?Boolean(f.end&&rules.timezone&&dashboardBusinessDay(row[f.field],rules.timezone)!>=f.value&&dashboardBusinessDay(row[f.field],rules.timezone)!<=f.end):f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value));
- const productMetrics=calculateProductMetrics(metricsContext,salesMetricRulesToEngineSemantics(rules),totals,rules.customerHistoryConfirmed===true);
- const salesCustomerMetrics=calculateSalesCustomerMetrics(metricsContext,salesMetricRulesToEngineSemantics(rules),historical,rules.customerHistoryConfirmed===true,normalized.rows.filter(row=>filters.filter(f=>f.type!=='DATE_RANGE').every(f=>f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value)));
- const sales=calculateSalesAnalysisExtendedMetrics(metricsContext,salesMetricRulesToEngineSemantics(rules),historical,rules);
+ const productMetrics=calculateProductMetrics(metricsContext,salesMetricRulesToEngineSemantics(salesRules!),totals,salesRules!.customerHistoryConfirmed===true);
+ const salesCustomerMetrics=calculateSalesCustomerMetrics(metricsContext,salesMetricRulesToEngineSemantics(salesRules!),historical,salesRules!.customerHistoryConfirmed===true,normalized.rows.filter(row=>filters.filter(f=>f.type!=='DATE_RANGE').every(f=>f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value)));
+ const sales=calculateSalesAnalysisExtendedMetrics(metricsContext,salesMetricRulesToEngineSemantics(salesRules!),historical,salesRules!);
  const outcomes=[...calculate(rows),...marketing,...inventory,...operations,...productMetrics,...salesCustomerMetrics,...sales].map(m=>rows.length?m:{...m,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'});
  let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
  if(periods){
