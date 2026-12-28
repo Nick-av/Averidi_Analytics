@@ -75,10 +75,13 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const calculate=(subset:DashboardRow[],appliedFilters=filters,calculationRules=rules)=>calculateDashboardMetrics({decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows:subset,mappings,grain:calculationRules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:calculationRules.currency,currencyMode:calculationRules.currencyMode,timezone:calculationRules.timezone,appliedFilters},salesMetricRulesToEngineSemantics(calculationRules));
  const metricsContext={arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
  if(scope==='FINANCE')return {engineVersion:FINANCE_ANALYSIS_ENGINE_VERSION,quality,outcomes:[],dimensions:dims,comparison:null};
- const operationsRules=operationsMetricRulesSchema.parse(rules);
- const {versionId:operationsRulesVersionId,...operationsPolicy}=operationsRules;
- if(operationsRulesVersionId!==versionId)throw Error('INVALID_OPERATIONS_CONTRACT');
- const operations=calculateOperationsFromContract({versionId,context:metricsContext,policy:operationsPolicy});
+ let operations:MetricOutcome[]=[];
+ if(scope!=='MARKETING'){
+  const operationsRules=operationsMetricRulesSchema.parse(rules);
+  const {versionId:operationsRulesVersionId,...operationsPolicy}=operationsRules;
+  if(operationsRulesVersionId!==versionId)throw Error('INVALID_OPERATIONS_CONTRACT');
+  operations=calculateOperationsFromContract({versionId,context:metricsContext,policy:operationsPolicy});
+ }
  if(scope==='OPERATIONS'){
   const outcomes=rows.length?operations:operations.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
   let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
