@@ -37,7 +37,7 @@ type DatasetPreview={columns:{name:string;dataType:string}[];preview:Record<stri
 const uploadErrors:Record<string,string>={
  FILE_REQUIRED:"Select one CSV, JSON, or Excel file.",
  INVALID_FILE_SIZE:"The file is empty or exceeds the configured file-size limit.",
- BODY_TOO_LARGE:"The file is too large to upload. Use a smaller dataset.",
+ BODY_TOO_LARGE:"The file is too large to upload. Use a smaller file.",
  UNSUPPORTED_FORMAT:"Use a .csv, .json, or .xlsx file.",
  INVALID_MULTIPART:"The upload was interrupted or malformed. Select the file and try again.",
  STORAGE_UNAVAILABLE:"Storage is temporarily unavailable. Your selected file has not been cleared.",
@@ -182,11 +182,11 @@ export default function DashboardStudioPage() {
     setDatasetError("");setDatasetsLoading(true);
     readWorkspaceResource(`${workspaceApi}/datasets`)
       .then(async response=>{
-        if(!response.ok)throw new Error(response.status===401?"Sign in to view datasets.":response.status===402?"An active Dashboard subscription is required.":response.status===403?"Dataset access denied.":"Unable to load workspace datasets.");
+        if(!response.ok)throw new Error(response.status===401?"Sign in to view your data.":response.status===402?"An active Dashboard subscription is required.":response.status===403?"You do not have permission to view this data.":"Unable to load your data.");
         return response.json() as Promise<{datasets:Dataset[]}>;
       })
       .then(data=>{if(active){const loaded=data.datasets;setDatasets(loaded);setSelectedDataset(previous=>loaded.some(item=>item.id===previous&&item.status==="READY"&&(!item.dashboardType||item.dashboardType===selectedTemplate))?previous:loaded.find(item=>item.status==="READY"&&(!item.dashboardType||item.dashboardType===selectedTemplate))?.id??"");}})
-      .catch(error=>{if(active){setDatasetError(error instanceof Error?error.message:"Unable to load datasets. Previously loaded data is retained; retry when your session is available.");}})
+      .catch(error=>{if(active){setDatasetError(error instanceof Error?error.message:"Unable to load your data. Previously loaded data is still available; try again when your session is available.");}})
       .finally(()=>{if(active)setDatasetsLoading(false);});
     return ()=>{active=false;};
   },[workspaceApi,reloadKey,datasetPoll,selectedTemplate]);
@@ -208,12 +208,12 @@ export default function DashboardStudioPage() {
     if(!canUpload||uploadBusy||processingUpload||!uploadFile)return;
     if(!selectedTemplate){setUploadMessage("Choose what you want your dashboard to show before adding data.");return;}
     const uploadTargetView=uploadViewId?views.find(item=>item.id===uploadViewId&&item.definition.template===selectedTemplate):null;
-    if(uploadViewId&&(!uploadTargetView||uploadTargetView.datasetId!==uploadDatasetId)){setUploadMessage("The selected dashboard no longer matches this dataset. Select the dashboard again.");return;}
+    if(uploadViewId&&(!uploadTargetView||uploadTargetView.datasetId!==uploadDatasetId)){setUploadMessage("The selected dashboard no longer matches this data. Select the dashboard again.");return;}
     if(!uploadPreview){setUploadMessage("Your data check has not finished yet. Please check the message below.");return;}
     if(!uploadDatasetId&&!uploadName.trim()){setUploadMessage("Enter a name for this data or choose existing data.");return;}
     if(selectedTemplate!=="SALES"&&uploadMode!=="REPLACE"&&(!uploadDatasetId||!recordIdentityField.trim())){setUploadMessage("Choose existing data and a column that uniquely identifies each record.");return;}
     if(uploadDatasetId&&(selectedTemplate!=="SALES"||!!uploadTargetView)){
-      const datasetName=uploadTargetView?.name??datasets.find(item=>item.id===uploadDatasetId)?.name??'this dataset';
+      const datasetName=uploadTargetView?.name??datasets.find(item=>item.id===uploadDatasetId)?.name??'this data';
       const effect=uploadMode==='REPLACE'?'Replace all current records with the uploaded file after it passes the data checks. Your previous verified data remains in history.':uploadMode==='APPEND'?'Add records that are not already present. Identical records are skipped; an existing record with changed values is rejected rather than counted twice.':'Treat this file as the complete, authoritative record set. New and changed records are applied, and records missing from this file are removed from the active version.';
       const confirmation=`Update ${datasetName} using ${uploadFile.name} (${uploadPreview.rowCount.toLocaleString()} uploaded records)?\n\n${effect}\n\nYour current data stays active until preparation succeeds. Earlier verified data versions can be restored while they are kept.`;
       if(!window.confirm(confirmation))return;
@@ -251,7 +251,7 @@ export default function DashboardStudioPage() {
         if(!uploadDatasetId)setUploadDatasetId(datasetId);
         const data:{error?:string;message?:string;worksheets?:string[]}=await uploaded.json().catch(()=>({}));
         if(Array.isArray(data.worksheets))setUploadWorksheets(data.worksheets.filter(name=>typeof name==='string'));
-        throw new Error(`${uploadErrorMessage(data,uploaded.status)} ${!uploadDatasetId?"The dataset is selected and ready for another attempt.":""}`);
+        throw new Error(`${uploadErrorMessage(data,uploaded.status)} ${!uploadDatasetId?"Your data is still selected and ready for another attempt.":""}`);
       }
       const receipt=await uploaded.json() as {version?:{id?:string}};
       if(typeof receipt.version?.id!=="string"||!receipt.version.id.trim()){
@@ -275,13 +275,13 @@ export default function DashboardStudioPage() {
     async function check(){
       try{
         const response=await dashboardAuthenticatedFetch(`${workspaceApi}/datasets/${encodeURIComponent(processingUpload!.datasetId)}/versions`,{credentials:"same-origin",cache:"no-store"});
-        if(!response.ok)throw new Error("Unable to retrieve dataset processing status.");
+        if(!response.ok)throw new Error("Unable to check your data preparation status.");
         const data=await response.json() as {versions:Array<{id:string;status:string}>};
         if(stopped)return;
         const lifecycle=resolveDatasetVersionLifecycle(data.versions,processingUpload!.versionId);
-        if(lifecycle.kind==="missing"){setUploadMessage("The uploaded version could not be found. Refresh the dataset list.");setUploadStage("FAILED");setProcessingUpload(null);return;}
+        if(lifecycle.kind==="missing"){setUploadMessage("The uploaded data could not be found. Refresh your data list.");setUploadStage("FAILED");setProcessingUpload(null);return;}
         if(lifecycle.kind==="ready"){setSelectedDataset(processingUpload!.datasetId);setHistoryDatasetId(processingUpload!.datasetId);setReadyUpload(processingUpload!);setUploadMessage("Your data is ready. Opening your dashboard…");setUploadStage("IDLE");setProcessingUpload(null);setReloadKey(key=>key+1);return;}
-        if(lifecycle.kind==="failed"){setUploadMessage("Dataset processing failed. Review its version history before retrying.");setUploadStage("FAILED");setProcessingUpload(null);return;}
+        if(lifecycle.kind==="failed"){setUploadMessage("Your data could not be prepared. Review its data versions before trying again.");setUploadStage("FAILED");setProcessingUpload(null);return;}
       }catch(error){if(!stopped)setUploadMessage(error instanceof Error?error.message:"Unable to check processing status.");}
       if(!stopped)timer=setTimeout(check,2500);
     }
@@ -358,7 +358,7 @@ export default function DashboardStudioPage() {
     if(!selectedConnectorId||!connectorPreview||!selectedTemplate||connectorBusy||processingConnector)return;
     const selectedConnection=connections.find(item=>item.id===selectedConnectorId);
     const sourceDataset=selectedConnection?.source.datasets[0];
-    if(!sourceDataset){setUploadMessage('The connected source has no available dataset. Reconnect it or contact support.');return;}
+    if(!sourceDataset){setUploadMessage('The connected source has no data available. Reconnect it or contact support.');return;}
     if(sourceDataset.activeVersionId&&!window.confirm(`Import the latest data from ${selectedConnection?.source.name??'this source'}? The current verified version stays active until the new import is prepared successfully.`))return;
     setConnectorBusy(true);setUploadMessage('');
     try{
@@ -380,7 +380,7 @@ export default function DashboardStudioPage() {
         if(stopped)return;
         if(job.version){setProcessingUpload({datasetId:processingConnector!.datasetId,versionId:job.version.id});setProcessingConnector(null);setUploadMessage('Data received. Checking and preparing it…');setUploadStage('QUEUED');setReloadKey(value=>value+1);return;}
         if(['FAILED','CANCELLED'].includes(job.status)){setUploadMessage('The source could not be imported. Your previous verified data remains unchanged.');setUploadStage('FAILED');setProcessingConnector(null);return;}
-        if(['COMPLETED','SUCCEEDED'].includes(job.status)){setUploadMessage('The source import finished, but its prepared version was not found. Refresh the connection and try again.');setUploadStage('FAILED');setProcessingConnector(null);return;}
+        if(['COMPLETED','SUCCEEDED'].includes(job.status)){setUploadMessage('The source import finished, but the ready-to-use data was not found. Refresh the connection and try again.');setUploadStage('FAILED');setProcessingConnector(null);return;}
       }catch(error){if(!stopped)setUploadMessage(error instanceof Error?error.message:'Unable to check source preparation status.');}
       if(!stopped)timer=setTimeout(check,2500);
     }
