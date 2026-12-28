@@ -12,7 +12,7 @@ export const financeMetricRulesShape = {
   returnTreatment: z.enum(["UNKNOWN","ALREADY_NETTED","DEDUCT_RETURNED_UNITS"]),
 } as const;
 
-export const financeMetricRulesSchema = z.object(financeMetricRulesShape).strict();
+export const financeMetricRulesSchema = z.object({versionId:z.string().min(1).max(128),...financeMetricRulesShape}).passthrough();
 export type FinanceMetricRules = z.infer<typeof financeMetricRulesSchema>;
 
 /** Finance calculation inputs are explicit and do not depend on Marketing or Operations policy. */
