@@ -88,7 +88,7 @@ export default function OperationsDashboard({ data, title, locale = 'en-US', loa
         <div className={styles.quality}>
           <span>{data.analysis.quality.selectedRows.toLocaleString(locale)} selected source rows</span>
           <span>Calculation quality: {data.analysis.quality.status}</span>
-          <span>Period basis: explicitly confirmed</span>
+          <span>Metric eligibility: individually validated</span>
         </div>
         <section aria-label="Operations KPIs"><h3>Operations overview</h3><div className={styles.kpiGrid}>
           {OPERATIONS_METRICS.map(metric => <OperationsMetricCard key={metric.key} label={metric.label} outcome={outcomes.find(item => item.key === metric.key)} locale={locale} comparison={data.analysis.comparison?.[metric.key]}/>)}
