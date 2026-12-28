@@ -19,7 +19,6 @@ import {calculateDashboardInventoryMetrics} from '../metrics/inventory-metrics';
 import {calculateMarketingFromContract} from '../marketing/metrics';
 import {marketingMetricRulesSchema} from '../marketing/contracts';
 import {dashboardBusinessDay} from '../metrics/business-period';
-import {metricRulesSchema,fieldConfirmationSchema} from '../../features/datasets/metric-rules';
 
 import {comparisonOptionsSchema,resolveComparisonPeriods,type ComparisonPeriods} from '../metrics/comparison-periods';
 
