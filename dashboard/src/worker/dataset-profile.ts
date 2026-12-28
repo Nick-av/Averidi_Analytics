@@ -88,9 +88,9 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
     sourceBytes:Number.isSafeInteger(storedInputProvenance.sourceBytes)?storedInputProvenance.sourceBytes:Number(version.fileSize),
     rawContentHash:typeof storedInputProvenance.rawContentHash==="string"?storedInputProvenance.rawContentHash:String((prepared.profile.provenance as {rawContentHash:string}).rawContentHash),
     preparedContentHash:typeof storedInputProvenance.preparedContentHash==="string"?storedInputProvenance.preparedContentHash:prepared.contentHash,
-    inputRows:Number.isSafeInteger(storedInputProvenance.inputRows)?storedInputProvenance.inputRows:prepared.rawRows.length,
+    inputRows:Number.isSafeInteger(storedInputProvenance.inputRows)?storedInputProvenance.inputRows:prepared.rows.length,
   };
-  const finalizedImportSummary={...storedImportSummary,inputProvenance:preparedInputProvenance} as Prisma.InputJsonValue;
+  const finalizedImportSummary={...storedImportSummary,...(version.importMode==="REPLACE"?{inputRows:prepared.rows.length,outputRows:prepared.rows.length,outputContentHash:prepared.contentHash,rawContentHash:String((prepared.profile.provenance as {rawContentHash:string}).rawContentHash),processedContentHash:prepared.contentHash}:{}),inputProvenance:preparedInputProvenance} as Prisma.InputJsonValue;
   const result={rowCount:prepared.rows.length,sourceRowCount:prepared.rawRows.length,profiled:true,requiresMetricConfirmation:true,duplicateResolution:prepared.duplicateResolution?{detected:prepared.duplicateResolution.detected,removed:prepared.duplicateResolution.removed,retained:prepared.duplicateResolution.retained,unresolved:prepared.duplicateResolution.unresolved,identityField:prepared.duplicateResolution.identityField}:null,qualityIssueCount:Array.isArray(prepared.profile.qualityIssues)?prepared.profile.qualityIssues.length:0,...(refresh?{refreshExecutionId:refresh.executionId}:{})};
   if(!understanding.confirmationRequired)throw new Error("Unconfirmed semantic mappings must not be activated.");
   signal?.throwIfAborted();
