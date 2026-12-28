@@ -1,5 +1,6 @@
 import {isSalesEngineVersion,type SalesSnapshot} from '../../engines/sales/contracts';
 import {calculateFinanceFromContract} from '../../engines/finance/metrics';
+import {prepareFinanceAnalysisConfirmation} from '../finance/preparation';
 import {readOperationsConfiguration} from '../../engines/operation/configuration';
 import {operationsMetricRulesSchema} from '../../engines/operation/contracts';
 import {workspacePolicy} from '../permissions/policy';
@@ -132,7 +133,8 @@ export async function calculateAnalysisQuery(actor:VerifiedDashboardActor,worksp
  }
  if(input.dataset.dashboardType==='FINANCIAL'||input.run.engineVersion===FINANCE_ANALYSIS_ENGINE_VERSION){
   const base=analyzeDashboardData(prepared,input.version.id,input.confirmation,query,undefined,'FINANCE');
-  const result={...base,outcomes:calculateFinanceFromContract({prepared,versionId:input.version.id,confirmation:input.confirmation,qualityStatus:base.quality.status,query})};
+  const financeConfirmation=prepareFinanceAnalysisConfirmation(input.version.semantics,input.version.id);
+  const result={...base,outcomes:calculateFinanceFromContract({prepared,versionId:input.version.id,confirmation:financeConfirmation,qualityStatus:base.quality.status,query})};
   return {...input,prepared,result};
  }
  const reference=reuseUnfiltered
