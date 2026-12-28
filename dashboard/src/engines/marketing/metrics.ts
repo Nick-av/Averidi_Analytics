@@ -1,7 +1,7 @@
 import {MARKETING_METRIC_DEFINITIONS} from "./metric-definitions";
 import type {DashboardRow} from "../ingestion/ingest";
-import {dashboardMetricGovernanceVersion} from "../metrics/metric-governance";
-import {eligibleMetricMappings,type MetricContext,type MetricDefinition,type MetricOutcome,type MetricSemantics} from "../metrics/metric-engine";
+import {dashboardDomainMetricGovernanceVersion} from "../metrics/metric-governance";
+import {eligibleMetricMappings,type MetricContext,type MetricDefinition,type MetricOutcome} from "../metrics/metric-engine";
 import {projectDashboardBusinessRows} from "../metrics/canonical-metric-rows";
 import type {MarketingMetricRules,MarketingCalculationContract,MarketingCalculationResult} from "./contracts";
 
@@ -10,12 +10,12 @@ import type {MarketingMetricRules,MarketingCalculationContract,MarketingCalculat
  * Do not mix row-grains or infer credit from channel names. */
 
 export type MarketingPolicy=Omit<MarketingMetricRules,'versionId'>;
-export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:MarketingPolicy,semantics:MetricSemantics):MetricOutcome[]{
+export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:MarketingPolicy):MetricOutcome[]{
  const projected=projectDashboardBusinessRows(ctx.rows,ctx.mappings);
  return MARKETING_METRIC_DEFINITIONS.map(definition=>{
   const mappings=definition.requires.map(concept=>eligibleMetricMappings(ctx.mappings,concept));
   const fields=mappings.flatMap(list=>list.map(item=>item.sourceField));
-  const lineage={datasetVersionId:ctx.versionId,fields,rowCount:ctx.rows.length,period:null,currency:ctx.currency,definitionVersion:dashboardMetricGovernanceVersion(definition,semantics)+"-marketing-v1-"+(policy.marketingAttribution??"UNCONFIRMED")+"-"+String(policy.marketingSpendDeduplicated),filters:ctx.appliedFilters??[]};
+  const lineage={datasetVersionId:ctx.versionId,fields,rowCount:ctx.rows.length,period:null,currency:ctx.currency,definitionVersion:dashboardDomainMetricGovernanceVersion(definition,"marketing",policy)+"-marketing-v1-"+(policy.marketingAttribution??"UNCONFIRMED")+"-"+String(policy.marketingSpendDeduplicated),filters:ctx.appliedFilters??[]};
   const fail=(reason:string,status:"UNAVAILABLE"|"NEEDS_CONFIRMATION"="NEEDS_CONFIRMATION"):MetricOutcome=>({key:definition.key,definition,status,value:null,reason,lineage});
   if(definition.key==='MARKETING_CAC')lineage.definitionVersion+='-new-customers-'+String(policy.marketingAcquisitionsConfirmed);
   if(ctx.qualityStatus==="FAIL")return fail("Data-quality checks failed.","UNAVAILABLE");
@@ -66,5 +66,6 @@ export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:Mark
 
 /** Domain entry point that accepts only Marketing-owned policy and its metric context. */
 export function calculateMarketingFromContract(contract:MarketingCalculationContract):MarketingCalculationResult{
- return calculateDashboardMarketingMetrics(contract.context,contract.policy,contract.semantics);
+ if(contract.versionId!==contract.context.versionId)throw Error("INVALID_MARKETING_CONTRACT");
+ return calculateDashboardMarketingMetrics(contract.context,contract.policy);
 }
