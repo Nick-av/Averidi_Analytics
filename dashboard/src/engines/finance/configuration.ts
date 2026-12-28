@@ -16,3 +16,19 @@ export function mergeFinanceConfiguration(semantics:unknown,update:FinanceConfig
  const current=record(root.finance);
  return {...root,finance:{...current,...update}};
 }
+
+
+/** Invalidate only Finance-owned assumptions when Finance field meanings change. */
+export function invalidateFinanceMetricRules(value:unknown,changedConcepts:ReadonlySet<string>){
+ if(value===null||value===undefined)return value;
+ const next=record(value);
+ const has=(...concepts:string[])=>concepts.some(concept=>changedConcepts.has(concept));
+ if(has('REVENUE','GROSS','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','REFUND','DISCOUNT','TAX','SHIPPING'))next.revenueBasis='UNKNOWN';
+ if(has('COST','UNIT_COST','PROFIT'))next.costBasis='UNKNOWN';
+ if(has('REFUND','REFUND_ELIGIBLE_SALES'))next.refundsIncluded=null;
+ if(has('DISCOUNT','PRE_DISCOUNT_SALES'))next.discountsIncluded=null;
+ if(has('TAX'))next.taxIncluded=null;
+ if(has('SHIPPING'))next.shippingIncluded=null;
+ if(has('REFUND','RETURN_QUANTITY'))next.returnTreatment='UNKNOWN';
+ return next;
+}
