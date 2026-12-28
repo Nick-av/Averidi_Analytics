@@ -58,7 +58,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
    .then(async data=>{
     if(!active)return;
     const found=data.datasets.find(item=>item.id===handoffDatasetId);
-    if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Marketing dataset version is no longer active. Return to Studio and select the current prepared version.');
+    if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Marketing dataset version is no longer active. Return to Studio and select the current current data.');
     const configKey=handoffDatasetId+':'+handoffVersionId;
     if(autoConfiguredVersion.current===configKey)return;
     autoConfiguredVersion.current=configKey;
@@ -122,12 +122,12 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
   }
   setStarted(true);
   setBusy(true);
-  setMessage('Starting Marketing analysis for the prepared dataset version…');
+  setMessage('Starting Marketing analysis for the current data version…');
 
   async function readResponse(response:Response){
    const body=await response.json().catch(()=>({}));
    if(!response.ok)throw Error(body.error==='CONFIRMATION_REQUIRED'
-    ?'This prepared version still needs your review. Review the Marketing fields and business rules below, then submit them again.'
+    ?'This current data still needs your review. Review the Marketing fields and business rules below, then submit them again.'
     :customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
    return body;
   }
@@ -156,7 +156,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
      else if(result?.requiredQuestionsUnanswered?.length){setConfirmed(false);const labels=result.requiredQuestionsUnanswered.map(key=>marketingQuestions.find(question=>question.key===key)?.label??key);setMessage('Analysis completed, but dashboard creation needs these Marketing answers: '+labels.join('; ')+'. Review the questions below and confirm again to recalculate.');}
-     else if(result?.templateUnavailable){setConfirmed(false);setMessage('The prepared version does not yet contain the confirmed Marketing metrics required by this dashboard. Review the unresolved Marketing rules and available results below.');}
+     else if(result?.templateUnavailable){setConfirmed(false);setMessage('The current data does not yet contain the confirmed Marketing metrics required by this dashboard. Review the unresolved Marketing rules and available results below.');}
      else setMessage('Marketing analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
      return;
     }
@@ -167,7 +167,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     setMessage('Waiting for the Marketing analysis job to become available…');
     timer=setTimeout(()=>void poll(),2000);
    }catch(error){
-    if(active){setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));if(error instanceof Error&&error.message.includes('still needs your review'))setConfirmed(false);}
+    if(active){setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));if(error instanceof Error&&error.message.includes('still needs confirmation'))setConfirmed(false);}
    }finally{
     if(active)setBusy(false);
    }
@@ -219,7 +219,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     marketingSpendDeduplicated:ruleChoices.marketingSpendDeduplicated===''?undefined:ruleChoices.marketingSpendDeduplicated==='true'
    }} )});
    if(!response.ok)throw new Error(response.status===409?'The prepared Marketing version changed. Return to Studio and reload the dataset.':'Marketing business rules could not be saved.');
-   setConfirmed(true);setMessage('Marketing field meanings and business rules saved. Starting Marketing analysis for this prepared version…');
+   setConfirmed(true);setMessage('Marketing field meanings and business rules saved. Starting Marketing analysis for this current data…');
   }catch(error){setMessage(error instanceof Error?error.message:'Unable to save Marketing confirmations.');}
   finally{setConfirming(false);}
  }
@@ -240,13 +240,13 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
 <a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
   {autoStart&&handoffDatasetId&&handoffVersionId?<section className="av-card" aria-label="Marketing field and rule confirmations" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Confirm Marketing fields and rules</h2>
-   <p>Marketing identifies fields from the prepared version's names and observed values. Only unambiguous mappings at or above the shared automatic-match certainty threshold ({Math.round(MARKETING_AUTO_MAPPING_CONFIDENCE*100)}%) are preselected. Lower-match certainty or ambiguous suggestions cannot become metric inputs unless you explicitly choose and confirm their meanings. Metric readiness still depends on confirmed mappings, valid values, row grain, attribution, spend deduplication and currency rules. Studio remains responsible for upload and preparation.</p>
+   <p>Marketing identifies fields from the current data's names and observed values. Only unambiguous mappings at or above the shared automatic-match certainty threshold ({Math.round(MARKETING_AUTO_MAPPING_CONFIDENCE*100)}%) are preselected. Lower-match certainty or ambiguous suggestions cannot become metric inputs unless you explicitly choose and confirm their meanings. Metric readiness still depends on confirmed mappings, valid values, row grain, attribution, spend deduplication and currency rules. Studio remains responsible for upload and preparation.</p>
    {confirmationLoading?<p role="status">Loading prepared Marketing data…</p>:null}
    {datasetInfo?<>
     {identification?.warnings.length?<section aria-label="Marketing interpretation warnings"><h3>Automatic interpretation notes</h3><ul>{identification.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></section>:null}
     {identification?.dateCandidates.length>1?<section aria-label="Choose the Marketing analysis date"><h3>Choose the date field for Marketing analysis</h3><p>Several columns may represent dates. Select the one that should define the analysis timeline. This choice is saved with the field confirmations; other date columns remain available for you to classify individually.</p><label>Analysis date<select aria-label="Analysis date field" value={identification.dateCandidates.find(candidate=>fieldChoices[candidate.field]==='TIME')?.field??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setFieldChoices(current=>({...current,...Object.fromEntries(identification.dateCandidates.map(candidate=>[candidate.field,candidate.field===event.target.value?'TIME':'']))}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Choose a date field</option>{identification.dateCandidates.map(candidate=><option key={candidate.field} value={candidate.field}>{candidate.field} — {Math.round(candidate.score*100)}% confidence</option>)}</select></label><ul>{identification.dateCandidates.map(candidate=><li key={candidate.field}><strong>{candidate.field}</strong> — {candidate.evidence}</li>)}</ul></section>:null}
     {identification?.relationships.length?<details><summary>Detected field relationships</summary><ul>{identification.relationships.map((relationship,index)=><li key={index}><strong>{relationship.from}</strong> {relationship.relation} <strong>{relationship.to}</strong> — {relationship.evidence}</li>)}</ul></details>:null}
-    {identification?.grainKeys.length?<details><summary>Observed row-grain candidates</summary><ul>{identification.grainKeys.map((key,index)=><li key={index}><strong>{key.fields.join(' + ')}</strong> — distinct across all prepared rows · match certainty {Math.round(key.confidence*100)}%. {key.evidence}</li>)}</ul><p>These candidates describe observed uniqueness in this prepared version; they do not independently prove the business meaning of a key.</p></details>:null}
+    {identification?.grainKeys.length?<details><summary>Observed row-grain candidates</summary><ul>{identification.grainKeys.map((key,index)=><li key={index}><strong>{key.fields.join(' + ')}</strong> — distinct across all prepared rows · match certainty {Math.round(key.confidence*100)}%. {key.evidence}</li>)}</ul><p>These candidates describe observed uniqueness in this current data; they do not independently prove the business meaning of a key.</p></details>:null}
     <h3>Column meanings</h3>
     {datasetInfo.suggestedMappings.filter(mapping=>mapping.proposedConcept!=='UNKNOWN'||mapping.confidence>0).map(mapping=><label key={mapping.sourceField} style={{display:'block',marginTop:10}}><strong>{mapping.sourceField}</strong><small style={{display:'block'}}>Suggested meaning: {mapping.proposedConcept} · confidence {Math.round((mapping.confidence??0)*100)}%</small>{mapping.evidence?<small style={{display:'block',color:'#526273'}}>{mapping.evidence}</small>:null}<select aria-label={'Marketing meaning of '+mapping.sourceField} value={fieldChoices[mapping.sourceField]??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setFieldChoices(current=>({...current,[mapping.sourceField]:event.target.value}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Choose a meaning</option>{[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].map(concept=><option key={concept} value={concept}>{concept==='IGNORE'?'Do not use for business metrics':concept}</option>)}</select></label>)}
     <h3 style={{marginTop:20}}>Marketing business questions and automatic answers</h3>
@@ -267,10 +267,10 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
    {!autoStart||!handoffDatasetId||!handoffVersionId?<p role="status">Go back to Studio to add and prepare your data before continuing.</p>:null}
    {!canAnalyze||!canCreate?<p role="alert">Your workspace role does not allow analysis or dashboard creation. Ask a workspace owner to grant the required access.</p>:null}
    {busy?<p role="status">{message||'Preparing Marketing dashboard…'}</p>:message?<p role="status">{message}</p>:null}
-   {analysis?<section aria-label="Your available Marketing results"><h3>Your available Marketing results</h3><p>{marketingReady?'The core source-attributed marketing metrics are available.':'The dashboard requires governed, source-supported marketing outcomes. Unconfirmed attribution or duplicated spend cannot be treated as valid results.'}</p><ul>{MARKETING_METRICS.map(metric=>{const outcome=outcomes.find(item=>item.key===metric.key);return <li key={metric.key}><strong>{metric.label}:</strong> {outcome?.status==='READY'&&typeof outcome.value==='number'?formatDashboardMetricValue(outcome.value,outcome.definition?.format??'COUNT','en-US',outcome.lineage?.currency??null):outcome?.reason??outcome?.status??'Not available for this prepared version'}</li>;})}</ul>{job?.result?.optionalQuestionsUnanswered?.includes('marketingAcquisitionsConfirmed')?<p role="status">CAC confirmation is optional for dashboard generation. CAC remains unavailable until source-attributed unique new-customer counts are confirmed without overlap across rows.</p>:null}</section>:null}
+   {analysis?<section aria-label="Your available Marketing results"><h3>Your available Marketing results</h3><p>{marketingReady?'The core source-attributed marketing metrics are available.':'The dashboard requires governed, source-supported marketing outcomes. Unconfirmed attribution or duplicated spend cannot be treated as valid results.'}</p><ul>{MARKETING_METRICS.map(metric=>{const outcome=outcomes.find(item=>item.key===metric.key);return <li key={metric.key}><strong>{metric.label}:</strong> {outcome?.status==='READY'&&typeof outcome.value==='number'?formatDashboardMetricValue(outcome.value,outcome.definition?.format??'COUNT','en-US',outcome.lineage?.currency??null):outcome?.reason??outcome?.status??'Not available for this current data'}</li>;})}</ul>{job?.result?.optionalQuestionsUnanswered?.includes('marketingAcquisitionsConfirmed')?<p role="status">CAC confirmation is optional for dashboard generation. CAC remains unavailable until source-attributed unique new-customer counts are confirmed without overlap across rows.</p>:null}</section>:null}
    <details><summary>Marketing calculation requirements</summary><ul><li>Conversions and revenue must be attributed by the source; attribution is never inferred.</li><li>Marketing spend must be confirmed as non-duplicated across source rows.</li><li>Currency must be confirmed as a single currency for monetary calculations; currency conversion is not assumed.</li><li>CAC requires source-attributed unique new customers, confirmed without overlap; conversions and repeat customers do not count as new acquisitions.</li><li>ROI is revenue-based and must not be presented as net-profit ROI.</li></ul></details>
-   {needsStudio?<p><a className="av-button-primary" href={root+'/studio'}>Return to Studio to select the current prepared version</a></p>:null}
-   {started&&confirmed&&job?.status==='COMPLETED'&&!job.result?.viewId&&canAnalyze?<button type="button" disabled={busy} onClick={()=>{setJob(null);setAnalysis(null);setMessage('Retrying Marketing analysis for the same prepared version…');setRetryNonce(value=>value+1);}}>Retry Marketing analysis</button>:null}
+   {needsStudio?<p><a className="av-button-primary" href={root+'/studio'}>Return to Studio to select the current current data</a></p>:null}
+   {started&&confirmed&&job?.status==='COMPLETED'&&!job.result?.viewId&&canAnalyze?<button type="button" disabled={busy} onClick={()=>{setJob(null);setAnalysis(null);setMessage('Retrying Marketing analysis for the same current data…');setRetryNonce(value=>value+1);}}>Retry Marketing analysis</button>:null}
   </section>
  </DashboardSetupFrame>;
 }
