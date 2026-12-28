@@ -1,6 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {metricRulesSchema} from "../src/features/datasets/metric-rules";
+import {analysisConfirmationSchema} from "../src/engines/analysis/query-contracts";
+import {salesAnalysisConfirmationSchema} from "../src/engines/sales/contracts";
 import {salesMetricRulesToEngineSemantics,salesMetricRulesSchema} from "../src/engines/sales/metric-rules";
 import {financeMetricRulesSchema,financeAnalysisConfirmationSchema} from "../src/engines/finance/contracts";
 import {prepareFinanceAnalysisConfirmation} from "../src/features/finance/preparation";
@@ -103,8 +105,8 @@ test("Finance calculation entry point rejects rules bound to another dataset ver
 
 test("Marketing and Operations calculation contracts enforce version and policy ownership",()=>{
  const context={versionId:"version-1"} as never;
- assert.throws(()=>calculateMarketingFromContract({versionId:"version-2",context,policy:{}}),/INVALID_MARKETING_CONTRACT/);
- assert.throws(()=>calculateOperationsFromContract({versionId:"version-2",context,policy:{}}),/INVALID_OPERATIONS_CONTRACT/);
+ assert.throws(()=>calculateMarketingFromContract({versionId:"version-2",context,policy:{...neutralPolicy,versionId:"version-1"}}),/INVALID_MARKETING_CONTRACT/);
+ assert.throws(()=>calculateOperationsFromContract({versionId:"version-2",context,policy:{...neutralPolicy,versionId:"version-1"}}),/INVALID_OPERATIONS_CONTRACT/);
  const neutralPolicy={grain:"RECORD",timezone:"UTC",currency:null,currencyMode:"UNSPECIFIED"} as const;
  assert.throws(()=>calculateMarketingFromContract({versionId:"version-1",context,policy:{...neutralPolicy,marketingAttribution:"INVALID"} as never}),/INVALID_MARKETING_CONTRACT/);
  assert.throws(()=>calculateOperationsFromContract({versionId:"version-1",context,policy:{...neutralPolicy,operationsPeriodConfirmed:"INVALID"} as never}),/INVALID_OPERATIONS_CONTRACT/);
@@ -181,4 +183,24 @@ test("Operations preparation validates its own contract and ignores unrelated do
  assert.equal(confirmation.metricRules.operationsPeriodConfirmed,true);
  assert.equal("revenueBasis" in confirmation.metricRules,false);
  assert.equal("marketingAttribution" in confirmation.metricRules,false);
+});
+
+
+test("shared analysis confirmation is neutral while Sales validates its own policy",()=>{
+ const neutral={
+  confirmedMappings:[{sourceField:"order_id",canonicalConcept:"ORDER"}],
+  metricRules:{versionId:"version-1",grain:"ORDER",currency:null,currencyMode:"UNSPECIFIED",
+   salesTopN:1000,marketingAttribution:"INVALID",operationsPeriodConfirmed:"INVALID"},
+  salesEngine:{arithmetic:"INVALID"}
+ };
+ assert.equal(analysisConfirmationSchema.safeParse(neutral).success,true);
+ assert.equal(salesAnalysisConfirmationSchema.safeParse(neutral).success,false);
+ const validSales=salesAnalysisConfirmationSchema.safeParse({
+  confirmedMappings:neutral.confirmedMappings,
+  salesEngine:{version:3,arithmetic:"DECIMAL"},
+  metricRules:{versionId:"version-1",grain:"ORDER",currency:null,currencyMode:"UNSPECIFIED",
+   revenueBasis:"UNKNOWN",costBasis:"UNKNOWN",refundsIncluded:null,discountsIncluded:null,
+   taxIncluded:null,shippingIncluded:null,cancellationTreatment:"UNKNOWN",returnTreatment:"UNKNOWN"}
+ });
+ assert.equal(validSales.success,true);
 });
