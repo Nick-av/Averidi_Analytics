@@ -20,7 +20,7 @@ export function mergeOperationsConfiguration(semantics:unknown,update:Operations
 /** Invalidate only Operations-owned assumptions; a version change clears all of them. */
 export function invalidateOperationsMetricRules(value:unknown,changedConcepts:ReadonlySet<string>,versionChanged=false){
  if(value===null||value===undefined)return value;
- const next=record(value);
+ const next={...record(value)};
  const has=(...concepts:string[])=>concepts.some(concept=>changedConcepts.has(concept));
  if(versionChanged||[...changedConcepts].some(concept=>concept.startsWith('OPERATIONS_'))||has('TIME','PERIOD','DAY'))delete next.operationsPeriodConfirmed;
  if(versionChanged||has('OPERATIONS_HOURS','OPERATIONS_COMPLETED'))delete next.operationsHoursBasisConfirmed;
