@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID,randomBytes,createHmac} from 'node:crypto';
 import {dashboardDb as db} from '../src/server/db';
 import {connectorProviders,type ConnectorProvider,ConnectorError} from '../src/features/connectors/contracts';
-import {createConnector,listConnectors,beginConnectorAuthorization,completeConnectorAuthorization,setConnectorApiCredential,setGoogleSheetsRefreshFrequency,saveConnectorCredential,usableConnectorCredential,queueConnectorRefresh,disconnectConnector} from '../src/features/connectors/service';
+import {createConnector,listConnectors,beginConnectorAuthorization,completeConnectorAuthorization,setConnectorApiCredential,setGoogleSheetsRefreshFrequency,saveConnectorCredential,usableConnectorCredential,previewConnector,queueConnectorImport,queueConnectorRefresh,disconnectConnector} from '../src/features/connectors/service';
 import {openDashboardCredential} from '../src/features/data-sources/credentials';
 import {processConnectorRefresh} from '../src/worker/handlers/connectors';
 import {claimDashboardJob,finishDashboardJob} from '../src/worker/job-claim';
@@ -40,14 +40,12 @@ test('all eight connectors: scoped credentials, OAuth/renewal/revocation, persis
     await completeConnectorAuthorization(actor,workspaceId,created.connectorId,params,fixture.transport);
     if(provider==='GOOGLE_SHEETS'){
      const configured=await db.dashboardConnectorConfiguration.findUniqueOrThrow({where:{id:created.connectorId}});
-     assert.ok(configured.refreshScheduleId,'Google Sheets connection must create an automatic refresh schedule');
+     assert.equal(configured.refreshScheduleId,null,'Google Sheets must not schedule imports before the first explicit confirmation');
      assert.equal(configured.refreshIntervalSeconds,3600);
-     const automatic=await db.dashboardJobSchedule.findUniqueOrThrow({where:{id:configured.refreshScheduleId}});
-     assert.equal(automatic.kind,'SOURCE_REFRESH');assert.equal(automatic.intervalSeconds,3600);assert.equal(automatic.enabled,true);
      await setGoogleSheetsRefreshFrequency(actor,workspaceId,created.connectorId,{intervalSeconds:1800});
      const adjusted=await db.dashboardConnectorConfiguration.findUniqueOrThrow({where:{id:created.connectorId}});
      assert.equal(adjusted.refreshIntervalSeconds,1800);
-     assert.equal((await db.dashboardJobSchedule.findUniqueOrThrow({where:{id:adjusted.refreshScheduleId!}})).intervalSeconds,1800);
+     assert.equal(adjusted.refreshScheduleId,null,'Choosing a refresh frequency must not start an unconfirmed import');
     }
     await assert.rejects(()=>completeConnectorAuthorization(actor,workspaceId,created.connectorId,params,fixture.transport),/CONNECTOR_OAUTH_REJECTED/);
     const reference=await db.dashboardCredentialReference.findFirstOrThrow({where:{connectorId:created.connectorId}});
@@ -57,12 +55,21 @@ test('all eight connectors: scoped credentials, OAuth/renewal/revocation, persis
     const rotated=await Promise.all(Array.from({length:3},()=>usableConnectorCredential(workspaceId,created.connectorId,fixture.transport)));
     assert.equal(fixture.refreshes,1,'concurrent refresh must rotate once');assert.ok(rotated.every(result=>result.credential.accessToken==='access-'+provider+'-1'));
    }
-   const queued=await queueConnectorRefresh(actor,workspaceId,created.connectorId,'refresh_'+provider);
-   assert.equal((await queueConnectorRefresh(actor,workspaceId,created.connectorId,'refresh_'+provider)).id,queued.id);
-   const job=await claimDashboardJob();assert.equal(job?.id,queued.id);
+   const preview=await previewConnector(actor,workspaceId,created.connectorId);
+   assert.ok(preview.rowCount>0,provider+' preview must return source rows');
+   assert.equal(await db.dashboardDatasetVersion.count({where:{datasetId:created.datasetId}}),0,'Preview must not create or import a dataset version');
+   const queued=await queueConnectorImport(actor,workspaceId,created.connectorId,'confirm_'+provider,preview.connectorRevision);
+   assert.equal((await queueConnectorImport(actor,workspaceId,created.connectorId,'confirm_'+provider,preview.connectorRevision)).jobId,queued.jobId);
+   const job=await claimDashboardJob();assert.equal(job?.id,queued.jobId);
    const result=await processConnectorRefresh(job!,undefined,fixture.transport);await finishDashboardJob(job!.id,job!.leaseToken!,true,undefined,result);
    const dataset=await db.dashboardDataset.findUniqueOrThrow({where:{id:created.datasetId},include:{versions:true}});assert.equal(dataset.status,'READY');assert.equal(dataset.versions.length,1);assert.equal(dataset.activeVersionId,dataset.versions[0].id);
    assert.ok((await db.dashboardJob.findUniqueOrThrow({where:{id:job!.id}})).effectCommittedAt);
+   if(provider==='GOOGLE_SHEETS'){
+    const configured=await db.dashboardConnectorConfiguration.findUniqueOrThrow({where:{id:created.connectorId}});
+    assert.ok(configured.refreshScheduleId,'Google Sheets recurring refresh begins only after its first confirmed import succeeds');
+    const automatic=await db.dashboardJobSchedule.findUniqueOrThrow({where:{id:configured.refreshScheduleId!}});
+    assert.equal(automatic.kind,'SOURCE_REFRESH');assert.equal(automatic.intervalSeconds,1800);assert.equal(automatic.enabled,true);
+   }
    const source=await db.dashboardDataSource.findUniqueOrThrow({where:{id:created.sourceId}});assert.equal(source.status,'CONNECTED');assert.ok(source.lastSyncedAt);
    const bytes=await readDashboardObject(dashboardStorageKey(workspaceId,created.datasetId,dataset.activeVersionId!));if(provider==='GOOGLE_SHEETS')assert.match(bytes.toString(),/"001"/);
    assert.equal(await db.dashboardRefreshExecution.count({where:{jobId:job!.id,status:'COMPLETED'}}),1);
