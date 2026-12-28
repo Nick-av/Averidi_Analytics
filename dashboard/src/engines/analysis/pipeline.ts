@@ -16,10 +16,10 @@ import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import {calculateDashboardMetrics,comparablePeriods,metricComparison,type MetricOutcome} from '../metrics/metric-engine';
 import {evaluateSalesAdjustments,evaluateSalesDecimalMetric} from '../sales/revenue';
 import {calculateOperationsFromContract} from '../operation/metrics';
-import {operationsMetricRulesSchema} from '../operation/contracts';
+import type {OperationsMetricRules} from '../operation/contracts';
 import {calculateDashboardInventoryMetrics} from '../metrics/inventory-metrics';
 import {calculateMarketingFromContract} from '../marketing/metrics';
-import {marketingMetricRulesSchema} from '../marketing/contracts';
+import type {MarketingMetricRules} from '../marketing/contracts';
 import {dashboardBusinessDay} from '../metrics/business-period';
 
 import {comparisonOptionsSchema,resolveComparisonPeriods,type ComparisonPeriods} from '../metrics/comparison-periods';
@@ -82,10 +82,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  if(scope==='FINANCE')return {engineVersion:FINANCE_ANALYSIS_ENGINE_VERSION,quality,outcomes:[],dimensions:dims,comparison:null};
  let operations:MetricOutcome[]=[];
  if(scope!=='MARKETING'&&scope!=='SALES_CHART'){
-  const operationsRules=operationsMetricRulesSchema.parse(rules);
-  const {versionId:operationsRulesVersionId,...operationsPolicy}=operationsRules;
-  if(operationsRulesVersionId!==versionId)throw Error('INVALID_OPERATIONS_CONTRACT');
-  operations=calculateOperationsFromContract({versionId,context:metricsContext,policy:operationsPolicy});
+  operations=calculateOperationsFromContract({versionId,context:metricsContext,policy:rules as OperationsMetricRules});
  }
  if(scope==='OPERATIONS'){
   const outcomes=rows.length?operations:operations.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
@@ -110,10 +107,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
    engineVersion:ANALYSIS_ENGINE_VERSION,quality
   });
  }
- const marketingRules=marketingMetricRulesSchema.parse(rules);
- const {versionId:marketingRulesVersionId,...marketingPolicy}=marketingRules;
- if(marketingRulesVersionId!==versionId)throw Error('INVALID_MARKETING_CONTRACT');
- const marketing=calculateMarketingFromContract({versionId,context:metricsContext,policy:marketingPolicy});
+ const marketing=calculateMarketingFromContract({versionId,context:metricsContext,policy:rules as MarketingMetricRules});
  if(scope==='MARKETING'){
   const outcomes=rows.length?marketing:marketing.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
   let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
