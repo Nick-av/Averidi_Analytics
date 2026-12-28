@@ -137,5 +137,6 @@ export function changeDashboardWidgetKind(current:DashboardConfig,id:string,kind
  const widget=current.widgets.find(w=>w.id===id);
  if(!widget||!widget.dimensionField||!chartAlternatives(widget.kind,role).includes(kind))
   throw new Error("This chart alternative is not compatible with its confirmed dimension.");
- return {...current,widgets:current.widgets.map(w=>w.id===id?{...w,kind}:w)};
+ const widgets=current.widgets.map(w=>w.id===id?{...w,kind}:w);
+ return {...current,widgets,visualization:resolveDomainVisualizationConfig(current.template,widgets)};
 }
