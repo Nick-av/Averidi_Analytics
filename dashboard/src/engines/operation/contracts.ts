@@ -24,7 +24,7 @@ export const operationsMetricRulesShape = {
   operationsCycleTimeBasisConfirmed: z.boolean().optional(),
   operationsErrorsAreDefectiveUnits: z.boolean().optional(),
 } as const;
-export const operationsMetricRulesSchema = z.object(operationsMetricRulesShape).strict();
+export const operationsMetricRulesSchema = z.object({versionId:z.string().min(1).max(128),...operationsMetricRulesShape}).passthrough();
 export type OperationsMetricRules = z.infer<typeof operationsMetricRulesSchema>;
 
 export type OperationsCalculationContract<TPreparedRows = unknown, TMapping = unknown> = {
