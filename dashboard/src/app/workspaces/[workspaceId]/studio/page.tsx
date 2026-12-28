@@ -573,6 +573,7 @@ export default function DashboardStudioPage() {
           <input required={!uploadFile} type="file" accept=".csv,.json,.xlsx" disabled={uploadBusy||previewBusy} onChange={event=>{const file=event.target.files?.[0]??null;setUploadFile(file);if(file&&!uploadName.trim()&&!uploadDatasetId)setUploadName(file.name.replace(/\.[^.]+$/, "").slice(0,120));setUploadWorksheet("");setCsvDelimiter("auto");setUploadWorksheets([]);setUploadPreview(null);setPreserveTextFields([]);setUploadStage("IDLE");setUploadMessage("");}} style={{display:"block",marginTop:6}}/>
         </label>
         {uploadFile?<p role="status">Selected file: <strong>{uploadFile.name}</strong>. Your file stays selected while you use Studio.</p>:null}
+        {uploadFile&&!uploadPreview&&previewBusy?<p role="status" aria-live="polite">2. Previewing your data…</p>:null}
         <details><summary>Advanced: file format options</summary>
         {uploadFile?.name.toLowerCase().endsWith(".csv")?<label>CSV separator
           <select value={csvDelimiter} disabled={uploadBusy||previewBusy} onChange={event=>{setCsvDelimiter(event.target.value as "auto"|"comma"|"semicolon"|"tab");setUploadPreview(null);setPreserveTextFields([]);}} style={{display:"block",padding:8}}>
