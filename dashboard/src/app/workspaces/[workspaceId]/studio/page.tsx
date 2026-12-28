@@ -725,14 +725,16 @@ export default function DashboardStudioPage() {
             <option value="auto">Detect automatically</option><option value="comma">Comma (,)</option><option value="semicolon">Semicolon (;)</option><option value="tab">Tab</option>
           </select>
         </label>:null}
-        {uploadWorksheets.length>0?<label>Choose an Excel sheet
-          <select value={uploadWorksheet} disabled={uploadBusy||previewBusy} onChange={event=>{setUploadWorksheet(event.target.value);setUploadPreview(null);setPreserveTextFields([]);}} style={{display:'block',width:'100%',padding:8}}>
-            <option value="">Select a sheet</option>{uploadWorksheets.map(name=><option key={name} value={name}>{name}</option>)}
-          </select>
-        </label>:null}
-        <details><summary>My Excel file contains multiple sheets</summary><label>Excel sheet name (optional)
-          <input value={uploadWorksheet} maxLength={120} disabled={uploadBusy||previewBusy} onChange={event=>{setUploadWorksheet(event.target.value);setUploadPreview(null);setPreserveTextFields([]);}} placeholder="Optional" style={{display:"block",width:"100%",padding:8}}/>
-        </label></details>
+        {uploadFile?.name.toLowerCase().endsWith(".xlsx")?<>
+          {uploadWorksheets.length>0?<label>Choose an Excel sheet
+            <select value={uploadWorksheet} disabled={uploadBusy||previewBusy} onChange={event=>{setUploadWorksheet(event.target.value);setUploadPreview(null);setPreserveTextFields([]);}} style={{display:'block',width:'100%',padding:8}}>
+              <option value="">Select a sheet</option>{uploadWorksheets.map(name=><option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>:null}
+          <details><summary>My Excel file contains multiple sheets</summary><label>Excel sheet name (optional)
+            <input value={uploadWorksheet} maxLength={120} disabled={uploadBusy||previewBusy} onChange={event=>{setUploadWorksheet(event.target.value);setUploadPreview(null);setPreserveTextFields([]);}} placeholder="Optional" style={{display:"block",width:"100%",padding:8}}/>
+          </label></details>
+        </>:null}
         </details>
         <details><summary>Advanced: choose how existing data is updated</summary>
         {selectedTemplate!=="SALES"?<section aria-label="How this file updates your data" style={{border:"1px solid #ccd4de",borderRadius:8,padding:12,display:"grid",gap:8}}><h4 style={{margin:0}}>How should this file update the dataset?</h4><label>Update method
@@ -788,8 +790,7 @@ export default function DashboardStudioPage() {
       {datasetError?<div role="alert"><p>{datasetError} Previously loaded datasets have not been deleted.</p><button type="button" onClick={()=>setDatasetPoll(value=>value+1)} disabled={datasetsLoading}>Retry loading datasets</button></div>:null}
       {!datasetsLoading&&!datasetError&&datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<details style={{marginTop:16,padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
         <summary>Use existing data</summary>
-        <div style={{paddingTop:10}}><p>Choose data that is already prepared for this dashboard.</p>
-        <p>Choose a successfully prepared dataset to hand it directly to the selected dashboard. New uploads are handed over automatically when background preparation finishes.</p>
+        <div style={{paddingTop:10}}><p>Choose a successfully prepared dataset to hand it directly to the selected dashboard. New uploads are handed over automatically when background preparation finishes.</p>
         <label>Prepared dataset
           <select aria-label="Prepared dataset for the selected dashboard" value={selectedDataset} onChange={event=>setSelectedDataset(event.target.value)} style={{display:"block",padding:10,margin:"8px 0 12px",maxWidth:"100%"}}>
             {datasets.filter(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate)).map(dataset=><option key={dataset.id} value={dataset.id}>{dataset.name}</option>)}
