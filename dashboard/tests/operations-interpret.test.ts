@@ -28,7 +28,7 @@ test('Operations interpreter identifies high-confidence operational measures fro
 });
 
 test('Operations recognizes generic category, process identifiers and tentative status fields',async()=>{
- const prepared=await prepareDashboardFile({bytes:Buffer.from('category,process_id,status\\nAssembly,P-1,Complete\\nPackaging,P-2,Running\\n'),fileName:'operations-dimensions.csv'});
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('category,process_id,status\nAssembly,P-1,Complete\nPackaging,P-2,Running\n'),fileName:'operations-dimensions.csv'});
  const result=interpretOperations(prepared);
  assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='category')?.canonicalConcept,'CATEGORY');
  assert.equal(result.autoConfirmedMappings.find(mapping=>mapping.sourceField==='process_id')?.canonicalConcept,'IDENTIFIER');
