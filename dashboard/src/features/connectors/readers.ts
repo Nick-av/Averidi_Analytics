@@ -5,7 +5,7 @@ function cell(value:unknown):DashboardCell{if(value===undefined||value===null)re
 function minor(value:unknown){if(typeof value!=='number'||!Number.isSafeInteger(value))throw new ConnectorError('CONNECTOR_INVALID_RESPONSE');return value;}
 function row(value:Record<string,unknown>):DashboardRow{return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,cell(v)]));}
 function identity(value:unknown){if(typeof value==='number'&&Number.isSafeInteger(value))return String(value);if(typeof value==='string'&&value.length>0&&value.length<=512)return value;throw new ConnectorError('CONNECTOR_INVALID_RESPONSE');}
-export async function readConnectorSnapshot(provider:ConnectorProvider,config:ConnectorConfiguration,credential:ConnectorCredential,transport:ConnectorTransport=connectorTransport,signal?:AbortSignal){
+export async function readConnectorSnapshot(provider:ConnectorProvider,config:ConnectorConfiguration,credential:ConnectorCredential,transport:ConnectorTransport=connectorTransport,signal?:AbortSignal,options?:{maxRows?:number}){
  const rows:DashboardRow[]=[],seen=new Set<string>(),cursors=new Set<string>();let cursor='',page=1,totalBytes=0;
  const headers:Record<string,string>={Authorization:'Bearer '+credential.accessToken};
  if(provider==='SHOPIFY'){delete headers.Authorization;headers['X-Shopify-Access-Token']=credential.accessToken;}
@@ -49,7 +49,8 @@ export async function readConnectorSnapshot(provider:ConnectorProvider,config:Co
     default:throw Error('CONNECTOR_INVALID_RESPONSE');
    }
   }
-  for(const value of batch){if(provider!=='GOOGLE_SHEETS'){const id=identity(provider==='SHOPIFY'?value['Shopify line reference']:value.id);if(seen.has(id))throw new ConnectorError('CONNECTOR_UNSTABLE_SNAPSHOT');seen.add(id);}rows.push(value);if(rows.length>DASHBOARD_MAX_ROWS)throw new ConnectorError('CONNECTOR_LIMIT_EXCEEDED');}
+  for(const value of batch){if(provider!=='GOOGLE_SHEETS'){const id=identity(provider==='SHOPIFY'?value['Shopify line reference']:value.id);if(seen.has(id))throw new ConnectorError('CONNECTOR_UNSTABLE_SNAPSHOT');seen.add(id);}rows.push(value);if(rows.length>DASHBOARD_MAX_ROWS)throw new ConnectorError('CONNECTOR_LIMIT_EXCEEDED');if(options?.maxRows&&rows.length>=options.maxRows)break;}
+  if(options?.maxRows&&rows.length>=options.maxRows)break;
   if(!more)break;if(!batch.length)throw new ConnectorError('CONNECTOR_UNSTABLE_SNAPSHOT');
   if(['SHOPIFY','STRIPE','HUBSPOT','SQUARE'].includes(provider)){if(typeof next!=='string'||!next||next.length>4096||cursors.has(next))throw new ConnectorError('CONNECTOR_UNSTABLE_SNAPSHOT');cursors.add(next);cursor=next;}
   page++;
