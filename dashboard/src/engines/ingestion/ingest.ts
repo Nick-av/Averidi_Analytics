@@ -363,45 +363,42 @@ export function prepareDashboardRows(input:unknown,preserveTextFields:readonly s
   return prepare([headers,...matrix],preserveTextFields);
 }
 
-export async function prepareDashboardFile(input:{bytes:Buffer;fileName:string;worksheetName?:string;csvDelimiter?:DashboardCsvDelimiter;preserveTextFields?:readonly string[];preserveAllText?:boolean}):Promise<DashboardPreparedData>{
-  const {bytes,fileName,worksheetName}=input;
-  const preserveTextFields=input.preserveAllText?"ALL":input.preserveTextFields;
-  if(bytes.length<1||bytes.length>dashboardMaxFileBytes())throw new DashboardIngestValidationError(`Dataset files must be between 1 byte and ${Math.round(dashboardMaxFileBytes()/1024/1024)} MB.`);
-  const ext=path.extname(fileName).toLowerCase();
-  if(ext===".csv"){
-    const text=decodeDatasetText(bytes,'CSV');
-    if(text.includes('\0'))throw new DashboardIngestValidationError("The CSV contains binary data.");
-    return prepare(parseCsv(text,input.csvDelimiter),preserveTextFields);
-  }
-  if(ext===".json"){
-    const text=decodeDatasetText(bytes,'JSON');
-    let parsed:unknown;try{parsed=JSON.parse(text)}catch{throw new DashboardIngestValidationError("The JSON file could not be parsed.")}
-    return prepareDashboardRows(parsed,preserveTextFields);
-  }
-  if(ext===".xlsx"){
-    const workbook=new ExcelJS.Workbook();
-    const workbookBytes=bytes as unknown as Parameters<typeof workbook.xlsx.load>[0];
-    try{await workbook.xlsx.load(workbookBytes)}catch(error){
-      if(bytes.subarray(0,4).equals(Buffer.from([0xd0,0xcf,0x11,0xe0])))throw new DashboardIngestValidationError('This workbook is encrypted or uses an older Excel format. Save an unprotected .xlsx copy before uploading.');
-      if(error instanceof Error&&/decompress|uncompressed.*limit/i.test(error.message))throw new DashboardIngestValidationError('This workbook expands beyond the Excel processing limit. Save the required data in a smaller workbook.');
-      throw new DashboardIngestValidationError('The XLSX workbook could not be opened. Try saving a new unprotected .xlsx copy in Excel or LibreOffice.');
-    }
-    const sheets=workbook.worksheets.filter(sheet=>sheet.actualRowCount>=2);
-    const sheet=worksheetName?sheets.find(item=>item.name===worksheetName):sheets.length===1?sheets[0]:undefined;
-    if(!worksheetName&&sheets.length>1)throw new DashboardWorksheetSelectionError(sheets.map(item=>item.name));
-    if(!sheet)throw new DashboardIngestValidationError("The workbook does not contain the requested worksheet.");
-    // Retain original column positions; sparse Excel rows must not shift fields.
-    const matrix:unknown[][]=[];
-    sheet.eachRow({includeEmpty:false},row=>{
-      if(row.cellCount>DASHBOARD_MAX_COLUMNS)throw new DashboardIngestValidationError("The worksheet exceeds the 100-column limit.");
-      const values:unknown[]=[];
-      for(let column=1;column<=Math.max(row.cellCount,1);column++)values.push(row.getCell(column).value);
-      matrix.push(values);
-      if(matrix.length>DASHBOARD_MAX_ROWS+1)throw new DashboardIngestValidationError("The worksheet exceeds the 50,000-row limit.");
-    });
-    return prepare(matrix,preserveTextFields);
-  }
-  throw new DashboardIngestValidationError("Averidi Dashboard accepts CSV, XLSX, or JSON data files.");
+export type DashboardPreparationStage="PREVIEW"|"IMPORT_REGISTRATION"|"PROFILE_WORKER"|"PREPARED_FALLBACK";
+export type DashboardPreparationConfig={worksheetName?:string;csvDelimiter?:DashboardCsvDelimiter;preserveTextFields?:readonly string[];preserveAllText?:boolean};
+export function normalizeDashboardPreparationConfig(input:DashboardPreparationConfig):DashboardPreparationConfig{
+  const fields=input.preserveAllText?undefined:[...new Set((input.preserveTextFields??[]).filter(field=>typeof field==="string"&&field.length>0))];
+  return {...(input.worksheetName?.trim()?{worksheetName:input.worksheetName.trim()}:{}),...(input.csvDelimiter===","||input.csvDelimiter===";"||input.csvDelimiter==="\\t"?{csvDelimiter:input.csvDelimiter}:{}),...(fields?.length?{preserveTextFields:fields}:{}),...(input.preserveAllText?{preserveAllText:true}:{})};
+}
+
+export async function prepareDashboardFile(input:{bytes:Buffer;fileName:string;worksheetName?:string;csvDelimiter?:DashboardCsvDelimiter;preserveTextFields?:readonly string[];preserveAllText?:boolean;stage?:DashboardPreparationStage}):Promise<DashboardPreparedData>{
+  const startedAt=Date.now(),{bytes,fileName}=input,config=normalizeDashboardPreparationConfig(input),ext=path.extname(fileName).toLowerCase();
+  let preparedRows:number|null=null;
+  try{
+    if(bytes.length<1||bytes.length>dashboardMaxFileBytes())throw new DashboardIngestValidationError(`Dataset files must be between 1 byte and ${Math.round(dashboardMaxFileBytes()/1024/1024)} MB.`);
+    let prepared:DashboardPreparedData;
+    if(ext===".csv"){
+      const text=decodeDatasetText(bytes,'CSV');
+      if(text.includes('\\0'))throw new DashboardIngestValidationError("The CSV contains binary data.");
+      prepared=prepare(parseCsv(text,config.csvDelimiter),config.preserveAllText?"ALL":config.preserveTextFields);
+    }else if(ext===".json"){
+      const text=decodeDatasetText(bytes,'JSON');let parsed:unknown;try{parsed=JSON.parse(text)}catch{throw new DashboardIngestValidationError("The JSON file could not be parsed.")}
+      prepared=prepareDashboardRows(parsed,config.preserveAllText?"ALL":config.preserveTextFields);
+    }else if(ext===".xlsx"){
+      const workbook=new ExcelJS.Workbook(),workbookBytes=bytes as unknown as Parameters<typeof workbook.xlsx.load>[0];
+      try{await workbook.xlsx.load(workbookBytes)}catch(error){
+        if(bytes.subarray(0,4).equals(Buffer.from([0xd0,0xcf,0x11,0xe0])))throw new DashboardIngestValidationError('This workbook is encrypted or uses an older Excel format. Save an unprotected .xlsx copy before uploading.');
+        if(error instanceof Error&&/decompress|uncompressed.*limit/i.test(error.message))throw new DashboardIngestValidationError('This workbook expands beyond the Excel processing limit. Save the required data in a smaller workbook.');
+        throw new DashboardIngestValidationError('The XLSX workbook could not be opened. Try saving a new unprotected .xlsx copy in Excel or LibreOffice.');
+      }
+      const sheets=workbook.worksheets.filter(sheet=>sheet.actualRowCount>=2),sheet=config.worksheetName?sheets.find(item=>item.name===config.worksheetName):sheets.length===1?sheets[0]:undefined;
+      if(!config.worksheetName&&sheets.length>1)throw new DashboardWorksheetSelectionError(sheets.map(item=>item.name));
+      if(!sheet)throw new DashboardIngestValidationError("The workbook does not contain the requested worksheet.");
+      const matrix:unknown[][]=[];
+      sheet.eachRow({includeEmpty:false},row=>{if(row.cellCount>DASHBOARD_MAX_COLUMNS)throw new DashboardIngestValidationError("The worksheet exceeds the 100-column limit.");const values:unknown[]=[];for(let column=1;column<=Math.max(row.cellCount,1);column++)values.push(row.getCell(column).value);matrix.push(values);if(matrix.length>DASHBOARD_MAX_ROWS+1)throw new DashboardIngestValidationError("The worksheet exceeds the 50,000-row limit.");});
+      prepared=prepare(matrix,config.preserveAllText?"ALL":config.preserveTextFields);
+    }else throw new DashboardIngestValidationError("Averidi Dashboard accepts CSV, XLSX, or JSON data files.");
+    preparedRows=prepared.rows.length;return prepared;
+  }finally{console.info("DASHBOARD_PREPARATION_METRICS",{stage:input.stage??"UNSPECIFIED",format:ext.replace(/^\\./,"").toUpperCase()||"UNKNOWN",sourceBytes:bytes.length,durationMs:Date.now()-startedAt,preparedRows});}
 }
 
 export function dashboardSafeFileName(name:string){return path.basename(name).replace(/[^a-zA-Z0-9._ -]/g,"_").slice(0,120)||"dataset.csv"}
