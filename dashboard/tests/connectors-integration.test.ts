@@ -58,6 +58,7 @@ test('all eight connectors: scoped credentials, OAuth/renewal/revocation, persis
    const preview=await previewConnector(actor,workspaceId,created.connectorId,fixture.transport);
    assert.ok(preview.rowCount>0,provider+' preview must return source rows');
    assert.equal(await db.dashboardDatasetVersion.count({where:{datasetId:created.datasetId}}),0,'Preview must not create or import a dataset version');
+   await assert.rejects(()=>queueConnectorImport(actor,workspaceId,created.connectorId,'stale-preview_'+provider,'stale-revision'),/CONNECTOR_CHANGED/);
    const queued=await queueConnectorImport(actor,workspaceId,created.connectorId,'confirm_'+provider,preview.connectorRevision);
    assert.equal((await queueConnectorImport(actor,workspaceId,created.connectorId,'confirm_'+provider,preview.connectorRevision)).jobId,queued.jobId);
    const job=await claimDashboardJob();assert.equal(job?.id,queued.jobId);
