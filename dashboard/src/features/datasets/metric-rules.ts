@@ -1,7 +1,7 @@
 import {unitRulesSchema} from '../../engines/metrics/units';
 import {rowGrains} from "../../engines/understanding/row-grain";
 import { z } from "zod";
-import {salesConfirmedConcepts} from '../../engines/sales/metric-rules';
+
 
 /**
  * Accepted canonical concepts for explicit field confirmation.
@@ -9,7 +9,7 @@ import {salesConfirmedConcepts} from '../../engines/sales/metric-rules';
  */
 export const confirmedConcepts = [
   'REVENUE','COST','QUANTITY',
-  ...salesConfirmedConcepts,'MARKETING_SPEND','MARKETING_LEADS',
+  'REFUND','DISCOUNT','RETURN_QUANTITY','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY','SALES_OPEN_PIPELINE_VALUE','SALES_REPRESENTATIVE','SALES_OPPORTUNITY_OPENED','SALES_OPPORTUNITY_CLOSED','SALES_OPPORTUNITY_ID','SALES_OPPORTUNITY_STAGE','SALES_OPPORTUNITY_QUALIFIED','MARKETING_SPEND','MARKETING_LEADS',
   'MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE',
   'INVENTORY_ON_HAND','INVENTORY_DEMAND','INVENTORY_STOCKOUT',
   'INVENTORY_COGS','INVENTORY_VALUE','INVENTORY_AVG_VALUE',
@@ -57,7 +57,7 @@ export function validateFieldConfirmations(input: unknown, availableFields: read
 // units and currency metadata. Domain-owned rules pass through this envelope and
 // are validated by Finance, Marketing or Operations at their own boundaries.
 // Sales/core metric compatibility rules remain here to preserve existing behaviour.
-export const metricRulesSchema = z.object({
+export const metricRulesBaseSchema = z.object({
   versionId: z.string().min(1).max(128),
   timezone: z.string().min(1).max(80).refine(value=>{try{new Intl.DateTimeFormat("en-US",{timeZone:value});return true;}catch{return false;}},"Invalid business timezone").nullable().optional(),
   grain: z.enum(rowGrains),
@@ -72,7 +72,9 @@ export const metricRulesSchema = z.object({
   inventoryLeadTimeDays:z.number().positive().max(365).optional(),
   inventorySafetyDays:z.number().min(0).max(365).optional(),
   inventoryTurnoverPeriodConfirmed:z.boolean().optional(),
-}).passthrough().superRefine((value,ctx)=>{
+}).passthrough();
+
+export const metricRulesSchema = metricRulesBaseSchema.superRefine((value,ctx)=>{
   if(value.currencyMode==="SINGLE"&&!value.currency)ctx.addIssue({code:"custom",message:"A single-currency dataset requires a currency."});
   if(value.currencyMode!=="SINGLE"&&value.currency)ctx.addIssue({code:"custom",message:"Currency may only be set for confirmed single-currency data."});
 });
