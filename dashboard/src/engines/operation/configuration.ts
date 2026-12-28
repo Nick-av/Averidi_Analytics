@@ -8,7 +8,7 @@ export function readOperationsConfiguration(semantics:unknown):OperationsConfigu
   // Legacy root mappings were populated by the old generic auto-confirm path.
   // Do not promote them to Operations-confirmed mappings during migration.
   confirmedMappings:nested.confirmedMappings??[],
-  metricRules:(nested.metricRules??root.metricRules) as OperationsMetricRules|null|undefined,
+  metricRules:(nested.metricRules!==undefined?nested.metricRules:root.metricRules) as OperationsMetricRules|null|undefined,
  };
 }
 export function mergeOperationsConfiguration(semantics:unknown,update:OperationsConfiguration):Record<string,unknown>{
