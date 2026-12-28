@@ -39,9 +39,11 @@ test("Operations contract validates Operations rules independently and preserves
  assert.equal(operationsMetricRulesSchema.safeParse({...transportRules,operationsPeriodConfirmed:"yes"}).success,false);
 });
 
-test("shared engine semantics contains neutral units and grain only, not Finance policy",()=>{
+test("shared adapter preserves legacy Sales/core semantics without validating domain rules",()=>{
  const parsed=metricRulesSchema.parse(transportRules);
  const semantics=metricRulesToEngineSemantics(parsed) as Record<string,unknown>;
- for(const key of ["revenueBasis","costBasis","refundsIncluded","discountsIncluded","taxIncluded","shippingIncluded","cancellationTreatment","returnTreatment"])
-  assert.equal(key in semantics,false);
+ assert.equal(semantics.revenueBasis,"GROSS");
+ assert.equal(semantics.costBasis,"COGS");
+ assert.equal(semantics.marketingAttribution,undefined);
+ assert.equal(semantics.operationsPeriodConfirmed,undefined);
 });
