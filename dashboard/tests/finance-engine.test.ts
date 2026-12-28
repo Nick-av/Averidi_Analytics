@@ -4,7 +4,7 @@ import {prepareDashboardFile} from '../src/engines/ingestion/ingest';
 import {analysisConfirmationSchema} from '../src/engines/analysis/query-contracts';
 import {analyzeDashboardData} from '../src/engines/analysis/pipeline';
 import {identifyFinanceFields,correctFinanceField} from '../src/engines/finance/interpret';
-import {calculateFinanceMetrics} from '../src/engines/finance/metrics';
+import {calculateFinanceMetrics,calculateFinanceAnalysis} from '../src/engines/finance/metrics';
 import {mergeFinanceConfiguration,readFinanceConfiguration} from '../src/engines/finance/configuration';
 import {generateDashboardConfig,addDashboardWidget} from '../src/engines/generation/dashboard-templates';
 import {buildDashboardWidgets} from '../src/engines/visualization/widgets';
@@ -174,4 +174,60 @@ test('Finance GROSS basis never falls back to a NET revenue field',async()=>{
  const revenue=calculateFinanceMetrics(prepared,'finance-v1',confirmation).find(x=>x.key==='REVENUE');
  assert.equal(revenue?.status,'NEEDS_CONFIRMATION');
  assert.match(revenue?.reason??'','gross revenue field');
+});
+
+
+test('Finance comparison recalculates all four metrics and preserves non-date filters',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('date,category,order_id,revenue,cogs\\n2026-01-01,Hardware,A,100,60\\n2026-01-02,Hardware,B,200,100\\n2026-01-03,Hardware,C,300,150\\n2026-01-04,Hardware,D,400,200\\n2026-01-03,Software,E,999,1\\n'),fileName:'finance-comparison.csv'});
+ const confirmation=analysisConfirmationSchema.parse({confirmedMappings:[
+  {sourceField:'date',canonicalConcept:'TIME'},{sourceField:'category',canonicalConcept:'CATEGORY'},
+  {sourceField:'order_id',canonicalConcept:'ORDER'},{sourceField:'revenue',canonicalConcept:'REVENUE'},
+  {sourceField:'cogs',canonicalConcept:'COST'}],metricRules:{versionId:'finance-v1',grain:'ORDER',currency:'USD',currencyMode:'SINGLE',timezone:'UTC',revenueBasis:'NET',costBasis:'COGS',refundsIncluded:true,discountsIncluded:true,taxIncluded:false,shippingIncluded:false,cancellationTreatment:'ALREADY_EXCLUDED',returnTreatment:'ALREADY_NETTED',rowAmountsConfirmed:true}});
+ const result=calculateFinanceAnalysis(prepared,'finance-v1',confirmation,'PASS',{filters:[
+  {type:'CATEGORY',field:'category',value:'Hardware'},
+  {type:'DATE_RANGE',field:'date',value:'2026-01-03',end:'2026-01-04'}
+ ],compare:true});
+ assert.deepEqual(result.outcomes.map(metric=>[metric.key,metric.status,metric.value]),[
+  ['REVENUE','READY',700],['COST','READY',350],['PROFIT','READY',350],['GROSS_MARGIN','READY',0.5]
+ ]);
+ assert.deepEqual(result.comparison?.REVENUE,{current:700,previous:300,absolute:400,percentage:400/300});
+ assert.deepEqual(result.comparison?.COST,{current:350,previous:160,absolute:190,percentage:190/160});
+ assert.deepEqual(result.comparison?.PROFIT,{current:350,previous:140,absolute:210,percentage:210/140});
+ assert.equal(result.comparison?.GROSS_MARGIN?.current,0.5);
+ assert.equal(result.comparison?.GROSS_MARGIN?.previous,140/300);
+ assert.equal(result.comparisonPeriods?.previous.start,'2026-01-01');
+ assert.equal(result.comparisonPeriods?.previous.end,'2026-01-02');
+});
+
+test('Finance grouped widgets calculate comparisons from each group raw rows',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('date,category,order_id,revenue,cogs\\n2026-01-01,Hardware,A,100,60\\n2026-01-02,Hardware,B,200,100\\n2026-01-03,Hardware,C,300,150\\n2026-01-04,Hardware,D,400,200\\n2026-01-03,Software,E,999,1\\n'),fileName:'finance-group-comparison.csv'});
+ const confirmation=analysisConfirmationSchema.parse({confirmedMappings:[
+  {sourceField:'date',canonicalConcept:'TIME'},{sourceField:'category',canonicalConcept:'CATEGORY'},
+  {sourceField:'order_id',canonicalConcept:'ORDER'},{sourceField:'revenue',canonicalConcept:'REVENUE'},
+  {sourceField:'cogs',canonicalConcept:'COST'}],metricRules:{versionId:'finance-v1',grain:'ORDER',currency:'USD',currencyMode:'SINGLE',timezone:'UTC',revenueBasis:'NET',costBasis:'COGS',refundsIncluded:true,discountsIncluded:true,taxIncluded:false,shippingIncluded:false,cancellationTreatment:'ALREADY_EXCLUDED',returnTreatment:'ALREADY_NETTED',rowAmountsConfirmed:true}});
+ const all=calculateFinanceMetrics(prepared,'finance-v1',confirmation);
+ const definition=addDashboardWidget(generateDashboardConfig('FINANCIAL',all),'REVENUE','BAR','category',all,['category']);
+ const result=buildDashboardWidgets(definition,prepared,'finance-v1',confirmation,{filters:[{type:'DATE_RANGE',field:'date',value:'2026-01-03',end:'2026-01-04'}],compare:true});
+ const chart=result.widgets.find(widget=>widget.metricKey==='REVENUE'&&widget.kind!=='KPI');
+ const hardware=chart?.series.find(point=>point.label==='Hardware');
+ const software=chart?.series.find(point=>point.label==='Software');
+ assert.equal(hardware?.value,700);
+ assert.deepEqual(hardware?.comparison,{current:700,previous:300,absolute:400,percentage:400/300});
+ assert.equal(software?.value,999);
+ assert.equal(software?.comparison?.current,999);
+ assert.equal(software?.comparison?.previous,null);
+ assert.equal(software?.comparison?.absolute,null);
+});
+
+test('Finance comparison leaves zero-baseline percentage and unavailable periods undefined',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('date,order_id,revenue,cogs\\n2026-01-01,A,0,0\\n2026-01-02,B,100,40\\n'),fileName:'finance-zero-baseline.csv'});
+ const confirmation=analysisConfirmationSchema.parse({confirmedMappings:[
+  {sourceField:'date',canonicalConcept:'TIME'},{sourceField:'order_id',canonicalConcept:'ORDER'},
+  {sourceField:'revenue',canonicalConcept:'REVENUE'},{sourceField:'cogs',canonicalConcept:'COST'}],metricRules:{versionId:'finance-v1',grain:'ORDER',currency:'USD',currencyMode:'SINGLE',timezone:'UTC',revenueBasis:'NET',costBasis:'COGS',refundsIncluded:true,discountsIncluded:true,taxIncluded:false,shippingIncluded:false,cancellationTreatment:'ALREADY_EXCLUDED',returnTreatment:'ALREADY_NETTED',rowAmountsConfirmed:true}});
+ const result=calculateFinanceAnalysis(prepared,'finance-v1',confirmation,'PASS',{filters:[{type:'DATE_RANGE',field:'date',value:'2026-01-02',end:'2026-01-02'}],compare:true});
+ assert.equal(result.comparison?.REVENUE?.previous,0);
+ assert.equal(result.comparison?.REVENUE?.absolute,100);
+ assert.equal(result.comparison?.REVENUE?.percentage,null);
+ assert.equal(result.comparison?.COST?.previous,0);
+ assert.equal(result.comparison?.COST?.percentage,null);
 });
