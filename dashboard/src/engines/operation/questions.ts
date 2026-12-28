@@ -41,6 +41,7 @@ export function operationsQuestionIsApplicable(key:OperationsQuestionKey,mappedC
   case 'operationsCycleTimeBasisConfirmed':return has('OPERATIONS_COMPLETED','OPERATIONS_CYCLE_HOURS');
   case 'operationsErrorsAreDefectiveUnits':return has('OPERATIONS_ERRORS','OPERATIONS_INSPECTED');
  }
+ return false;
 }
 /** Show which independently interpreted Operations fields support each business confirmation. */
 export function operationsQuestionFieldContext(
