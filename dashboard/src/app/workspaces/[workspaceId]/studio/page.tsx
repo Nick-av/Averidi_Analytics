@@ -362,8 +362,8 @@ export default function DashboardStudioPage() {
     const current=connections.find(item=>item.id===autoPreviewConnector);
     if(!current)return;
     setSelectedConnectorId(current.id);setAutoPreviewConnector('');
-    if(current.enabled)void previewConnectorData(current.id);
-    else setUploadMessage('The source was saved but is not connected. Select Connect or reconnect to authorize it.');
+    if(current.enabled&&current.source.status!=='EXPIRED'&&current.source.status!=='DISCONNECTED')void previewConnectorData(current.id);
+    else setUploadMessage('The source needs to be connected again. Select Connect or reconnect to authorize it.');
   },[autoPreviewConnector,connections,connectionsLoading]);
   async function confirmConnectorImport(){
     if(!selectedConnectorId||!connectorPreview||!selectedTemplate||connectorBusy||processingConnector)return;
@@ -690,8 +690,8 @@ export default function DashboardStudioPage() {
         {selectedConnectorId?(()=>{
           const current=connections.find(item=>item.id===selectedConnectorId);
           return current?<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
-            <span>{current.source.name} · {current.enabled?'Connected':'Not connected'}</span>
-            {!current.enabled?<button type="button" disabled={!canManageConnectors||connectorBusy} onClick={()=>void authorizeExistingConnector(current.id)}>Connect or reconnect</button>:<button type="button" disabled={connectorPreviewBusy||connectorBusy||!current.enabled} onClick={()=>void previewConnectorData(current.id)}>{connectorPreviewBusy?'Checking…':'2. Preview source data'}</button>}
+            <span>{current.source.name} · {current.source.status==='EXPIRED'?'Reconnect required':current.enabled?'Connected':'Not connected'}</span>
+            {!current.enabled||current.source.status==='EXPIRED'||current.source.status==='DISCONNECTED'?<button type="button" disabled={!canManageConnectors||connectorBusy} onClick={()=>void authorizeExistingConnector(current.id)}>Connect or reconnect</button>:<button type="button" disabled={!canManageConnectors||connectorPreviewBusy||connectorBusy||!current.enabled} onClick={()=>void previewConnectorData(current.id)}>{connectorPreviewBusy?'Checking…':'2. Preview source data'}</button>}
           </div>:<p role="status">Loading the selected connection…</p>;
         })():null}
         <details open={!selectedConnectorId} style={{borderTop:'1px solid #e1e7ee',paddingTop:12}}>
