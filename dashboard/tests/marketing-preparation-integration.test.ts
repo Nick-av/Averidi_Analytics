@@ -39,7 +39,8 @@ test("Marketing lifecycle: upload, automatic preparation, scoped confirmation, M
   const data=await readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,query);
   assert.equal(data.analysis.outcomes.find(x=>x.key==="MARKETING_SPEND")?.value,100);\n  assert.equal(data.analysis.comparison?.MARKETING_SPEND.previous,80);
   assert.equal(data.analysis.outcomes.find(x=>x.key==="ATTRIBUTED_REVENUE")?.value,400);
-  assert.ok(data.analysis.comparison,"Marketing-owned comparison result should be exposed");\n  const grouped=await readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,{filters:[{type:"DATE_RANGE",field:"report_date",value:"2026-01-01",end:"2026-01-02"}],compare:false});\n  const spendChart=grouped.widgets.find(w=>w.metricKey==="MARKETING_SPEND"&&w.kind==="BAR");\n  assert.deepEqual(spendChart?.series.map(point=>[point.label,point.value]),[["Search",100],["Social",50]]);
+  assert.ok(data.analysis.comparison,"Marketing-owned comparison result should be exposed");
+  assert.equal(data.analysis.outcomes.some(x=>["REVENUE","COST","PROFIT","GROSS_MARGIN"].includes(x.key)||x.key.startsWith("OPERATIONS_")),false);\n  const grouped=await readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,{filters:[{type:"DATE_RANGE",field:"report_date",value:"2026-01-01",end:"2026-01-02"}],compare:false});\n  const spendChart=grouped.widgets.find(w=>w.metricKey==="MARKETING_SPEND"&&w.kind==="BAR");\n  assert.deepEqual(spendChart?.series.map(point=>[point.label,point.value]),[["Search",100],["Social",50]]);
   const nextVersion=await uploadDomainVersion(f,second,"marketing-lifecycle-v2.csv");
   await confirmDomainVersion(f,nextVersion,mappings,rules,"MARKETING");
   const next=await analyzeDomainVersion(f,nextVersion,"MARKETING");
