@@ -92,7 +92,7 @@ test("XLSX ingestion selects a worksheet explicitly when multiple contain data",
 
 
 test("row identity aliases recognize only explicit record-level keys",()=>{
- for(const field of ["record_key","row_key","line_item_key","entry_key","record_identifier","rowIdentifier","line item id","entry-id"]){
+ for(const field of ["record_key","row_key","line_item_key","entry_key","record_identifier","rowIdentifier","line item id","entry-id","row_record_id"]){
   const result=prepareDashboardRows([{[field]:"R1",amount:10},{[field]:"R1",amount:10}]);
   assert.equal(result.duplicateResolution?.identityField,field,field);
   assert.equal(result.rows.length,1,field);
@@ -134,4 +134,16 @@ test("duplicate decision artifacts must reconcile with counts and source-row lin
  assert.equal(isDuplicateDecisionDocument({...document,decisions:[...document.decisions,{...document.decisions[0],sourceRowIndex:2}]},"v1",4,resolution),false);
  assert.equal(isDuplicateDecisionDocument({...document,decisions:[{...document.decisions[0],sourceRowIndex:9},document.decisions[1]]},"v1",4),false);
  assert.equal(isDuplicateDecisionDocument({...document,sourceVersionId:"v2"},"v1",4),false);
+});
+
+
+test("a conflicting row identity permanently prevents automatic removal for that identity",()=>{
+ const result=prepareDashboardRows([
+  {record_key:"R1",amount:10},
+  {record_key:"R1",amount:15},
+  {record_key:"R1",amount:10}
+ ]);
+ assert.equal(result.rows.length,3);
+ assert.deepEqual(result.duplicateResolution,{detected:2,removed:0,retained:2,unresolved:2,identityField:"record_key",sourceRowCount:3});
+ assert.deepEqual(result.duplicateDecisions?.map(item=>item.decision),["RETAINED_UNRESOLVED","RETAINED_UNRESOLVED"]);
 });
