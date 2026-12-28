@@ -285,11 +285,11 @@ export async function confirmWorkspaceDatasetFields(
         :operationsScope?invalidateOperationsMetricRules(invalidatedRules,changedConcepts,operationsVersionChanged)
         :invalidatedRules;
       const retained=financeScope
-        ?mergeFinanceConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(financeVersionChanged?{metricRules:null}:metricRules!==undefined?{metricRules}:{})})
+        ?mergeFinanceConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(financeVersionChanged?{metricRules:null}:metricRules!==undefined?{metricRules:metricRules as FinanceMetricRules}:{})})
         :marketingScope
-          ?mergeMarketingConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(marketingVersionChanged?{metricRules:null}:metricRules!==undefined?{metricRules}:{})})
+          ?mergeMarketingConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(marketingVersionChanged?{metricRules:null}:metricRules!==undefined?{metricRules:metricRules as MarketingMetricRules}:{})})
           :operationsScope
-          ?mergeOperationsConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(metricRules!==undefined?{metricRules}:{})})
+          ?mergeOperationsConfiguration(original,{versionId:parsed.data.versionId,confirmedMappings:nextMappings,...(metricRules!==undefined?{metricRules:metricRules as OperationsMetricRules}:{})})
           :{...original,...(metricRules!==undefined?{metricRules}:{}),confirmedMappings:nextMappings,confirmationRequired:true};
       await tx.dashboardDatasetVersion.update({
         where:{id:latest.id},data:{semantics:retained as Prisma.InputJsonValue,semanticRevision:{increment:1}},
