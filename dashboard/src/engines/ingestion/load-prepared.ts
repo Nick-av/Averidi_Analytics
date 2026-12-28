@@ -75,6 +75,7 @@ export async function loadPreparedDatasetVersion(input:{
    correctionLog=document.corrections as NonNullable<DashboardPreparedData['correctionLog']>;
   }
   let duplicateDecisions:DashboardPreparedData['duplicateDecisions'];
+  let duplicateDecisionDocument:unknown;
   const duplicateRef=manifest.artifacts.duplicates;
   if(duplicateRef){
    const expectedDuplicateKey=dashboardWorkspaceArtifactKey('processed',dataset.workspaceId,version.id+'-duplicates');
@@ -85,6 +86,7 @@ export async function loadPreparedDatasetVersion(input:{
    if(!duplicateDocument||typeof duplicateDocument!=='object'||Array.isArray(duplicateDocument))throw Error('PREPARED_DUPLICATE_ARTIFACT_INVALID');
    const document=duplicateDocument as Record<string,unknown>;
    if(!isDuplicateDecisionDocument(document,version.id,Number((manifest.quality.profile.provenance as Record<string,unknown>).sourceRowCount)))throw Error('PREPARED_DUPLICATE_ARTIFACT_INVALID');
+   duplicateDecisionDocument=document;
    duplicateDecisions=document.decisions as NonNullable<DashboardPreparedData['duplicateDecisions']>;
   }
   let rawRows:unknown,rows:unknown;try{rawRows=JSON.parse(rawBytes.toString('utf8'));rows=JSON.parse(processedBytes.toString('utf8'))}catch{throw Error('PREPARED_ARTIFACT_INVALID')}
@@ -103,7 +105,7 @@ export async function loadPreparedDatasetVersion(input:{
    const duplicate=duplicateResolution as Record<string,unknown>;
    if(!['detected','removed','retained','unresolved','sourceRowCount'].every(key=>Number.isSafeInteger(duplicate[key])&&Number(duplicate[key])>=0)||duplicate.sourceRowCount!==rawRows.length||Number(duplicate.detected)!==Number(duplicate.removed)+Number(duplicate.retained)||Number(duplicate.unresolved)>Number(duplicate.retained)||(duplicate.identityField!==null&&typeof duplicate.identityField!=='string'))throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
    const resolution={detected:Number(duplicate.detected),removed:Number(duplicate.removed),retained:Number(duplicate.retained),unresolved:Number(duplicate.unresolved),identityField:duplicate.identityField as string|null,sourceRowCount:Number(duplicate.sourceRowCount)};
-   if(!duplicateDecisions||!isDuplicateDecisionDocument({contract:'averidi.studio.duplicate-decisions',contractVersion:1,sourceVersionId:version.id,decisions:duplicateDecisions},version.id,rawRows.length,resolution))throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
+   if(!duplicateDecisions||!duplicateDecisionDocument||!isDuplicateDecisionDocument(duplicateDecisionDocument,version.id,rawRows.length,resolution))throw Error('PREPARED_DUPLICATE_METADATA_INVALID');
    const kept=new Set((provenance.preparedSourceRowIndexes as number[])??[]);
    for(const decision of duplicateDecisions){
     if(decision.decision==='REMOVED'&&kept.has(decision.sourceRowIndex)||decision.decision==='RETAINED_UNRESOLVED'&&!kept.has(decision.sourceRowIndex))throw Error('PREPARED_DUPLICATE_LINEAGE_INVALID');
