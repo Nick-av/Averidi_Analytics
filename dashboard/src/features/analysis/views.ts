@@ -15,6 +15,7 @@ import {definitionSchema} from '../views/validation';
 import {generateDashboardConfig,recommendDashboardTemplates,type DashboardConfig} from '../../engines/generation/dashboard-templates';
 import {analysisQuerySchema,type DashboardAnalysis} from '../../engines/analysis/pipeline';
 import {buildDashboardWidgets} from '../../engines/visualization/widgets';
+import {resolveDomainVisualizationConfig} from '../../engines/visualization/domain-visual-contracts';
 import {assertCurrentAnalysis,currentAnalysis,prepareAnalysisInput,requireAnalysisAccess} from './service';
 import {currentSourceQuality} from '../data-model/source-quality-status';
 import {redactSourceQuality} from '../data-model/source-quality';
@@ -94,6 +95,7 @@ export async function readWorkspaceDashboardData(actor:VerifiedDashboardActor,wo
   result={analysisId:view.analysisId,versionId:data.version.id,sourceChecksum:data.version.checksum,calculatedAt:data.run.createdAt,...governedWidgets,...(definition.template==='SALES'?{salesContext:salesViewContext(prepared!,data.confirmation,'salesProfile' in data?data.salesProfile:undefined,governedWidgets.analysis,query.data,breakdowns)}:{})};
   if(cache)await writeQueryCache(actor,binding,result,cache).catch(()=>false);
  }
+ if(result)result.visualization=resolveDomainVisualizationConfig(definition.template,result.widgets,definition.visualization);
  const targets=await readWidgetTargets(actor,workspaceId,view.datasetId,query.data,result);
  const quality=await currentSourceQuality({workspaceId,datasetId:view.datasetId,versionId:data.version.id,status:data.version.status,profile:data.version.profile,semanticRevision:data.version.semanticRevision,checksum:data.version.checksum,analysisStatus:data.run.status,analysisQualityStatus:result.analysis.quality.status});
  // Recheck after expensive work so a refreshed version/confirmation cannot be labelled current.
