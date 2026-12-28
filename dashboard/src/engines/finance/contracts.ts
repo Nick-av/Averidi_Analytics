@@ -17,7 +17,7 @@ export const financeMetricRulesShape = {
 export const financeMetricRulesSchema = z.object({versionId:z.string().min(1).max(128),...financeMetricRulesShape}).passthrough();
 export type FinanceMetricRules = z.infer<typeof financeMetricRulesSchema>;
 /** Finance confirmation retains shared dataset transport metadata but narrows business rules to Finance's schema. */
-export type FinanceAnalysisConfirmation = Omit<AnalysisConfirmation,"metricRules"> & {
+export type FinanceAnalysisConfirmation = Omit<AnalysisConfirmation,"metricRules"|"salesEngine"> & {
   metricRules: AnalysisConfirmation["metricRules"] & FinanceMetricRules;
 };
 
