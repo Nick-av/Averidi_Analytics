@@ -106,7 +106,7 @@ export async function POST(request:Request,context:Ctx){
    const previousTextFields=Array.isArray(priorSettings.preserveTextFields)?priorSettings.preserveTextFields.filter((field):field is string=>typeof field==="string"):[];
    // Preserve the union of existing and newly selected text fields while rebuilding
    // the prior source; otherwise numeric-looking identifiers can be coerced on merge.
-   const requestedTextFields=[...new Set([...previousTextFields,...preserveTextFields])];
+   const requestedTextFields=[...new Set([...previousTextFields,...preserveTextFields,recordIdentityField!])];
    const prior=await prepareDashboardFile({bytes:previousBytes,fileName:"active."+active.sourceFormat.toLowerCase(),worksheetName:active.sourceWorksheetName??undefined,csvDelimiter:previousDelimiter===","||previousDelimiter===";"||previousDelimiter==="\t"?previousDelimiter:undefined,preserveTextFields:requestedTextFields});
    const effectiveTextFields=requestedTextFields.filter(field=>prior.columns.some(column=>column.name===field)||incoming.columns.some(column=>column.name===field));
    if(effectiveTextFields.length>100)return respond("INVALID_TEXT_FIELDS",400);
