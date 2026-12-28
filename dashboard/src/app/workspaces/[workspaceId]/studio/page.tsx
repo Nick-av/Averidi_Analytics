@@ -13,7 +13,7 @@ import SalesSetup from '../../../../components/sales/SalesSetup';
 import MarketingSetup from '../../../../components/marketing/MarketingSetup';
 import FinancialSetup from '../../../../components/financial/FinancialSetup';
 import OperationsSetup from '../../../../components/operation/OperationsSetup';
-import StudioPreparingStatus from '../../../../components/studio/StudioPreparingStatus';
+import DashboardPreparationProgress from '../../../../components/studio/DashboardPreparationProgress';
 import DashboardCanvas from '../../../../components/studio/DashboardCanvas';
 import {DASHBOARD_TEMPLATES,type DashboardTemplateKey,type DashboardConfig,type DashboardWidget} from '../../../../engines/generation/dashboard-templates';
 import DashboardSetupFrame from '../../../../components/studio/DashboardSetupFrame';
@@ -461,7 +461,6 @@ export default function DashboardStudioPage() {
   const uploadableViews=views.filter(item=>item.definition.template===selectedTemplate&&uploadableDatasets.some(dataset=>dataset.id===item.datasetId));
   const journeyStep=!showSetup?5:studioSection==='create'||!selectedTemplate?0:uploadBusy||!!processingUpload||!!uploadFile?2:!selectedDataset?1:2;
   const journeyObjective=DASHBOARD_TEMPLATES.find(template=>template.key===selectedTemplate)?.name;
-  if(processingUpload) return <StudioPreparingStatus />;
   if(readyUpload&&selectedTemplate&&(['SALES','MARKETING','FINANCIAL','OPERATIONS'] as DashboardTemplateKey[]).includes(selectedTemplate)){
     if(selectedTemplate==='SALES'){
       return <SalesSetup
@@ -511,6 +510,16 @@ export default function DashboardStudioPage() {
     <button type="button" aria-pressed={dashboardMode==='edit'} disabled={!canManageDashboard||view.canEdit===false} onClick={()=>switchDashboardMode('edit')}>Edit dashboard</button>
     {dashboardMode==='edit'?<button type="button" disabled={!canManageDashboard||view.canEdit===false||saving||loading||loadError||(!dirtyIds.includes(view.id)&&!layoutDirty)} onClick={()=>void saveChanges()}>{saving?'Saving…':'Save changes'}</button>:null}
   </div>:null}>
+    {processingUpload?<section aria-label="Background data preparation" aria-live="polite" style={{marginTop:16,padding:16,border:'1px solid #d6e1eb',borderRadius:12,background:'#fff'}}>
+      <h2>Preparing your data</h2>
+      <p>{uploadMessage||'Your uploaded version is being validated and prepared. Studio will open the selected dashboard when processing succeeds.'}</p>
+      <DashboardPreparationProgress
+        upload={{status:'complete',detail:'File received successfully.'}}
+        validation={{status:'active',detail:'Background validation and preparation are running for this exact dataset version.'}}
+        preparation={{status:'active',detail:'The prepared version is being produced and checked before handoff.'}}
+        generation={{status:'waiting',detail:'Dashboard setup starts after the prepared version is ready.'}}
+      />
+    </section>:null}
     <nav className="av-studio-tabs" aria-label="Studio actions" style={{display:'flex',gap:8,flexWrap:'wrap'}}>
       {([['create','Choose objective'],['data','Add data'],['view','View dashboard']] as const).map(([section,label])=><button key={section} type="button" aria-pressed={studioSection===section} onClick={()=>navigateStudioSection(section)} style={{padding:'11px 18px',borderRadius:9,border:'1px solid #174f76',background:studioSection===section?'#174f76':'#fff',color:studioSection===section?'#fff':'#174f76',fontWeight:700}}>{label}</button>)}
     </nav>
