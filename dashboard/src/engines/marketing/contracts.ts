@@ -1,3 +1,6 @@
+import {z} from "zod";
+import type {MetricContext,MetricSemantics,MetricOutcome} from "../metrics/metric-engine";
+
 export const MARKETING_AUTO_MAPPING_CONFIDENCE=0.9;
 export const MARKETING_FIELD_CONCEPTS=['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE'] as const;
 export type MarketingConcept=typeof MARKETING_FIELD_CONCEPTS[number]|'REVENUE'|'COST'|'QUANTITY'|'ORDER'|'INVOICE'|'LINE_ITEM'|'PRODUCT'|'CATEGORY'|'SUBCATEGORY'|'CUSTOMER_SEGMENT'|'GEOGRAPHY'|'STATUS'|'CURRENCY'|'CAMPAIGN'|'CHANNEL'|'TIME'|'CUSTOMER'|'IDENTIFIER'|'IMPRESSIONS'|'CLICKS'|'CLICKS_RATE'|'RATE'|'PRE_DISCOUNT_SALES'|'REFUND_ELIGIBLE_SALES'|'GROSS_SOLD_QUANTITY'|'REFUND'|'RETURN_QUANTITY'|'DISCOUNT'|'SALES_REPRESENTATIVE'|'SALES_OPPORTUNITY_ID'|'SALES_OPPORTUNITY_OPENED'|'SALES_OPPORTUNITY_CLOSED'|'SALES_OPPORTUNITY_STAGE'|'SALES_OPPORTUNITY_QUALIFIED'|'SALES_OPEN_PIPELINE_VALUE'|'UNKNOWN';
@@ -26,9 +29,6 @@ export const MARKETING_METRICS=[
  {key:'MARKETING_ROI',label:'Revenue-based return on investment'},
  {key:'MARKETING_CAC',label:'Customer acquisition cost (CAC)'},
 ] as const;
-import {z} from "zod";
-import type {MetricContext,MetricSemantics,MetricOutcome} from "../metrics/metric-engine";
-
 /** Marketing-owned attribution and spend policy; acquisition recognition is separate from CAC policy. */
 export const marketingMetricRulesShape = {
   marketingAttribution: z.enum(["UNCONFIRMED","SOURCE_REPORTED"]).optional(),
