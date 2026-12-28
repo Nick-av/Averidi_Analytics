@@ -40,6 +40,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
  const [datasetInfo,setDatasetInfo]=useState<OperationsDatasetInfo|null>(null);
  const [fieldChoices,setFieldChoices]=useState<Record<string,string>>({});
  const [ruleChoices,setRuleChoices]=useState<Record<string,string>>({});
+ const [editedRuleChoices,setEditedRuleChoices]=useState<Set<string>>(new Set());
  const [assumptions,setAssumptions]=useState<OperationsAssumption[]>([]);
  const [confirmationLoading,setConfirmationLoading]=useState(false);
  const [confirming,setConfirming]=useState(false);
@@ -70,9 +71,10 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     const confirmedChoices=Object.fromEntries(found.confirmedMappings.filter(item=>OPERATIONS_ALLOWED_FIELD_CONCEPTS.has(item.canonicalConcept)).map(item=>[item.sourceField,item.canonicalConcept]));
     const choices={...suggestedChoices,...confirmedChoices};
     setFieldChoices(choices);
-    const suggestions=suggestoperationsAnswers(found.metricRules);
+    const suggestions=suggestoperationsAnswers(found.operationsRulesStale?null:found.metricRules);
     setAssumptions(suggestions.assumptions);
     setRuleChoices(Object.fromEntries(OPERATIONS_RULE_FIELDS.map(field=>{const value=suggestions.answers[field.key];return [field.key,typeof value==='boolean'?String(value):''];})));
+    setEditedRuleChoices(new Set());
     const configKey=handoffDatasetId+':'+handoffVersionId;
     const savedMappingAmbiguous=found.confirmedMappings.some(mapping=>interpretation.ambiguousFields.includes(mapping.sourceField));
     const hasSavedConfiguration=found.confirmedMappings.length>0&&Boolean(found.metricRules)&&!savedMappingAmbiguous&&!found.operationsMappingsStale&&!found.operationsRulesStale;
@@ -98,6 +100,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      if(operationsMappingChanged){
       const keys=['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits'];
       setRuleChoices(current=>({...current,...Object.fromEntries(keys.map(key=>[key,'']))}));
+      setEditedRuleChoices(new Set());
       setAssumptions(current=>current.map(item=>keys.includes(item.key)?{...item,value:'Unresolved',evidence:'Operations field mappings changed; reconfirm this assumption.',inferred:false}:item));
      }
      setDatasetInfo({...refreshedDataset,suggestedMappings:operationsFields,confirmedMappings:mappings,metricRules:rules,operationsMappingsStale:false,operationsRulesStale:false});
