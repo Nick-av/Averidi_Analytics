@@ -99,13 +99,14 @@ export async function completeConnectorAuthorization(actor:VerifiedDashboardActo
  // First import requires explicit confirmation. Existing imported sources keep their recurring refresh schedule.
  if(provider==='GOOGLE_SHEETS'){
   const dataset=await dashboardDb.dashboardDataset.findFirst({where:{workspaceId,sourceId:found.sourceId,status:{not:'ARCHIVED'}},select:{id:true,activeVersionId:true}});
+  const legacyScheduleId=found.refreshScheduleId;
   if(dataset?.activeVersionId)await ensureGoogleSheetsRefreshSchedule(workspaceId,id);
-  else if(dataset&&found.refreshScheduleId){
+  else if(dataset&&legacyScheduleId){
    // Clean up schedules created by older versions before first-import confirmation existed.
    await dashboardDb.$transaction(async tx=>{
     await lock(tx,id,workspaceId);
-    await tx.dashboardJobSchedule.updateMany({where:{id:found.refreshScheduleId!,workspaceId},data:{enabled:false}});
-    await tx.dashboardConnectorConfiguration.updateMany({where:{id,workspaceId,refreshScheduleId:found.refreshScheduleId},data:{refreshScheduleId:null}});
+    await tx.dashboardJobSchedule.updateMany({where:{id:legacyScheduleId,workspaceId},data:{enabled:false}});
+    await tx.dashboardConnectorConfiguration.updateMany({where:{id,workspaceId,refreshScheduleId:legacyScheduleId},data:{refreshScheduleId:null}});
     const scheduled=await tx.dashboardJob.findMany({where:{workspaceId,kind:'SOURCE_REFRESH',status:'QUEUED',idempotencyKey:{startsWith:'schedule_'}},select:{id:true,payload:true}});
     const staleIds=scheduled.filter(job=>{const payload=job.payload&&typeof job.payload==='object'&&!Array.isArray(job.payload)?job.payload as Record<string,unknown>:{};return payload.sourceId===found.sourceId&&payload.datasetId===dataset.id;}).map(job=>job.id);
     if(staleIds.length)await tx.dashboardJob.updateMany({where:{id:{in:staleIds},status:'QUEUED'},data:{status:'CANCELLED',finishedAt:new Date()}});
