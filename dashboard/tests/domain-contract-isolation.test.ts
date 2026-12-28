@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {metricRulesSchema,metricRulesToEngineSemantics} from "../src/features/datasets/metric-rules";
+import {metricRulesSchema} from "../src/features/datasets/metric-rules";
+import {salesMetricRulesToEngineSemantics} from "../src/engines/sales/metric-rules";
 import {financeMetricRulesSchema} from "../src/engines/finance/contracts";
 import {marketingMetricRulesSchema} from "../src/engines/marketing/contracts";
 import {operationsMetricRulesSchema} from "../src/engines/operation/contracts";
@@ -49,7 +50,7 @@ test("Operations contract validates Operations rules independently and preserves
 
 test("shared adapter preserves legacy Sales/core semantics without validating domain rules",()=>{
  const parsed=metricRulesSchema.parse(transportRules);
- const semantics=metricRulesToEngineSemantics(parsed) as Record<string,unknown>;
+ const semantics=salesMetricRulesToEngineSemantics(parsed) as Record<string,unknown>;
  assert.equal(semantics.revenueBasis,"GROSS");
  assert.equal(semantics.costBasis,"COGS");
  assert.equal(semantics.marketingAttribution,undefined);
