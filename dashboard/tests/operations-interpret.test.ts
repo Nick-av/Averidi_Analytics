@@ -131,20 +131,24 @@ test('Operations analysis scope returns Operations-owned metrics without other d
 });
 
 
-import {requiredOperationsQuestions,optionalOperationsQuestions} from '../src/engines/operation/questions';
+import {requiredOperationsQuestions,optionalOperationsQuestions,operationsQuestionIsApplicable} from '../src/engines/operation/questions';
 import {recommendDashboardTemplates} from '../src/engines/generation/dashboard-templates';
 
-test('Operations primary confirmations gate generation while supporting confirmations remain optional',()=>{
+test('Operations confirmations refine only metrics supported by mapped fields and never gate dashboard generation',()=>{
  const mapped=new Set(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED']);
- assert.deepEqual(requiredOperationsQuestions({}),['operationsPeriodConfirmed','operationsHoursBasisConfirmed']);
- assert.deepEqual(optionalOperationsQuestions(mapped,{}),['operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits']);
+ assert.deepEqual(requiredOperationsQuestions({}),[]);
+ assert.deepEqual(optionalOperationsQuestions(mapped,{}),['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits']);
+ assert.equal(operationsQuestionIsApplicable('operationsPeriodConfirmed',mapped),true);
+ assert.equal(operationsQuestionIsApplicable('operationsHoursBasisConfirmed',mapped),true);
+ assert.deepEqual(requiredOperationsQuestions({operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true}),[]);
 });
 
-test('Operations optional confirmations are reported only when their supporting fields are mapped',()=>{
+test('Operations asks only confirmations whose dependent measures are present',()=>{
  const mapped=new Set(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS']);
- assert.deepEqual(optionalOperationsQuestions(mapped,{}),['operationsCycleTimeBasisConfirmed']);
- assert.deepEqual(optionalOperationsQuestions(mapped,{operationsCycleTimeBasisConfirmed:false}),[]);
- assert.deepEqual(requiredOperationsQuestions({operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true}),[]);
+ assert.deepEqual(optionalOperationsQuestions(mapped,{}),['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed']);
+ assert.deepEqual(optionalOperationsQuestions(mapped,{operationsCycleTimeBasisConfirmed:false}),['operationsPeriodConfirmed','operationsHoursBasisConfirmed']);
+ assert.deepEqual(optionalOperationsQuestions(new Set(['OPERATIONS_COMPLETED']),{}),[]);
+ assert.equal(operationsQuestionIsApplicable('operationsErrorsAreDefectiveUnits',mapped),false);
 });
 
 test('Unconfirmed supporting Operations metrics remain unavailable without blocking primary metric readiness',async()=>{
@@ -168,6 +172,17 @@ test('Unconfirmed supporting Operations metrics remain unavailable without block
  assert.equal(recommendDashboardTemplates(result.outcomes).find(template=>template.key==='OPERATIONS')?.available,true);
 });
 
+
+test('A partial Operations result is enough to make the Operations dashboard available',async()=>{
+ const prepared=await prepareDashboardFile({bytes:Buffer.from('completed_units,labor_hours\\n10,4\\n15,5\\n'),fileName:'operations-partial-dashboard.csv'});
+ const confirmation=analysisConfirmationSchema.parse({
+  confirmedMappings:[{sourceField:'completed_units',canonicalConcept:'OPERATIONS_COMPLETED'},{sourceField:'labor_hours',canonicalConcept:'OPERATIONS_HOURS'}],
+  metricRules:{versionId:'operations-partial-v1',grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN'}
+ });
+ const result=analyzeDashboardData(prepared,'operations-partial-v1',confirmation,undefined,undefined,'OPERATIONS');
+ const partial=result.outcomes.map(outcome=>outcome.key==='OPERATIONS_COMPLETED_TOTAL'?outcome:{...outcome,status:'NEEDS_CONFIRMATION' as const,value:null});
+ assert.equal(recommendDashboardTemplates(partial).find(template=>template.key==='OPERATIONS')?.available,true);
+});
 
 test('Operations confirmation source is preserved for unchanged mappings and corrections are user-confirmed',()=>{
  const saved=[
