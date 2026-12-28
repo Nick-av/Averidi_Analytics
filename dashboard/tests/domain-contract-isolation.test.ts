@@ -1,11 +1,13 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {metricRulesSchema} from "../src/features/datasets/metric-rules";
-import {salesMetricRulesToEngineSemantics} from "../src/engines/sales/metric-rules";
+import {salesMetricRulesToEngineSemantics,salesMetricRulesSchema} from "../src/engines/sales/metric-rules";
 import {financeMetricRulesSchema,financeAnalysisConfirmationSchema} from "../src/engines/finance/contracts";
 import {prepareFinanceAnalysisConfirmation} from "../src/features/finance/preparation";
 import {marketingMetricRulesSchema} from "../src/engines/marketing/contracts";
+import {prepareMarketingAnalysisConfirmation} from "../src/features/marketing/preparation";
 import {operationsMetricRulesSchema} from "../src/engines/operation/contracts";
+import {prepareOperationsAnalysisConfirmation} from "../src/features/operation/preparation";
 import {invalidateFinanceMetricRules} from "../src/engines/finance/configuration";
 import {invalidateMarketingMetricRules} from "../src/engines/marketing/configuration";
 import {invalidateOperationsMetricRules,readOperationsConfiguration} from "../src/engines/operation/configuration";
@@ -50,7 +52,7 @@ test("Operations contract validates Operations rules independently and preserves
 });
 
 test("shared adapter preserves legacy Sales/core semantics without validating domain rules",()=>{
- const parsed=metricRulesSchema.parse(transportRules);
+ const parsed=salesMetricRulesSchema.parse(transportRules);
  const semantics=salesMetricRulesToEngineSemantics(parsed) as Record<string,unknown>;
  assert.equal(semantics.revenueBasis,"GROSS");
  assert.equal(semantics.costBasis,"COGS");
@@ -148,4 +150,31 @@ test("Finance calculation boundary rejects a valid Finance contract for another 
    }
   }
  }),/INVALID_FINANCE_CONTRACT/);
+});
+
+
+test("Marketing preparation validates its own contract and ignores unrelated domain policy",()=>{
+ const confirmation=prepareMarketingAnalysisConfirmation({
+  versionId:"version-1",
+  marketing:{versionId:"version-1",confirmedMappings:[{sourceField:"spend",canonicalConcept:"MARKETING_SPEND"}],
+   metricRules:{versionId:"version-1",grain:"RECORD",currency:"USD",currencyMode:"SINGLE",timezone:"UTC",
+    marketingAttribution:"SOURCE_REPORTED",marketingSpendDeduplicated:true,
+    revenueBasis:"INVALID_FINANCE_POLICY",operationsPeriodConfirmed:"INVALID_OPERATIONS_POLICY"}},
+  finance:{metricRules:{revenueBasis:"INVALID"}},operations:{metricRules:{operationsPeriodConfirmed:"INVALID"}}
+ },"version-1");
+ assert.equal(confirmation.metricRules.marketingAttribution,"SOURCE_REPORTED");
+ assert.equal("revenueBasis" in confirmation.metricRules,false);
+ assert.equal("operationsPeriodConfirmed" in confirmation.metricRules,false);
+});
+
+test("Operations preparation validates its own contract and ignores unrelated domain policy",()=>{
+ const confirmation=prepareOperationsAnalysisConfirmation({
+  operations:{versionId:"version-1",confirmedMappings:[{sourceField:"completed",canonicalConcept:"OPERATIONS_COMPLETED"}],
+   metricRules:{versionId:"version-1",grain:"RECORD",currency:null,currencyMode:"UNSPECIFIED",timezone:"UTC",
+    operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true,
+    revenueBasis:"INVALID_FINANCE_POLICY",marketingAttribution:"INVALID_MARKETING_POLICY"}}
+ },"version-1");
+ assert.equal(confirmation.metricRules.operationsPeriodConfirmed,true);
+ assert.equal("revenueBasis" in confirmation.metricRules,false);
+ assert.equal("marketingAttribution" in confirmation.metricRules,false);
 });
