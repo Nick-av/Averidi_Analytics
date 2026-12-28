@@ -4,6 +4,7 @@ import type {MetricOutcome,MetricMapping} from '../metrics/metric-engine';
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[]};
 import {FINANCE_METRIC_DEFINITIONS} from './metric-definitions';
 import {dashboardBusinessDay} from '../metrics/business-period';
+import {analysisComparisonPeriods,effectiveAnalysisFilters} from '../analysis/query-contracts';
 const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Number.isFinite(row[field])?row[field] as number:null;
 export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,qualityStatus:'PASS'|'FAIL'='PASS',query:AnalysisQuery={filters:[],compare:false}):FinanceMetricOutcome[]{
  const mappings:MetricMapping[]=confirmation.confirmedMappings.map(m=>({sourceField:m.sourceField,canonicalConcept:m.canonicalConcept,status:'CONFIRMED',role:m.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE'}));
@@ -102,4 +103,28 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const profit=revenue-cost,value=definition.key==='PROFIT'?profit:profit/revenue;
   return Number.isFinite(value)?{key:definition.key,status:'READY',value,reason:null,definition,lineage,evidence:[...evidence],warnings}:unavailable('Finance calculation produced a non-finite result.','UNAVAILABLE');
  });
+}
+
+
+/** Finance-owned comparison: both periods are recalculated from source rows with
+ * identical non-date filters and the same confirmed Finance assumptions. */
+export function calculateFinanceAnalysis(
+ prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,
+ qualityStatus:'PASS'|'FAIL',query:AnalysisQuery
+){
+ const periods=analysisComparisonPeriods(query);
+ const currentQuery:AnalysisQuery={...query,filters:effectiveAnalysisFilters(query,periods)};
+ const outcomes=calculateFinanceMetrics(prepared,versionId,confirmation,qualityStatus,currentQuery);
+ if(!periods)return {outcomes,comparison:null,comparisonPeriods:undefined as undefined};
+ const date=currentQuery.filters.find(filter=>filter.type==='DATE_RANGE');
+ if(!date||!date.end)throw Error('COMPARISON_REQUIRES_ONE_DATE_RANGE');
+ const previousQuery:AnalysisQuery={filters:currentQuery.filters.map(filter=>filter===date?{...filter,value:periods.previous.start,end:periods.previous.end}:filter),compare:false};
+ const previous=calculateFinanceMetrics(prepared,versionId,confirmation,qualityStatus,previousQuery);
+ const comparison=Object.fromEntries(outcomes.map(metric=>{
+  const prior=previous.find(item=>item.key===metric.key);
+  const currentValue=metric.status==='READY'?metric.value:null;
+  const previousValue=prior?.status==='READY'?prior.value:null;
+  return [metric.key,{current:currentValue,previous:previousValue,...(currentValue!==null&&previousValue!==null?{absolute:currentValue-previousValue,percentage:previousValue===0?null:(currentValue-previousValue)/Math.abs(previousValue)}:{absolute:null,percentage:null})}];
+ }));
+ return {outcomes,comparison,comparisonPeriods:periods};
 }
