@@ -39,6 +39,6 @@ export function prepareDashboardSynchronization(
   else updated++;
  }
  for(const key of old.keys())if(!current.has(key))removed++;
- const prepared=prepareDashboardRows(snapshot);
+ const prepared=prepareDashboardRows(snapshot,[field]);
  return {prepared,added,updated,removed,unchanged};
 }
