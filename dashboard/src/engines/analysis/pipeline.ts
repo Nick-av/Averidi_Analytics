@@ -29,7 +29,7 @@ import {comparisonOptionsSchema,resolveComparisonPeriods,type ComparisonPeriods}
 
 const measures=new Set(['REVENUE','GROSS','COST','QUANTITY','TAX','SHIPPING',...salesMeasureConcepts,'MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','INVENTORY_ON_HAND','INVENTORY_DEMAND','INVENTORY_STOCKOUT','INVENTORY_COGS','INVENTORY_VALUE','INVENTORY_AVG_VALUE','OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','OPERATIONS_DOWNTIME','OPERATIONS_DOWNTIME_HOURS','OPERATIONS_CAPACITY']);
 const dimensions=new Set(['PRODUCT','CUSTOMER',...salesDimensionConcepts,'CUSTOMER_SEGMENT','CATEGORY','SUBCATEGORY','CHANNEL','CAMPAIGN','GEOGRAPHY','STATUS','CURRENCY','TIME']);
-export function confirmedDimensions(confirmation:AnalysisConfirmation){return confirmation.confirmedMappings.filter(m=>dimensions.has(m.canonicalConcept)).map(m=>({field:m.sourceField,concept:m.canonicalConcept,role:m.canonicalConcept==='TIME'?'DATE' as const:'DIMENSION' as const}));}
+export function confirmedDimensions(confirmation:AnalysisConfirmation,scope:'ALL'|'SALES_CHART'|'FINANCE'|'MARKETING'|'OPERATIONS'='ALL'){return confirmation.confirmedMappings.filter(m=>dimensions.has(m.canonicalConcept)&&(scope==='MARKETING'||m.canonicalConcept!=='CAMPAIGN')).map(m=>({field:m.sourceField,concept:m.canonicalConcept,role:m.canonicalConcept==='TIME'?'DATE' as const:'DIMENSION' as const}));}
 export function retainedTextFields(confirmation:AnalysisConfirmation){return confirmation.confirmedMappings.filter(m=>!measures.has(m.canonicalConcept)&&m.canonicalConcept!=='IGNORE'&&m.canonicalConcept!=='TIME').map(m=>m.sourceField);}
 export type DashboardAnalysis={frame?:import('../columnar/engine').ColumnarFrame;engineVersion:number;quality:{status:'FAIL'|'PASS';issues:{code:string;message:string}[];warnings:{code:string;message:string}[];sourceRows:number;selectedRows:number;duplicateRows:number};outcomes:MetricOutcome[];dimensions:ReturnType<typeof confirmedDimensions>;comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null;comparisonPeriods?:ComparisonPeriods};
 export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,query:AnalysisQuery={filters:[],compare:false},historyRows:DashboardRow[]=prepared.rows,scope:'ALL'|'SALES_CHART'|'FINANCE'|'MARKETING'|'OPERATIONS'='ALL'):DashboardAnalysis{
@@ -59,7 +59,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  }
  if(["INVOICE","INVOICE_ITEM","ORDER_ITEM","DAY"].includes(rules.grain)&&!newRowGrainValid(prepared.rows,mappings,rules.grain,rules.timezone))
   issues.push({code:"ROW_GRAIN",message:"Confirmed row grain requires complete, unique document/line keys, or one valid business day per row in the confirmed timezone. Review identity fields and grain."});
- const dims=confirmedDimensions(confirmation);
+ const dims=confirmedDimensions(confirmation,scope);
  const population=isolated?{rows:normalized.rows,rules,historical,filters,queryFilters:filters}:prepareSalesAnalysisPopulation({
   enabled:Boolean(confirmation.salesEngine),mappings,normalizedRows:normalized.rows,
   dimensions:dims,timezone:rules.timezone,historical,rules,filters,queryFilters:query.filters
