@@ -39,6 +39,6 @@ export function prepareDashboardAppend(
   }
   seen.set(key,signature);combined.push(row);
  }
- const prepared=prepareDashboardRows(combined);
+ const prepared=prepareDashboardRows(combined,[field]);
  return {prepared,addedRows:combined.length-previous.length,duplicateRowsSkipped:duplicates,overlapRows:overlaps};
 }
