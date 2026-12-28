@@ -58,7 +58,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    .then(async data=>{
     if(!active)return;
     const found=data.datasets.find(item=>item.id===handoffDatasetId);
-    if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Operations dataset version is no longer active. Return to Studio and select the current prepared version.');
+    if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Operations dataset version is no longer active. Return to Studio and select the current current data.');
     const interpretationResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/operations-interpretation?versionId='+encodeURIComponent(handoffVersionId),{cache:'no-store'});
     if(!interpretationResponse.ok)throw new Error(interpretationResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not interpret the prepared dataset fields.');
     const interpretationBody=await interpretationResponse.json() as {interpretation:{fields:{name:string;concept:string;confidence:number;evidence:string;confirmationStatus:'AUTO_CONFIRMED'|'USER_CONFIRMED'|'NEEDS_CONFIRMATION';alternatives:{concept:string;confidence:number;evidence:string}[];ambiguous:boolean}[];autoConfirmedMappings:{sourceField:string;canonicalConcept:OperationsConcept;confidence:number;evidence:string}[];ambiguousFields:string[];warnings:string[]}};
@@ -83,7 +83,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      for(const mapping of found.confirmedMappings)mappingsByField.set(mapping.sourceField,{canonicalConcept:mapping.canonicalConcept,confirmationSource:mapping.confirmationSource??'USER'});
      const mappings=[...mappingsByField].map(([sourceField,mapping])=>({sourceField,...mapping}));
      const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',versionId:handoffVersionId,mappings})});
-     if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not save high-match certainty field interpretations.');
+     if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not save clear column matches.');
      const refreshedResponse=await dashboardAuthenticatedFetch(api+'/datasets',{cache:'no-store'});
      if(!refreshedResponse.ok)throw new Error('Operations could not reload its saved confirmations after field interpretation.');
      const refreshedData=await refreshedResponse.json() as {datasets:OperationsDatasetInfo[]};
@@ -103,7 +103,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      setDatasetInfo({...refreshedDataset,suggestedMappings:operationsFields,confirmedMappings:mappings,metricRules:rules,operationsMappingsStale:false,operationsRulesStale:false});
      autoConfiguredVersion.current=configKey;
      setConfirmed(true);
-     setMessage('High-match certainty Operations field interpretations saved. Ambiguous fields remain unconfirmed for review.');
+     setMessage('Operations column matches saved. Ambiguous fields remain unconfirmed for review.');
     }else if(interpretation.warnings.length){
      setMessage(interpretation.warnings.join(' '));
     }
@@ -125,12 +125,12 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    return;
   }
   setBusy(true);
-  setMessage('Starting Operations analysis for the prepared dataset version…');
+  setMessage('Starting Operations analysis for the current data version…');
 
   async function readResponse(response:Response){
    const body=await response.json().catch(()=>({}));
    if(!response.ok)throw Error(body.error==='CONFIRMATION_REQUIRED'
-    ?'This prepared version still needs your review. Review the Operations fields and business rules below, then submit them again.'
+    ?'This current data still needs your review. Review the Operations fields and business rules below, then submit them again.'
     :customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
    return body;
   }
@@ -159,7 +159,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
      else if(result?.requiredQuestionsUnanswered?.length){setConfirmed(false);const labels=result.requiredQuestionsUnanswered.map(key=>operationsQuestions.find(question=>question.key===key)?.label??key);setMessage('Analysis completed, but dashboard creation needs these Operations answers: '+labels.join('; ')+'. Review the questions below and save to recalculate.');}
-     else if(result?.templateUnavailable){setConfirmed(false);setMessage('The prepared version does not yet contain the confirmed Operations metrics required by this dashboard. Review reporting-period alignment, labor hours, cycle time and defect-count meaning here. Metrics requiring financial assumptions remain unavailable until confirmed within the relevant dashboard.');}
+     else if(result?.templateUnavailable){setConfirmed(false);setMessage('The current data does not yet contain the confirmed Operations metrics required by this dashboard. Review reporting-period alignment, labor hours, cycle time and defect-count meaning here. Metrics requiring financial assumptions remain unavailable until confirmed within the relevant dashboard.');}
      else setMessage('Operations analysis completed without returning a dashboard ID. Return to Studio to review the current dataset and job status.');
      return;
     }
@@ -170,7 +170,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     setMessage('Waiting for the Operations analysis job to become available…');
     timer=setTimeout(()=>void poll(),2000);
    }catch(error){
-    if(active){setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));if(error instanceof Error&&error.message.includes('still needs your review'))setConfirmed(false);}
+    if(active){setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));if(error instanceof Error&&error.message.includes('still needs confirmation'))setConfirmed(false);}
    }finally{
     if(active)setBusy(false);
    }
@@ -251,7 +251,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',rules})});
    if(!response.ok)throw new Error(response.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations business rules could not be saved.');
    setDatasetInfo(current=>current?{...current,metricRules:rules}:current);
-   setConfirmed(true);setRetryNonce(value=>value+1);setMessage('Operations field meanings and business answers saved. Recalculating analysis for this prepared version…');
+   setConfirmed(true);setRetryNonce(value=>value+1);setMessage('Operations field meanings and business answers saved. Recalculating analysis for this current data…');
   }catch(error){setMessage(error instanceof Error?error.message:'Unable to save Operations confirmations.');}
   finally{setConfirming(false);}
  }
@@ -273,10 +273,10 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
 <a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
   {autoStart&&handoffDatasetId&&handoffVersionId?<section className="av-card" aria-label="Operations field and rule confirmations" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Confirm Operations fields and rules</h2>
-   <p>These Operations-specific meanings and assumptions are confirmed here, after Studio hands over the prepared dataset version.</p>
+   <p>These Operations-specific meanings and assumptions are confirmed here, after Studio hands over the current data version.</p>
    {confirmationLoading?<p role="status">Loading prepared Operations data…</p>:null}
    {datasetInfo?<>
-    {datasetInfo.operationsMappingsStale||datasetInfo.operationsRulesStale?<p role="status">Saved Operations confirmations belong to a different prepared dataset version. They are not reused; review the current field interpretations and confirm the dependent business assumptions again.</p>:null}
+    {datasetInfo.operationsMappingsStale||datasetInfo.operationsRulesStale?<p role="status">Saved Operations confirmations belong to a different current data version. They are not reused; review the current field interpretations and confirm the dependent business assumptions again.</p>:null}
     <h3>Column meanings</h3>
     {datasetInfo.suggestedMappings.map(mapping=><label key={mapping.sourceField} style={{display:'block',marginTop:12,paddingBottom:10,borderBottom:'1px solid #e4eaf0'}}><strong>{mapping.sourceField}</strong><small style={{display:'block'}}>Suggested meaning: {mapping.proposedConcept==='UNKNOWN'?'Unresolved':mapping.proposedConcept} · match certainty {Math.round(mapping.confidence*100)}% · {mapping.confirmationStatus==='AUTO_CONFIRMED'?'matched automatically':mapping.confirmationStatus==='USER_CONFIRMED'?'confirmed by you':'needs confirmation'}{mapping.ambiguous?' · ambiguous':''}</small><small style={{display:'block',color:'#526273'}}>{mapping.evidence}</small>{mapping.alternatives.length?<small style={{display:'block',color:'#526273'}}>Alternatives: {mapping.alternatives.map(item=>item.concept+' ('+Math.round(item.confidence*100)+'%)').join(', ')}</small>:null}<select aria-label={'Operations meaning of '+mapping.sourceField} value={fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField&&OPERATIONS_ALLOWED_FIELD_CONCEPTS.has(item.canonicalConcept))?.canonicalConcept??''} disabled={!canAnalyze||confirming||confirmationLoading||busy} onChange={event=>setFieldChoices(current=>({...current,[mapping.sourceField]:event.target.value}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Leave unassigned — it can be suggested again; choose Do not use to exclude it</option>{[...OPERATIONS_BASE_FIELD_CONCEPTS,...OPERATIONS_FIELD_CONCEPTS].map(concept=><option key={concept} value={concept}>{concept==='IGNORE'?'Do not use for business metrics':concept}</option>)}</select></label>)}
     <h3 style={{marginTop:20}}>Operations questions and suggested answers</h3>
@@ -291,7 +291,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    {!autoStart||!handoffDatasetId||!handoffVersionId?<p role="status">Go back to Studio to add and prepare your data before continuing.</p>:null}
    {!canAnalyze||!canCreate?<p role="alert">Your workspace role does not allow analysis or dashboard creation. Ask a workspace owner to grant the required access.</p>:null}
    {busy?<p role="status">{message||'Preparing Operations dashboard…'}</p>:message?<p role="status">{message}</p>:null}
-   {analysis?<section aria-label="Your available Operations results"><h3>Your available Operations results</h3><p>{operationsReady?'Completed work and productivity are ready, meeting the Operations template eligibility requirements.':'The Operations template requires confirmed completed-work totals and productivity. Unconfirmed periods, ambiguous row grain or unsupported time/count meanings remain unavailable.'}</p>{job?.result?.optionalQuestionsUnanswered?.length?<p role="status">Supporting metric confirmations are optional for dashboard generation. Cycle-time or defect-rate metrics remain unavailable until their respective basis is confirmed.</p>:null}<ul>{OPERATIONS_METRICS.map(metric=>{const outcome=outcomes.find(item=>item.key===metric.key);return <li key={metric.key}><strong>{metric.label}:</strong> {outcome?.status==='READY'&&typeof outcome.value==='number'?outcome.value.toLocaleString():outcome?.reason??outcome?.status??'Not available for this prepared version'}</li>;})}</ul></section>:null}
+   {analysis?<section aria-label="Your available Operations results"><h3>Your available Operations results</h3><p>{operationsReady?'Completed work and productivity are ready, meeting the Operations template eligibility requirements.':'The Operations template requires confirmed completed-work totals and productivity. Unconfirmed periods, ambiguous row grain or unsupported time/count meanings remain unavailable.'}</p>{job?.result?.optionalQuestionsUnanswered?.length?<p role="status">Supporting metric confirmations are optional for dashboard generation. Cycle-time or defect-rate metrics remain unavailable until their respective basis is confirmed.</p>:null}<ul>{OPERATIONS_METRICS.map(metric=>{const outcome=outcomes.find(item=>item.key===metric.key);return <li key={metric.key}><strong>{metric.label}:</strong> {outcome?.status==='READY'&&typeof outcome.value==='number'?outcome.value.toLocaleString():outcome?.reason??outcome?.status??'Not available for this current data'}</li>;})}</ul></section>:null}
    <details><summary>Operational calculation requirements</summary><ul>
     <li>Confirm row grain and exactly one source field for each required operational concept.</li>
     <li>Confirm measures cover the same observation period and are not duplicated across rows.</li>
@@ -299,8 +299,8 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     <li>Defect rate requires confirmation that error counts represent distinct defective inspected units, not incidents or repeated errors.</li>
     <li>Working time, completion status and defect meaning are never inferred from arbitrary IDs or row labels.</li>
    </ul></details>
-   {needsStudio?<p><button type="button" onClick={onExit}>Return to Studio to select the current prepared version</button></p>:null}
-   {canRetry?<p><button type="button" onClick={()=>{setMessage('Retrying Operations analysis for the same prepared dataset version…');setJob(null);setRetryNonce(value=>value+1);}}>Retry Operations analysis</button></p>:null}
+   {needsStudio?<p><button type="button" onClick={onExit}>Return to Studio to select the current current data</button></p>:null}
+   {canRetry?<p><button type="button" onClick={()=>{setMessage('Retrying Operations analysis for the same current data version…');setJob(null);setRetryNonce(value=>value+1);}}>Retry Operations analysis</button></p>:null}
   </section>
  </DashboardSetupFrame>;
 }
