@@ -97,7 +97,12 @@ export default function FinanceDashboard({ data, title, locale = 'en-US', loadin
         {widgets.filter(widget => widget.kind === 'KPI' && !FINANCE_METRICS.some(metric => metric.key === widget.metricKey)).length ? <section aria-label="Additional Finance metrics"><h3>Additional financial metrics</h3><div className={styles.kpiGrid}>{widgets.filter(widget => widget.kind === 'KPI' && !FINANCE_METRICS.some(metric => metric.key === widget.metricKey)).map(widget => <FinanceMetricCard key={widget.id} label={widget.title} outcome={widget.outcome} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/>)}</div></section> : null}
         {trends.length ? <section aria-label="Financial trends"><h3>Financial trends</h3><div className={styles.panelGrid}>{trends.map(widget => <FinanceTrendPanel key={widget.id} widget={widget} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/>)}</div></section> : null}
         {breakdowns.length ? <section aria-label="Financial breakdowns"><h3>Financial breakdowns</h3><div className={styles.panelGrid}>{breakdowns.map(widget => <FinanceBreakdownPanel key={widget.id} widget={widget} locale={locale}/>)}</div></section> : null}
-        {data.qualityAssessment ? <section className={styles.panel} aria-label="Finance source quality"><h3>Source quality and safeguards</h3><p>Assessment: {data.qualityAssessment.status ?? 'Not available'} · Scope: {data.qualityAssessment.scope} · {data.qualityAssessment.errors.length} detected errors · {data.qualityAssessment.warnings.length} warnings.</p><p className={styles.muted}>Finance results remain unavailable wherever source quality, confirmed mappings, currency, row grain or financial treatment does not support a reliable calculation.</p></section> : null}
+        <section className={styles.panel} aria-label="Finance calculation safeguards">
+          <h3>Finance calculation safeguards</h3>
+          <p>Calculation quality: {data.analysis.quality.status}. Finance calculations independently enforce confirmed financial mappings, currency consistency, row grain and revenue/cost treatment.</p>
+          {data.analysis.quality.issues.length ? <ul>{data.analysis.quality.issues.map((issue, index) => <li key={issue.code + index}>{issue.message}</li>)}</ul> : <p className={styles.muted}>No governed calculation quality issues were reported for this selection.</p>}
+          {data.analysis.quality.warnings.length ? <ul>{data.analysis.quality.warnings.map((warning, index) => <li key={warning.code + index}>{warning.message}</li>)}</ul> : null}
+        </section>
       </> : !loading && !error ? <p className={styles.status}>Finance data is not available yet.</p> : null}
     </section>
   );
