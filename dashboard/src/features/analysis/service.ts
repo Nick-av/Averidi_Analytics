@@ -1,4 +1,4 @@
-import {isSalesEngineVersion,type SalesSnapshot} from '../../engines/sales/contracts';
+import {isSalesEngineVersion,type SalesSnapshot,salesAnalysisConfirmationSchema} from '../../engines/sales/contracts';
 import {calculateFinanceFromContract} from '../../engines/finance/metrics';
 import {prepareFinanceAnalysisConfirmation} from '../finance/preparation';
 import {prepareOperationsAnalysisConfirmation} from '../operation/preparation';
@@ -37,7 +37,7 @@ export async function loadAnalysisInput(workspaceId:string,datasetId:string,vers
  }else if(dataset.dashboardType==='OPERATIONS'){
   confirmation=prepareOperationsAnalysisConfirmation(version.semantics,version.id) as unknown as import('../../engines/analysis/query-contracts').AnalysisConfirmation;
  }else{
-  const parsed=analysisConfirmationSchema.safeParse(version.semantics);
+  const parsed=salesAnalysisConfirmationSchema.safeParse(version.semantics);
   if(!parsed.success||parsed.data.metricRules.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
   confirmation=parsed.data;
  }
