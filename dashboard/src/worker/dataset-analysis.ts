@@ -15,6 +15,7 @@ import {reportDashboardJobProgress} from './job-claim';
 import {requiredMarketingQuestions,optionalMarketingQuestions} from '../engines/marketing/questions';
 import {requiredOperationsQuestions,optionalOperationsQuestions} from '../engines/operation/questions';
 import {calculateFinanceFromContract} from '../engines/finance/metrics';
+import {prepareFinanceAnalysisConfirmation} from '../features/finance/preparation';
 export const datasetAnalysisPayloadSchema=z.object({datasetId:z.string().min(1).max(128),versionId:z.string().min(1).max(128),semanticRevision:z.number().int().nonnegative(),template:z.enum(['SALES','EXECUTIVE','CUSTOMER','FINANCIAL','PRODUCT','MARKETING','OPERATIONS','INVENTORY','CUSTOM']).optional()}).strict();
 export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal?:AbortSignal){
  signal?.throwIfAborted();
@@ -31,7 +32,7 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
  const operationsOwned=input.dataset.dashboardType?input.dataset.dashboardType==='OPERATIONS':p.template==='OPERATIONS';
  const analysisEngineVersion=financeOwned?FINANCE_ANALYSIS_ENGINE_VERSION:marketingOwned?MARKETING_ANALYSIS_ENGINE_VERSION:operationsOwned?OPERATIONS_ANALYSIS_ENGINE_VERSION:ANALYSIS_ENGINE_VERSION;
  const baseResult=analyzeDashboardData(prepared,p.versionId,input.confirmation,undefined,undefined,financeOwned?'FINANCE':marketingOwned?'MARKETING':operationsOwned?'OPERATIONS':'ALL');
- const result=financeOwned?{...baseResult,outcomes:[...baseResult.outcomes.filter(metric=>!['REVENUE','COST','PROFIT','GROSS_MARGIN'].includes(metric.key)),...calculateFinanceFromContract({prepared,versionId:p.versionId,confirmation:input.confirmation,qualityStatus:baseResult.quality.status})]}:baseResult;
+ const result=financeOwned?{...baseResult,outcomes:[...baseResult.outcomes.filter(metric=>!['REVENUE','COST','PROFIT','GROSS_MARGIN'].includes(metric.key)),...calculateFinanceFromContract({prepared,versionId:p.versionId,confirmation:prepareFinanceAnalysisConfirmation(input.version.semantics,p.versionId),qualityStatus:baseResult.quality.status})]}:baseResult;
  signal?.throwIfAborted();
  await reportDashboardJobProgress(job.id,job.leaseToken,75);
  // Frames are published by the existing worker, never by read-only requests.
