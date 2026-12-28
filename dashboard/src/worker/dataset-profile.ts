@@ -25,7 +25,7 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
   const {datasetId,versionId}=payload.data;
   const version=await dashboardDb.dashboardDatasetVersion.findFirst({
     where:{id:versionId,datasetId,status:"PENDING",dataset:{workspaceId:job.workspaceId}},
-    select:{importMode:true,recordIdentityField:true,sourceFormat:true,sourceWorksheetName:true,storageKey:true,fileSize:true,checksum:true,dataset:{select:{id:true,status:true,sourceId:true,source:{select:{kind:true}}}}},
+    select:{importMode:true,recordIdentityField:true,sourceFormat:true,sourceWorksheetName:true,storageKey:true,fileSize:true,checksum:true,importSummary:true,dataset:{select:{id:true,status:true,sourceId:true,source:{select:{kind:true}}}}},
   });
   if(!version || version.dataset.status==="ARCHIVED")throw new Error("DATASET_UNAVAILABLE");
   if(version.storageKey!==dashboardStorageKey(job.workspaceId,datasetId,versionId))throw new Error("DATASET_UNAVAILABLE");
@@ -40,7 +40,8 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
   if((version.importMode==="APPEND"||version.importMode==="SYNCHRONIZE")&&!explicitIdentity)throw new Error("RECORD_IDENTITY_REQUIRED");
   const preserveTextFields=[...new Set([...(payload.data.preserveTextFields??[]),...(explicitIdentity?[explicitIdentity]:[])])];
   if(preserveTextFields.length>100)throw new Error("INVALID_TEXT_FIELDS");
-  const prepared=await prepareDashboardFile({bytes,fileName,worksheetName:payload.data.worksheetName,csvDelimiter:payload.data.csvDelimiter,preserveTextFields});
+  const prepared=await prepareDashboardFile({bytes,fileName,worksheetName:payload.data.worksheetName,csvDelimiter:payload.data.csvDelimiter,preserveTextFields,stage:"PROFILE_WORKER"});
+  if((payload.data.preserveTextFields??[]).some(field=>!prepared.columns.some(column=>column.name===field)))throw new Error("INVALID_TEXT_FIELDS");
   // APPEND/SYNCHRONIZE already resolve overlap semantics before this worker runs.
   // Revalidate the chosen identity on the canonical prepared output; never use it
   // here as permission to discard rows.
@@ -78,6 +79,18 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
   // Enable only definition-independent counts on a source-record basis.
   // Financial treatment, currency, timezone and document-line amounts remain unknown.
   const autoRules=safeObservedRecordRules(versionId,prepared,understanding.confirmedMappings);
+  const storedImportSummary=version.importSummary&&typeof version.importSummary==="object"&&!Array.isArray(version.importSummary)?version.importSummary as Record<string,unknown>:{};
+  const storedInputProvenance=storedImportSummary.inputProvenance&&typeof storedImportSummary.inputProvenance==="object"&&!Array.isArray(storedImportSummary.inputProvenance)?storedImportSummary.inputProvenance as Record<string,unknown>:{};
+  const preparedInputProvenance={
+    ...storedInputProvenance,
+    version:1,
+    sourceChecksum:typeof storedInputProvenance.sourceChecksum==="string"?storedInputProvenance.sourceChecksum:version.checksum,
+    sourceBytes:Number.isSafeInteger(storedInputProvenance.sourceBytes)?storedInputProvenance.sourceBytes:Number(version.fileSize),
+    rawContentHash:typeof storedInputProvenance.rawContentHash==="string"?storedInputProvenance.rawContentHash:String((prepared.profile.provenance as {rawContentHash:string}).rawContentHash),
+    preparedContentHash:typeof storedInputProvenance.preparedContentHash==="string"?storedInputProvenance.preparedContentHash:prepared.contentHash,
+    inputRows:Number.isSafeInteger(storedInputProvenance.inputRows)?storedInputProvenance.inputRows:prepared.rawRows.length,
+  };
+  const finalizedImportSummary={...storedImportSummary,inputProvenance:preparedInputProvenance} as Prisma.InputJsonValue;
   const result={rowCount:prepared.rows.length,sourceRowCount:prepared.rawRows.length,profiled:true,requiresMetricConfirmation:true,duplicateResolution:prepared.duplicateResolution?{detected:prepared.duplicateResolution.detected,removed:prepared.duplicateResolution.removed,retained:prepared.duplicateResolution.retained,unresolved:prepared.duplicateResolution.unresolved,identityField:prepared.duplicateResolution.identityField}:null,qualityIssueCount:Array.isArray(prepared.profile.qualityIssues)?prepared.profile.qualityIssues.length:0,...(refresh?{refreshExecutionId:refresh.executionId}:{})};
   if(!understanding.confirmationRequired)throw new Error("Unconfirmed semantic mappings must not be activated.");
   signal?.throwIfAborted();
@@ -117,7 +130,7 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
     if(updated.count!==1)throw new Error("Dataset changed while profiling.");
     const versionUpdated=await tx.dashboardDatasetVersion.updateMany({
       where:{id:versionId,datasetId,status:"PENDING"},
-      data:{sourceFormat:payload.data.format.toUpperCase(),sourceWorksheetName:payload.data.worksheetName??null,status:"READY",rowCount:prepared.rows.length,profile:{...Object.fromEntries(Object.entries(prepared.profile).filter(([key])=>key!=="duplicateDecisions")),artifacts} as Prisma.InputJsonValue,semantics:JSON.parse(JSON.stringify({fields:understanding.fields,ontology:understanding.ontology,periodMode:understanding.periodMode,confirmedMappings:understanding.confirmedMappings,...(autoRules?{metricRules:autoRules,autoRuleScope:"OBSERVED_RECORD_COUNTS_ONLY"}:{}),confirmationRequired:true})) as Prisma.InputJsonValue,profiledAt:new Date()},
+      data:{sourceFormat:payload.data.format.toUpperCase(),sourceWorksheetName:payload.data.worksheetName??null,status:"READY",rowCount:prepared.rows.length,importSummary:finalizedImportSummary,profile:{...Object.fromEntries(Object.entries(prepared.profile).filter(([key])=>key!=="duplicateDecisions")),artifacts} as Prisma.InputJsonValue,semantics:JSON.parse(JSON.stringify({fields:understanding.fields,ontology:understanding.ontology,periodMode:understanding.periodMode,confirmedMappings:understanding.confirmedMappings,...(autoRules?{metricRules:autoRules,autoRuleScope:"OBSERVED_RECORD_COUNTS_ONLY"}:{}),confirmationRequired:true})) as Prisma.InputJsonValue,profiledAt:new Date()},
     });
     if(versionUpdated.count!==1)throw new Error("VERSION_NO_LONGER_PENDING");
     if(version.dataset.sourceId){
