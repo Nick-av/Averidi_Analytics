@@ -21,7 +21,7 @@ export function mergeFinanceConfiguration(semantics:unknown,update:FinanceConfig
 /** Invalidate only Finance-owned assumptions when Finance field meanings change. */
 export function invalidateFinanceMetricRules(value:unknown,changedConcepts:ReadonlySet<string>){
  if(value===null||value===undefined)return value;
- const next=record(value);
+ const next={...record(value)};
  const has=(...concepts:string[])=>concepts.some(concept=>changedConcepts.has(concept));
  if(has('REVENUE','GROSS','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','REFUND','DISCOUNT','TAX','SHIPPING'))next.revenueBasis='UNKNOWN';
  if(has('COST','UNIT_COST','PROFIT'))next.costBasis='UNKNOWN';
