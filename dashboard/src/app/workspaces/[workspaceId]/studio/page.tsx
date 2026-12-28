@@ -333,7 +333,7 @@ export default function DashboardStudioPage() {
         if(entered.startsWith('https://')){
           const url=new URL(entered);
           if(url.hostname!=='docs.google.com')throw new Error('Paste a valid Google Sheets URL or spreadsheet ID.');
-          const match=url.pathname.match(/^\\/spreadsheets\\/d\\/([A-Za-z0-9_-]{10,200})(?:\\/|$)/);
+          const match=url.pathname.match(/^\/spreadsheets\/d\/([A-Za-z0-9_-]{10,200})(?:\/|$)/);
           if(!match)throw new Error('Paste a valid Google Sheets URL or spreadsheet ID.');
           spreadsheetId=match[1];
         }
@@ -341,8 +341,8 @@ export default function DashboardStudioPage() {
         const range=!tab?'A:ZZ':/!|:/.test(tab)?tab:`'${tab.replace(/'/g,"''")}'!A:ZZ`;
         configuration={spreadsheetId,range};
       }else{
-        let shop=shopifyStore.trim().toLowerCase().replace(/^https?:\\/\\//,'').replace(/\\/.*$/,'');
-        const admin=/admin\\.shopify\\.com\\/store\\/([a-z0-9-]+)/.exec(shopifyStore.toLowerCase());if(admin)shop=admin[1];
+        let shop=shopifyStore.trim().toLowerCase().replace(/^https?:\/\//,'').replace(/\/.*$/,'');
+        const admin=/admin\.shopify\.com\/store\/([a-z0-9-]+)/.exec(shopifyStore.toLowerCase());if(admin)shop=admin[1];
         if(shop&&!shop.endsWith('.myshopify.com'))shop=`${shop}.myshopify.com`;
         configuration={shop};
       }
