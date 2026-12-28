@@ -6,10 +6,13 @@ import {POST as upload} from "../../src/app/api/workspaces/[workspaceId]/dataset
 import {runDashboardWorkerOnce} from "../../src/worker/run-once";
 import {requestDatasetAnalysis,readDatasetAnalysis} from "../../src/features/analysis/service";
 import {generateWorkspaceDashboard,readWorkspaceDashboardData,refreshWorkspaceDashboard} from "../../src/features/analysis/views";
+import {addDashboardWidget,type DashboardConfig} from "../../src/engines/generation/dashboard-templates";
+import {updateWorkspaceView} from "../../src/features/views/service";
 
 export async function createDomainLifecycleFixture(dashboardType:"FINANCIAL"|"MARKETING"|"OPERATIONS"){
  const user=await db.dashboardUser.create({data:{externalSubject:"phase4|"+dashboardType+"|"+randomUUID()}});
  const workspace=await db.dashboardWorkspace.create({data:{name:"Phase 4 "+dashboardType+" lifecycle"}});
+ await db.dashboardUser.update({where:{id:user.id},data:{externalSubject:"phase4|"+user.id}});
  const actor={userId:user.id,issuer:"phase4",subject:user.id};
  await db.dashboardMembership.create({data:{userId:user.id,workspaceId:workspace.id,role:"OWNER"}});
  await db.dashboardSubscription.create({data:{workspaceId:workspace.id,planCode:"STARTER",status:"ACTIVE",currentPeriodEnd:new Date(Date.now()+86400_000)}});
@@ -48,6 +51,14 @@ export async function analyzeDomainVersion(fixture:Awaited<ReturnType<typeof cre
  const read=await readDatasetAnalysis(fixture.actor,fixture.workspace.id,fixture.dataset.id,versionId);
  if(!read.analysis||read.analysis.status!=="READY")throw Error("ANALYSIS_NOT_READY:"+read.analysis?.status);
  return {analysis:read.analysis,jobId:queued.jobId};
+}
+
+export async function addGroupedDomainWidget(fixture:Awaited<ReturnType<typeof createDomainLifecycleFixture>>,viewId:string,metricKey:string,dimensionField:string,approvedDimensions:string[],outcomes:import("../../src/engines/metrics/metric-engine").MetricOutcome[]){
+ const current=await db.dashboardView.findFirstOrThrow({where:{id:viewId,workspaceId:fixture.workspace.id},select:{definition:true,updatedAt:true}});
+ const definition=addDashboardWidget(current.definition as DashboardConfig,metricKey,"BAR",dimensionField,outcomes,approvedDimensions);
+ const updated=await updateWorkspaceView(fixture.actor,fixture.workspace.id,viewId,definition,current.updatedAt.toISOString());
+ if(!updated.ok)throw Error("GROUPED_WIDGET_UPDATE_FAILED:"+updated.error);
+ return updated.updatedAt!;
 }
 
 export async function verifyDomainDashboardLifecycle(fixture:Awaited<ReturnType<typeof createDomainLifecycleFixture>>,analysisId:string,template:"FINANCIAL"|"MARKETING"|"OPERATIONS"){
