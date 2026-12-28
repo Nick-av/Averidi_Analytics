@@ -14,8 +14,10 @@ import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import {calculateDashboardMetrics,comparablePeriods,metricComparison,type MetricOutcome} from '../metrics/metric-engine';
 import {evaluateSalesAdjustments,evaluateSalesDecimalMetric} from '../sales/revenue';
 import {calculateDashboardOperationsMetrics} from '../operation/metrics';
+import {operationsMetricRulesSchema} from '../operation/contracts';
 import {calculateDashboardInventoryMetrics} from '../metrics/inventory-metrics';
 import {calculateDashboardMarketingMetrics} from '../marketing/metrics';
+import {marketingMetricRulesSchema} from '../marketing/contracts';
 import {dashboardBusinessDay} from '../metrics/business-period';
 import {metricRulesSchema,metricRulesToEngineSemantics,fieldConfirmationSchema} from '../../features/datasets/metric-rules';
 
@@ -73,7 +75,10 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const calculate=(subset:DashboardRow[],appliedFilters=filters,calculationRules=rules)=>calculateDashboardMetrics({decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows:subset,mappings,grain:calculationRules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:calculationRules.currency,currencyMode:calculationRules.currencyMode,timezone:calculationRules.timezone,appliedFilters},metricRulesToEngineSemantics(calculationRules));
  const metricsContext={arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
  if(scope==='FINANCE')return {engineVersion:FINANCE_ANALYSIS_ENGINE_VERSION,quality,outcomes:[],dimensions:dims,comparison:null};
- const operations=calculateDashboardOperationsMetrics(metricsContext,rules);
+ const operationsRules=operationsMetricRulesSchema.parse(rules);
+ const {versionId:operationsRulesVersionId,...operationsPolicy}=operationsRules;
+ if(operationsRulesVersionId!==versionId)throw Error('INVALID_OPERATIONS_CONTRACT');
+ const operations=calculateDashboardOperationsMetrics(metricsContext,operationsPolicy);
  if(scope==='OPERATIONS'){
   const outcomes=rows.length?operations:operations.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
   let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
@@ -97,7 +102,10 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
    engineVersion:ANALYSIS_ENGINE_VERSION,quality
   });
  }
- const marketing=calculateDashboardMarketingMetrics(metricsContext,{marketingAttribution:rules.marketingAttribution,marketingSpendDeduplicated:rules.marketingSpendDeduplicated,marketingAcquisitionsConfirmed:rules.marketingAcquisitionsConfirmed},metricRulesToEngineSemantics(rules));
+ const marketingRules=marketingMetricRulesSchema.parse(rules);
+ const {versionId:marketingRulesVersionId,...marketingPolicy}=marketingRules;
+ if(marketingRulesVersionId!==versionId)throw Error('INVALID_MARKETING_CONTRACT');
+ const marketing=calculateDashboardMarketingMetrics(metricsContext,marketingPolicy,metricRulesToEngineSemantics(rules));
  if(scope==='MARKETING'){
   const outcomes=rows.length?marketing:marketing.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
   let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
