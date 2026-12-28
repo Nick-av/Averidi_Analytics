@@ -13,26 +13,34 @@ export const operationsQuestions:readonly OperationsQuestion[]=[
 
 export const OPERATIONS_RULE_FIELDS=operationsQuestions.map(question=>({key:question.key,label:question.label,choices:['true','false'] as const}));
 
-/** Confirmations required to publish the Operations overview's primary metrics. */
-export function requiredOperationsQuestions(rules:Record<string,unknown>):OperationsQuestionKey[]{
- const required:OperationsQuestionKey[]=['operationsPeriodConfirmed','operationsHoursBasisConfirmed'];
- return required.filter(key=>typeof rules[key]!=='boolean');
+/** Operations confirmations refine individual metrics; none is a dashboard-wide prerequisite. */
+export function requiredOperationsQuestions(_rules:Record<string,unknown>):OperationsQuestionKey[]{
+ return [];
 }
 
-/** Supporting-metric confirmations are tracked separately and never gate dashboard generation. */
+/** Return unanswered confirmations only when the source contains the fields they govern. */
 export function optionalOperationsQuestions(
  mappedConcepts:ReadonlySet<string>,
  rules:Record<string,unknown>,
 ):OperationsQuestionKey[]{
- const supporting:Partial<Record<OperationsQuestionKey,string[]>>={
-  operationsCycleTimeBasisConfirmed:['OPERATIONS_CYCLE_HOURS','OPERATIONS_COMPLETED'],
-  operationsErrorsAreDefectiveUnits:['OPERATIONS_ERRORS','OPERATIONS_INSPECTED'],
- };
  return operationsQuestions
-  .filter(question=>question.key in supporting)
-  .filter(question=>(supporting[question.key]??[]).every(concept=>mappedConcepts.has(concept)))
+  .filter(question=>operationsQuestionIsApplicable(question.key,mappedConcepts))
   .filter(question=>typeof rules[question.key]!=='boolean')
   .map(question=>question.key);
+}
+
+/** A confirmation is relevant only when its dependent metric has the required mapped fields. */
+export function operationsQuestionIsApplicable(key:OperationsQuestionKey,mappedConcepts:ReadonlySet<string>):boolean{
+ const has=(...concepts:string[])=>concepts.every(concept=>mappedConcepts.has(concept));
+ switch(key){
+  case 'operationsPeriodConfirmed':
+   return has('OPERATIONS_COMPLETED','OPERATIONS_HOURS')||
+    has('OPERATIONS_COMPLETED','OPERATIONS_CYCLE_HOURS')||
+    has('OPERATIONS_ERRORS','OPERATIONS_INSPECTED');
+  case 'operationsHoursBasisConfirmed':return has('OPERATIONS_COMPLETED','OPERATIONS_HOURS');
+  case 'operationsCycleTimeBasisConfirmed':return has('OPERATIONS_COMPLETED','OPERATIONS_CYCLE_HOURS');
+  case 'operationsErrorsAreDefectiveUnits':return has('OPERATIONS_ERRORS','OPERATIONS_INSPECTED');
+ }
 }
 /** Show which independently interpreted Operations fields support each business confirmation. */
 export function operationsQuestionFieldContext(
