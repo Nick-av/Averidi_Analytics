@@ -719,7 +719,7 @@ export default function DashboardStudioPage() {
         </details>
         {connectorPreview?<section aria-label="Connected source preview" style={{borderTop:'1px solid #e1e7ee',paddingTop:12,display:'grid',gap:10}}>
           <h3 style={{margin:0}}>2. Preview your data</h3>
-          <p>{connectorPreview.rowCount.toLocaleString()} rows and {connectorPreview.columns.length} columns found. Check the sample before importing.</p>
+          <p>Showing {connectorPreview.rowCount.toLocaleString()} sample rows across {connectorPreview.columns.length} columns. Check the sample before importing.</p>
           <DashboardDataPreview columns={connectorPreview.columns} rows={connectorPreview.preview} maxColumns={10} maxRows={5} ariaLabel="Connected source preview table" formatCell={(value,column)=>previewCell(value,column.dataType??'')}/>
           <h3 style={{margin:0}}>3. Confirm and import</h3>
           <p style={{margin:0}}>Nothing is imported until you confirm. Your existing verified data stays available until the new import is prepared successfully.</p>
