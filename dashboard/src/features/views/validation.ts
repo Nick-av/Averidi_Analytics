@@ -27,6 +27,21 @@ export const definitionSchema = z.object({
   name: z.string().trim().min(1).max(120),
   sectionTitles: z.record(z.string(),z.string().trim().min(1).max(80)).optional(),
   widgets: z.array(widgetSchema).max(100),
+  visualization: z.object({
+    schemaVersion: z.literal(1),
+    domain: z.enum(["FINANCIAL","MARKETING","OPERATIONS"]),
+    sections: z.object({
+      kpis: z.array(z.string().min(1).max(120)).max(30),
+      trends: z.array(z.string().min(1).max(120)).max(30),
+      breakdowns: z.array(z.string().min(1).max(120)).max(30),
+    }).strict(),
+    chartPolicy: z.object({
+      dateGrouping: z.literal("CONFIRMED_BUSINESS_DAY"),
+      missingDimension: z.literal("EXPLICIT_BUCKET"),
+      breakdownOrdering: z.literal("LABEL_ASCENDING"),
+      maxGroups: z.literal(100),
+    }).strict(),
+  }).strict().optional(),
   // Automatic Marketing, Finance and Operations dashboards: computed from the dataset columns, with customer layout choices.
   auto: z.object({
     engine: z.literal("AUTO"),
@@ -47,6 +62,13 @@ export const definitionSchema = z.object({
     if (!(key in DASHBOARD_SECTION_DEFAULTS)) ctx.addIssue({code:"custom",message:"Unknown dashboard section."});
   }
   if (data.auto && data.widgets.length) ctx.addIssue({code:"custom",message:"Automatic dashboards do not use governed widgets."});
+  if (data.visualization) {
+    const expected = data.template === "FINANCIAL" || data.template === "MARKETING" || data.template === "OPERATIONS" ? data.template : null;
+    if (data.visualization.domain !== expected) ctx.addIssue({code:"custom",message:"Domain visualization configuration must match its dashboard template."});
+    const widgetIds = new Set(data.widgets.map(widget => widget.id));
+    const sectionIds = [...data.visualization.sections.kpis,...data.visualization.sections.trends,...data.visualization.sections.breakdowns];
+    if (new Set(sectionIds).size !== sectionIds.length || sectionIds.some(id => !widgetIds.has(id))) ctx.addIssue({code:"custom",message:"Domain visualization sections must reference unique existing widgets."});
+  }
   if (data.auto?.labels && Object.keys(data.auto.labels).length>40) ctx.addIssue({code:"custom",message:"Too many automatic dashboard widget labels."});
   if (data.auto?.panelOrder && new Set(data.auto.panelOrder).size!==data.auto.panelOrder.length) ctx.addIssue({code:"custom",message:"Duplicate automatic dashboard section ordering."});
   if (data.auto?.hiddenPanels && new Set(data.auto.hiddenPanels).size!==data.auto.hiddenPanels.length) ctx.addIssue({code:"custom",message:"Duplicate hidden automatic dashboard sections."});
