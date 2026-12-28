@@ -4,6 +4,6 @@ import {connectorActor,connectorJson,connectorHttpError,connectorHeaders} from '
 import {queueConnectorImport} from '../../../../../../../features/connectors/service';
 export async function POST(request:Request,context:{params:Promise<{workspaceId:string;connectorId:string}>}){
  const permissionDenied=await enforceWorkspacePermission(request,context,'connectors.manage');if(permissionDenied)return permissionDenied;
- try{const actor=await connectorActor(request,true);const {workspaceId,connectorId}=await context.params;const body=await connectorJson(request) as {connectorRevision?:unknown};if(typeof body.connectorRevision!=='string')throw Error('CONNECTOR_CHANGED');const result=await queueConnectorImport(actor,workspaceId,connectorId,request.headers.get('Idempotency-Key')??'',body.connectorRevision);return NextResponse.json(result,{status:202,headers:connectorHeaders});}
+ try{const actor=await connectorActor(request,true);const {workspaceId,connectorId}=await context.params;const input=await connectorJson(request);if(!input||typeof input!=='object'||Array.isArray(input)||typeof (input as {connectorRevision?:unknown}).connectorRevision!=='string')throw Error('CONNECTOR_CHANGED');const result=await queueConnectorImport(actor,workspaceId,connectorId,request.headers.get('Idempotency-Key')??'',(input as {connectorRevision:string}).connectorRevision);return NextResponse.json(result,{status:202,headers:connectorHeaders});}
  catch(error){return connectorHttpError(error);}
 }
