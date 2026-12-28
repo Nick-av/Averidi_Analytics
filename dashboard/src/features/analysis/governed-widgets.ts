@@ -3,7 +3,7 @@ import {columnarEnabled,columnarMetricAnalysis} from '../../engines/columnar/eng
 import type {AnalysisConfirmation,AnalysisQuery,DashboardAnalysis} from '../../engines/analysis/pipeline';
 import type {DashboardPreparedData} from '../../engines/ingestion/ingest';
 import type {DashboardConfig} from '../../engines/generation/dashboard-templates';
-import {calculateFinanceMetrics} from '../../engines/finance/metrics';
+import {calculateFinanceAnalysis} from '../../engines/finance/metrics';
 
 /** A single query implementation for interactive views and report exports.
  * The approved Sales rendering and widget data contract are unchanged.
@@ -56,8 +56,8 @@ export async function buildGovernedDashboardWidgets(
  },source.confirmation,query,calculated.analysis,signal);
  if(definition.template==='FINANCIAL'){
   const financeKeys=new Set(['REVENUE','COST','PROFIT','GROSS_MARGIN']);
-  const finance=prepared?calculateFinanceMetrics(prepared,source.version.id,source.confirmation,analysis.quality.status,query):source.result.outcomes.filter(metric=>financeKeys.has(metric.key));
-  analysis={...analysis,outcomes:[...analysis.outcomes.filter(metric=>!financeKeys.has(metric.key)),...finance]};
+  const finance=prepared?calculateFinanceAnalysis(prepared,source.version.id,source.confirmation,analysis.quality.status,query):{outcomes:source.result.outcomes.filter(metric=>financeKeys.has(metric.key)),comparison:source.result.comparison,comparisonPeriods:source.result.comparisonPeriods};
+  analysis={...analysis,...finance,outcomes:[...analysis.outcomes.filter(metric=>!financeKeys.has(metric.key)),...finance.outcomes]};
  }
  const outcomes=new Map(analysis.outcomes.map(metric=>[metric.key,metric]));
  return {...calculated,analysis,widgets:calculated.widgets.map(widget=>{
