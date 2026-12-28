@@ -1,6 +1,7 @@
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import type {AnalysisConfirmation,AnalysisQuery} from '../analysis/query-contracts';
-import type {FinanceMetricRules} from './contracts';
+import type {FinanceMetricRules,FinanceCalculationContract} from './contracts';
+import {financeMetricRulesSchema} from './contracts';
 import type {MetricOutcome,MetricMapping} from '../metrics/metric-engine';
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[]};
 import {FINANCE_METRIC_DEFINITIONS} from './metric-definitions';
@@ -128,4 +129,11 @@ export function calculateFinanceAnalysis(
   return [metric.key,{current:currentValue,previous:previousValue,...(currentValue!==null&&previousValue!==null?{absolute:currentValue-previousValue,percentage:previousValue===0?null:(currentValue-previousValue)/Math.abs(previousValue)}:{absolute:null,percentage:null})}];
  }));
  return {outcomes,comparison,comparisonPeriods:periods};
+}
+
+/** Domain entry point: validates Finance policy before invoking the Finance calculator. */
+export function calculateFinanceFromContract(contract:FinanceCalculationContract):FinanceMetricOutcome[]{
+ const parsed=financeMetricRulesSchema.safeParse(contract.confirmation.metricRules);
+ if(!parsed.success||parsed.data.versionId!==contract.versionId)throw Error("INVALID_FINANCE_CONTRACT");
+ return calculateFinanceMetrics(contract.prepared,contract.versionId,contract.confirmation,contract.qualityStatus,contract.query);
 }
