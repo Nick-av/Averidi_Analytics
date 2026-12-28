@@ -2,6 +2,7 @@ import {z} from 'zod';
 import {UNKNOWN_METRIC_SEMANTICS} from '../metrics/metric-catalog';
 import type {MetricSemantics} from '../metrics/metric-engine';
 import type {UnitRules} from '../metrics/units';
+import {metricRulesSchema} from '../../features/datasets/metric-rules';
 
 /** Sales-owned field concepts and confirmation rules. */
 export const salesConfirmedConcepts = [
@@ -48,6 +49,9 @@ export const salesMetricRulesShape={
 export function addSalesMetricRuleIssues(value:{salesPlanningPeriodStart?:string;salesPlanningPeriodEnd?:string},ctx:z.RefinementCtx){
  if(value.salesPlanningPeriodStart&&value.salesPlanningPeriodEnd&&value.salesPlanningPeriodStart>value.salesPlanningPeriodEnd)ctx.addIssue({code:'custom',message:'Sales planning end must not precede start.'});
 }
+
+/** Sales-owned validation layered over neutral dataset metadata. */
+export const salesMetricRulesSchema=metricRulesSchema.extend(salesMetricRulesShape).superRefine(addSalesMetricRuleIssues);
 
 
 /** Sales-owned adapter for legacy commercial assumptions consumed by Sales/core metrics. */
