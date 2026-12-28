@@ -682,7 +682,7 @@ export default function DashboardStudioPage() {
         {canReadConnectors?<label>Use an existing connection
           <select value={selectedConnectorId} disabled={connectionsLoading||connectorBusy} onChange={event=>{setSelectedConnectorId(event.target.value);setConnectorPreview(null);setConnectorPreviewRevision('');setUploadMessage('');}} style={{display:'block',width:'100%',padding:9,marginTop:6}}>
             <option value="">Choose a connected source</option>
-            {connections.map(connection=><option key={connection.id} value={connection.id}>{connection.source.name} · {connection.enabled?'Connected':'Reconnect required'}</option>)}
+            {connections.map(connection=><option key={connection.id} value={connection.id}>{connection.source.name} · {connection.source.status==='EXPIRED'||connection.source.status==='DISCONNECTED'||!connection.enabled?'Reconnect required':'Connected'}</option>)}
           </select>
         </label>:null}
         {connectionsLoading?<p role="status">Loading connections…</p>:null}
