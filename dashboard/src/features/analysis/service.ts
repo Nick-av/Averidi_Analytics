@@ -30,7 +30,7 @@ export async function loadAnalysisInput(workspaceId:string,datasetId:string,vers
  let confirmation:import('../../engines/analysis/query-contracts').AnalysisConfirmation;
  if(dataset.dashboardType==='FINANCIAL'){
   const {prepareFinanceAnalysisConfirmation}=await import('../finance/preparation');
-  confirmation=prepareFinanceAnalysisConfirmation(version.semantics,version.id);
+  confirmation=prepareFinanceAnalysisConfirmation(version.semantics,version.id) as unknown as import('../../engines/analysis/query-contracts').AnalysisConfirmation;
  }else if(dataset.dashboardType==='MARKETING'){
   const {prepareMarketingAnalysisConfirmation}=await import('../marketing/preparation');
   confirmation=prepareMarketingAnalysisConfirmation(version.semantics,version.id);
