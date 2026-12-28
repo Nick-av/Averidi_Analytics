@@ -215,7 +215,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField&&OPERATIONS_ALLOWED_FIELD_CONCEPTS.has(item.canonicalConcept))?.canonicalConcept;
    return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept,confirmationSource:operationsMappingConfirmationSource(mapping.sourceField,canonicalConcept as OperationsConcept,datasetInfo.confirmedMappings,datasetInfo.suggestedMappings)}]:[];
   });
-  if(!mappings.some(mapping=>['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED'].includes(mapping.canonicalConcept))){setMessage('Confirm at least one field used by an Operations metric before starting analysis. Downtime and capacity can be mapped as supporting fields.');return;}
+  if(!mappings.some(mapping=>OPERATIONS_FIELD_CONCEPTS.includes(mapping.canonicalConcept as typeof OPERATIONS_FIELD_CONCEPTS[number]))){setMessage('Confirm at least one Operations-specific measure before starting analysis. Downtime and capacity can be confirmed as operational fields; a dashboard metric is included only when its calculation is supported by the data.');return;}
   const previousByField=new Map(datasetInfo.confirmedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
   const nextByField=new Map(mappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
   const changedConcepts=new Set<string>();
