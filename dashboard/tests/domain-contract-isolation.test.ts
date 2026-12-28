@@ -37,14 +37,14 @@ test("Finance contract validates Finance rules independently",()=>{
  assert.equal(financeMetricRulesSchema.safeParse({...transportRules,revenueBasis:undefined}).success,false);
 });
 
-test("Marketing contract validates Marketing rules independently and preserves other metadata",()=>{
+test("Marketing contract validates Marketing rules independently and retains only neutral metadata",()=>{
  const parsed=marketingMetricRulesSchema.safeParse(transportRules);
  assert.equal(parsed.success,true);
  if(parsed.success){assert.equal(parsed.data.marketingAttribution,"SOURCE_REPORTED");assert.equal("revenueBasis" in parsed.data,false);assert.equal("operationsPeriodConfirmed" in parsed.data,false);}
  assert.equal(marketingMetricRulesSchema.safeParse({...transportRules,marketingAttribution:"INFERRED"}).success,false);
 });
 
-test("Operations contract validates Operations rules independently and preserves other metadata",()=>{
+test("Operations contract validates Operations rules independently and retains only neutral metadata",()=>{
  const parsed=operationsMetricRulesSchema.safeParse(transportRules);
  assert.equal(parsed.success,true);
  if(parsed.success)assert.equal(parsed.data.currencyMode,"UNSPECIFIED");
@@ -101,10 +101,12 @@ test("Finance calculation entry point rejects rules bound to another dataset ver
  }),/INVALID_FINANCE_CONTRACT/);
 });
 
-test("Marketing and Operations calculation contracts enforce dataset-version identity",()=>{
+test("Marketing and Operations calculation contracts enforce version and policy ownership",()=>{
  const context={versionId:"version-1"} as never;
  assert.throws(()=>calculateMarketingFromContract({versionId:"version-2",context,policy:{}}),/INVALID_MARKETING_CONTRACT/);
  assert.throws(()=>calculateOperationsFromContract({versionId:"version-2",context,policy:{}}),/INVALID_OPERATIONS_CONTRACT/);
+ assert.throws(()=>calculateMarketingFromContract({versionId:"version-1",context,policy:{marketingAttribution:"INVALID"} as never}),/INVALID_MARKETING_CONTRACT/);
+ assert.throws(()=>calculateOperationsFromContract({versionId:"version-1",context,policy:{operationsPeriodConfirmed:"INVALID"} as never}),/INVALID_OPERATIONS_CONTRACT/);
 });
 
 test("Marketing governance identity depends on Marketing policy, not Finance semantics",()=>{
