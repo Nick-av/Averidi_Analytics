@@ -51,13 +51,14 @@ test("Operations contract validates Operations rules independently and preserves
  assert.equal(operationsMetricRulesSchema.safeParse({...transportRules,operationsPeriodConfirmed:"yes"}).success,false);
 });
 
-test("shared adapter preserves legacy Sales/core semantics without validating domain rules",()=>{
+test("Sales owns its rule validation and preserves legacy commercial semantics",()=>{
  const parsed=salesMetricRulesSchema.parse(transportRules);
  const semantics=salesMetricRulesToEngineSemantics(parsed) as Record<string,unknown>;
  assert.equal(semantics.revenueBasis,"GROSS");
  assert.equal(semantics.costBasis,"COGS");
  assert.equal(semantics.marketingAttribution,undefined);
  assert.equal(semantics.operationsPeriodConfirmed,undefined);
+ assert.equal(salesMetricRulesSchema.safeParse({...transportRules,salesTopN:1000}).success,false);
 });
 
 test("domain configuration invalidation does not clear another domain's rules",()=>{
