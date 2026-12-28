@@ -91,7 +91,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      const refreshedData=await refreshedResponse.json() as {datasets:OperationsDatasetInfo[]};
      const refreshedDataset=refreshedData.datasets.find(item=>item.id===handoffDatasetId);
      if(!refreshedDataset||refreshedDataset.latestVersionId!==handoffVersionId)throw new Error('The prepared Operations version changed. Return to Studio and reload the dataset.');
-     const defaultRules={versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
+     const defaultRules={versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED'};
      const currentRules=refreshedDataset.operationsRulesStale?defaultRules:refreshedDataset.metricRules??defaultRules;
      const operationsMappingChanged=found.operationsMappingsStale===true||found.operationsRulesStale===true||interpretation.autoConfirmedMappings.some(mapping=>OPERATIONS_FIELD_CONCEPTS.includes(mapping.canonicalConcept as typeof OPERATIONS_FIELD_CONCEPTS[number]));
      const rules={...currentRules,versionId:handoffVersionId,...(operationsMappingChanged?{operationsPeriodConfirmed:undefined,operationsHoursBasisConfirmed:undefined,operationsCycleTimeBasisConfirmed:undefined,operationsErrorsAreDefectiveUnits:undefined}:{})};
@@ -202,7 +202,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
  async function confirmDomainDetails(){
   if(!canAnalyze||confirming||busy||!datasetInfo||!handoffDatasetId||!handoffVersionId)return;
   if(datasetInfo.latestVersionId!==handoffVersionId){setMessage('The prepared Operations version changed. Return to Studio and select the current version.');return;}
-  const defaultRules={versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
+  const defaultRules={versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED'};
   const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
    const canonicalConcept=fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField&&OPERATIONS_ALLOWED_FIELD_CONCEPTS.has(item.canonicalConcept))?.canonicalConcept;
    return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept,confirmationSource:operationsMappingConfirmationSource(mapping.sourceField,canonicalConcept as OperationsConcept,datasetInfo.confirmedMappings,datasetInfo.suggestedMappings)}]:[];
