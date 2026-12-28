@@ -5,5 +5,9 @@ export type OperationsDashboardData = DashboardViewData;
 
 export type OperationsDashboardProps = {
   data: OperationsDashboardData | null;
+  title: string;
+  locale?: string;
+  loading: boolean;
+  error: string;
   children: ReactNode;
 };
