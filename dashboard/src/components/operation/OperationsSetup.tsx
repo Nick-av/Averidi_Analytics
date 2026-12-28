@@ -93,15 +93,16 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      if(!refreshedDataset||refreshedDataset.latestVersionId!==handoffVersionId)throw new Error('The prepared Operations version changed. Return to Studio and reload the dataset.');
      const defaultRules={versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED'};
      const currentRules=refreshedDataset.operationsRulesStale?defaultRules:refreshedDataset.metricRules??defaultRules;
-     const operationsMappingChanged=found.operationsMappingsStale===true||found.operationsRulesStale===true||interpretation.autoConfirmedMappings.some(mapping=>OPERATIONS_FIELD_CONCEPTS.includes(mapping.canonicalConcept as typeof OPERATIONS_FIELD_CONCEPTS[number]));
-     const rules={...currentRules,versionId:handoffVersionId,...(operationsMappingChanged?{operationsPeriodConfirmed:undefined,operationsHoursBasisConfirmed:undefined,operationsCycleTimeBasisConfirmed:undefined,operationsErrorsAreDefectiveUnits:undefined}:{})};
+     const ruleKeys=OPERATIONS_RULE_FIELDS.map(field=>field.key);
+     const invalidatedRuleKeys=ruleKeys.filter(key=>found.operationsMappingsStale===true||found.operationsRulesStale===true||
+      typeof found.metricRules?.[key]==='boolean'&&typeof currentRules[key]!=='boolean');
+     const rules={...currentRules,versionId:handoffVersionId};
      const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',rules})});
      if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not load saved business rules.');
-     if(operationsMappingChanged){
-      const keys=['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits'];
-      setRuleChoices(current=>({...current,...Object.fromEntries(keys.map(key=>[key,'']))}));
+     if(invalidatedRuleKeys.length){
+      setRuleChoices(current=>({...current,...Object.fromEntries(invalidatedRuleKeys.map(key=>[key,'']))}));
       setEditedRuleChoices(new Set());
-      setAssumptions(current=>current.map(item=>keys.includes(item.key)?{...item,value:'Unresolved',evidence:'Operations field mappings changed; reconfirm this assumption.',inferred:false}:item));
+      setAssumptions(current=>current.map(item=>invalidatedRuleKeys.includes(item.key)?{...item,value:'Unresolved',evidence:'The supporting Operations field mapping or data version changed; reconfirm this assumption.',inferred:false}:item));
      }
      setDatasetInfo({...refreshedDataset,suggestedMappings:operationsFields,confirmedMappings:mappings,metricRules:rules,operationsMappingsStale:false,operationsRulesStale:false});
      autoConfiguredVersion.current=configKey;
