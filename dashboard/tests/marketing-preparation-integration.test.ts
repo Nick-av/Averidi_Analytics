@@ -29,7 +29,7 @@ test("Marketing lifecycle: upload, automatic preparation, scoped confirmation, M
   const semantics=stored.semantics as Record<string,unknown>;
   assert.equal((semantics.marketing as Record<string,unknown>).versionId,versionId);
   assert.equal(semantics.finance,undefined);assert.equal(semantics.operations,undefined);
-  const {analysis}=await analyzeDomainVersion(f,versionId,"MARKETING");
+  const {analysis}=await analyzeDomainVersion(f,versionId);
   assert.equal(analysis.engineVersion,MARKETING_ANALYSIS_ENGINE_VERSION);
   assert.equal(analysis.outcomes.find(x=>x.key==="MARKETING_SPEND")?.value,150);
   assert.equal(analysis.outcomes.find(x=>x.key==="ATTRIBUTED_REVENUE")?.value,500);
@@ -45,7 +45,7 @@ test("Marketing lifecycle: upload, automatic preparation, scoped confirmation, M
   assert.equal(grouped.analysis.outcomes.some(x=>["REVENUE","COST","PROFIT","GROSS_MARGIN"].includes(x.key)||x.key.startsWith("OPERATIONS_")),false);
   const nextVersion=await uploadDomainVersion(f,second,"marketing-lifecycle-v2.csv");\n  await assert.rejects(()=>requestDatasetAnalysis(f.actor,f.workspace.id,f.dataset.id,versionId,"MARKETING"),/VERSION_CONFLICT|CONFIRMATION_REQUIRED/);\n  await assert.rejects(()=>readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,{filters:[],compare:false}),/STALE_ANALYSIS/);
   await confirmDomainVersion(f,nextVersion,mappings,rules,"MARKETING");
-  const next=await analyzeDomainVersion(f,nextVersion,"MARKETING");
+  const next=await analyzeDomainVersion(f,nextVersion);
   const refreshed=await refreshWorkspaceDashboard(f.actor,f.workspace.id,view.id,updatedAt);
   const current=await readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,{filters:[],compare:false});
   assert.equal(current.analysisId,next.analysis.id);assert.equal(current.versionId,nextVersion);assert.ok(refreshed.updatedAt);
