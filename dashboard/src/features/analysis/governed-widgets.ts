@@ -4,6 +4,7 @@ import type {AnalysisConfirmation,AnalysisQuery,DashboardAnalysis} from '../../e
 import type {DashboardPreparedData} from '../../engines/ingestion/ingest';
 import type {DashboardConfig} from '../../engines/generation/dashboard-templates';
 import {calculateFinanceAnalysis} from '../../engines/finance/metrics';
+import {resolveDomainVisualizationConfig} from '../../engines/visualization/domain-visual-contracts';
 
 /** A single query implementation for interactive views and report exports.
  * The approved Sales rendering and widget data contract are unchanged.
@@ -60,7 +61,7 @@ export async function buildGovernedDashboardWidgets(
   analysis={...analysis,...finance,outcomes:[...analysis.outcomes.filter(metric=>!financeKeys.has(metric.key)),...finance.outcomes]};
  }
  const outcomes=new Map(analysis.outcomes.map(metric=>[metric.key,metric]));
- return {...calculated,analysis,widgets:calculated.widgets.map(widget=>{
+ return {...calculated,analysis,visualization:resolveDomainVisualizationConfig(definition.template,calculated.widgets,definition.visualization),widgets:calculated.widgets.map(widget=>{
   const metric=outcomes.get(widget.metricKey);
   if(definition.template==='FINANCIAL'&&metric)return {...widget,outcome:metric};
   return metric&&widget.kind==='KPI'&&widget.outcome.status==='READY'?{...widget,outcome:metric}:widget;
