@@ -27,7 +27,7 @@ export const operationsMetricRulesShape = {
   operationsCycleTimeBasisConfirmed: z.boolean().optional(),
   operationsErrorsAreDefectiveUnits: z.boolean().optional(),
 } as const;
-export const operationsMetricRulesSchema = metricRulesBaseSchema.extend(operationsMetricRulesShape);
+export const operationsMetricRulesSchema = metricRulesBaseSchema.extend(operationsMetricRulesShape).strip();
 const operationsMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()});
 export const operationsAnalysisConfirmationSchema=z.object({confirmedMappings:z.array(operationsMappingSchema).min(1).max(100),metricRules:operationsMetricRulesSchema}).strict();
 export type OperationsAnalysisConfirmation=z.infer<typeof operationsAnalysisConfirmationSchema>;
