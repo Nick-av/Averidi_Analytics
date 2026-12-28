@@ -13,6 +13,8 @@ export async function GET(request:Request){
   if(!attempt)throw Error('CONNECTOR_OAUTH_REJECTED');
   if(!isDashboardWorkspaceReleased(attempt.workspaceId,dashboardReleaseConfig()))throw Error('FORBIDDEN');
   await completeConnectorAuthorization(actor,attempt.workspaceId,attempt.connectorId,params);
-  return NextResponse.redirect(new URL(`/dashboard/app/workspaces/${encodeURIComponent(attempt.workspaceId)}/studio`,connectorRedirectURL()),{headers:connectorHeaders});
+  const destination=new URL(`/dashboard/app/workspaces/${encodeURIComponent(attempt.workspaceId)}/studio`,connectorRedirectURL());
+  destination.searchParams.set('section','data');destination.searchParams.set('connector',attempt.connectorId);
+  return NextResponse.redirect(destination,{headers:connectorHeaders});
  }catch(error){return connectorHttpError(error);}
 }
