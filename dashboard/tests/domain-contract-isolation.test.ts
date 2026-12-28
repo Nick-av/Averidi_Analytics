@@ -105,8 +105,9 @@ test("Marketing and Operations calculation contracts enforce version and policy 
  const context={versionId:"version-1"} as never;
  assert.throws(()=>calculateMarketingFromContract({versionId:"version-2",context,policy:{}}),/INVALID_MARKETING_CONTRACT/);
  assert.throws(()=>calculateOperationsFromContract({versionId:"version-2",context,policy:{}}),/INVALID_OPERATIONS_CONTRACT/);
- assert.throws(()=>calculateMarketingFromContract({versionId:"version-1",context,policy:{marketingAttribution:"INVALID"} as never}),/INVALID_MARKETING_CONTRACT/);
- assert.throws(()=>calculateOperationsFromContract({versionId:"version-1",context,policy:{operationsPeriodConfirmed:"INVALID"} as never}),/INVALID_OPERATIONS_CONTRACT/);
+ const neutralPolicy={grain:"RECORD",timezone:"UTC",currency:null,currencyMode:"UNSPECIFIED"} as const;
+ assert.throws(()=>calculateMarketingFromContract({versionId:"version-1",context,policy:{...neutralPolicy,marketingAttribution:"INVALID"} as never}),/INVALID_MARKETING_CONTRACT/);
+ assert.throws(()=>calculateOperationsFromContract({versionId:"version-1",context,policy:{...neutralPolicy,operationsPeriodConfirmed:"INVALID"} as never}),/INVALID_OPERATIONS_CONTRACT/);
 });
 
 test("Marketing governance identity depends on Marketing policy, not Finance semantics",()=>{
