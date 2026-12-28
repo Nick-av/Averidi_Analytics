@@ -6,6 +6,7 @@ import {formatDashboardMetricValue} from '../../engines/metrics/format';
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
+import type {DashboardJourneyStage} from '../studio/dashboard-journey-contracts';
 import {MARKETING_AUTO_MAPPING_CONFIDENCE,MARKETING_FIELD_CONCEPTS,MARKETING_BASE_FIELD_CONCEPTS,MARKETING_METRICS} from '../../engines/marketing/contracts';
 import {marketingQuestions,type MarketingAssumption} from '../../engines/marketing/questions';
 import {suggestmarketingAnswers} from '../../engines/marketing/smart-defaults';
@@ -227,8 +228,8 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  const marketingReady=ready.has('MARKETING_SPEND')&&ready.has('ATTRIBUTED_REVENUE')&&ready.has('MARKETING_ROI');
  const needsStudio=Boolean(message&&(/Return to Studio|review the current dataset/i.test(message)));
  const root='/dashboard/app/workspaces/'+encodeURIComponent(workspaceId);
- const marketingJourneyStep=job?.result?.viewId?5:confirmed&&started?4:3;
- return <DashboardSetupFrame title="Marketing dashboard" description="Review source-attributed marketing outcomes from the exact prepared dataset version. Marketing attribution and financial assumptions must be confirmed, never inferred." currentStep={marketingJourneyStep} objective="Marketing" actions={<><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
+ const marketingJourneyStage:DashboardJourneyStage=job?.result?.viewId?'DASHBOARD_READY':confirmed&&started?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION';
+ return <DashboardSetupFrame title="Marketing dashboard" description="Review source-attributed marketing outcomes from the exact prepared dataset version. Marketing attribution and financial assumptions must be confirmed, never inferred." journeyStage={marketingJourneyStage} objective="Marketing" actions={<><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Return to Studio</button></>}>
   {autoStart&&handoffDatasetId&&handoffVersionId?<section className="av-card" aria-label="Marketing field and rule confirmations" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Confirm Marketing fields and rules</h2>
    <p>Marketing identifies fields from the prepared version's names and observed values. Only unambiguous mappings at or above the shared automatic-confidence threshold ({Math.round(MARKETING_AUTO_MAPPING_CONFIDENCE*100)}%) are preselected. Lower-confidence or ambiguous suggestions cannot become metric inputs unless you explicitly choose and confirm their meanings. Metric readiness still depends on confirmed mappings, valid values, row grain, attribution, spend deduplication and currency rules. Studio remains responsible for upload and preparation.</p>
