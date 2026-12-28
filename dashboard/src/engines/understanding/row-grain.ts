@@ -41,8 +41,13 @@ export function inferRowGrain(rows:DashboardRow[],fields:Field[]):GrainSuggestio
  if(parents.length>1||lines.length>1)return unknown('Multiple document or line identity candidates are ambiguous.');
  if(parents.length===1){
   const parent=parents[0],base=parent.businessConcept as 'ORDER'|'INVOICE';
-  if(lines.length){const key=[parent.sourceName,lines[0].sourceName];return completeUniqueGrainKeys(rows,key)?result(`${base}_ITEM`,key,.9,['Every document and line key is present; the combined key is unique across the full version.','Monetary amounts still require confirmation that they belong to each line.']):unknown('Document and line keys are missing, invalid or repeated.');}
-  return completeUniqueGrainKeys(rows,[parent.sourceName])?result(base,[parent.sourceName],.9,['Every document key is present and unique across the full version.']):unknown('Document keys repeat or are incomplete. An explicit line identity may be needed.');
+  if(lines.length){
+   const key=[parent.sourceName,lines[0].sourceName];
+   const parentDistinct=new Set(rows.map(row=>String(row[parent.sourceName]))).size;
+   const lineDistinct=new Set(rows.map(row=>String(row[lines[0].sourceName]))).size;
+   return completeUniqueGrainKeys(rows,key)?result(`${base}_ITEM`,key,.9,[`The combined document + line key is complete and unique across all ${rows.length} rows; ${rows.length-parentDistinct} rows repeat a parent document identifier and there are ${lineDistinct} distinct line identifiers.`,'This supports document-line grain; monetary amounts still need validation that they belong to each line.']):unknown('Document and line keys are missing, invalid or repeated.');
+  }
+  return completeUniqueGrainKeys(rows,[parent.sourceName])?result(base,[parent.sourceName],.9,[`Every document key is present and unique across all ${rows.length} rows.`]):unknown('Document keys repeat or are incomplete. An explicit line identity may be needed.');
  }
  if(lines.length)return unknown('A line identity without a document identity cannot establish line grain.');
  const entities=[...by('CUSTOMER'),...by('PRODUCT')];
