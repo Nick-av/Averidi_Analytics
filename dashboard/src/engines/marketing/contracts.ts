@@ -34,7 +34,7 @@ export const marketingMetricRulesShape = {
   marketingSpendDeduplicated: z.boolean().optional(),
   marketingAcquisitionsConfirmed: z.boolean().optional(),
 } as const;
-export const marketingMetricRulesSchema = z.object(marketingMetricRulesShape).strict();
+export const marketingMetricRulesSchema = z.object({versionId:z.string().min(1).max(128),...marketingMetricRulesShape}).passthrough();
 export type MarketingMetricRules = z.infer<typeof marketingMetricRulesSchema>;
 
 export type MarketingCalculationContract<TPreparedRows = unknown, TMapping = unknown> = {
