@@ -132,7 +132,7 @@ test('Operations analysis scope returns Operations-owned metrics without other d
 
 
 import {requiredOperationsQuestions,optionalOperationsQuestions,operationsQuestionIsApplicable} from '../src/engines/operation/questions';
-import {recommendDashboardTemplates} from '../src/engines/generation/dashboard-templates';
+import {recommendDashboardTemplates,generateDashboardConfig} from '../src/engines/generation/dashboard-templates';
 
 test('Operations confirmations refine only metrics supported by mapped fields and never gate dashboard generation',()=>{
  const mapped=new Set(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED']);
@@ -182,6 +182,8 @@ test('A partial Operations result is enough to make the Operations dashboard ava
  const result=analyzeDashboardData(prepared,'operations-partial-v1',confirmation,undefined,undefined,'OPERATIONS');
  const partial=result.outcomes.map(outcome=>outcome.key==='OPERATIONS_COMPLETED_TOTAL'?outcome:{...outcome,status:'NEEDS_CONFIRMATION' as const,value:null});
  assert.equal(recommendDashboardTemplates(partial).find(template=>template.key==='OPERATIONS')?.available,true);
+ const dashboard=generateDashboardConfig('OPERATIONS',partial);
+ assert.deepEqual(dashboard.widgets.map(widget=>widget.metricKey),['OPERATIONS_COMPLETED_TOTAL']);
 });
 
 test('Operations confirmation source is preserved for unchanged mappings and corrections are user-confirmed',()=>{
