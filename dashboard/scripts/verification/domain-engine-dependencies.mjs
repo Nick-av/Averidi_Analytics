@@ -7,7 +7,7 @@ export const DOMAIN_ENGINE_ROOTS = Object.freeze({
   operations: "src/engines/operation",
 });
 
-const normalize = value => value.replaceAll("\\", "/").replace(/^\\.\\//, "").replace(/\\/+/g, "/");
+const normalize = value => value.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+/g, "/");
 const inside = (file, root) => file === root || file.startsWith(root + "/");
 
 function resolveImportTarget(importer, specifier) {
@@ -17,13 +17,12 @@ function resolveImportTarget(importer, specifier) {
 }
 
 /**
- * Enforce one-way dependency flow: orchestration may compose domain engines,
- * but a domain engine may not import another domain engine's implementation.
- * Shared engines (analysis, ingestion, metrics, understanding, etc.) remain
- * available to every domain.
+ * Domain calculation engines are peers: they may share infrastructure and
+ * primitives, but may not depend on another domain's calculation engine.
+ * Orchestration outside these roots is intentionally allowed to compose them.
  */
 export function domainEngineDependencyViolation(importerPath, specifier) {
-  const importer = normalize(importerPath.replace(/^.*?dashboard\\//, ""));
+  const importer = normalize(importerPath);
   const target = resolveImportTarget(importer, specifier);
   if (!target) return null;
 
