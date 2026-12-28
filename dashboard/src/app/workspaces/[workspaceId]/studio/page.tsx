@@ -41,24 +41,24 @@ const uploadErrors:Record<string,string>={
  UNSUPPORTED_FORMAT:"Use a .csv, .json, or .xlsx file.",
  INVALID_MULTIPART:"The upload was interrupted or malformed. Select the file and try again.",
  STORAGE_UNAVAILABLE:"Storage is temporarily unavailable. Your selected file has not been cleared.",
- UPLOAD_COMMIT_FAILED:"The file was received but the dataset could not be registered. Try again.",
- IMPORT_IN_PROGRESS:"This dataset already has an import in progress. Check its status before retrying.",
- VERSION_CONFLICT:"The dataset changed during this upload. Refresh and try again.",
+ UPLOAD_COMMIT_FAILED:"The file was received but your data could not be saved. Try again.",
+ IMPORT_IN_PROGRESS:"This data already has an upload in progress. Check its status before trying again.",
+ VERSION_CONFLICT:"This data changed during the upload. Refresh and try again.",
  SUBSCRIPTION_REQUIRED:"This workspace does not currently have upload access.",
- COMPLETE_SNAPSHOT_REQUIRED:"Synchronization requires confirmation that the file contains the complete record set.",
+ COMPLETE_SNAPSHOT_REQUIRED:"To sync your data, confirm that the file contains the complete set of records.",
  INVALID_WORKSHEET:"Choose an Excel worksheet listed in the file.",
  INVALID_CSV_DELIMITER:"Choose a supported CSV separator.",
  CSV_DELIMITER_NOT_APPLICABLE:"CSV separators apply only to CSV files.",
  WORKSHEET_NOT_APPLICABLE:"Excel worksheets apply only to XLSX files.",
- INVALID_TEXT_FIELDS:"Review the fields selected for text preservation, then try again.",
+ INVALID_TEXT_FIELDS:"Review the columns you chose to keep as text, then try again.",
  INVALID_DATASET:"The selected file could not be validated. Check its contents and try again.",
- ACTIVE_SOURCE_INTEGRITY_FAILURE:"The previous dataset could not be verified. Do not overwrite it; contact support.",
- IMPORT_REQUIRES_ACTIVE_VERSION:"Upload a complete dataset before trying to append or synchronize records.",
- COMBINED_DATASET_TOO_LARGE:"The combined dataset exceeds the permitted file size.",
- INVALID_RECORD_IDENTITY:"Specify a valid unique record identifier.",
- RECORD_IDENTITY_REQUIRED:"A unique record identifier is required for append or synchronization.",
- INVALID_RESPONSE:"The server returned an invalid response. Refresh and check dataset history before retrying.",
-  DASHBOARD_SOURCE_SHARED:"This dataset is linked to another dashboard type and cannot be updated from this objective. Choose a new dataset or switch objectives.",
+ ACTIVE_SOURCE_INTEGRITY_FAILURE:"The previous data could not be verified. Do not replace it; contact support.",
+ IMPORT_REQUIRES_ACTIVE_VERSION:"Upload a complete file before adding or syncing records.",
+ COMBINED_DATASET_TOO_LARGE:"The combined data is larger than the allowed file size.",
+ INVALID_RECORD_IDENTITY:"Choose a valid column that uniquely identifies each record.",
+ RECORD_IDENTITY_REQUIRED:"A column that uniquely identifies each record is required to add or sync records.",
+ INVALID_RESPONSE:"We received an unexpected response. Refresh and check your data history before trying again.",
+  DASHBOARD_SOURCE_SHARED:"This data is already used by another dashboard type. Choose different data or switch your objective.",
 };
 function previewCell(value:unknown,type:string){
   if(type==="DATE"&&typeof value==="string"&&/^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/.test(value)){
@@ -206,12 +206,12 @@ export default function DashboardStudioPage() {
     event.preventDefault();
     const formElement=event.currentTarget;
     if(!canUpload||uploadBusy||processingUpload||!uploadFile)return;
-    if(!selectedTemplate){setUploadMessage("Choose a dashboard objective before uploading data.");return;}
+    if(!selectedTemplate){setUploadMessage("Choose what you want your dashboard to show before adding data.");return;}
     const uploadTargetView=uploadViewId?views.find(item=>item.id===uploadViewId&&item.definition.template===selectedTemplate):null;
     if(uploadViewId&&(!uploadTargetView||uploadTargetView.datasetId!==uploadDatasetId)){setUploadMessage("The selected dashboard no longer matches this dataset. Select the dashboard again.");return;}
-    if(!uploadPreview){setUploadMessage("Automatic data inspection has not completed. Please check the file message.");return;}
-    if(!uploadDatasetId&&!uploadName.trim()){setUploadMessage("Enter a dataset name or select an existing dataset.");return;}
-    if(selectedTemplate!=="SALES"&&uploadMode!=="REPLACE"&&(!uploadDatasetId||!recordIdentityField.trim())){setUploadMessage("Choose an existing dataset and a record identity field for this update.");return;}
+    if(!uploadPreview){setUploadMessage("Your data check has not finished yet. Please check the message below.");return;}
+    if(!uploadDatasetId&&!uploadName.trim()){setUploadMessage("Enter a name for this data or choose existing data.");return;}
+    if(selectedTemplate!=="SALES"&&uploadMode!=="REPLACE"&&(!uploadDatasetId||!recordIdentityField.trim())){setUploadMessage("Choose existing data and a column that uniquely identifies each record.");return;}
     if(uploadDatasetId&&(selectedTemplate!=="SALES"||!!uploadTargetView)){
       const datasetName=uploadTargetView?.name??datasets.find(item=>item.id===uploadDatasetId)?.name??'this dataset';
       const effect=uploadMode==='REPLACE'?'Replace all current records with the uploaded file after it passes validation. The previous verified version remains in history.':uploadMode==='APPEND'?'Add records that are not already present. Identical records are skipped; an existing record with changed values is rejected rather than counted twice.':'Treat this file as the complete, authoritative record set. New and changed records are applied, and records missing from this file are removed from the active version.';
@@ -224,7 +224,7 @@ export default function DashboardStudioPage() {
       if(!datasetId){
         const endpoint=`${workspaceApi}/datasets`;
         const created=await dashboardAuthenticatedFetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:uploadName.trim(),dashboardType:selectedTemplate,requestId:registrationRequestId.current||(registrationRequestId.current=datasetRequestId())})});
-        if(!created.ok)throw new Error("Dataset could not be created. Check subscription and edit permissions.");
+        if(!created.ok)throw new Error("Your data could not be added. Check your workspace access and try again.");
         const body:{dataset:{id:string;name?:string;status?:string;latestVersionId?:string|null}}=await created.json();
         datasetId=body.dataset.id;
         setUploadDatasetId(datasetId);
@@ -602,12 +602,12 @@ export default function DashboardStudioPage() {
   </div>:null}>
     {processingUpload||processingConnector?<section aria-label="Background data preparation" aria-live="polite" style={{marginTop:16,padding:16,border:'1px solid #d6e1eb',borderRadius:12,background:'#fff'}}>
       <h2>Preparing your data</h2>
-      <p>{uploadMessage||(processingConnector?'Your connected source is being imported. Studio will open the selected dashboard when preparation succeeds.':'Your uploaded version is being validated and prepared. Studio will open the selected dashboard when processing succeeds.')}</p>
+      <p>{uploadMessage||(processingConnector?'Your connected source is being imported. Studio will open the selected dashboard when preparation succeeds.':'We’re checking and preparing your data. Your dashboard will open when it’s ready.')}</p>
       <DashboardPreparationProgress
         upload={{status:'complete',detail:processingConnector?'Source connected successfully.':'File received successfully.'}}
-        validation={{status:'active',detail:'Background validation and preparation are running for this exact dataset version.'}}
-        preparation={{status:'active',detail:'The prepared version is being produced and checked before handoff.'}}
-        generation={{status:'waiting',detail:'Dashboard setup starts after the prepared version is ready.'}}
+        validation={{status:'active',detail:'We’re checking and preparing this data.'}}
+        preparation={{status:'active',detail:'Your data is being prepared for the dashboard.'}}
+        generation={{status:'waiting',detail:'Dashboard setup starts when your data is ready.'}}
       />
     </section>:null}
     <nav className="av-studio-tabs" aria-label="Studio actions" style={{display:'flex',gap:8,flexWrap:'wrap'}}>
@@ -629,7 +629,7 @@ export default function DashboardStudioPage() {
     </>:null}
     {studioSection==='create'&&selectedTemplate?<p style={{marginTop:16}}><button type="button" className="av-button-primary" onClick={()=>openSection('data')}>Continue to add data</button></p>:null}
     {studioSection==='data'&&selectedTemplate?<>
-    <section id="workspace-data" tabIndex={-1} aria-label="Workspace datasets" style={{margin:"20px 0",padding:16,border:"1px solid #ccd4de",borderRadius:10}}>
+    <section id="workspace-data" tabIndex={-1} aria-label="Workspace data" style={{margin:"20px 0",padding:16,border:"1px solid #ccd4de",borderRadius:10}}>
       <h2>Your business data</h2>
       <div aria-label="Choose how to add data" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12,margin:'16px 0'}}>
         <button type="button" aria-pressed={dataEntryMethod==='upload'} onClick={()=>setDataEntryMethod('upload')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='upload'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='upload'?'#eef5fc':'#fff',color:'inherit'}}><strong>Upload data</strong><span style={{display:'block',marginTop:6}}>Choose a CSV, JSON or Excel file from your device.</span></button>
@@ -740,13 +740,13 @@ export default function DashboardStudioPage() {
         {selectedTemplate!=="SALES"?<section aria-label="How this file updates your data" style={{border:"1px solid #ccd4de",borderRadius:8,padding:12,display:"grid",gap:8}}><h4 style={{margin:0}}>How should this file update the dataset?</h4><label>Update method
           <select value={uploadMode} disabled={uploadBusy||!uploadDatasetId} onChange={event=>setUploadMode(event.target.value as "REPLACE"|"APPEND"|"SYNCHRONIZE")} style={{display:"block",padding:8,width:"100%"}}>
             <option value="REPLACE">Replace current data</option>
-            {uploadDatasetId?<><option value="APPEND">Add new records (Append)</option><option value="SYNCHRONIZE">Synchronize from a complete snapshot</option></>:null}
+            {uploadDatasetId?<><option value="APPEND">Add new records (Append)</option><option value="SYNCHRONIZE">Sync using a complete file</option></>:null}
           </select>
         </label>
-        <p style={{margin:0}}>{uploadMode==='REPLACE'?'The uploaded file becomes the new version after validation. The previous verified version stays in history.':uploadMode==='APPEND'?'New records are added. Identical records are skipped, and records with an existing ID but changed values are rejected for review.':'Use only when this file contains the complete, authoritative record set. New and changed records are applied; records missing from the file are removed from the active version after validation.'}</p>
-        {uploadMode!=="REPLACE"&&uploadDatasetId?<label>Unique record identity field
+        <p style={{margin:0}}>{uploadMode==='REPLACE'?'The uploaded file becomes the new version after the data checks. Your previous verified data stays in history.':uploadMode==='APPEND'?'New records are added. Exact matches are skipped. Records with the same ID but different details are held for review.':'Use this only when the file contains every current record. New and changed records are applied, and records missing from the file are removed after the checks.'}</p>
+        {uploadMode!=="REPLACE"&&uploadDatasetId?<label>Column that identifies each record
           <input required maxLength={120} placeholder="e.g. order_id" value={recordIdentityField} disabled={uploadBusy} onChange={event=>setRecordIdentityField(event.target.value)} style={{display:"block",padding:8,width:"100%"}}/>
-          <small>This field must identify each record uniquely in both the current dataset and the uploaded file.</small>
+          <small>Each value in this column must identify one record in both your current data and the uploaded file.</small>
         </label>:null}</section>:<p>Sales files use the protected Sales source and validation path. Dashboard-specific Sales interpretation remains separate.</p>}
         </details>:null}
         <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
@@ -760,19 +760,19 @@ export default function DashboardStudioPage() {
           {uploadPreview.profile?.duplicateResolution?<p role="status">Possible duplicates: {uploadPreview.profile.duplicateResolution.removed} removed, {uploadPreview.profile.duplicateResolution.retained} retained, {uploadPreview.profile.duplicateResolution.unresolved} need review.</p>:null}
           {uploadPreview.profile?.emptyColumns?.length?<p role="note">Empty columns: {uploadPreview.profile.emptyColumns.join(", ")}.</p>:null}
           {uploadPreview.profile?.qualityIssues?.length?<p role="note">We found {uploadPreview.profile.qualityIssues.reduce((total,issue)=>total+(issue.count??0),0)} values to check across {uploadPreview.profile.qualityIssues.length} columns. Original values are preserved.</p>:null}
-          <p>Detected column types: {uploadPreview.columns.filter(column=>column.dataType==="TEXT").length} text, {uploadPreview.columns.filter(column=>column.dataType==="DATE").length} date, {uploadPreview.columns.filter(column=>column.dataType==="NUMBER").length} number, and {uploadPreview.columns.filter(column=>column.dataType==="BOOLEAN").length} yes/no.</p>
+          <p>Your columns contain: {uploadPreview.columns.filter(column=>column.dataType==="TEXT").length} text, {uploadPreview.columns.filter(column=>column.dataType==="DATE").length} date, {uploadPreview.columns.filter(column=>column.dataType==="NUMBER").length} number, and {uploadPreview.columns.filter(column=>column.dataType==="BOOLEAN").length} yes/no.</p>
           </details>
-          <details><summary>Advanced: change how a field is interpreted</summary>
-          {selectedTemplate!=="SALES"?<fieldset style={{display:"grid",gap:6,padding:10}}><legend>Keep selected fields as text</legend>
+          <details><summary>Advanced: change a column’s meaning</summary>
+          {selectedTemplate!=="SALES"?<fieldset style={{display:"grid",gap:6,padding:10}}><legend>Keep selected columns as text</legend>
           {uploadPreview.columns.map(column=><label key={column.name} style={{display:"flex",alignItems:"center",gap:8}}>
             <input type="checkbox" checked={preserveTextFields.includes(column.name)} disabled={uploadBusy} onChange={event=>{setPreserveTextFields(previous=>event.target.checked?[...previous,column.name]:previous.filter(name=>name!==column.name));}}/>
             {column.name} — {column.dataType}
           </label>)}
           </fieldset>:null}</details>
-          {uploadPreview.profile?.uncertainDateFields?.length?<p role="note">Date formats could not be determined confidently for: {uploadPreview.profile.uncertainDateFields.join(", ")}. Original values were preserved as text. Review the source format before calculating date-based metrics.</p>:null}
-          {uploadPreview.profile?.fields&&Object.entries(uploadPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<p role="note">Some columns contain empty or missing values. Dashboard-specific field interpretation will account for these values after handover.</p>:null}
+          {uploadPreview.profile?.uncertainDateFields?.length?<p role="note">We couldn’t confidently identify the date format in: {uploadPreview.profile.uncertainDateFields.join(", ")}. We’ve kept the original values as text. Check the date format before using these dates in your dashboard.</p>:null}
+          {uploadPreview.profile?.fields&&Object.entries(uploadPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<p role="note">Some columns contain empty or missing values. Your dashboard setup will take these empty values into account.</p>:null}
           <DashboardDataPreview columns={uploadPreview.columns} rows={uploadPreview.preview} maxColumns={10} maxRows={5} ariaLabel="File preview table" formatCell={(value,column)=>previewCell(value,column.dataType??"")}/>
-          <small>Nothing is saved until you confirm the upload.</small>
+          <small>Nothing is imported until you confirm.</small>
           <div style={{marginTop:14,display:"grid",gap:8}}>
             <h3 style={{margin:0}}>3. Confirm and upload</h3>
             <p style={{margin:0}}>When the upload and data checks are complete, Studio will continue to your dashboard setup automatically.</p>
@@ -780,26 +780,26 @@ export default function DashboardStudioPage() {
           </div>
         </section>:null}
         {uploadStage==="TRANSFERRING"&&uploadPercent!==null?<div aria-label="File upload progress"><progress value={uploadPercent} max={100} style={{width:"100%"}}/>{uploadPercent}% uploaded</div>:null}
-        {processingUpload?<p role="status">File received. Checking dataset processing status…</p>:null}
-        {uploadStage!=="IDLE"?<p role="status" aria-live="polite">Upload status: {uploadStage==="REGISTERING"?"Preparing dataset":uploadStage==="TRANSFERRING"?"Sending file":uploadStage==="QUEUED"?"Received; background processing queued":"Upload failed; your file remains selected for retry"}</p>:null}
+        {processingUpload?<p role="status">File received. Checking your data preparation status…</p>:null}
+        {uploadStage!=="IDLE"?<p role="status" aria-live="polite">Upload status: {uploadStage==="REGISTERING"?"Preparing data":uploadStage==="TRANSFERRING"?"Sending file":uploadStage==="QUEUED"?"Received; preparation is starting":"Upload failed; your file remains selected for retry"}</p>:null}
         {uploadMessage?<p role="status">{uploadMessage}</p>:null}
       </form>
       </>:null}
       <p style={{marginTop:16}}><a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/data"}>Manage data, view version history or restore an earlier version</a></p>
-      {datasetsLoading?<p role="status">Loading prepared datasets…</p>:null}
+      {datasetsLoading?<p role="status">Loading ready-to-use data…</p>:null}
       {datasetError?<div role="alert"><p>{datasetError} Previously loaded datasets have not been deleted.</p><button type="button" onClick={()=>setDatasetPoll(value=>value+1)} disabled={datasetsLoading}>Retry loading datasets</button></div>:null}
       {!datasetsLoading&&!datasetError&&datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<details style={{marginTop:16,padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
         <summary>Use existing data</summary>
         <div style={{paddingTop:10}}><p>Choose a successfully prepared dataset to hand it directly to the selected dashboard. New uploads are handed over automatically when background preparation finishes.</p>
-        <label>Prepared dataset
-          <select aria-label="Prepared dataset for the selected dashboard" value={selectedDataset} onChange={event=>setSelectedDataset(event.target.value)} style={{display:"block",padding:10,margin:"8px 0 12px",maxWidth:"100%"}}>
+        <label>Ready-to-use data
+          <select aria-label="Ready-to-use data for the selected dashboard" value={selectedDataset} onChange={event=>setSelectedDataset(event.target.value)} style={{display:"block",padding:10,margin:"8px 0 12px",maxWidth:"100%"}}>
             {datasets.filter(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate)).map(dataset=><option key={dataset.id} value={dataset.id}>{dataset.name}</option>)}
           </select>
         </label>
-        <button type="button" className="av-button-primary" disabled={!canAnalyze||!datasetForReview||datasetForReview.status!=="READY"||!!datasetForReview.dashboardType&&datasetForReview.dashboardType!==selectedTemplate||!datasetForReview.latestVersionId||!!processingUpload||uploadBusy} onClick={()=>{if(datasetForReview?.status==="READY"&&(!datasetForReview.dashboardType||datasetForReview.dashboardType===selectedTemplate)&&datasetForReview.latestVersionId){setReadyUpload({datasetId:datasetForReview.id,versionId:datasetForReview.latestVersionId});setUploadMessage("Opening your selected dashboard with the prepared dataset version…");}}}>Continue with prepared dataset</button>
+        <button type="button" className="av-button-primary" disabled={!canAnalyze||!datasetForReview||datasetForReview.status!=="READY"||!!datasetForReview.dashboardType&&datasetForReview.dashboardType!==selectedTemplate||!datasetForReview.latestVersionId||!!processingUpload||uploadBusy} onClick={()=>{if(datasetForReview?.status==="READY"&&(!datasetForReview.dashboardType||datasetForReview.dashboardType===selectedTemplate)&&datasetForReview.latestVersionId){setReadyUpload({datasetId:datasetForReview.id,versionId:datasetForReview.latestVersionId});setUploadMessage("Opening your selected dashboard with the prepared dataset version…");}}}>Continue with this data</button>
         </div>
       </details>:null}
-      {!datasetsLoading&&!datasetError&&!datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<p>No prepared datasets are available for this dashboard yet. Upload a file above; Studio will prepare it in the background.</p>:null}
+      {!datasetsLoading&&!datasetError&&!datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<p>No ready-to-use data is available for this dashboard yet. Add a file above; Studio will prepare it automatically.</p>:null}
 
     </>:<p role="status">Choose a dashboard type above so we can prepare your file correctly.</p>}
     </section>:null}
