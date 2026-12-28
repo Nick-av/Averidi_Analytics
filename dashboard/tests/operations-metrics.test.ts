@@ -42,12 +42,23 @@ test("operations breakdown recalculates productivity by department",async()=>{
 });
 test("unconfirmed or missing operational periods and cycle basis fail closed",async()=>{
  const unknown=await calculate({operationsPeriodConfirmed:false});
- assert.equal(unknown.analysis.outcomes.find(x=>x.key==="OPERATIONS_COMPLETED_TOTAL")?.status,"NEEDS_CONFIRMATION");
+ assert.equal(unknown.analysis.outcomes.find(x=>x.key==="OPERATIONS_COMPLETED_TOTAL")?.status,"READY");
+ assert.equal(unknown.analysis.outcomes.find(x=>x.key==="OPERATIONS_PRODUCTIVITY")?.status,"NEEDS_CONFIRMATION");
  assert.equal(recommendDashboardTemplates(unknown.analysis.outcomes).find(x=>x.key==="OPERATIONS")?.available,false);
  const cycle=await calculate({operationsCycleTimeBasisConfirmed:false});
  assert.equal(cycle.analysis.outcomes.find(x=>x.key==="OPERATIONS_AVG_CYCLE_HOURS")?.status,"NEEDS_CONFIRMATION");
  const labor=await calculate({operationsHoursBasisConfirmed:false});
  assert.equal(labor.analysis.outcomes.find(x=>x.key==="OPERATIONS_PRODUCTIVITY")?.status,"NEEDS_CONFIRMATION");
+});
+test("period and labor-basis uncertainty affect only cross-measure Operations metrics",async()=>{
+ const uncertain=await calculate({operationsPeriodConfirmed:false,operationsHoursBasisConfirmed:false,operationsCycleTimeBasisConfirmed:false,operationsErrorsAreDefectiveUnits:false});
+ const byKey=new Map(uncertain.analysis.outcomes.map(outcome=>[outcome.key,outcome]));
+ assert.equal(byKey.get("OPERATIONS_COMPLETED_TOTAL")?.status,"READY");
+ assert.equal(byKey.get("OPERATIONS_LABOR_HOURS")?.status,"READY");
+ assert.equal(byKey.get("OPERATIONS_ERRORS_TOTAL")?.status,"READY");
+ assert.equal(byKey.get("OPERATIONS_PRODUCTIVITY")?.status,"NEEDS_CONFIRMATION");
+ assert.equal(byKey.get("OPERATIONS_AVG_CYCLE_HOURS")?.status,"NEEDS_CONFIRMATION");
+ assert.equal(byKey.get("OPERATIONS_DEFECT_RATE")?.status,"NEEDS_CONFIRMATION");
 });
 test("zero denominators, defective unit scope and contradictions never fabricate rates",async()=>{
  const zero=await calculate({},"department,completed,hours,cycle,errors,inspected\nPacking,0,0,0,0,0\n");
