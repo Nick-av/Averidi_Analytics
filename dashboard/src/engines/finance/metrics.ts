@@ -1,5 +1,6 @@
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import type {AnalysisConfirmation,AnalysisQuery} from '../analysis/query-contracts';
+import type {FinanceMetricRules} from './contracts';
 import type {MetricOutcome,MetricMapping} from '../metrics/metric-engine';
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[]};
 import {FINANCE_METRIC_DEFINITIONS} from './metric-definitions';
@@ -8,7 +9,7 @@ import {analysisComparisonPeriods,effectiveAnalysisFilters} from '../analysis/qu
 const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Number.isFinite(row[field])?row[field] as number:null;
 export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,qualityStatus:'PASS'|'FAIL'='PASS',query:AnalysisQuery={filters:[],compare:false}):FinanceMetricOutcome[]{
  const mappings:MetricMapping[]=confirmation.confirmedMappings.map(m=>({sourceField:m.sourceField,canonicalConcept:m.canonicalConcept,status:'CONFIRMED',role:m.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE'}));
- const rules=confirmation.metricRules,names=new Set(prepared.columns.map(c=>c.name));
+ const rules=confirmation.metricRules as AnalysisConfirmation['metricRules'] & FinanceMetricRules,names=new Set(prepared.columns.map(c=>c.name));
  const field=(concept:string)=>{const found=mappings.filter(m=>m.canonicalConcept===concept&&m.role!=='IGNORE'&&names.has(m.sourceField));return found.length===1?found[0].sourceField:null;};
  const mappingAmbiguity=(concepts:string[])=>{const duplicates=concepts.filter(concept=>mappings.filter(m=>m.canonicalConcept===concept&&m.role!=='IGNORE'&&names.has(m.sourceField)).length>1);return duplicates.length?'More than one Finance field is confirmed for '+duplicates.join(', ')+'. Correct the field interpretations so each calculation uses one source field.':null;};
  const staleMappingIssue=(concepts:string[])=>{const stale=confirmation.confirmedMappings.filter(mapping=>concepts.includes(mapping.canonicalConcept)&&!names.has(mapping.sourceField));return stale.length?'Confirmed Finance fields are missing from this dataset version: '+stale.map(mapping=>mapping.sourceField).join(', ')+'. Reinterpret the current dataset version.':null;};
