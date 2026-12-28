@@ -123,14 +123,14 @@ export async function usableConnectorCredential(workspaceId:string,id:string,tra
   return {connector:found,credential};
  },{timeout:25000,maxWait:5000});
 }
-export async function previewConnector(actor:VerifiedDashboardActor,workspaceId:string,id:string){
+export async function previewConnector(actor:VerifiedDashboardActor,workspaceId:string,id:string,transport:ConnectorTransport=connectorTransport){
  await editor(actor,workspaceId);
  const found=await connection(workspaceId,id),provider=found.provider as ConnectorProvider;
  assertProviderConfigured(provider);
  if(!found.enabled)throw Error('CONNECTOR_DISCONNECTED');
- const {connector,credential}=await usableConnectorCredential(workspaceId,id);
+ const {connector,credential}=await usableConnectorCredential(workspaceId,id,transport);
  if(connector.updatedAt.getTime()!==found.updatedAt.getTime())throw Error('CONNECTOR_CHANGED');
- const rows=await readConnectorSnapshot(provider,connectorConfiguration(provider,connector.configuration),credential);
+ const rows=await readConnectorSnapshot(provider,connectorConfiguration(provider,connector.configuration),credential,transport);
  const bytes=Buffer.from(JSON.stringify(rows));
  const prepared=await prepareDashboardFile({bytes,fileName:'connector.json',preserveAllText:true,stage:'PREVIEW'});
  return {connectorId:id,connectorRevision:connector.updatedAt.toISOString(),provider,rowCount:prepared.rows.length,columns:prepared.columns,preview:prepared.preview,duplicateCount:prepared.duplicateCount,profile:prepared.profile};
