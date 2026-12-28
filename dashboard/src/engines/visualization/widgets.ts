@@ -63,6 +63,28 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
    if(ready('ATTRIBUTED_CONVERSIONS'))appendMarketingPanel({id:'marketing-conversions-by-campaign',kind:'BAR',metricKey:'ATTRIBUTED_CONVERSIONS',title:'Attributed conversions by campaign',visible:true,order:presentationWidgets.length,dimensionField:campaignField});
   }
  }
+ // Existing Operations definitions receive missing domain panels at read time without persistence changes.
+ if(operationsOwned){
+  const dateField=analysis.dimensions.find(d=>d.role==='DATE')?.field;
+  const categoryField=analysis.dimensions.find(d=>d.role==='DIMENSION'&&d.concept==='CATEGORY')?.field;
+  const statusField=analysis.dimensions.find(d=>d.role==='DIMENSION'&&d.concept==='STATUS')?.field;
+  const appendOperationsPanel=(widget:DashboardWidget)=>{
+   if(!presentationWidgets.some(existing=>existing.id===widget.id||existing.metricKey===widget.metricKey&&existing.dimensionField===widget.dimensionField))
+    presentationWidgets.push(widget);
+  };
+  const ready=(key:string)=>analysis.outcomes.find(item=>item.key===key)?.status==='READY';
+  if(dateField&&confirmation.metricRules.timezone){
+   for(const [key,id] of [['OPERATIONS_COMPLETED_TOTAL','operations-completed-trend'],['OPERATIONS_LABOR_HOURS','operations-labor-hours-trend'],['OPERATIONS_ERRORS_TOTAL','operations-errors-trend'],['OPERATIONS_AVG_CYCLE_HOURS','operations-cycle-hours-trend']] as const){
+    const metric=analysis.outcomes.find(item=>item.key===key);
+    if(metric?.status==='READY')appendOperationsPanel({id,kind:'LINE',metricKey:key,title:metric.definition.label+' over time',visible:true,order:presentationWidgets.length,dimensionField:dateField});
+   }
+  }
+  if(categoryField){
+   if(ready('OPERATIONS_COMPLETED_TOTAL'))appendOperationsPanel({id:'operations-completed-by-category',kind:'BAR',metricKey:'OPERATIONS_COMPLETED_TOTAL',title:'Completed work by category',visible:true,order:presentationWidgets.length,dimensionField:categoryField});
+   if(ready('OPERATIONS_ERRORS_TOTAL'))appendOperationsPanel({id:'operations-errors-by-category',kind:'BAR',metricKey:'OPERATIONS_ERRORS_TOTAL',title:'Operational errors by category',visible:true,order:presentationWidgets.length,dimensionField:categoryField});
+  }
+  if(statusField&&ready('OPERATIONS_COMPLETED_TOTAL'))appendOperationsPanel({id:'operations-completed-by-status',kind:'BAR',metricKey:'OPERATIONS_COMPLETED_TOTAL',title:'Completed work by status',visible:true,order:presentationWidgets.length,dimensionField:statusField});
+ }
  return {analysis,widgets:presentationWidgets.filter(w=>w.visible).sort((a,b)=>a.order-b.order).map(widget=>{
   const outcome=analysis.outcomes.find(m=>m.key===widget.metricKey)!;
   if(widget.kind==='KPI'||outcome.status!=='READY')return {...widget,outcome,series:[]};
