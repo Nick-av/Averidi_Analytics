@@ -135,16 +135,17 @@ test("Finance preparation validates its own contract without Sales, Marketing or
  assert.equal(financeAnalysisConfirmationSchema.safeParse(confirmation).success,true);
 });
 
-test("Finance confirmation rejects a dataset-version mismatch at its own schema boundary",()=>{
- const parsed=financeAnalysisConfirmationSchema.safeParse({
-  confirmedMappings:[{sourceField:"order_id",canonicalConcept:"ORDER"}],
-  metricRules:{
-   versionId:"version-2",grain:"ORDER",currency:"USD",currencyMode:"SINGLE",
-   revenueBasis:"NET",costBasis:"COGS",refundsIncluded:true,discountsIncluded:true,
-   taxIncluded:false,shippingIncluded:false,cancellationTreatment:"ALREADY_EXCLUDED",
-   returnTreatment:"ALREADY_NETTED"
+test("Finance calculation boundary rejects a valid Finance contract for another dataset version",()=>{
+ assert.throws(()=>calculateFinanceFromContract({
+  prepared:{} as never,versionId:"version-1",qualityStatus:"PASS",
+  confirmation:{
+   confirmedMappings:[{sourceField:"order_id",canonicalConcept:"ORDER"}],
+   metricRules:{
+    versionId:"version-2",grain:"ORDER",currency:"USD",currencyMode:"SINGLE",
+    revenueBasis:"NET",costBasis:"COGS",refundsIncluded:true,discountsIncluded:true,
+    taxIncluded:false,shippingIncluded:false,cancellationTreatment:"ALREADY_EXCLUDED",
+    returnTreatment:"ALREADY_NETTED"
+   }
   }
- });
- assert.equal(parsed.success,true);
- if(parsed.success)assert.notEqual(parsed.data.metricRules.versionId,"version-1");
+ }),/INVALID_FINANCE_CONTRACT/);
 });
