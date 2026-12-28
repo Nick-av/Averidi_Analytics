@@ -45,10 +45,10 @@ const aliases:Partial<Record<OperationsConcept,string[]>>={
  TIME:['operation date','operations date','production date','manufacturing date','work date','shift date','activity date','reporting date','period date','date','period'],
  ORDER:['work order id','work order number','production order id','production order number','job order id','job id','task id'],
  INVOICE:['invoice id','invoice number'],LINE_ITEM:['operation line id','job line id','task line id','work order line id'],
- PRODUCT:['product id','sku','item code','product code'],CATEGORY:['operation type','process','department','work center','production line','machine group','shift','team','work category'],
+ PRODUCT:['product id','sku','item code','product code'],CATEGORY:['category','operation category','production category','work type','process type','operation type','process','department','work center','production line','machine group','shift','team','work category'],
  CUSTOMER:['customer id','client id'],GEOGRAPHY:['site','facility','plant','location','region','country'],
  STATUS:['operation status','job status','task status','production status','work status'],
- IDENTIFIER:['record id','row id','operation id','machine id','batch id','lot id','employee id','operator id','workstation id','id'],
+ IDENTIFIER:['identifier','record identifier','record id','row id','operation id','process id','process identifier','production id','production run id','machine id','work center id','batch id','batch number','lot id','lot number','employee id','operator id','workstation id','id'],
  REVENUE:['revenue','sales amount','net sales'],COST:['cost','total cost','cogs'],QUANTITY:['quantity','qty','units']
 };
 const measureConcepts=new Set<OperationsConcept>(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED','OPERATIONS_DOWNTIME','OPERATIONS_DOWNTIME_HOURS','OPERATIONS_CAPACITY','REVENUE','COST','QUANTITY']);
@@ -73,6 +73,7 @@ function headerCandidates(name:string):Array<{concept:OperationsConcept;score:nu
   if(/\b(output|production|completed|throughput|units)\b/.test(key))found.push({concept:'OPERATIONS_COMPLETED',score:68,reason:'The header suggests output, but does not establish completed work units.'});
   if(/\b(defect|error|reject|scrap|quality)\b/.test(key))found.push({concept:'OPERATIONS_ERRORS',score:68,reason:'The header suggests a quality measure, but does not establish defective-unit counts.'});
   if(/\b(date|time|period|day|week|month)\b/.test(key))found.push({concept:'TIME',score:70,reason:'The header suggests a date or period; its operational event meaning needs confirmation.'});
+  if(/\bstatus\b/.test(key))found.push({concept:'STATUS',score:70,reason:'The header suggests a status dimension, but the operational status meaning needs confirmation.'});
  }
  // A unit-qualified downtime header is more specific than the generic downtime concept.
  // Keep the hours candidate without creating a false ambiguity between quantity and duration.
