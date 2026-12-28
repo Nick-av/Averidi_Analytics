@@ -264,7 +264,7 @@ export default function DashboardStudioPage() {
       setPreserveTextFields([]);setUploadDatasetId("");setUploadViewId("");registrationRequestId.current="";setUploadMode("REPLACE");setRecordIdentityField("");
       setUploadName("");setUploadFile(null);setUploadWorksheet("");setUploadWorksheets([]);setUploadPreview(null);setUploadMessage("File received. We’re checking your data.");setReloadKey(key=>key+1);
       formElement.reset();
-    }catch(error){setUploadPercent(null);setUploadStage("FAILED");setUploadMessage(error instanceof Error?error.message:"Unable to upload dataset.");setReloadKey(key=>key+1);}
+    }catch(error){setUploadPercent(null);setUploadStage("FAILED");setUploadMessage(error instanceof Error?error.message:"Unable to add your data.");setReloadKey(key=>key+1);}
     finally{setUploadBusy(false);}
   }
 
@@ -697,17 +697,17 @@ export default function DashboardStudioPage() {
         <details><summary>Advanced: update existing data</summary>
         <label>Dashboard to update (optional)
           <select value={uploadViewId} onChange={event=>{const viewId=event.target.value;const target=uploadableViews.find(item=>item.id===viewId);setUploadViewId(viewId);if(target)setUploadDatasetId(target.datasetId);setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy||loading||loadError} style={{display:"block",width:"100%",padding:8}}>
-            <option value="">Choose a dataset directly or create a new one</option>
+            <option value="">Choose existing data or create new data</option>
             {uploadableViews.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-          <small>Select a dashboard to explicitly update its source dataset. Otherwise, choose a dataset below or create a new dataset.</small>
+          <small>Choose a dashboard to update its data, or choose existing data below. Leave it empty to add new data.</small>
         </label>
-        <label>Dataset to update (optional)
+        <label>Existing data (optional)
           <select value={uploadDatasetId} onChange={event=>{setUploadDatasetId(event.target.value);setUploadViewId("");setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy||loading||loadError} style={{display:"block",width:"100%",padding:8}}>
-            <option value="">Create a new dataset</option>
+            <option value="">Add new data</option>
             {uploadableDatasets.map(d=><option key={d.id} value={d.id}>Update {d.name}</option>)}
           </select>
-          <small>Choose an existing dataset to replace, append or synchronize its records. Leave this as a new dataset for a first upload.</small>
+          <small>Choose existing data to replace, add to or sync. Leave this empty to add data for the first time.</small>
         </label>
         </details>
         {!uploadDatasetId?<label>Name for this data
@@ -737,7 +737,7 @@ export default function DashboardStudioPage() {
         </>:null}
         </details>
         {uploadDatasetId?<details><summary>Advanced: choose how existing data is updated</summary>
-        {selectedTemplate!=="SALES"?<section aria-label="How this file updates your data" style={{border:"1px solid #ccd4de",borderRadius:8,padding:12,display:"grid",gap:8}}><h4 style={{margin:0}}>How should this file update the dataset?</h4><label>Update method
+        {selectedTemplate!=="SALES"?<section aria-label="How this file updates your data" style={{border:"1px solid #ccd4de",borderRadius:8,padding:12,display:"grid",gap:8}}><h4 style={{margin:0}}>How should this file update your data?</h4><label>Update method
           <select value={uploadMode} disabled={uploadBusy||!uploadDatasetId} onChange={event=>setUploadMode(event.target.value as "REPLACE"|"APPEND"|"SYNCHRONIZE")} style={{display:"block",padding:8,width:"100%"}}>
             <option value="REPLACE">Replace current data</option>
             {uploadDatasetId?<><option value="APPEND">Add new records (Append)</option><option value="SYNCHRONIZE">Sync using a complete file</option></>:null}
@@ -747,7 +747,7 @@ export default function DashboardStudioPage() {
         {uploadMode!=="REPLACE"&&uploadDatasetId?<label>Column that identifies each record
           <input required maxLength={120} placeholder="e.g. order_id" value={recordIdentityField} disabled={uploadBusy} onChange={event=>setRecordIdentityField(event.target.value)} style={{display:"block",padding:8,width:"100%"}}/>
           <small>Each value in this column must identify one record in both your current data and the uploaded file.</small>
-        </label>:null}</section>:<p>Sales files use the protected Sales source and validation path. Dashboard-specific Sales interpretation remains separate.</p>}
+        </label>:null}</section>:<p>Sales files follow the existing Sales data checks. Sales-specific column meanings are handled separately.</p>}
         </details>:null}
         <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
           <button type="button" onClick={previewUpload} disabled={!canUpload||!uploadFile||previewBusy||uploadBusy}>{previewBusy?"Checking…":"Refresh preview"}</button>
@@ -781,16 +781,16 @@ export default function DashboardStudioPage() {
         </section>:null}
         {uploadStage==="TRANSFERRING"&&uploadPercent!==null?<div aria-label="File upload progress"><progress value={uploadPercent} max={100} style={{width:"100%"}}/>{uploadPercent}% uploaded</div>:null}
         {processingUpload?<p role="status">File received. Checking your data preparation status…</p>:null}
-        {uploadStage!=="IDLE"?<p role="status" aria-live="polite">Upload status: {uploadStage==="REGISTERING"?"Preparing data":uploadStage==="TRANSFERRING"?"Sending file":uploadStage==="QUEUED"?"Received; preparation is starting":"Upload failed; your file remains selected for retry"}</p>:null}
+        {uploadStage!=="IDLE"?<p role="status" aria-live="polite">Upload status: {uploadStage==="REGISTERING"?"Preparing data":uploadStage==="TRANSFERRING"?"Sending file":uploadStage==="QUEUED"?"Received; preparation is starting":"Upload didn’t finish; your file is still selected so you can try again"}</p>:null}
         {uploadMessage?<p role="status">{uploadMessage}</p>:null}
       </form>
       </>:null}
-      <p style={{marginTop:16}}><a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/data"}>Manage data, view version history or restore an earlier version</a></p>
+      <p style={{marginTop:16}}><a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/data"}>Manage your data, view versions or restore an earlier version</a></p>
       {datasetsLoading?<p role="status">Loading ready-to-use data…</p>:null}
-      {datasetError?<div role="alert"><p>{datasetError} Previously loaded datasets have not been deleted.</p><button type="button" onClick={()=>setDatasetPoll(value=>value+1)} disabled={datasetsLoading}>Retry loading datasets</button></div>:null}
+      {datasetError?<div role="alert"><p>{datasetError} Previously loaded data has not been deleted.</p><button type="button" onClick={()=>setDatasetPoll(value=>value+1)} disabled={datasetsLoading}>Retry loading data</button></div>:null}
       {!datasetsLoading&&!datasetError&&datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<details style={{marginTop:16,padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
         <summary>Use existing data</summary>
-        <div style={{paddingTop:10}}><p>Choose a successfully prepared dataset to hand it directly to the selected dashboard. New uploads are handed over automatically when background preparation finishes.</p>
+        <div style={{paddingTop:10}}><p>Choose data that is ready to use in this dashboard. New uploads are connected automatically when preparation finishes.</p>
         <label>Ready-to-use data
           <select aria-label="Ready-to-use data for the selected dashboard" value={selectedDataset} onChange={event=>setSelectedDataset(event.target.value)} style={{display:"block",padding:10,margin:"8px 0 12px",maxWidth:"100%"}}>
             {datasets.filter(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate)).map(dataset=><option key={dataset.id} value={dataset.id}>{dataset.name}</option>)}
