@@ -27,6 +27,7 @@ export const MARKETING_METRICS=[
  {key:'MARKETING_CAC',label:'Customer acquisition cost (CAC)'},
 ] as const;
 import {z} from "zod";
+import type {MetricContext,MetricSemantics,MetricOutcome} from "../metrics/metric-engine";
 
 /** Marketing-owned attribution and spend policy; acquisition recognition is separate from CAC policy. */
 export const marketingMetricRulesShape = {
@@ -37,9 +38,9 @@ export const marketingMetricRulesShape = {
 export const marketingMetricRulesSchema = z.object({versionId:z.string().min(1).max(128),...marketingMetricRulesShape}).passthrough();
 export type MarketingMetricRules = z.infer<typeof marketingMetricRulesSchema>;
 
-export type MarketingCalculationContract<TPreparedRows = unknown, TMapping = unknown> = {
-  versionId: string;
-  rows: readonly TPreparedRows[];
-  mappings: readonly TMapping[];
-  rules: MarketingMetricRules;
+export type MarketingCalculationContract = {
+  context: MetricContext;
+  policy: Omit<MarketingMetricRules,"versionId">;
+  semantics: MetricSemantics;
 };
+export type MarketingCalculationResult = MetricOutcome[];
