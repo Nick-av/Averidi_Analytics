@@ -42,6 +42,7 @@ test("Finance lifecycle: upload, automatic preparation, scoped confirmation, Fin
   assert.equal(data.analysis.outcomes.some(x=>x.key.startsWith("MARKETING_")||x.key.startsWith("OPERATIONS_")),false);
   assert.equal(data.analysis.comparison.REVENUE.current,100);
   assert.equal(data.analysis.comparison.REVENUE.previous,50);\n  const grouped=await (await import("../src/features/analysis/views")).readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,{filters:[{type:"DATE_RANGE",field:"order_date",value:"2026-01-01",end:"2026-01-02"}],compare:false});\n  const revenueChart=grouped.widgets.find(w=>w.metricKey==="REVENUE"&&w.kind==="BAR");\n  assert.deepEqual(revenueChart?.series.map(point=>[point.label,point.value]),[["Assembly",100],["Packaging",200]]);
+  assert.equal(grouped.analysis.outcomes.some(x=>x.key.startsWith("MARKETING_")||x.key.startsWith("OPERATIONS_")),false);
   const nextVersion=await uploadDomainVersion(f,second,"finance-lifecycle-v2.csv");\n  await assert.rejects(async ()=> (await import("../src/features/analysis/views")).readWorkspaceDashboardData(f.actor,f.workspace.id,view.id,{filters:[],compare:false}),/STALE_ANALYSIS/);
   await assert.rejects(()=>import("../src/features/analysis/service").then(m=>m.requestDatasetAnalysis(f.actor,f.workspace.id,f.dataset.id,versionId)),/VERSION_CONFLICT|CONFIRMATION_REQUIRED/);
   await confirmDomainVersion(f,nextVersion,mappings,rules,"FINANCE");
