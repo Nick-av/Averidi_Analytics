@@ -76,7 +76,12 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
       return typeof row.sourceField==="string"&&typeof row.canonicalConcept==="string"?[{sourceField:row.sourceField,canonicalConcept:row.canonicalConcept,...(row.confirmationSource==='AUTO'||row.confirmationSource==='USER'?{confirmationSource:row.confirmationSource}:{})}]:[];
     });
     const rulesValue=domainConfig?domainConfig.metricRules:semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"metricRules" in semantics?semantics.metricRules:undefined;
-    const metricRules=rulesValue!==undefined?metricRulesSchema.safeParse(rulesValue):null;
+    const metricRules=rulesValue!==undefined
+      ?financeConfig?financeMetricRulesSchema.safeParse(rulesValue)
+       :marketingConfig?marketingMetricRulesSchema.safeParse(rulesValue)
+       :operationsConfig?operationsMetricRulesSchema.safeParse(rulesValue)
+       :metricRulesSchema.safeParse(rulesValue)
+      :null;
     const ontology=semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"ontology" in semantics?semantics.ontology:null;
     const suggestion=grainSuggestionSchema.safeParse(ontology&&typeof ontology==="object"&&!Array.isArray(ontology)&&"datasetGrain" in ontology?ontology.datasetGrain:null);
     const expectedEngineVersion=analysisEngineVersionForDashboard(dataset.dashboardType);
@@ -296,11 +301,11 @@ export async function confirmWorkspaceDatasetMetricRules(
   const operationsScope=inputRecord.scope==="OPERATIONS";
   const scoped=financeScope||marketingScope||operationsScope;
   const rulesInput=scoped?inputRecord.rules:input;
-  const domainRulesValid=financeScope?financeMetricRulesSchema.safeParse(rulesInput).success:
-    marketingScope?marketingMetricRulesSchema.safeParse(rulesInput).success:
-    operationsScope?operationsMetricRulesSchema.safeParse(rulesInput).success:true;
-  const parsed=(scoped?metricRulesSchema:salesMetricRulesSchema).safeParse(rulesInput);
-  if(!parsed.success||!domainRulesValid)return {ok:false as const,error:"INVALID_RULES" as const};
+  const parsed=financeScope?financeMetricRulesSchema.safeParse(rulesInput):
+    marketingScope?marketingMetricRulesSchema.safeParse(rulesInput):
+    operationsScope?operationsMetricRulesSchema.safeParse(rulesInput):
+    salesMetricRulesSchema.safeParse(rulesInput);
+  if(!parsed.success)return {ok:false as const,error:"INVALID_RULES" as const};
   return dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
     const dataset=await tx.dashboardDataset.findFirst({
       where:{id:datasetId,workspaceId,status:"READY"},
