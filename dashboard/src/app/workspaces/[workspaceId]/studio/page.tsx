@@ -641,7 +641,7 @@ export default function DashboardStudioPage() {
       <h2>Preparing your data</h2>
       <p>{uploadMessage||(processingConnector?'Your connected source is being imported. Studio will open the selected dashboard when preparation succeeds.':'Your uploaded version is being validated and prepared. Studio will open the selected dashboard when processing succeeds.')}</p>
       <DashboardPreparationProgress
-        upload={{status:'complete',detail:'File received successfully.'}}
+        upload={{status:'complete',detail:processingConnector?'Source connected successfully.':'File received successfully.'}}
         validation={{status:'active',detail:'Background validation and preparation are running for this exact dataset version.'}}
         preparation={{status:'active',detail:'The prepared version is being produced and checked before handoff.'}}
         generation={{status:'waiting',detail:'Dashboard setup starts after the prepared version is ready.'}}
