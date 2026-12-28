@@ -1,5 +1,5 @@
 import {z} from "zod";
-import type {MetricContext,MetricSemantics,MetricOutcome} from "../metrics/metric-engine";
+import type {MetricContext,MetricOutcome} from "../metrics/metric-engine";
 
 export const MARKETING_AUTO_MAPPING_CONFIDENCE=0.9;
 export const MARKETING_FIELD_CONCEPTS=['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE'] as const;
@@ -39,8 +39,8 @@ export const marketingMetricRulesSchema = z.object({versionId:z.string().min(1).
 export type MarketingMetricRules = z.infer<typeof marketingMetricRulesSchema>;
 
 export type MarketingCalculationContract = {
+  versionId: string;
   context: MetricContext;
   policy: Omit<MarketingMetricRules,"versionId">;
-  semantics: MetricSemantics;
 };
 export type MarketingCalculationResult = MetricOutcome[];
