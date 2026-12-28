@@ -10,7 +10,7 @@ export type SemanticField={sourceName:string;label:string;dataType:string;role:R
 export type BusinessOntology={version:1;datasetGrain:GrainSuggestion;primaryDate:string|null;entities:Array<{concept:string;field:string;confidence:number}>;measures:Array<{concept:string;field:string;aggregation:"sum"|"average";unit:string|null;confidence:number}>;relationships:Array<{from:string;relation:string;to:string;evidence:string}>;warnings:string[]};
 
 const words=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
-function label(name:string){return name.replace(/[_\\-.]+/g," ").replace(/\\b\\w/g,c=>c.toUpperCase()).trim()}
+function label(name:string){return name.replace(/[_\-.]+/g," ").replace(/\b\w/g,c=>c.toUpperCase()).trim()}
 function semanticKey(name:string){
  const n=words(name);
  const rules:Array<[RegExp,string]>=[
