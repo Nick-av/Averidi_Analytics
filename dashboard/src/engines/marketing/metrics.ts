@@ -3,7 +3,7 @@ import type {DashboardRow} from "../ingestion/ingest";
 import {dashboardMetricGovernanceVersion} from "../metrics/metric-governance";
 import {eligibleMetricMappings,type MetricContext,type MetricDefinition,type MetricOutcome,type MetricSemantics} from "../metrics/metric-engine";
 import {projectDashboardBusinessRows} from "../metrics/canonical-metric-rows";
-import type {MarketingMetricRules} from "./contracts";
+import type {MarketingMetricRules,MarketingCalculationContract,MarketingCalculationResult} from "./contracts";
 
 /** Campaign figures are only calculated from explicit, user-confirmed source-reported attribution.
  * ROI here is revenue-based return on marketing spend, NOT net-profit ROI.
@@ -62,4 +62,9 @@ export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:Mark
   if(value===null||!Number.isFinite(value))return fail("Metric cannot be calculated with a zero denominator or invalid inputs.","UNAVAILABLE");
   return {key:definition.key,definition,status:"READY",value,reason:null,lineage};
  });
+}
+
+/** Domain entry point that accepts only Marketing-owned policy and its metric context. */
+export function calculateMarketingFromContract(contract:MarketingCalculationContract):MarketingCalculationResult{
+ return calculateDashboardMarketingMetrics(contract.context,contract.policy,contract.semantics);
 }
