@@ -16,7 +16,16 @@ export async function readConnectorSnapshot(provider:ConnectorProvider,config:Co
   signal?.throwIfAborted();if(page>(provider==='SHOPIFY'?2001:501))throw new ConnectorError('CONNECTOR_LIMIT_EXCEEDED');
   let url='',body:string|undefined;
   switch(provider){
-   case 'GOOGLE_SHEETS':url=`https://sheets.googleapis.com/v4/spreadsheets/${config.spreadsheetId}/values/${encodeURIComponent(config.range!)}?majorDimension=ROWS&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`;break;
+   case 'GOOGLE_SHEETS':{
+    let range=config.range!;
+    if(options?.maxRows){
+     const separator=range.lastIndexOf('!'),prefix=separator>=0?range.slice(0,separator+1):'',cells=separator>=0?range.slice(separator+1):range;
+     const columns=cells.match(/^([A-Z]+):([A-Z]+)$/i),bounded=cells.match(/^([A-Z]+)(\\d+):([A-Z]+)(\\d+)$/i);
+     if(columns)range=`${prefix}${columns[1]}1:${columns[2]}${options.maxRows+1}`;
+     else if(bounded)range=`${prefix}${bounded[1]}${bounded[2]}:${bounded[3]}${Math.min(Number(bounded[4]),Number(bounded[2])+options.maxRows)}`;
+    }
+    url=`https://sheets.googleapis.com/v4/spreadsheets/${config.spreadsheetId}/values/${encodeURIComponent(range)}?majorDimension=ROWS&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`;break;
+   }
    case 'SHOPIFY':url=`https://${config.shop}/admin/api/2026-10/graphql.json`;body=JSON.stringify({query:'query Orders($after: String) { orders(first: 25, after: $after, sortKey: ID) { nodes { id name createdAt displayFinancialStatus currencyCode lineItems(first: 35) { nodes { id title variantTitle sku vendor quantity discountedTotalSet { shopMoney { amount currencyCode } } } pageInfo { hasNextPage } } } pageInfo { hasNextPage endCursor } } }',variables:{after:cursor||null}});break;
    case 'STRIPE':url='https://api.stripe.com/v1/charges?limit=100'+(cursor?'&starting_after='+encodeURIComponent(cursor):'');break;
    case 'QUICKBOOKS':url=`https://quickbooks.api.intuit.com/v3/company/${config.realmId}/query?query=`+encodeURIComponent(`SELECT * FROM Invoice STARTPOSITION ${(page-1)*100+1} MAXRESULTS 100`);break;
