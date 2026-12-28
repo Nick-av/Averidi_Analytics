@@ -80,8 +80,22 @@ export const metricRulesSchema = z.object({
 
 export type DashboardMetricRules=z.infer<typeof metricRulesSchema>;
 export function metricRulesToEngineSemantics(input:DashboardMetricRules) {
-  // Shared semantics carry neutral units and row-grain metadata only.
-  // Domain-owned business rules are consumed by their respective engines.
+  // Compatibility adapter for the existing Sales/core metric engine. Domain
+  // engines validate and consume their own contracts before reaching this path.
+  const legacy=input as DashboardMetricRules&{
+    revenueBasis?:"NET"|"GROSS"|"UNKNOWN";costBasis?:"COGS"|"UNKNOWN";
+    refundsIncluded?:boolean|null;discountsIncluded?:boolean|null;taxIncluded?:boolean|null;shippingIncluded?:boolean|null;
+    cancellationTreatment?:"UNKNOWN"|"ALREADY_EXCLUDED"|"EXCLUDE_ROWS";
+    returnTreatment?:"UNKNOWN"|"ALREADY_NETTED"|"DEDUCT_RETURNED_UNITS";
+  };
   return {...UNKNOWN_METRIC_SEMANTICS,...(input.units&&Object.keys(input.units).length?{units:input.units}:{}),
+    revenueBasis:legacy.revenueBasis??UNKNOWN_METRIC_SEMANTICS.revenueBasis,
+    costBasis:legacy.costBasis??UNKNOWN_METRIC_SEMANTICS.costBasis,
+    refundsIncluded:legacy.refundsIncluded??UNKNOWN_METRIC_SEMANTICS.refundsIncluded,
+    discountsIncluded:legacy.discountsIncluded??UNKNOWN_METRIC_SEMANTICS.discountsIncluded,
+    taxIncluded:legacy.taxIncluded??UNKNOWN_METRIC_SEMANTICS.taxIncluded,
+    shippingIncluded:legacy.shippingIncluded??UNKNOWN_METRIC_SEMANTICS.shippingIncluded,
+    cancellationTreatment:legacy.cancellationTreatment??UNKNOWN_METRIC_SEMANTICS.cancellationTreatment,
+    returnTreatment:legacy.returnTreatment??UNKNOWN_METRIC_SEMANTICS.returnTreatment,
     ...(["ORDER_ITEM","INVOICE_ITEM","INVOICE","DAY"].includes(input.grain)?{rowGrain:input.grain,rowAmountsConfirmed:input.rowAmountsConfirmed===true}:{})};
 }
