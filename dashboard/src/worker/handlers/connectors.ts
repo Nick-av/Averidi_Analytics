@@ -62,7 +62,7 @@ export async function processConnectorRefresh(job:DashboardProcessorJob,signal?:
   const bytes=await readDashboardObject(key);if(BigInt(bytes.length)!==version.fileSize||createHash('sha256').update(bytes).digest('hex')!==version.checksum)throw Error('SOURCE_INTEGRITY_FAILURE');
   const result=await processDatasetProfileJob({...job,payload:{datasetId,versionId,format:'json'}},signal,{sourceId,executionId:workerArtifactId(job.id,'refresh'),connectorId:initial.id,connectorRevision:initial.updatedAt});
   // Start recurring Google Sheets refreshes only after a user-confirmed first import is prepared successfully.
-  if(initial.provider==='GOOGLE_SHEETS')await ensureGoogleSheetsRefreshSchedule(job.workspaceId,initial.id);
+  if(initial.provider==='GOOGLE_SHEETS')try{await ensureGoogleSheetsRefreshSchedule(job.workspaceId,initial.id);}catch(error){console.error('CONNECTOR_REFRESH_SCHEDULE_ACTIVATION_FAILED',{connectorId:initial.id,error:error instanceof Error?error.message:'unknown'});}
   return result;
  }catch(error){
   const code=error instanceof Error&&/^(CONNECTOR_[A-Z_]+|IMPORT_IN_PROGRESS)$/.test(error.message)?error.message:'CONNECTOR_PROCESSING_FAILED';
