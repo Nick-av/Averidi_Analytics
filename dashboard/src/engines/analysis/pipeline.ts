@@ -68,8 +68,8 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   issues.push({code:"ROW_GRAIN",message:"Confirmed row grain requires complete, unique document/line keys, or one valid business day per row in the confirmed timezone. Review identity fields and grain."});
  const dims=confirmedDimensions(confirmation,scope);
  const population=isolated?{rows:normalized.rows,rules,historical,filters,queryFilters:filters}:prepareSalesAnalysisPopulation({
-  enabled:Boolean(confirmation.salesEngine),mappings,normalizedRows:normalized.rows,
-  dimensions:dims,timezone:rules.timezone,historical,rules,filters,queryFilters:query.filters
+  enabled:Boolean(salesConfirmation?.salesEngine),mappings,normalizedRows:normalized.rows,
+  dimensions:dims,timezone:rules.timezone,historical,rules:salesRules!,filters,queryFilters:query.filters
  });
  const rows=scope==='OPERATIONS'?selectAnalysisRows(normalized.rows,dims,rules.timezone,filters):population.rows;
  rules=population.rules;
@@ -77,8 +77,8 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  filters=population.filters;
  const resolvedQuery={...query,filters:population.queryFilters};
  const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,warnings,sourceRows:prepared.rawRows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
- const calculate=(subset:DashboardRow[],appliedFilters=filters,calculationRules=rules)=>calculateDashboardMetrics({decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows:subset,mappings,grain:calculationRules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:calculationRules.currency,currencyMode:calculationRules.currencyMode,timezone:calculationRules.timezone,appliedFilters},salesMetricRulesToEngineSemantics(calculationRules));
- const metricsContext={arithmetic:confirmation.salesEngine?.arithmetic,decimalEvaluator:confirmation.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
+ const calculate=(subset:DashboardRow[],appliedFilters=filters,calculationRules=rules as import('../sales/metric-rules').SalesMetricRules)=>calculateDashboardMetrics({decimalEvaluator:salesConfirmation?.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows:subset,mappings,grain:calculationRules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:calculationRules.currency,currencyMode:calculationRules.currencyMode,timezone:calculationRules.timezone,appliedFilters},salesMetricRulesToEngineSemantics(calculationRules));
+ const metricsContext={arithmetic:salesConfirmation?.salesEngine?.arithmetic,decimalEvaluator:salesConfirmation?.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
  if(scope==='FINANCE')return {engineVersion:FINANCE_ANALYSIS_ENGINE_VERSION,quality,outcomes:[],dimensions:dims,comparison:null};
  let operations:MetricOutcome[]=[];
  if(scope!=='MARKETING'&&scope!=='SALES_CHART'){
@@ -106,7 +106,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   return salesChartAnalysisResult({
    outcomes:calculate(rows),rowCount:rows.length,quantityUnit:normalized.units.get('QUANTITY'),
    periods,filters:resolvedQuery.filters,normalizedRows:normalized.rows,dimensions:dims,timezone:rules.timezone,
-   currencyEnabled:Boolean(salesConfirmation?.salesEngine),mappings,historical,rules:salesRules!,calculate,
+   currencyEnabled:Boolean(salesConfirmation?.salesEngine),mappings,historical,rules:rules as import('../sales/metric-rules').SalesMetricRules,calculate,
    engineVersion:ANALYSIS_ENGINE_VERSION,quality
   });
  }
@@ -128,12 +128,12 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   }
   return {engineVersion:MARKETING_ANALYSIS_ENGINE_VERSION,quality,outcomes,dimensions:dims,comparison,...(periods?{comparisonPeriods:periods}:{})};
  }
- const inventory=calculateDashboardInventoryMetrics(metricsContext,salesRules!);
+ const inventory=calculateDashboardInventoryMetrics(metricsContext,rules as import('../sales/metric-rules').SalesMetricRules);
  const totalFilters=filters.filter(f=>!mappings.some(m=>m.sourceField===f.field&&m.canonicalConcept==='PRODUCT'));
  const totals=historical.filter(row=>totalFilters.every(f=>f.type==='DATE_RANGE'?Boolean(f.end&&rules.timezone&&dashboardBusinessDay(row[f.field],rules.timezone)!>=f.value&&dashboardBusinessDay(row[f.field],rules.timezone)!<=f.end):f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value));
- const productMetrics=calculateProductMetrics(metricsContext,salesMetricRulesToEngineSemantics(salesRules!),totals,salesRules!.customerHistoryConfirmed===true);
- const salesCustomerMetrics=calculateSalesCustomerMetrics(metricsContext,salesMetricRulesToEngineSemantics(salesRules!),historical,salesRules!.customerHistoryConfirmed===true,normalized.rows.filter(row=>filters.filter(f=>f.type!=='DATE_RANGE').every(f=>f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value)));
- const sales=calculateSalesAnalysisExtendedMetrics(metricsContext,salesMetricRulesToEngineSemantics(salesRules!),historical,salesRules!);
+ const productMetrics=calculateProductMetrics(metricsContext,salesMetricRulesToEngineSemantics(rules as import('../sales/metric-rules').SalesMetricRules),totals,(rules as import('../sales/metric-rules').SalesMetricRules).customerHistoryConfirmed===true);
+ const salesCustomerMetrics=calculateSalesCustomerMetrics(metricsContext,salesMetricRulesToEngineSemantics(rules as import('../sales/metric-rules').SalesMetricRules),historical,(rules as import('../sales/metric-rules').SalesMetricRules).customerHistoryConfirmed===true,normalized.rows.filter(row=>filters.filter(f=>f.type!=='DATE_RANGE').every(f=>f.type==='MISSING'?row[f.field]===null||row[f.field]===undefined:row[f.field]!==null&&row[f.field]!==undefined&&String(row[f.field])===f.value)));
+ const sales=calculateSalesAnalysisExtendedMetrics(metricsContext,salesMetricRulesToEngineSemantics(rules as import('../sales/metric-rules').SalesMetricRules),historical,rules as import('../sales/metric-rules').SalesMetricRules);
  const outcomes=[...calculate(rows),...marketing,...inventory,...operations,...productMetrics,...salesCustomerMetrics,...sales].map(m=>rows.length?m:{...m,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'});
  let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
  if(periods){
