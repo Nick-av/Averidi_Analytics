@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { createHash } from "node:crypto";
 import { dashboardDb } from "../server/db";
 import { readDashboardObject,writeDashboardObject,dashboardStorageKey,dashboardWorkspaceArtifactKey } from "../server/storage";
-import { prepareDashboardFile } from "../engines/ingestion/ingest";
+import { prepareDashboardFile,validateRowIdentity } from "../engines/ingestion/ingest";
 import { createPreparedDatasetManifest } from "../engines/ingestion/prepared-manifest";
 import { understandPreparedDataset,safeObservedRecordRules } from "../features/datasets/understanding";
 
@@ -25,7 +25,7 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
   const {datasetId,versionId}=payload.data;
   const version=await dashboardDb.dashboardDatasetVersion.findFirst({
     where:{id:versionId,datasetId,status:"PENDING",dataset:{workspaceId:job.workspaceId}},
-    select:{importMode:true,sourceFormat:true,sourceWorksheetName:true,storageKey:true,fileSize:true,checksum:true,dataset:{select:{id:true,status:true,sourceId:true,source:{select:{kind:true}}}}},
+    select:{importMode:true,recordIdentityField:true,sourceFormat:true,sourceWorksheetName:true,storageKey:true,fileSize:true,checksum:true,dataset:{select:{id:true,status:true,sourceId:true,source:{select:{kind:true}}}}},
   });
   if(!version || version.dataset.status==="ARCHIVED")throw new Error("DATASET_UNAVAILABLE");
   if(version.storageKey!==dashboardStorageKey(job.workspaceId,datasetId,versionId))throw new Error("DATASET_UNAVAILABLE");
@@ -37,6 +37,13 @@ export async function processDatasetProfileJob(job:{id:string;workspaceId:string
   if(createHash("sha256").update(bytes).digest("hex")!==version.checksum)throw new Error("Dataset version checksum mismatch.");
   const fileName="dataset."+payload.data.format;
   const prepared=await prepareDashboardFile({bytes,fileName,worksheetName:payload.data.worksheetName,csvDelimiter:payload.data.csvDelimiter,preserveTextFields:payload.data.preserveTextFields});
+  // APPEND/SYNCHRONIZE already resolve overlap semantics before this worker runs.
+  // Revalidate the chosen identity on the canonical prepared output; never use it
+  // here as permission to discard rows.
+  if(version.importMode==="APPEND"||version.importMode==="SYNCHRONIZE"){
+    if(!version.recordIdentityField)throw new Error("RECORD_IDENTITY_REQUIRED");
+    validateRowIdentity(prepared.rows,version.recordIdentityField);
+  }
   // Immutable, separately stored snapshots keep original parsed values and normalized
   // analysis values independently accessible without altering the uploaded source.
   const rawArtifactKey=dashboardWorkspaceArtifactKey("processed",job.workspaceId,versionId+"-raw");
