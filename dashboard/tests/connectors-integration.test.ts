@@ -55,7 +55,7 @@ test('all eight connectors: scoped credentials, OAuth/renewal/revocation, persis
     const rotated=await Promise.all(Array.from({length:3},()=>usableConnectorCredential(workspaceId,created.connectorId,fixture.transport)));
     assert.equal(fixture.refreshes,1,'concurrent refresh must rotate once');assert.ok(rotated.every(result=>result.credential.accessToken==='access-'+provider+'-1'));
    }
-   const preview=await previewConnector(actor,workspaceId,created.connectorId);
+   const preview=await previewConnector(actor,workspaceId,created.connectorId,fixture.transport);
    assert.ok(preview.rowCount>0,provider+' preview must return source rows');
    assert.equal(await db.dashboardDatasetVersion.count({where:{datasetId:created.datasetId}}),0,'Preview must not create or import a dataset version');
    const queued=await queueConnectorImport(actor,workspaceId,created.connectorId,'confirm_'+provider,preview.connectorRevision);
