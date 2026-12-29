@@ -50,6 +50,17 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
    if(interpretation.spendAggregation.status==='AMBIGUOUS'||interpretation.spendAggregation.status==='NOT_PRESENT')return fail('Marketing spend is missing or its repeated-row relationship is ambiguous. CAC is unavailable without a supported spend total.','UNAVAILABLE');
    const campaignGrainSpend=interpretation.rowGrain.level==='CAMPAIGN'&&Boolean(interpretation.spendAggregation.campaignField)&&interpretation.rowGrain.keyFields.includes(interpretation.spendAggregation.campaignField!);
    if(!interpretation.spendAggregation.campaignField||!interpretation.spendAggregation.dateField&&!campaignGrainSpend)return fail('Campaign/date scope does not establish a compatible spend population for the source-attributed new-customer count. CAC is unavailable.','UNAVAILABLE');
+   const spendSource=interpretation.spendAggregation.field;
+   const campaignSource=interpretation.spendAggregation.campaignField;
+   const dateSource=interpretation.spendAggregation.dateField;
+   const channelSource=interpretation.spendAggregation.channelField;
+   const populationKey=(row:DashboardRow)=>JSON.stringify([row[campaignSource],dateSource?row[dateSource]:'CAMPAIGN_GRAIN',channelSource?row[channelSource]:null]);
+   const acquisitionRows=projected.filter(row=>row[population.acquisitionField!]!==null&&row[population.acquisitionField!]!==undefined&&row[population.acquisitionField!]!=='' );
+   const spendPopulationRows=projected.filter(row=>typeof row[spendSource!]==='number'&&Number.isFinite(row[spendSource!] as number));
+   const completePopulationKeys=(rows:DashboardRow[])=>rows.every(row=>row[campaignSource]!==null&&row[campaignSource]!==undefined&&row[campaignSource]!==''&&(!dateSource||row[dateSource]!==null&&row[dateSource]!==undefined&&row[dateSource]!=='')&&(!channelSource||row[channelSource]!==null&&row[channelSource]!==undefined&&row[channelSource]!=='' ));
+   const acquisitionKeys=new Set(acquisitionRows.map(populationKey));
+   const spendKeys=new Set(spendPopulationRows.map(populationKey));
+   if(!acquisitionRows.length||!spendPopulationRows.length||!completePopulationKeys(acquisitionRows)||!completePopulationKeys(spendPopulationRows)||acquisitionKeys.size!==spendKeys.size||[...acquisitionKeys].some(key=>!spendKeys.has(key)))return fail('Source-attributed new-customer rows and marketing spend do not cover the same complete campaign/date/channel population. CAC is withheld rather than combining incompatible populations.','UNAVAILABLE');
    const acquisitionMapping=eligibleMetricMappings(ctx.mappings,'MARKETING_ACQUISITIONS');
    const customerMapping=eligibleMetricMappings(ctx.mappings,'CUSTOMER');
    if(acquisitionMapping.length!==1||acquisitionMapping[0].sourceField!==population.acquisitionField||customerMapping.length!==1||customerMapping[0].sourceField!==population.entityField)return fail('The source-attributed acquisition count and unique customer identity do not match the independently inferred Marketing population. CAC is unavailable.','UNAVAILABLE');
