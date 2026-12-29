@@ -178,7 +178,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    ?{field:recorded.field+(interpreted.revenueBasis.taxIncluded===true&&tax?.field?', '+tax.field:''),value:recorded.value-(interpreted.revenueBasis.taxIncluded===true?(tax?.value??0):0)}
    :null;
   const revenueBasisUsesRecorded=Boolean(supportedRevenueBasis&&recorded&&supportedRevenueBasis.field.split(', ').includes(recorded.field));
-  const grossProfitRevenueBasis=supportedRevenueBasis?.value!==null&&supportedRevenueBasis&&(!revenueBasisUsesRecorded||recordedTaxTreatmentSupported)
+  const grossProfitRevenueBasis=supportedRevenueBasis?.value!==null&&supportedRevenueBasis&&recordedTaxTreatmentSupported
    ?revenueBasisUsesRecorded?recordedProfitRevenue:supportedRevenueBasis
    :null;
   const profitRevenueBasis=grossProfitRevenueBasis??recordedProfitRevenue;
