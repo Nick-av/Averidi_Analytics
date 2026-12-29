@@ -12,8 +12,9 @@ export function financeAutomaticDefaults(
   :interpretation.rowGrain.level==='DOCUMENT'
    ?(interpretation.rowGrain.keyFields.some(field=>/invoice/i.test(field))?'INVOICE':'ORDER')
    :interpretation.rowGrain.level==='TRANSACTION'?'TRANSACTION':'RECORD';
- const currency=interpretation.currency.values.length===1?interpretation.currency.values[0]:null;
- const currencyMode=interpretation.currency.mode==='MULTI'?'MULTI':currency?'SINGLE':'UNSPECIFIED';
+ const previousCurrency=typeof previous.currency==='string'&&/^[A-Z]{3}$/.test(previous.currency)?previous.currency:null;
+ const currency=interpretation.currency.field?(interpretation.currency.values.length===1?interpretation.currency.values[0]:null):previous.currencyMode==='SINGLE'?previousCurrency:null;
+ const currencyMode=interpretation.currency.field?interpretation.currency.mode:previous.currencyMode==='SINGLE'&&previousCurrency?'SINGLE':previous.currencyMode==='MULTI'?'MULTI':'UNSPECIFIED';
  return {
   versionId,grain:grain as FinanceMetricRules['grain'],
   currency,currencyMode,
