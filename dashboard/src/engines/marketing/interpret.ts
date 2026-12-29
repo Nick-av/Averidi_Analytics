@@ -72,7 +72,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
     confirmedMappings.push({sourceField:field.name,canonicalConcept:field.concept,confidence:field.confidence,evidence:field.evidence});
     continue;
    }
-   if(numericConcepts.has(field.concept)&&!data.rows.some(row=>typeof row[field.name]==='number'&&Number.isFinite(row[field.name])))continue;
+   if(numericConcepts.has(field.concept)&&!data.rows.some(row=>typeof row[field.name]==='number'&&Number.isFinite(row[field.name]))&&!(field.concept==='MARKETING_ACQUISITIONS'&&data.rows.length>0&&data.rows.every(row=>typeof row[field.name]==='boolean')))continue;
    if(dateConcepts.has(field.concept)&&!data.rows.some(row=>typeof row[field.name]==='string'&&/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(String(row[field.name]))&&!Number.isNaN(Date.parse(String(row[field.name])))))continue;
    if(['CUSTOMER','IDENTIFIER','ORDER','INVOICE','LINE_ITEM'].includes(field.concept)&&!field.complete)continue;
    if(field.concept==='IDENTIFIER'&&!field.unique)continue;
