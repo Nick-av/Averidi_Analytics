@@ -84,7 +84,7 @@ export type FinanceInterpretation={
  currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';conflict:boolean;evidence:string};
  repeatedDocumentTotals:{fields:string[];documentField:string|null;repeatedFields:string[];evidence:string[]};
  cancellation:{statusField:string|null;excludedStatuses:string[];excludedRows:number;evidence:string};
- revenueBasis:{recordedField:string|null;recordedMatches:'GROSS'|'NET'|'UNKNOWN';discountsAligned:boolean|null;refundsAligned:boolean|null;refundRelationshipEvidence:string;returnsAligned:boolean|null;returnAmountAligned:boolean|null;returnQuantityAligned:boolean|null;taxAligned:boolean|null;shippingAligned:boolean|null;taxIncluded:boolean|null;shippingIncluded:boolean|null;taxShippingIncluded:boolean|null;evidence:string};
+ revenueBasis:{recordedField:string|null;recordedMatches:'GROSS'|'NET'|'UNKNOWN';discountIncluded:boolean|null;refundIncluded:boolean|null;discountsAligned:boolean|null;refundsAligned:boolean|null;refundRelationshipEvidence:string;returnsAligned:boolean|null;returnAmountAligned:boolean|null;returnQuantityAligned:boolean|null;taxAligned:boolean|null;shippingAligned:boolean|null;taxIncluded:boolean|null;shippingIncluded:boolean|null;taxShippingIncluded:boolean|null;evidence:string};
  warnings:string[];notes:string[];
 };
 export function interpretFinance(data:DashboardPreparedData,overrides:Record<string,FinanceFieldRole>={},overrideSources:Record<string,'AUTO'|'USER'>={}):FinanceInterpretation{
@@ -224,7 +224,35 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const matches=(left:(row:DashboardRow)=>number|null,right:(row:DashboardRow)=>number|null)=>activeRows.length>0&&activeRows.every(row=>{const a=left(row),b=right(row);return a!==null&&b!==null&&close(a,b);});
  const matchesGross=Boolean(recordedField&&(grossField||netField&&adjustmentsComplete)&&matches(row=>rowAmount(row,recordedField),grossAmount));
  const matchesNet=Boolean(recordedField&&(netField||grossField&&adjustmentsComplete)&&matches(row=>rowAmount(row,recordedField),netAmount));
- const recordedMatches:FinanceInterpretation['revenueBasis']['recordedMatches']=matchesGross&&matchesNet?'UNKNOWN':matchesGross?'GROSS':matchesNet?'NET':'UNKNOWN';
+ const adjustmentInclusionMatches:Set<string>[]=[];
+ if(recordedField&&adjustmentsComplete&&!unresolvedAdjustmentAlignment&&adjustmentFields.length){
+  for(let mask=0;mask<(1<<adjustmentFields.length);mask++){
+   const included=new Set(adjustmentFields.filter((_,index)=>(mask&(1<<index))!==0));
+   const grossMatch=Boolean(grossField&&activeRows.length&&activeRows.every(row=>{
+    const recorded=rowAmount(row,recordedField),gross=rowAmount(row,grossField);
+    if(recorded===null||gross===null)return false;
+    const effect=adjustmentFields.filter(source=>included.has(source)).reduce((total,source)=>total+(rowAmount(row,source)??0)*(adjustmentFactors.get(source)??0),0);
+    return close(recorded,gross+effect);
+   }));
+   const netMatch=Boolean(netField&&activeRows.length&&activeRows.every(row=>{
+    const recorded=rowAmount(row,recordedField),net=rowAmount(row,netField);
+    if(recorded===null||net===null)return false;
+    const effect=adjustmentFields.filter(source=>!included.has(source)).reduce((total,source)=>total+(rowAmount(row,source)??0)*(adjustmentFactors.get(source)??0),0);
+    return close(recorded,net-effect);
+   }));
+   if(grossMatch||netMatch)adjustmentInclusionMatches.push(included);
+  }
+ }
+ const inclusionFor=(source:string|null,aligned:boolean|null):boolean|null=>{
+  if(!source||aligned!==true||!adjustmentInclusionMatches.length)return null;
+  const states=new Set(adjustmentInclusionMatches.map(included=>included.has(source)));
+  return states.size===1?[...states][0]:null;
+ };
+ const discountIncluded=inclusionFor(discountField,discountsAligned),refundIncluded=inclusionFor(refundField,refundsAligned);
+ const inclusionStates=adjustmentFields.map(source=>inclusionFor(source,source===discountField?discountsAligned:refundsAligned));
+ const allAdjustmentsIncluded=inclusionStates.length>0&&inclusionStates.every(value=>value===true);
+ const noAdjustmentsIncluded=inclusionStates.length>0&&inclusionStates.every(value=>value===false);
+ const recordedMatches:FinanceInterpretation['revenueBasis']['recordedMatches']=matchesGross&&matchesNet?'UNKNOWN':allAdjustmentsIncluded?'NET':noAdjustmentsIncluded?'GROSS':matchesGross?'GROSS':matchesNet?'NET':'UNKNOWN';
  const taxShippingComplete=Boolean(recordedField&&(netField||grossField&&adjustmentsComplete)&&(taxField||shippingField)&&activeRows.length&&activeRows.every(row=>rowAmount(row,recordedField)!==null&&netAmount(row)!==null)&&(!taxField||taxAligned===true)&&(!shippingField||shippingAligned===true));
  const taxHasAmount=Boolean(taxField&&activeRows.some(row=>rowAmount(row,taxField)!==null&&rowAmount(row,taxField)!==0));
  const shippingHasAmount=Boolean(shippingField&&activeRows.some(row=>rowAmount(row,shippingField)!==null&&rowAmount(row,shippingField)!==0));
@@ -236,8 +264,8 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const taxIncluded: boolean|null=taxHasAmount?(matchesWithTax||matchesWithBoth?true:matchesNetOnly||matchesWithShipping?false:null):null;
  const shippingIncluded: boolean|null=shippingHasAmount?(matchesWithShipping||matchesWithBoth?true:matchesNetOnly||matchesWithTax?false:null):null;
  const taxShippingIncluded: boolean|null=taxIncluded===true||shippingIncluded===true?true:taxIncluded===false&&shippingIncluded===false?false:null;
- const revenueBasisEvidence=[recordedMatches!=='UNKNOWN'?'Recorded revenue matches the directly identified '+recordedMatches.toLowerCase()+' revenue basis on every active row.':'Recorded revenue gross/net basis is not established by complete row-level reconciliation.',taxIncluded===true?'Recorded revenue includes separately recorded tax.':taxIncluded===false?'Recorded revenue excludes separately recorded tax.':'Tax inclusion is not established.',shippingIncluded===true?'Recorded revenue includes separately recorded shipping.':shippingIncluded===false?'Recorded revenue excludes separately recorded shipping.':'Shipping inclusion is not established.'].join(' ');
- const revenueBasis:FinanceInterpretation['revenueBasis']={recordedField,recordedMatches,discountsAligned,refundsAligned,refundRelationshipEvidence,returnsAligned,returnAmountAligned,returnQuantityAligned,taxAligned,shippingAligned,taxIncluded,shippingIncluded,taxShippingIncluded,evidence:revenueBasisEvidence};
+ const revenueBasisEvidence=[recordedMatches!=='UNKNOWN'?'Recorded revenue matches the directly identified '+recordedMatches.toLowerCase()+' revenue basis on every active row.':'Recorded revenue gross/net basis is not established by complete row-level reconciliation.',discountIncluded===true?'Recorded revenue includes the separately recorded discount.':discountIncluded===false?'Recorded revenue excludes the separately recorded discount.':'Discount inclusion is not established.',refundIncluded===true?'Recorded revenue includes the separately recorded refund.':refundIncluded===false?'Recorded revenue excludes the separately recorded refund.':'Refund inclusion is not established.',taxIncluded===true?'Recorded revenue includes separately recorded tax.':taxIncluded===false?'Recorded revenue excludes separately recorded tax.':'Tax inclusion is not established.',shippingIncluded===true?'Recorded revenue includes separately recorded shipping.':shippingIncluded===false?'Recorded revenue excludes separately recorded shipping.':'Shipping inclusion is not established.'].join(' ');
+ const revenueBasis:FinanceInterpretation['revenueBasis']={recordedField,recordedMatches,discountIncluded,refundIncluded,discountsAligned,refundsAligned,refundRelationshipEvidence,returnsAligned,returnAmountAligned,returnQuantityAligned,taxAligned,shippingAligned,taxIncluded,shippingIncluded,taxShippingIncluded,evidence:revenueBasisEvidence};
  const warnings:string[]=[];
  if(rowGrain.level==='UNKNOWN')warnings.push('Row grain could not be established from a complete unique key.');
  if(cancellation.excludedRows)warnings.push(cancellation.excludedRows+' cancelled/voided/deleted rows are excluded from Finance totals.');
