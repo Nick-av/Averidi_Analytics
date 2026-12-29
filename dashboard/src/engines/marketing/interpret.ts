@@ -37,7 +37,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
   if(field.concept==='IDENTIFIER'&&!field.unique)continue;
   const peers=byConcept.get(field.concept)??[];
   if(field.concept==='MARKETING_CONVERSIONS'){
-   const attributed=(candidate:typeof field)=>/attribut|source[_\\s-]*reported[_\\s-]*(?:conversions|purchases)/i.test(candidate.name)||sourceProvider==='GOOGLE_ADS'&&candidate.name==='source_reported_conversions'||sourceProvider==='GOOGLE_ANALYTICS'&&candidate.name==='source_reported_purchases';
+   const attributed=(candidate:typeof field)=>/attribut|source[_\s-]*reported[_\s-]*(?:conversions|purchases)/i.test(candidate.name)||sourceProvider==='GOOGLE_ADS'&&candidate.name==='source_reported_conversions'||sourceProvider==='GOOGLE_ANALYTICS'&&candidate.name==='source_reported_purchases';
    if(peers.filter(candidate=>attributed(candidate)===attributed(field)).length!==1)continue;
   }else if(peers.length!==1)continue;
   confirmedMappings.push({sourceField:field.name,canonicalConcept:field.concept,confidence:field.confidence,evidence:field.evidence});
@@ -116,7 +116,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const currencyField=currencyCandidates.length===1&&recognized.has(currencyCandidates[0].name)?currencyCandidates[0].name:null;
  const currencyAmbiguous=!currencyField&&currencyCandidates.length>0;
  const monetaryConcepts=['MARKETING_SPEND','ATTRIBUTED_REVENUE','REVENUE','COST'];
- const explicitCurrencyCodes=[...new Set(fields.filter(field=>monetaryConcepts.includes(field.concept)&&recognized.has(field.name)).flatMap(field=>[...field.name.toUpperCase().matchAll(/(?:^|[_\\s-])(USD|EUR|GBP|JPY|CAD|AUD|NZD|CHF|CNY|INR|SGD|HKD)(?=$|[_\\s-])/g)].map(match=>match[1])))];
+ const explicitCurrencyCodes=[...new Set(fields.filter(field=>monetaryConcepts.includes(field.concept)&&recognized.has(field.name)).flatMap(field=>[...field.name.toUpperCase().matchAll(/(?:^|[_\s-])(USD|EUR|GBP|JPY|CAD|AUD|NZD|CHF|CNY|INR|SGD|HKD)(?=$|[_\s-])/g)].map(match=>match[1])))];
  const rowCurrencyValues=currencyField?[...new Set(data.rows.map(row=>String(row[currencyField]??'').trim().toUpperCase()).filter(Boolean))]:[];
  const currencyConflict=Boolean(currencyField&&explicitCurrencyCodes.length&&(explicitCurrencyCodes.length!==1||rowCurrencyValues.some(value=>value!==explicitCurrencyCodes[0])));
  const currencyValues=currencyField?[...new Set([...rowCurrencyValues,...explicitCurrencyCodes])]:explicitCurrencyCodes;
