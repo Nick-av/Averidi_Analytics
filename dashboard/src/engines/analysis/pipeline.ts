@@ -78,12 +78,28 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  filters=population.filters;
  const resolvedQuery={...query,filters:population.queryFilters};
  const operationsEvidence=scope==='OPERATIONS'?inferOperationsStructure({...prepared,rows}):undefined;
- if(scope==='OPERATIONS'){
+ if(isolated){
+  // Row-grain uncertainty is a calculation constraint, not proof that the prepared
+  // dataset is unusable. Each domain engine owns the measures that need a unique grain.
   const grainIssues=issues.filter(issue=>issue.code==='ROW_GRAIN');
-  if(grainIssues.length&&grainIssues.length===issues.length){
-   issues.length=0;
-   warnings.push({code:'OPERATIONS_ROW_GRAIN_UNRESOLVED',message:'A unique operational row key was not established. Row-grain uncertainty is handled per measure; unrelated measures are not globally blocked.'});
+  if(grainIssues.length){
+   for(const issue of grainIssues)warnings.push({code:scope+'_ROW_GRAIN_UNRESOLVED',message:issue.message+' Only measures that require this grain should be withheld.'});
+   const retained=issues.filter(issue=>issue.code!=='ROW_GRAIN');
+   issues.splice(0,issues.length,...retained);
   }
+  // Finance independently checks unresolved duplicate rows and withholds additive
+  // amounts. Keep that evidence visible without converting every Finance metric
+  // (including independently supported measures) into a dataset-wide failure.
+  if(scope==='FINANCE'){
+   const duplicateIssues=issues.filter(issue=>issue.code==='DUPLICATE_ROWS_UNRESOLVED');
+   if(duplicateIssues.length){
+    for(const issue of duplicateIssues)warnings.push({code:'FINANCE_AGGREGATION_LIMITED',message:issue.message+' Finance withholds affected additive totals while retaining independently supported measures.'});
+    const retained=issues.filter(issue=>issue.code!=='DUPLICATE_ROWS_UNRESOLVED');
+    issues.splice(0,issues.length,...retained);
+   }
+  }
+ }
+ if(scope==='OPERATIONS'){
   if(operationsEvidence){
    if(operationsEvidence.rowGrain.level==='UNKNOWN'&&!warnings.some(item=>item.code==='OPERATIONS_ROW_GRAIN_UNRESOLVED'))
     warnings.push({code:'OPERATIONS_ROW_GRAIN_UNKNOWN',message:operationsEvidence.rowGrain.evidence});
