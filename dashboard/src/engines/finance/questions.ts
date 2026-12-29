@@ -1,3 +1,3 @@
-/** @deprecated Finance questionnaires were retired. Kept as an empty compatibility surface for older imports. */
+/** @deprecated Finance questionnaires were retired. Empty compatibility API only. */
 export const financeQuestions:readonly never[]=[];
-export function requiredFinanceQuestions():string[]{return [];}
+export function requiredFinanceQuestions(_mappedConcepts?:ReadonlySet<string>,_rules?:Record<string,unknown>):string[]{return [];}
