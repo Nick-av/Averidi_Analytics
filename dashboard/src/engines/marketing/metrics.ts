@@ -71,7 +71,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
 /** Calculate every currency partition independently; missing currency remains unlabelled. */
 export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:MarketingPolicy):MetricOutcome[]{
  const currencyField=ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')?.sourceField;
- if(!currencyField)return calculateMarketingCurrencyGroup({...ctx,currency:ctx.currency&&/^[A-Z]{3}$/.test(ctx.currency)?ctx.currency:null,currencyMode:ctx.currency&&/^[A-Z]{3}$/.test(ctx.currency)?'SINGLE':'UNSPECIFIED'},policy);
+ if(!currencyField)return calculateMarketingCurrencyGroup({...ctx,currency:ctx.currency&&/^[A-Z]{3}$/.test(ctx.currency)?ctx.currency:null,currencyMode:ctx.currencyMode==='MULTI'?'MULTI':ctx.currency&&/^[A-Z]{3}$/.test(ctx.currency)?'SINGLE':'UNSPECIFIED'},policy);
  const groups=new Map<string,DashboardRow[]>();
  const rawCurrencies=new Set<string>();
  for(const row of ctx.rows){const raw=row[currencyField],value=typeof raw==='string'?raw.trim().toUpperCase():'';if(value)rawCurrencies.add(value);const key=!value?'__MISSING__':/^[A-Z]{3}$/.test(value)?value:'__UNRECOGNIZED__';groups.set(key,[...(groups.get(key)??[]),row]);}
