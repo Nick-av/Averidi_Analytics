@@ -97,8 +97,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   if(documentFields.length){
    for(const concept of monetaryConcepts){
     const source=field(concept);if(!source)continue;
-    if(!isDocumentTotalField(source)&&interpreted.rowGrain.level!=='LINE_ITEM'&&interpreted.rowGrain.level!=='TRANSACTION'){
-     for(const keyField of documentFields){const byDocument=new Map<string,number[]>();for(const row of rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}const repeated=[...byDocument.values()].some(values=>values.length>1&&values.every(value=>value===values[0]));if(repeated){const note=source+' repeats identical values within documents, but the inferred grain does not establish a repeated document total; values are retained only as an unclassified source measure.';if(!repeatedNotes.includes(note))repeatedNotes.push(note);}}
+    if(!isDocumentTotalField(source)){
+     for(const keyField of documentFields){const byDocument=new Map<string,number[]>();for(const row of rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}const repeated=[...byDocument.values()].some(values=>values.length>1&&values.every(value=>value===values[0]));if(repeated){repeatedFields.add(source);const note=source+' repeats identical values within document groups, but its field name does not establish whether the value is a document total or an equal row-level amount; its additive total is withheld rather than guessed.';if(!repeatedNotes.includes(note))repeatedNotes.push(note);break;}}
      continue;
     }
     for(const keyField of documentFields){
