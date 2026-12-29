@@ -46,6 +46,8 @@ function FinanceMetricCard({ outcome, label, locale, comparison }: { outcome?: F
         <p>{outcome.definition.description}</p><p>{outcome.definition.formula}</p>
         <p>Currency: {outcome.lineage.currency ?? outcome.currencyLabel ?? 'Not established'} · Source rows: {outcome.lineage.rowCount}</p>
         {outcome.lineage.fields.length ? <p>Confirmed fields: {outcome.lineage.fields.join(', ')}</p> : null}
+        {outcome.evidence?.length ? <p>Evidence: {outcome.evidence.join(' ')}</p> : null}
+        {outcome.warnings?.length ? <ul>{outcome.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul> : null}
       </details> : <p className={styles.reason}>This metric is not part of the current Finance calculation result.</p>}
     </article>
   );
