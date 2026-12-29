@@ -14,7 +14,7 @@ import {resolveComparisonPeriods} from "../metrics/comparison-periods";
 export const ANALYSIS_ENGINE_VERSION=8;
 /** Domain identities are independently bumpable; shared and existing domain identities remain stable. */
 export const OPERATIONS_ANALYSIS_ENGINE_VERSION=ANALYSIS_ENGINE_VERSION*100+2;
-export const FINANCE_ANALYSIS_ENGINE_VERSION=ANALYSIS_ENGINE_VERSION*100+3;
+export const FINANCE_ANALYSIS_ENGINE_VERSION=ANALYSIS_ENGINE_VERSION*100+5;
 export const MARKETING_ANALYSIS_ENGINE_VERSION=ANALYSIS_ENGINE_VERSION*100+4;
 export function analysisEngineVersionForDashboard(dashboardType?:string|null,template?:string){
  const selected=dashboardType??template;
