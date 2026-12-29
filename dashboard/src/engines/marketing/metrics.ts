@@ -19,7 +19,8 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
   ?projected.filter((row,index)=>{if(row[campaignField]===null||row[campaignField]===undefined||row[dateField]===null||row[dateField]===undefined)return true;const key=JSON.stringify([row[campaignField],row[dateField],row[spendField]]);return projected.findIndex(candidate=>JSON.stringify([candidate[campaignField],candidate[dateField],candidate[spendField]])===key)===index;})
   :projected;
  return MARKETING_METRIC_DEFINITIONS.map(definition=>{
-  const mappings=definition.requires.map(concept=>eligibleMetricMappings(ctx.mappings,concept));
+  const concepts=definition.requires.map(concept=>definition.key==='MARKETING_REPORTED_REVENUE'&&concept==='REVENUE'&&eligibleMetricMappings(ctx.mappings,'REVENUE').length===0&&eligibleMetricMappings(ctx.mappings,'PRE_DISCOUNT_SALES').length===1?'PRE_DISCOUNT_SALES':concept);
+  const mappings=concepts.map(concept=>eligibleMetricMappings(ctx.mappings,concept));
   const fields=mappings.flatMap(list=>list.map(item=>item.sourceField));
   const evidenceFields=[...(ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')?[ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')!.sourceField]:[]),...(definition.requires.includes('MARKETING_SPEND')&&policy.marketingSpendAggregationStatus==='DEDUPLICATED'?[campaignField,dateField,ctx.mappings.find(mapping=>mapping.canonicalConcept==='IDENTIFIER'&&/conversion|event/i.test(mapping.sourceField))?.sourceField]:[])].filter((field):field is string=>Boolean(field));
   const lineage={datasetVersionId:ctx.versionId,fields:[...new Set([...fields,...evidenceFields])],rowCount:ctx.rows.length,period:null,currency:ctx.currency,definitionVersion:dashboardDomainMetricGovernanceVersion(definition,"marketing",policy)+"-marketing-v2-"+(policy.marketingSourceAttributedRevenueField??'no-attributed-revenue')+"-"+(policy.marketingSourceAttributedConversionField??'no-attributed-conversions')+"-"+String(policy.marketingSpendAggregationStatus)+"-"+String(policy.marketingDeduplicatedSpendGroups),filters:ctx.appliedFilters??[]};
@@ -36,7 +37,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
   if(definition.key==='ATTRIBUTED_REVENUE'&&!policy.marketingSourceAttributedRevenueField)return fail("Source-reported attributed revenue was not established. Generic revenue and campaign/channel co-occurrence are not treated as attribution.","UNAVAILABLE");
   if(definition.key==='ATTRIBUTED_CONVERSIONS'&&!policy.marketingSourceAttributedConversionField)return fail("Source-reported attributed conversions were not established. Generic conversions remain available as a separate measure.","UNAVAILABLE");
   const totals=new Map<string,number>();
-  for(const concept of definition.requires){
+  for(const [index,concept] of concepts.entries()){
    let sum=0;
    for(const row of concept==='MARKETING_SPEND'?spendRows:projected){
     const n=row[concept];
@@ -46,7 +47,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
     if(concept==='MARKETING_ACQUISITIONS'&&!Number.isSafeInteger(sum))return fail('Acquisition count exceeds supported whole-number precision.','UNAVAILABLE');
     if(!Number.isFinite(sum))return fail("Marketing total exceeds supported numeric precision.","UNAVAILABLE");
    }
-   totals.set(concept,sum);
+   totals.set(definition.requires[index],sum);
   }
   const spend=totals.get("MARKETING_SPEND")??0;
   const revenue=totals.get("ATTRIBUTED_REVENUE")??0;
