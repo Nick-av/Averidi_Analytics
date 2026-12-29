@@ -63,7 +63,7 @@ export function identifyFinanceFields(source:DashboardPreparedData|readonly stri
    if(['ORDER','INVOICE','LINE_ITEM','TRANSACTION'].includes(item.role)&&!complete){score=Math.min(score,0.82);evidence+=' Some identifier values are missing.';}
    if(item.role==='IDENTIFIER'&&!unique){score=Math.min(score,0.82);evidence+=' Values do not form a complete unique key in this prepared version.';}
    if(item.role==='TIME'&&column?.dataType!=='DATE'){score=Math.min(score,0.78);evidence+=' Prepared values do not establish a typed date field.';}
-   if(item.role==='CURRENCY'&&complete){const codes=new Set(values.map(value=>String(value).trim().toUpperCase()));if([...codes].every(value=>/^[A-Z]{3}$/.test(value)))evidence+=' Values contain ISO-style currency codes: '+[...codes].slice(0,8).join(', ')+'.';else score=Math.min(score,0.84);}
+   if(item.role==='CURRENCY'&&complete){const labels=new Set(values.map(value=>String(value).trim().toUpperCase()));evidence+=' Currency values will be kept in separate groups: '+[...labels].slice(0,8).join(', ')+'.';}
    return {...item,score,evidence};
   }).sort((a,b)=>b.score-a.score);
   const saved=prior.get(sourceField),top=enriched[0],ties=enriched.filter(item=>top&&item.score===top.score);
@@ -108,7 +108,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  else if(uniqueDocument)rowGrain={level:uniqueDocument.role==='TRANSACTION'?'TRANSACTION':'DOCUMENT',keyFields:[uniqueDocument.sourceField],evidence:'A complete unique document/transaction identifier establishes one row per document or transaction.'};
  else {const uniqueId=fields.find(field=>field.role==='IDENTIFIER'&&field.unique);if(uniqueId)rowGrain={level:'RECORD',keyFields:[uniqueId.sourceField],evidence:'A complete unique record identifier establishes record-level grain.'};}
  const currencyFields=find('CURRENCY'),currencyField=currencyFields.length===1?currencyFields[0].sourceField:null;
- const currencyValues=currencyField?[...new Set(data.rows.map(row=>String(row[currencyField]??'').trim().toUpperCase()).filter(value=>/^[A-Z]{3}$/.test(value)))]:[];
+ const currencyValues=currencyField?[...new Set(data.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'' ).filter(Boolean))]:[];
  const currency:FinanceInterpretation['currency']={field:currencyField,values:currencyValues,mode:currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED',evidence:currencyField?'Currency codes were read from the prepared currency field.': 'No unambiguous currency-code field was established; monetary values are not assigned an invented currency.'};
  const monetary=fields.filter(field=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'].includes(String(field.role))&&field.numeric);
  const repeated:string[]=[],repeatedEvidence:string[]=[];
