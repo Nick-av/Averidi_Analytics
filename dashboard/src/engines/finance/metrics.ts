@@ -47,11 +47,19 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   :[{currency:typeof rules.currency==='string'&&rules.currency?rules.currency:null,currencyRaw:null,rows:prepared.rows}];
  const unresolvedDuplicateRows=prepared.duplicateCount>0&&(!prepared.duplicateResolution||prepared.duplicateResolution.unresolved>0);
  const duplicateAffectedFields=new Set<string>();
- if(unresolvedDuplicateRows)for(const decision of (prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED')){
-  const sourceRow=prepared.rawRows[decision.sourceRowIndex];if(!sourceRow)continue;
-  let affectedRows:DashboardRow[]=[sourceRow];
-  if(decision.identityField&&present(sourceRow[decision.identityField])){const identity=String(sourceRow[decision.identityField]);affectedRows=prepared.rawRows.filter(row=>String(row[decision.identityField]??'')===identity);}
-  for(const column of prepared.columns)if(column.dataType==='NUMBER'&&affectedRows.some(row=>amount(row,column.name)!==null))duplicateAffectedFields.add(column.name);
+ if(unresolvedDuplicateRows){
+  const provenance=prepared.profile.provenance as {preparedSourceRowIndexes?:number[]}|undefined;
+  const preparedIndexBySource=new Map((provenance?.preparedSourceRowIndexes??[]).map((sourceIndex,index)=>[sourceIndex,index]));
+  for(const decision of (prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED')){
+   const sourceRow=prepared.rawRows[decision.sourceRowIndex];if(!sourceRow)continue;
+   let affectedSourceIndexes=[decision.sourceRowIndex];
+   if(decision.identityField&&present(sourceRow[decision.identityField])){
+    const identity=String(sourceRow[decision.identityField]);
+    affectedSourceIndexes=prepared.rawRows.flatMap((row,index)=>String(row[decision.identityField]??'')===identity?[index]:[]);
+   }
+   const affectedRows=affectedSourceIndexes.map(index=>preparedIndexBySource.get(index)).filter((index):index is number=>index!==undefined).map(index=>prepared.rows[index]);
+   for(const column of prepared.columns)if(column.dataType==='NUMBER'&&affectedRows.some(row=>amount(row,column.name)!==null))duplicateAffectedFields.add(column.name);
+  }
  }
  const filters=query.filters??[];
  const selectedGroups=groups.map(group=>({...group,rows:group.rows.filter(row=>filters.every(filter=>{
