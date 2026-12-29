@@ -30,7 +30,7 @@ export type OperationsMetricRules = z.infer<typeof operationsMetricRulesSchema>;
 export type OperationsMetricEligibilityEvidence={
   periodCoverage:{field:string;start:string|null;end:string|null;distinctPeriods:number;complete:boolean}[];
   repeatedTotals:{measureField:string;groupField:string;groupValue:string;value:number;rowCount:number;evidence:string}[];
-  populationRelationships:{labor:{compatible:boolean;periodAligned:boolean;keyFields:string[];evidence:string};cycle:{compatible:boolean;periodAligned:boolean;keyFields:string[];evidence:string};inspection:{compatible:boolean;periodAligned:boolean;keyFields:string[];evidence:string}};
+  populationRelationships:{labor:{compatible:boolean;sameRecord:boolean;periodAligned:boolean;keyFields:string[];evidence:string};cycle:{compatible:boolean;sameRecord:boolean;periodAligned:boolean;keyFields:string[];evidence:string};inspection:{compatible:boolean;sameRecord:boolean;periodAligned:boolean;keyFields:string[];evidence:string}};
   cycleBasis:{field:string|null;basis:'TOTAL'|'PER_COMPLETION'|'UNKNOWN';evidence:string;alternatives?:{field:string;basis:'TOTAL'|'PER_COMPLETION'|'UNKNOWN';evidence:string}[]};
   defectSemantics:{field:string|null;basis:'DISTINCT_DEFECTIVE_UNITS'|'INCIDENTS_OR_ERRORS'|'UNKNOWN';evidence:string;unitIdentityField?:string|null;alternatives?:{field:string;basis:'DISTINCT_DEFECTIVE_UNITS'|'INCIDENTS_OR_ERRORS';unitIdentityField:string|null;evidence:string}[]};
 };
