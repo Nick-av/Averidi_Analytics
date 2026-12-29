@@ -2,7 +2,7 @@
 
 import { DashboardLayoutGrid, DashboardLayoutItem } from '../studio/DashboardLayoutGrid';
 import type { DashboardLayoutPage } from '../../features/views/layout';
-import type { FinanceDashboardProps } from './finance-dashboard-contracts';
+import type { FinanceDashboardProps, FinanceDashboardMetricOutcome } from './finance-dashboard-contracts';
 import type { MetricOutcome } from '../../engines/metrics/metric-engine';
 import type { DashboardViewData } from '../studio/dashboard-view-contracts';
 import { formatDashboardMetricValue } from '../../engines/metrics/format';
@@ -35,7 +35,7 @@ function valueLabel(outcome: MetricOutcome, locale: string) {
     (outcome.lineage.unit ? (outcome.definition.format === 'CURRENCY' ? ' / ' + outcome.lineage.unit : outcome.definition.format === 'COUNT' ? ' ' + outcome.lineage.unit : '') : '');
 }
 
-function FinanceMetricCard({ outcome, label, locale, comparison }: { outcome?: MetricOutcome; label: string; locale: string; comparison?: FinanceComparison }) {
+function FinanceMetricCard({ outcome, label, locale, comparison }: { outcome?: FinanceDashboardMetricOutcome; label: string; locale: string; comparison?: FinanceComparison }) {
   return (
     <article className={styles.kpiCard}>
       <h3>{label}</h3>
@@ -44,7 +44,7 @@ function FinanceMetricCard({ outcome, label, locale, comparison }: { outcome?: M
       {outcome && comparison ? <p className={styles.reason}>Previous period: {formatDashboardMetricValue(comparison.previous, outcome.definition.format, locale, outcome.lineage.currency)} · Change: {comparison.percentage === null ? 'Unavailable' : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(comparison.percentage)}</p> : null}
       {outcome ? <details className={styles.details}><summary>Calculation basis</summary>
         <p>{outcome.definition.description}</p><p>{outcome.definition.formula}</p>
-        <p>Currency: {outcome.lineage.currency ?? 'Not confirmed'} · Source rows: {outcome.lineage.rowCount}</p>
+        <p>Currency: {outcome.lineage.currency ?? outcome.currencyLabel ?? 'Not established'} · Source rows: {outcome.lineage.rowCount}</p>
         {outcome.lineage.fields.length ? <p>Confirmed fields: {outcome.lineage.fields.join(', ')}</p> : null}
       </details> : <p className={styles.reason}>This metric is not part of the current Finance calculation result.</p>}
     </article>
@@ -109,7 +109,7 @@ export default function FinanceDashboard({ data, title, locale = 'en-US', loadin
         <div className={styles.quality}>
           <span>{data.analysis.quality.selectedRows.toLocaleString(locale)} selected source rows</span>
           <span>Reporting currencies: {[...new Set(outcomes.map(item => item.lineage.currency ?? item.currencyLabel).filter((value): value is string => Boolean(value)))].join(', ') || 'Not established'}</span>
-          <span>Calculation quality: {data.analysis.quality.status}</span>
+          <span>Shared data checks: {data.analysis.quality.status} · Finance measures are assessed independently</span>
         </div>
         <DashboardLayoutGrid>
           {kpiWidgets.length ? <h3 style={{ gridColumn: '1 / -1' }}>Financial overview</h3> : null}
