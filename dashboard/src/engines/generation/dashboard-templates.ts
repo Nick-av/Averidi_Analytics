@@ -26,7 +26,7 @@ export const DASHBOARD_TEMPLATES:{key:DashboardTemplateKey;name:string;descripti
 export function confirmedDashboardMetricKeys(metrics:MetricOutcome[]){
  return new Set(metrics.filter(m=>m.status==="READY"&&typeof m.value==="number"&&Number.isFinite(m.value)&&Boolean(m.lineage?.datasetVersionId)&&m.lineage.rowCount>0).map(m=>m.key));
 }
-export function recommendDashboardTemplates(metrics:MetricOutcome[],marketingReady=false,operationsReady=false,inventoryReady=false){
+export function recommendDashboardTemplates(metrics:MetricOutcome[],_marketingReady=false,operationsReady=false,inventoryReady=false){
  const ready=confirmedDashboardMetricKeys(metrics);
  const operationsKeys=[...DASHBOARD_TEMPLATES.find(template=>template.key==="OPERATIONS")!.primary,...DASHBOARD_TEMPLATES.find(template=>template.key==="OPERATIONS")!.supporting];
  const operationsEligible=operationsKeys.some(key=>ready.has(key));
