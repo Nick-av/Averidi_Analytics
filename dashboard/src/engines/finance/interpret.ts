@@ -183,7 +183,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const netField=find('NET_REVENUE')[0]?.sourceField??null;
  const discountField=find('DISCOUNT')[0]?.sourceField??null,refundField=find('REFUND')[0]?.sourceField??null;
  const taxField=find('TAX')[0]?.sourceField??null,shippingField=find('SHIPPING')[0]?.sourceField??null;
- const activeRows=cancellationField?data.rows.filter(row=>!excludedStatuses.includes(String(row[cancellationField]??'').trim().toLowerCase())):data.rows;
+ const activeRows=data.rows.filter(row=>!cancellationStatusFields.some(source=>isCancellationStatus(String(row[source]??'').trim().toLowerCase())));
  const close=(left:number,right:number)=>Math.abs(left-right)<=Math.max(0.01,Math.max(Math.abs(left),Math.abs(right))*0.000001);
  const rowAmount=(row:DashboardRow,source:string|null)=>source&&numeric(row[source])?row[source] as number:null;
  const rowGrainEstablished=rowGrain.level!=='UNKNOWN';
