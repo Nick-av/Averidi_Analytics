@@ -70,7 +70,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  if(!currencyField&&ambiguousCurrencyMapping)notes.push('A currency-like source field is unresolved or explicitly excluded; monetary totals are withheld rather than combined.');
  if(rules.currencyMode==='MULTI'&&!currencyField)notes.push('Multiple currencies were declared in saved dataset metadata, but no usable currency field is mapped; monetary totals are withheld rather than combined.');
  if(ambiguousCostCandidates.length)notes.push('One or more cost-category fields are ambiguous; total cost is not derived from an incomplete set of cost categories.');
- if(ambiguousTaxShippingCandidates.length)notes.push('Tax or shipping fields are ambiguous; gross/net revenue is not derived using uncertain adjustment treatment.');
+ if(ambiguousTaxShippingCandidates.length)notes.push('Tax or shipping fields are ambiguous; their amounts are not folded into gross or net revenue.');
  if(qualityStatus==='FAIL')notes.push('Shared dataset checks reported a quality issue. Finance applies field- and measure-specific safeguards so an unrelated issue does not suppress every financial measure.');
  if(unresolvedDuplicateRows)notes.push('Unresolved duplicate source rows remain. Additive financial totals are withheld because the affected rows cannot be safely distinguished.');
  const outcomes:FinanceMetricOutcome[]=[];
@@ -89,13 +89,15 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const tax=sum(['TAX']),shipping=sum(['SHIPPING']);
   const cogs=sum(['COGS']),operating=sum(['OPERATING_EXPENSE']),otherCost=sum(['OTHER_COST']);
   const costDirect=sum(['COST']);
-  const adjustmentSignsSupported=Boolean(discount&&refund&&rows.every(row=>{const discountValue=amount(row,discount.field),refundValue=amount(row,refund.field);return discountValue!==null&&refundValue!==null&&discountValue>=0&&refundValue>=0;}));
-  const taxShippingDoNotConfound=!ambiguousTaxShippingCandidates.length&&(!tax||tax.value===0)&&(!shipping||shipping.value===0);
-    const grossDerived= (!grossDirect||grossDirect.value===null)&&netDirect&&discount&&refund&&netDirect.value!==null&&discount.value!==null&&refund.value!==null&&adjustmentSignsSupported&&taxShippingDoNotConfound
-   ?{field:[netDirect.field,discount.field,refund.field].join(', '),value:netDirect.value+discount.value+refund.value}:null;
+  const adjustmentMeasures=[discount,refund].filter((measure):measure is {field:string;value:number|null}=>Boolean(measure));
+  const adjustmentSignsSupported=adjustmentMeasures.length>0&&adjustmentMeasures.every(measure=>measure.value!==null&&rows.every(row=>{const value=amount(row,measure.field);return value!==null&&value>=0;}));
+  const adjustmentTotal=adjustmentSignsSupported?adjustmentMeasures.reduce((total,measure)=>total+(measure.value??0),0):null;
+  const adjustmentFields=adjustmentMeasures.map(measure=>measure.field);
+  const grossDerived=(!grossDirect||grossDirect.value===null)&&netDirect&&netDirect.value!==null&&adjustmentTotal!==null
+   ?{field:[netDirect.field,...adjustmentFields].join(', '),value:netDirect.value+adjustmentTotal}:null;
   const grossRevenue=grossDirect?.value!==null&&grossDirect?grossDirect:grossDerived;
-  const netDerived=(!netDirect||netDirect.value===null)&&grossDirect&&discount&&refund&&grossDirect.value!==null&&discount.value!==null&&refund.value!==null&&adjustmentSignsSupported&&taxShippingDoNotConfound
-   ?{field:[grossDirect.field,discount.field,refund.field].join(', '),value:grossDirect.value-discount.value-refund.value}:null;
+  const netDerived=(!netDirect||netDirect.value===null)&&grossDirect&&grossDirect.value!==null&&adjustmentTotal!==null
+   ?{field:[grossDirect.field,...adjustmentFields].join(', '),value:grossDirect.value-adjustmentTotal}:null;
   const netRevenue=netDirect?.value!==null&&netDirect?netDirect:netDerived;
   const costParts=[cogs,operating,otherCost].filter((part):part is {field:string;value:number|null}=>Boolean(part));
   const presentCostFields=['COGS','OPERATING_EXPENSE','OTHER_COST'].map(concept=>field(concept)).filter((source):source is string=>Boolean(source));
