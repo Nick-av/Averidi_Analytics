@@ -210,8 +210,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const dateFilter=filters.find(filter=>filter.type==='DATE_RANGE');
   const period=dateFilter?.type==='DATE_RANGE'&&dateFilter.end?{start:dateFilter.value,end:dateFilter.end}:null;
   const lineage=(sources:(string|null|undefined)[],unit?:string)=>({datasetVersionId:versionId,...(unit?{unit}:{}),fields:[...new Set(sources.filter((value):value is string=>Boolean(value)).flatMap(value=>value.split(', ')))],rowCount:rows.length,period,currency,definitionVersion:'finance-independent-v2',filters});
-  const emit=(key:string,value:number|null,sourceFields:(string|null|undefined)[],reason:string|null,format?:'COUNT'|'CURRENCY'|'PERCENT',unit?:string)=>{
-   const definition={...financeDefinition(key),...(format?{format}: {})};
+  const emit=(key:string,value:number|null,sourceFields:(string|null|undefined)[],reason:string|null,format?:'COUNT'|'CURRENCY'|'PERCENT',unit?:string,requires?:string[])=>{
+   const definition={...financeDefinition(key),...(requires?{requires}:{}),...(format?{format}: {})};
    const currencyRequired=definition.format==='CURRENCY';
    const blockedByCurrency=currencyRequired&&(currencyBlocked||groupInterpreted.currency.conflict===true||Boolean(currencyField&&group.currencyRaw==='')||ambiguousCurrencyLabel(group.currencyRaw));
    const outcomeValue=blockedByCurrency?null:value;
@@ -231,7 +231,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const returnsValue=returnsMeasure?.value??null;
   const returnsField=returnsMeasure?.field;
   const returnsReason=returnsValue!==null?'':returnAmount||returnQuantity?'Return amounts or quantities are present but cannot be safely aggregated at an established row grain.':'No return amount or returned quantity was supplied.';
-  emit('RETURNS',returnsValue,[returnsField],returnsReason,usableReturnAmount?'CURRENCY':usableReturnQuantity?'COUNT':'CURRENCY',usableReturnQuantity?returnUnit.label:undefined);
+  emit('RETURNS',returnsValue,[returnsField],returnsReason,usableReturnAmount?'CURRENCY':usableReturnQuantity?'COUNT':'CURRENCY',usableReturnQuantity?returnUnit.label:undefined,usableReturnQuantity?['RETURN_QUANTITY']:['RETURN_AMOUNT']);
   emit('TAX',tax?.value??null,[tax?.field],issueFor(tax,'Tax','No separate tax amount was supplied.'));
   emit('SHIPPING',shipping?.value??null,[shipping?.field],issueFor(shipping,'Shipping','No separate shipping amount was supplied.'));
   emit('COGS',cogs?.value??null,[cogs?.field],issueFor(cogs,'COGS','COGS was not separately identified.'));
