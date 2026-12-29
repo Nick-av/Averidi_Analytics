@@ -94,11 +94,11 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
    if(operationsEvidence.repeatedTotals.length)
     warnings.push({code:'OPERATIONS_REPEATED_TOTALS',message:operationsEvidence.repeatedTotals.length+' potential repeated work-order aggregate values were identified. Affected measures are withheld only where detail identifiers establish repetition.'});
    if(!operationsEvidence.populationRelationships.labor.compatible)
-    warnings.push({code:'OPERATIONS_LABOR_POPULATION_LIMITED',message:'No complete workforce key establishes a compatible labor population. Productivity is unavailable unless workforce and completed-work records can be related safely.'});
+    warnings.push({code:'OPERATIONS_LABOR_POPULATION_LIMITED',message:'No complete, unique workforce or operational-record key establishes the labor aggregation grain. Productivity remains unavailable unless labor hours and completed work can be related safely.'});
    if(!operationsEvidence.populationRelationships.cycle.compatible)
-    warnings.push({code:'OPERATIONS_CYCLE_POPULATION_LIMITED',message:'No complete work-scope key establishes a compatible cycle-time population. Average cycle time is unavailable unless duration and completed-work records can be related safely.'});
+    warnings.push({code:'OPERATIONS_CYCLE_POPULATION_LIMITED',message:'No complete, unique work-order/job/task/line or operational-record key establishes the cycle-time aggregation grain. Average cycle time remains unavailable unless duration and completed work can be related safely.'});
    if(!operationsEvidence.populationRelationships.inspection.compatible)
-    warnings.push({code:'OPERATIONS_INSPECTION_POPULATION_LIMITED',message:'No complete inspection/lot/batch key establishes a compatible inspection population. Defect rate is unavailable unless defective and inspected-unit records can be related safely.'});
+    warnings.push({code:'OPERATIONS_INSPECTION_POPULATION_LIMITED',message:'No complete, unique inspection/sample/lot/batch or operational-record key establishes the inspection-record grain. Defect rate remains unavailable unless defective and inspected units can be related safely.'});
   }
  }
  const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,warnings,sourceRows:prepared.rawRows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
