@@ -49,5 +49,7 @@ export type MarketingCalculationContract = {
   versionId: string;
   context: MetricContext;
   policy: MarketingMetricRules;
+  /** Evidence inferred by Marketing for this exact prepared dataset version. */
+  interpretation: MarketingInterpretation;
 };
 export type MarketingCalculationResult = MetricOutcome[];
