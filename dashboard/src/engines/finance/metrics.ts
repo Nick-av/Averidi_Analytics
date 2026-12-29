@@ -159,8 +159,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   });
   if(mixedAdjustmentSigns&&!groupNotes.includes('Discount or refund fields contain mixed positive and negative signs; derived gross/net revenue is withheld because the sign convention is ambiguous.'))groupNotes.push('Discount or refund fields contain mixed positive and negative signs; derived gross/net revenue is withheld because the sign convention is ambiguous.');
   if(adjustmentMeasures.some(measure=>rows.some(row=>{const value=amount(row,measure.field);return value!==null&&value<0;}))&&!mixedAdjustmentSigns&&!groupNotes.includes('Negative discount/refund values are treated as already signed reductions when deriving revenue.'))groupNotes.push('Negative discount/refund values are treated as already signed reductions when deriving revenue.');
-  const recordedAsGross=revenueBasis.recordedMatches==='GROSS'&&recorded?.value!==null&&recorded?recorded:null;
-  const recordedAsNet=revenueBasis.recordedMatches==='NET'&&recorded?.value!==null&&recorded?recorded:null;
+  const recordedAsGross=!ambiguousRevenueAdjustmentCandidates.length&&revenueBasis.recordedMatches==='GROSS'&&recorded?.value!==null&&recorded?recorded:null;
+  const recordedAsNet=!ambiguousRevenueAdjustmentCandidates.length&&revenueBasis.recordedMatches==='NET'&&recorded?.value!==null&&recorded?recorded:null;
   const grossDerived=(!grossDirect||grossDirect.value===null)&&netDirect&&netDirect.value!==null&&adjustmentNetEffect!==null&&!unresolvedAdjustmentAlignment
    ?{field:[netDirect.field,...adjustmentFields].join(', '),value:netDirect.value-adjustmentNetEffect}:null;
   const grossRevenue=grossDirect?.value!==null&&grossDirect?grossDirect:recordedAsGross??grossDerived;
@@ -179,7 +179,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const hasClassifiedCostFields=Boolean(directTotalCost?.field||costPrimaryField||operating?.field||otherCost?.field);
   const totalCost=directTotalCost?.value!==null&&directTotalCost?directTotalCost:hasClassifiedCostFields?totalCostFromCategories:costDirect;
   if(costDirect&&hasClassifiedCostFields&&!groupNotes.includes('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.'))groupNotes.push('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.');
-  const hasRevenueAdjustments=Boolean(discount?.field||refund?.field);
+  const hasRevenueAdjustments=Boolean(discount?.field||refund?.field||ambiguousRevenueAdjustmentCandidates.length);
   const supportedRevenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:!hasRevenueAdjustments?grossRevenue:null;
   const taxFieldAmbiguous=ambiguousTaxShippingCandidates.some(item=>item.alternatives.includes('TAX'));
   const recordedTaxTreatmentSupported=!taxFieldAmbiguous&&(!tax?.field||Boolean(tax&&tax.value===0&&revenueBasis.taxAligned===true)||revenueBasis.taxIncluded===false||Boolean(revenueBasis.taxIncluded===true&&revenueBasis.taxAligned===true&&tax?.value!==null));
