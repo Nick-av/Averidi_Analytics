@@ -17,6 +17,7 @@ import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import {calculateDashboardMetrics,comparablePeriods,metricComparison,type MetricOutcome} from '../metrics/metric-engine';
 import {evaluateSalesAdjustments,evaluateSalesDecimalMetric} from '../sales/revenue';
 import {calculateOperationsFromContract} from '../operation/metrics';
+import {inferOperationsStructure} from '../operation/interpret';
 import type {OperationsMetricRules} from '../operation/contracts';
 import {calculateDashboardInventoryMetrics} from '../metrics/inventory-metrics';
 import {calculateMarketingFromContract} from '../marketing/metrics';
@@ -92,7 +93,8 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   const operationsContextBase={...metricsContext,dateField:operationsDateField};
   const operationsContext=scope==='OPERATIONS'&&issues.length>0&&issues.every(issue=>issue.code==='ROW_GRAIN')
    ?{...operationsContextBase,qualityStatus:'PASS' as const}:operationsContextBase;
-  operations=calculateOperationsFromContract({versionId,context:operationsContext,policy:rules as OperationsMetricRules});
+  const operationsEvidence=inferOperationsStructure({...prepared,rows});
+  operations=calculateOperationsFromContract({versionId,context:operationsContext,policy:rules as OperationsMetricRules,evidence:operationsEvidence});
  }
  if(scope==='OPERATIONS'){
   const outcomes=rows.length?operations:operations.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
