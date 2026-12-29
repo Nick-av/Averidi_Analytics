@@ -32,7 +32,7 @@ export type FinanceAnalysisConfirmation=z.infer<typeof financeAnalysisConfirmati
 
 export const financeInterpretationSchema=z.object({
  version:z.literal(1),
- fields:z.array(z.object({sourceField:z.string(),role:z.string().nullable(),confidence:z.number().min(0).max(1),evidence:z.array(z.string()),alternatives:z.array(z.string()),ambiguous:z.boolean(),confirmed:z.boolean(),confirmationSource:z.enum(['AUTO','USER']).optional()})),
+ fields:z.array(z.object({sourceField:z.string(),role:z.string().nullable(),confidence:z.number().min(0).max(1),evidence:z.array(z.string()),alternatives:z.array(z.string()),ambiguous:z.boolean(),confirmed:z.boolean(),confirmationSource:z.enum(['AUTO','USER']).optional(),dataType:z.string().optional(),complete:z.boolean().optional(),distinctCount:z.number().optional(),unique:z.boolean().optional(),numeric:z.boolean().optional()})),
  autoConfirmedMappings:z.array(z.object({sourceField:z.string(),canonicalConcept:z.string(),confidence:z.number(),evidence:z.array(z.string()),confirmationSource:z.enum(['AUTO','USER']).optional()})),
  confirmedMappings:z.array(z.object({sourceField:z.string(),canonicalConcept:z.string(),confidence:z.number(),evidence:z.array(z.string()),confirmationSource:z.enum(['AUTO','USER']).optional()})),
  rowGrain:z.object({level:z.enum(["LINE_ITEM","DOCUMENT","TRANSACTION","RECORD","UNKNOWN"]),keyFields:z.array(z.string()),evidence:z.string()}),
