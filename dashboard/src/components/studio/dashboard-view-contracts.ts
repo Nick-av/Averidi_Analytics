@@ -7,6 +7,7 @@ import type { SourceQualityAssessment } from '../../features/data-model/source-q
  * Domain-specific fields belong in the owning dashboard's contract.
  */
 export type DashboardViewData = DashboardWidgetData & {
+  analysis: DashboardWidgetData['analysis'] & { notes?: string[] };
   targets?: DashboardTargetAnnotations;
   qualityAssessment?: SourceQualityAssessment;
 };
