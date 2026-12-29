@@ -38,7 +38,7 @@ const aliases:Record<FinanceFieldRole,string[]>={
 };
 const normalize=(value:string)=>value.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
-const numeric=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
+const numeric=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);\nconst isDocumentTotalField=(field:string)=>/(^|\\b)(total|subtotal|grand total|amount due|balance due|invoice total|order total|document total)(\\b|$)/i.test(normalize(field));
 function namesOf(source:DashboardPreparedData|readonly string[]){return Array.isArray(source)?source:(source as DashboardPreparedData).columns.map(column=>column.name);}
 export function identifyFinanceFields(source:DashboardPreparedData|readonly string[],previous:readonly {sourceField:string;canonicalConcept:string}[]=[]):FinanceFieldInterpretation[]{
  const names=namesOf(source),data=Array.isArray(source)?null:source as DashboardPreparedData;
@@ -138,6 +138,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const documentField=find('ORDER')[0]?.sourceField??find('INVOICE')[0]?.sourceField??find('TRANSACTION')[0]?.sourceField??null;
  if(documentField){
   for(const field of monetary){
+   if(!isDocumentTotalField(field.sourceField))continue;
    const groups=new Map<string,number[]>();
    for(const row of data.rows){const id=row[documentField],value=row[field.sourceField];if(!present(id)||!numeric(value))continue;const key=String(id);groups.set(key,[...(groups.get(key)??[]),value]);}
    const repeatedGroups=[...groups.values()].filter(values=>values.length>1&&values.every(value=>value===values[0]));
