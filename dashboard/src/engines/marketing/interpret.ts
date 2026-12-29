@@ -28,9 +28,15 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const byConcept=new Map<string,typeof fields>();
  for(const field of fields){const list=byConcept.get(field.concept)??[];list.push(field);byConcept.set(field.concept,list);}
  const confirmedMappings:MarketingInterpretation['confirmedMappings']=[];
+ const explicitlyMappedConcepts=new Set(fields.filter(field=>Object.hasOwn(overrides,field.name)).map(field=>field.concept));
  for(const field of fields){
   const canonical=canonicalConcept(field.concept);
   if(!canonical||field.confidence<MARKETING_AUTO_MAPPING_CONFIDENCE||schema.ambiguousFields.includes(field.name))continue;
+  if(Object.hasOwn(overrides,field.name)){
+   confirmedMappings.push({sourceField:field.name,canonicalConcept:field.concept,confidence:field.confidence,evidence:field.evidence});
+   continue;
+  }
+  if(explicitlyMappedConcepts.has(field.concept))continue;
   if(numericConcepts.has(field.concept)&&!data.rows.every(row=>typeof row[field.name]==='number'&&Number.isFinite(row[field.name])))continue;
   if(dateConcepts.has(field.concept)&&!data.rows.every(row=>typeof row[field.name]==='string'&&/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(String(row[field.name]))&&!Number.isNaN(Date.parse(String(row[field.name])))))continue;
   if(['CUSTOMER','IDENTIFIER','ORDER','INVOICE','LINE_ITEM','PRODUCT','CHANNEL','CATEGORY','SUBCATEGORY','CUSTOMER_SEGMENT','GEOGRAPHY','STATUS','SALES_REPRESENTATIVE','SALES_OPPORTUNITY_ID','SALES_OPPORTUNITY_STAGE','SALES_OPPORTUNITY_QUALIFIED'].includes(field.concept)&&!field.complete)continue;
