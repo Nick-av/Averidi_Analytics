@@ -48,6 +48,7 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   const matched=definition.requires.map(key=>eligibleMetricMappings(ctx.mappings,key));
   const lineage={datasetVersionId:ctx.versionId,fields:matched.flatMap(items=>items.map(item=>item.sourceField)),rowCount:ctx.rows.length,period:null,currency:null,definitionVersion:"operations-v2-"+createHash("sha256").update(JSON.stringify({definition,fields:lineageFields(matched)})).digest("hex").slice(0,20),filters:ctx.appliedFilters??[]};
   const reject=(reason:string):MetricOutcome=>({key:definition.key,status:"UNAVAILABLE",value:null,reason,definition,lineage});
+  if(ctx.qualityStatus==="FAIL")return reject("Prepared-data duplicate resolution or other blocking data-quality checks failed.");
   if(!ctx.rows.length)return reject("No operational records are available for this calculation.");
   if(matched.some(items=>items.length!==1))return reject("The required operational source field is missing or has more than one competing mapping.");
   const fields=matched.map(items=>items[0].sourceField);
