@@ -57,7 +57,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const closeRevenue=(left:number,right:number)=>Math.abs(left-right)<=Math.max(0.01,Math.max(Math.abs(left),Math.abs(right))*0.000001);
  const matchesRevenue=(expected:(row:DashboardRow)=>number|null)=>Boolean(reportedField&&data.rows.length&&data.rows.every(row=>{const actual=rowNumber(row,reportedField),value=expected(row);return actual!==null&&value!==null&&closeRevenue(actual,value);}));
  const grossMatches=Boolean(grossField&&reportedField&&matchesRevenue(row=>rowNumber(row,grossField)));
- const netMatches=Boolean(grossField&&reportedField&&adjustmentsComplete&&matchesRevenue(row=>{
+ const netMatches=Boolean(schema.grainKeys.some(key=>key.unique)&&grossField&&reportedField&&adjustmentsComplete&&matchesRevenue(row=>{
   const gross=rowNumber(row,grossField);if(gross===null)return null;
   return gross+adjustmentFields.reduce((total,field)=>total+(rowNumber(row,field)??0)*(adjustmentFactors.get(field)??0),0);
  }));
@@ -68,8 +68,11 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  };
   const acquisitionEntityCandidates=fields.filter(field=>field.concept==='CUSTOMER'&&recognized.has(field.name)&&field.complete);
   const acquisitionEntityField=acquisitionEntityCandidates.length===1?acquisitionEntityCandidates[0].name:null;
+  const acquisitionFields=fields.filter(field=>field.concept==='MARKETING_ACQUISITIONS'&&recognized.has(field.name));
+  const acquisitionField=acquisitionFields.length===1?acquisitionFields[0].name:null;
   const acquisitionOverlapRows=acquisitionEntityField?data.rows.length-new Set(data.rows.map(row=>String(row[acquisitionEntityField]))).size:0;
-  const acquisitionPopulation:MarketingInterpretation['acquisitionPopulation']={entityField:acquisitionEntityField,status:acquisitionEntityCandidates.length>1?'AMBIGUOUS':!acquisitionEntityField?'NO_ENTITY_ID':acquisitionOverlapRows?'AMBIGUOUS':'SAFE',overlapRows:acquisitionOverlapRows,evidence:acquisitionEntityCandidates.length>1?'Multiple complete customer identity fields compete; acquisition overlap cannot be established safely.':!acquisitionEntityField?'No single complete customer identifier was established. Acquisition values remain source-reported counts; unique customer reach is not inferred.':acquisitionOverlapRows?acquisitionOverlapRows+' rows share an existing customer identifier. Acquisition values are not assumed to represent distinct acquired customers.':'A single complete customer identifier is unique across prepared rows; no repeated-customer overlap was detected.'};
+  const acquisitionSourceAttributed=Boolean(acquisitionField&&(/attribut|source reported/i.test(marketingName(acquisitionField))||acquisitionFields[0].evidence.includes('Explicit Marketing interpretation correction.')));
+  const acquisitionPopulation:MarketingInterpretation['acquisitionPopulation']={entityField:acquisitionEntityField,acquisitionField,sourceAttributed:acquisitionSourceAttributed,status:acquisitionFields.length>1||acquisitionEntityCandidates.length>1||acquisitionOverlapRows>0?'AMBIGUOUS':!acquisitionField?'NO_ACQUISITION_FIELD':!acquisitionEntityField?'NO_ENTITY_ID':'SAFE',overlapRows:acquisitionOverlapRows,evidence:acquisitionFields.length>1?'Multiple acquisition-count fields compete; no unique acquisition measure is selected.':!acquisitionField?'No explicit new-customer/acquisition-count field was established; customer identity alone does not establish new acquisitions.':!acquisitionEntityField?'Acquisition field '+acquisitionField+' is present, but no single complete customer identifier establishes unique customers.':acquisitionOverlapRows?acquisitionOverlapRows+' rows share a customer identifier; acquisition values are not treated as unique new customers.':acquisitionSourceAttributed?'A source-attributed acquisition field and a unique customer identifier were established.':'An acquisition field and unique customer identifier were found, but source attribution is not explicit; no attributed-new-customer claim is made.'};
   const sourceMetadataEvidence=sourceProvider==='GOOGLE_ADS'?['Google Ads source API metadata identifies its conversion and conversion-value fields as source-reported advertising outcomes.']:sourceProvider==='GOOGLE_ANALYTICS'?['GA4 source API metadata and session campaign/source-medium dimensions identify source-reported purchase and revenue measures.']:[];
  const attributionEvidence=[...(revenueField?['Source field '+revenueField+' is explicitly source-reported as attributed revenue.']:[]),...(conversionField?['Source field '+conversionField+' is explicitly source-reported as attributed conversions.']:[]),...sourceMetadataEvidence];
  const sourceReported=Boolean(revenueField||conversionField);
@@ -80,21 +83,37 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  let deduplicatedGroups=0,spendStatus:MarketingInterpretation['spendAggregation']['status']=spendField?'SAFE':'NOT_PRESENT';
  const spendEvidence:string[]=[];
  if(spendField){
-  const groups=new Map<string,{values:number[];conversionIds:Set<string>;rows:number}>();
+  const groups=new Map<string,{rows:{amount:number;conversionId:string|null}[] }>();
   const unkeyedSpend:number[]=[];
-  if(campaignField&&dateField)for(const row of data.rows){const amount=row[spendField],campaign=row[campaignField],date=row[dateField];if(typeof amount!=='number'||!Number.isFinite(amount))continue;if(!present(campaign)||!present(date)){unkeyedSpend.push(amount);continue;}const key=JSON.stringify([campaign,date]);const group=groups.get(key)??{values:[],conversionIds:new Set<string>(),rows:0};group.values.push(amount);group.rows++;if(conversionIdField&&present(row[conversionIdField]))group.conversionIds.add(String(row[conversionIdField]));groups.set(key,group);}
-  else for(const row of data.rows){const amount=row[spendField];if(typeof amount==='number'&&Number.isFinite(amount))unkeyedSpend.push(amount);}
-  const repeated=[...groups.values()].filter(group=>group.rows>1&&group.values.every(value=>value===group.values[0]));
+  if(campaignField&&dateField)for(const row of data.rows){
+   const amount=row[spendField],campaign=row[campaignField],date=row[dateField];
+   if(typeof amount!=='number'||!Number.isFinite(amount))continue;
+   if(!present(campaign)||!present(date)){unkeyedSpend.push(amount);continue;}
+   const key=JSON.stringify([campaign,date]),group=groups.get(key)??{rows:[]};
+   group.rows.push({amount,conversionId:conversionIdField&&present(row[conversionIdField])?String(row[conversionIdField]):null});groups.set(key,group);
+  }else for(const row of data.rows){const amount=row[spendField];if(typeof amount==='number'&&Number.isFinite(amount))unkeyedSpend.push(amount);}
+  const repeated=[...groups.values()].flatMap(group=>{
+   const buckets=new Map<number,{rows:{amount:number;conversionId:string|null}[]}>();
+   for(const row of group.rows)buckets.set(row.amount,{rows:[...(buckets.get(row.amount)?.rows??[]),row]});
+   return [...buckets.values()].filter(bucket=>bucket.rows.length>1);
+  });
   const unkeyedCounts=new Map<number,number>();for(const value of unkeyedSpend)unkeyedCounts.set(value,(unkeyedCounts.get(value)??0)+1);
   const repeatedUnkeyed=[...unkeyedCounts.values()].some(count=>count>1);
-  if(repeated.length||repeatedUnkeyed){const safe=!repeatedUnkeyed&&Boolean(conversionIdField)&&repeated.every(group=>group.conversionIds.size===group.rows);if(safe){spendStatus='DEDUPLICATED';deduplicatedGroups=repeated.length;spendEvidence.push('Identical spend repeats within campaign/date groups with a distinct conversion identifier on every row; each proven spend record is counted once.');}else{spendStatus='AMBIGUOUS';spendEvidence.push('Repeated spend values were found, but campaign/date/conversion evidence does not prove every repeated value represents the same spend record. No rows are silently discarded.');}}
-  else spendEvidence.push(campaignField&&dateField?'No identical spend repetition was found within complete campaign/date groups; source spend rows are retained.':'No repeated spend values were found; source spend rows are retained. Campaign/date keys were not both available.');
+  if(repeated.length||repeatedUnkeyed){
+   const safe=!repeatedUnkeyed&&Boolean(conversionIdField)&&repeated.every(bucket=>bucket.rows.every(row=>row.conversionId!==null)&&new Set(bucket.rows.map(row=>row.conversionId)).size===bucket.rows.length);
+   if(safe){spendStatus='DEDUPLICATED';deduplicatedGroups=repeated.length;spendEvidence.push('Repeated spend values were identified within campaign/date groups, including groups that also contain other spend amounts. Every repeated-value group has a distinct conversion/event identifier per row, supporting one spend record repeated across conversion rows.');}
+   else{spendStatus='AMBIGUOUS';spendEvidence.push('Repeated spend values were found, but conversion/event identifiers do not establish which values represent one spend record. No rows are silently discarded.');}
+  }
  }
  const currencyCandidates=fields.filter(field=>field.concept==='CURRENCY');
  const currencyField=currencyCandidates.length===1&&recognized.has(currencyCandidates[0].name)?currencyCandidates[0].name:null;
  const currencyAmbiguous=!currencyField&&currencyCandidates.length>0;
- const currencyValues=currencyField?[...new Set(data.rows.map(row=>String(row[currencyField]??'').trim().toUpperCase()).filter(Boolean))]:[...new Set(fields.filter(field=>['MARKETING_SPEND','ATTRIBUTED_REVENUE','REVENUE','COST'].includes(field.concept)).flatMap(field=>[...field.name.toUpperCase().matchAll(/(?:^|[_\s-])(USD|EUR|GBP|JPY|CAD|AUD|NZD|CHF|CNY|INR|SGD|HKD)(?=$|[_\s-])/g)].map(match=>match[1])))];
- const currencyMode:MarketingInterpretation['currency']['mode']=currencyAmbiguous||currencyValues.length>1?'MULTI':currencyValues.length===1&&/^[A-Z]{3}$/.test(currencyValues[0])?'SINGLE':'UNSPECIFIED';
+ const monetaryConcepts=['MARKETING_SPEND','ATTRIBUTED_REVENUE','REVENUE','COST'];
+ const explicitCurrencyCodes=[...new Set(fields.filter(field=>monetaryConcepts.includes(field.concept)&&recognized.has(field.name)).flatMap(field=>[...field.name.toUpperCase().matchAll(/(?:^|[_\\s-])(USD|EUR|GBP|JPY|CAD|AUD|NZD|CHF|CNY|INR|SGD|HKD)(?=$|[_\\s-])/g)].map(match=>match[1])))];
+ const rowCurrencyValues=currencyField?[...new Set(data.rows.map(row=>String(row[currencyField]??'').trim().toUpperCase()).filter(Boolean))]:[];
+ const currencyConflict=Boolean(currencyField&&explicitCurrencyCodes.length&&(explicitCurrencyCodes.length!==1||rowCurrencyValues.some(value=>value!==explicitCurrencyCodes[0])));
+ const currencyValues=currencyField?[...new Set([...rowCurrencyValues,...explicitCurrencyCodes])]:explicitCurrencyCodes;
+ const currencyMode:MarketingInterpretation['currency']['mode']=currencyAmbiguous||currencyConflict||currencyValues.length>1?'MULTI':currencyValues.length===1&&/^[A-Z]{3}$/.test(currencyValues[0])?'SINGLE':'UNSPECIFIED';
  const conversionGrainField=fields.find(field=>field.concept==='IDENTIFIER'&&/conversion|event/i.test(field.name)&&field.unique&&recognized.has(field.name));
  const campaignGrainField=fields.find(field=>field.concept==='CAMPAIGN'&&recognized.has(field.name));
  const dateGrainField=fields.find(field=>field.concept==='TIME'&&recognized.has(field.name));
@@ -111,5 +130,5 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
   attribution:{sourceReported,revenueField,conversionField,evidence:attributionEvidence.length?attributionEvidence:['No explicit source-attribution field was established; campaign/channel co-occurrence is not attribution evidence.']},
    revenueBasis,acquisitionPopulation,
   spendAggregation:{status:spendStatus,field:spendField,campaignField,dateField,conversionField:conversionIdField,deduplicatedGroups,evidence:spendEvidence},
-  currency:{field:currencyField,values:currencyValues,mode:currencyMode,evidence:currencyField?'Currency inferred from source field '+currencyField+'.':currencyAmbiguous?'Currency field mapping is ambiguous; monetary measures are not combined across an unresolved currency field.':currencyValues.length?'Currency inferred from explicit currency codes in monetary field names.':'No reliable source currency field or explicit currency code was established; monetary values remain unlabelled.'},rowGrain};
+  currency:{field:currencyField,values:currencyValues,mode:currencyMode,conflict:currencyConflict,evidence:currencyConflict?'Currency values in '+currencyField+' conflict with explicit currency codes embedded in monetary source-field names; monetary calculations are withheld rather than mixing incompatible units.':currencyField&&rowCurrencyValues.length?'Currency values were inferred from '+currencyField+' and checked against explicit monetary-field currency codes; separate currency values remain separate groups.':currencyAmbiguous?'Currency field mapping is ambiguous; monetary measures are not combined across an unresolved currency field.':currencyValues.length?'Currency inferred from explicit currency codes in monetary field names.':'No reliable source currency field or explicit currency code was established; monetary values remain unlabelled.'},rowGrain};
 }
