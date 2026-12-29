@@ -83,7 +83,7 @@ export type FinanceInterpretation={
  reportingPeriod:{dateFields:string[];primaryDateField:string|null;start:string|null;end:string|null;coverageDays:number|null;evidence:string};
  currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';conflict:boolean;evidence:string};
  repeatedDocumentTotals:{fields:string[];documentField:string|null;repeatedFields:string[];evidence:string[]};
- cancellation:{statusField:string|null;excludedStatuses:string[];excludedRows:number;evidence:string};
+ cancellation:{statusField:string|null;statusFields:string[];ambiguous:boolean;excludedStatuses:string[];excludedRows:number;evidence:string};
  revenueBasis:{recordedField:string|null;recordedMatches:'GROSS'|'NET'|'UNKNOWN';discountIncluded:boolean|null;refundIncluded:boolean|null;discountsAligned:boolean|null;refundsAligned:boolean|null;refundRelationshipEvidence:string;returnsAligned:boolean|null;returnAmountAligned:boolean|null;returnQuantityAligned:boolean|null;taxAligned:boolean|null;shippingAligned:boolean|null;taxIncluded:boolean|null;shippingIncluded:boolean|null;taxShippingIncluded:boolean|null;evidence:string};
  warnings:string[];notes:string[];
 };
@@ -170,12 +170,14 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
    }
   }
  }
- const statusFields=find('STATUS');
- const cancellationCandidates=statusFields.map(field=>({field,values:[...new Set(data.rows.map(row=>present(row[field.sourceField])?String(row[field.sourceField]).trim().toLowerCase():'').filter(Boolean))]})).filter(item=>item.values.some(value=>/^(cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(value)));
- const cancellationField=cancellationCandidates.length===1?cancellationCandidates[0].field.sourceField:null;
- const excludedStatuses=cancellationField?cancellationCandidates[0].values.filter(value=>/^(cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(value)):[];
- const excludedRows=cancellationField?data.rows.filter(row=>excludedStatuses.includes(String(row[cancellationField]??'').trim().toLowerCase())).length:0;
- const cancellation:FinanceInterpretation['cancellation']={statusField:cancellationField,excludedStatuses,excludedRows,evidence:cancellationField?'Rows marked '+excludedStatuses.join(', ')+' are excluded from financial aggregations; refunded and returned statuses are not treated as cancellations.':statusFields.length?'Status values do not establish one unambiguous cancellation field.':'No status field was established for cancellation handling.'};
+ const statusFields=find('STATUS').filter(field=>!/(shipping|shipment|fulfillment|delivery|dispatch|customer|product|subscription|employee)/i.test(field.sourceField));
+ const isCancellationStatus=(value:string)=>/(?:^|[\s:_-])(cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(value)&&!/(?:^|[\s:_-])not[\s:_-]+(?:cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(value);
+ const cancellationCandidates=statusFields.map(field=>({field,values:[...new Set(data.rows.map(row=>present(row[field.sourceField])?String(row[field.sourceField]).trim().toLowerCase():'').filter(Boolean))]})).filter(item=>item.values.some(isCancellationStatus));
+ const cancellationStatusFields=cancellationCandidates.map(item=>item.field.sourceField);
+ const cancellationField=cancellationStatusFields.length===1?cancellationStatusFields[0]:null;
+ const excludedStatuses=[...new Set(cancellationCandidates.flatMap(item=>item.values.filter(isCancellationStatus)))];
+ const excludedRows=data.rows.filter(row=>cancellationStatusFields.some(source=>isCancellationStatus(String(row[source]??'').trim().toLowerCase()))).length;
+ const cancellation:FinanceInterpretation['cancellation']={statusField:cancellationField,statusFields:cancellationStatusFields,ambiguous:cancellationStatusFields.length>1,excludedStatuses,excludedRows,evidence:cancellationStatusFields.length?'Rows marked '+excludedStatuses.join(', ')+' in transaction-relevant status fields are excluded from financial aggregations; refunded and returned statuses are not treated as cancellations.'+(cancellationStatusFields.length>1?' Multiple relevant status fields are combined conservatively.':''):find('STATUS').length?'Status fields do not establish a transaction cancellation status.':'No status field was established for cancellation handling.'};
  const recordedField=find('RECORDED_REVENUE')[0]?.sourceField??find('REVENUE')[0]?.sourceField??null;
  const grossField=find('GROSS_REVENUE')[0]?.sourceField??find('GROSS')[0]?.sourceField??null;
  const netField=find('NET_REVENUE')[0]?.sourceField??null;
