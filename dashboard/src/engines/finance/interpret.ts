@@ -1,16 +1,17 @@
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 
-export type FinanceFieldRole='RECORDED_REVENUE'|'REVENUE'|'GROSS'|'NET_REVENUE'|'GROSS_REVENUE'|'COST'|'UNIT_COST'|'COGS'|'OPERATING_EXPENSE'|'OTHER_COST'|'QUANTITY'|'ORDER'|'INVOICE'|'LINE_ITEM'|'TRANSACTION'|'CUSTOMER'|'PRODUCT'|'TIME'|'CATEGORY'|'GEOGRAPHY'|'STATUS'|'REFUND'|'DISCOUNT'|'RETURN_AMOUNT'|'RETURN_QUANTITY'|'TAX'|'SHIPPING'|'CURRENCY'|'IDENTIFIER'|'IGNORE';
+export type FinanceFieldRole='RECORDED_REVENUE'|'REVENUE'|'GROSS'|'NET_REVENUE'|'GROSS_REVENUE'|'TOTAL_COST'|'COST'|'UNIT_COST'|'COGS'|'OPERATING_EXPENSE'|'OTHER_COST'|'QUANTITY'|'ORDER'|'INVOICE'|'LINE_ITEM'|'TRANSACTION'|'CUSTOMER'|'PRODUCT'|'TIME'|'CATEGORY'|'GEOGRAPHY'|'STATUS'|'REFUND'|'DISCOUNT'|'RETURN_AMOUNT'|'RETURN_QUANTITY'|'TAX'|'SHIPPING'|'CURRENCY'|'IDENTIFIER'|'IGNORE';
 export type FinanceFieldInterpretation={sourceField:string;role:FinanceFieldRole|null;confidence:number;evidence:string[];alternatives:FinanceFieldRole[];ambiguous:boolean;confirmed:boolean;confirmationSource?:'AUTO'|'USER';dataType?:string;complete?:boolean;distinctCount?:number;unique?:boolean;numeric?:boolean};
 export const FINANCE_AUTO_CONFIRM_THRESHOLD=0.9;
-export const FINANCE_FIELD_ROLES:readonly FinanceFieldRole[]=['RECORDED_REVENUE','REVENUE','GROSS','NET_REVENUE','GROSS_REVENUE','COST','UNIT_COST','COGS','OPERATING_EXPENSE','OTHER_COST','QUANTITY','ORDER','INVOICE','LINE_ITEM','TRANSACTION','CUSTOMER','PRODUCT','TIME','CATEGORY','GEOGRAPHY','STATUS','REFUND','DISCOUNT','RETURN_AMOUNT','RETURN_QUANTITY','TAX','SHIPPING','CURRENCY','IDENTIFIER','IGNORE'];
+export const FINANCE_FIELD_ROLES:readonly FinanceFieldRole[]=['RECORDED_REVENUE','REVENUE','GROSS','NET_REVENUE','GROSS_REVENUE','TOTAL_COST','COST','UNIT_COST','COGS','OPERATING_EXPENSE','OTHER_COST','QUANTITY','ORDER','INVOICE','LINE_ITEM','TRANSACTION','CUSTOMER','PRODUCT','TIME','CATEGORY','GEOGRAPHY','STATUS','REFUND','DISCOUNT','RETURN_AMOUNT','RETURN_QUANTITY','TAX','SHIPPING','CURRENCY','IDENTIFIER','IGNORE'];
 const aliases:Record<FinanceFieldRole,string[]>={
  RECORDED_REVENUE:['recorded revenue','sales amount','sales value','turnover','amount received','transaction amount'],
  REVENUE:['revenue','total revenue','revenue amount','sales','total sales','sales total'],
  GROSS:['gross','sales before discounts','pre discount sales','pre-discount sales'],
  GROSS_REVENUE:['gross revenue','gross sales','gross merchandise value','gmv'],
  NET_REVENUE:['net revenue','net sales','net amount','revenue after discounts'],
- COST:['total cost','total costs','cost','cost amount','expense','expenses','expense amount','total expense','total expenses'],
+ TOTAL_COST:['total cost','total costs','total expense','total expenses','grand total cost','total amount due'],
+ COST:['cost','cost amount','expense','expenses','expense amount'],
  UNIT_COST:['unit cost','cost per unit','unit purchase cost','purchase cost per unit'],
  COGS:['cogs','cost of goods sold','cost of sales','direct product cost'],
  OPERATING_EXPENSE:['operating expense','operating expenses','opex','operational expenses','overhead'],
@@ -56,7 +57,7 @@ export function identifyFinanceFields(source:DashboardPreparedData|readonly stri
   const isNumeric=Boolean(column?.dataType==='NUMBER'&&complete&&values.every(numeric));
   const enriched=ranked.map(item=>{
    let score=item.score,evidence=item.evidence;
-   if(['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING','QUANTITY','RETURN_QUANTITY'].includes(item.role)){
+   if(['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING','QUANTITY','RETURN_QUANTITY'].includes(item.role)){
     if(column?.dataType!=='NUMBER'){score=Math.min(score,0.72);evidence+=' Prepared values are not typed as a numeric measure.';}
     else if(!complete){score=Math.min(score,0.84);evidence+=' Some prepared values are missing; only complete measures can be aggregated.';}
     else if(!isNumeric){score=Math.min(score,0.5);evidence+=' Values are not consistently finite numbers.';}
@@ -134,7 +135,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const currencyFields=find('CURRENCY'),currencyField=currencyFields.length===1?currencyFields[0].sourceField:null;
  const currencyValues=currencyField?[...new Set(data.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'' ).filter(Boolean))]:[];
  const currency:FinanceInterpretation['currency']={field:currencyField,values:currencyValues,mode:currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED',evidence:currencyField?'Currency values were read from the prepared currency field and will be kept in separate groups.': 'No unambiguous currency field was established; monetary values are not assigned an invented currency.'};
- const monetary=fields.filter(field=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'].includes(String(field.role))&&field.numeric);
+ const monetary=fields.filter(field=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'].includes(String(field.role))&&field.numeric);
  const repeated:string[]=[],repeatedEvidence:string[]=[];
  const documentField=find('ORDER')[0]?.sourceField??find('INVOICE')[0]?.sourceField??find('TRANSACTION')[0]?.sourceField??null;
  if(documentField){
