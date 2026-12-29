@@ -38,7 +38,8 @@ const aliases:Record<FinanceFieldRole,string[]>={
 };
 const normalize=(value:string)=>value.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
-const numeric=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);\nconst isDocumentTotalField=(field:string)=>/(^|\\b)(total|subtotal|grand total|amount due|balance due|invoice total|order total|document total)(\\b|$)/i.test(normalize(field));
+const numeric=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
+const isDocumentTotalField=(field:string)=>/(^|\b)(total|subtotal|grand total|amount due|balance due|invoice total|order total|document total)(\b|$)/i.test(normalize(field));
 function namesOf(source:DashboardPreparedData|readonly string[]){return Array.isArray(source)?source:(source as DashboardPreparedData).columns.map(column=>column.name);}
 export function identifyFinanceFields(source:DashboardPreparedData|readonly string[],previous:readonly {sourceField:string;canonicalConcept:string}[]=[]):FinanceFieldInterpretation[]{
  const names=namesOf(source),data=Array.isArray(source)?null:source as DashboardPreparedData;
