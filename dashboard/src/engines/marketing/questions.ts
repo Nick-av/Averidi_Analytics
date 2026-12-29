@@ -1,4 +1,4 @@
-/* Marketing business questionnaires are retired. */
+/** @deprecated Marketing questionnaires were retired. These empty exports preserve migration compatibility only. */
 export type MarketingRuleKey='marketingAttribution'|'marketingSpendDeduplicated'|'currencyMode'|'revenueBasis';
 export type MarketingRuleValue=string|boolean|null;
 export type MarketingQuestion={key:MarketingRuleKey;label:string;detail:string;kind:'choice'|'boolean';options?:readonly {value:string;label:string}[]};
