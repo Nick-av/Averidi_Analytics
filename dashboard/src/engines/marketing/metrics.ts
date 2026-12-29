@@ -21,7 +21,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
  return MARKETING_METRIC_DEFINITIONS.map(definition=>{
   const mappings=definition.requires.map(concept=>eligibleMetricMappings(ctx.mappings,concept));
   const fields=mappings.flatMap(list=>list.map(item=>item.sourceField));
-  const lineage={datasetVersionId:ctx.versionId,fields,rowCount:ctx.rows.length,period:null,currency:ctx.currency,definitionVersion:dashboardDomainMetricGovernanceVersion(definition,"marketing",policy)+"-marketing-v1-"+(policy.marketingAttribution??"UNCONFIRMED")+"-"+String(policy.marketingSpendDeduplicated),filters:ctx.appliedFilters??[]};
+  const lineage={datasetVersionId:ctx.versionId,fields,rowCount:ctx.rows.length,period:null,currency:ctx.currency,definitionVersion:dashboardDomainMetricGovernanceVersion(definition,"marketing",policy)+"-marketing-v2-"+(policy.marketingSourceAttributedRevenueField??'no-attributed-revenue')+"-"+(policy.marketingSourceAttributedConversionField??'no-attributed-conversions')+"-"+String(policy.marketingSpendAggregationStatus)+"-"+String(policy.marketingDeduplicatedSpendGroups),filters:ctx.appliedFilters??[]};
   const fail=(reason:string,status:"UNAVAILABLE"|"NEEDS_CONFIRMATION"="NEEDS_CONFIRMATION"):MetricOutcome=>({key:definition.key,definition,status,value:null,reason,lineage});
   if(ctx.qualityStatus==="FAIL")return fail("Data-quality checks failed.","UNAVAILABLE");
   if(!ctx.rows.length)return fail("No records available.","UNAVAILABLE");
@@ -66,7 +66,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
 /** Calculate every currency partition independently; missing currency remains unlabelled. */
 export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:MarketingPolicy):MetricOutcome[]{
  const currencyField=ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')?.sourceField;
- if(!currencyField)return calculateMarketingCurrencyGroup({...ctx,currency:null,currencyMode:'UNSPECIFIED'},policy);
+ if(!currencyField)return calculateMarketingCurrencyGroup({...ctx,currency:ctx.currency&&/^[A-Z]{3}$/.test(ctx.currency)?ctx.currency:null,currencyMode:ctx.currency&&/^[A-Z]{3}$/.test(ctx.currency)?'SINGLE':'UNSPECIFIED'},policy);
  const groups=new Map<string,DashboardRow[]>();
  for(const row of ctx.rows){const raw=row[currencyField],currency=typeof raw==='string'?raw.trim().toUpperCase():'';const key=/^[A-Z]{3}$/.test(currency)?currency:'__UNSPECIFIED__';groups.set(key,[...(groups.get(key)??[]),row]);}
  if(!groups.size)return calculateMarketingCurrencyGroup({...ctx,currency:null,currencyMode:'UNSPECIFIED'},policy);
