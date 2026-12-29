@@ -35,7 +35,11 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
   if(dateConcepts.has(field.concept)&&!data.rows.every(row=>typeof row[field.name]==='string'&&/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(String(row[field.name]))&&!Number.isNaN(Date.parse(String(row[field.name])))))continue;
   if(['CUSTOMER','IDENTIFIER','ORDER','INVOICE','LINE_ITEM','PRODUCT','CHANNEL','CATEGORY','SUBCATEGORY','CUSTOMER_SEGMENT','GEOGRAPHY','STATUS','SALES_REPRESENTATIVE','SALES_OPPORTUNITY_ID','SALES_OPPORTUNITY_STAGE','SALES_OPPORTUNITY_QUALIFIED'].includes(field.concept)&&!field.complete)continue;
   if(field.concept==='IDENTIFIER'&&!field.unique)continue;
-  if((byConcept.get(field.concept)?.length??0)!==1)continue;
+  const peers=byConcept.get(field.concept)??[];
+  if(field.concept==='MARKETING_CONVERSIONS'){
+   const attributed=(candidate:typeof field)=>/attribut|source[_\\s-]*reported[_\\s-]*(?:conversions|purchases)/i.test(candidate.name)||sourceProvider==='GOOGLE_ADS'&&candidate.name==='source_reported_conversions'||sourceProvider==='GOOGLE_ANALYTICS'&&candidate.name==='source_reported_purchases';
+   if(peers.filter(candidate=>attributed(candidate)===attributed(field)).length!==1)continue;
+  }else if(peers.length!==1)continue;
   confirmedMappings.push({sourceField:field.name,canonicalConcept:field.concept,confidence:field.confidence,evidence:field.evidence});
  }
  const recognized=new Set(confirmedMappings.map(mapping=>mapping.sourceField));
