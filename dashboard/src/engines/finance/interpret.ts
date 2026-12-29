@@ -120,7 +120,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
   if(!/^\d{4}[-/]\d{2}[-/]\d{2}(?:[T ][0-9:.+\-Z]+)?$/i.test(raw))return null;
   const normalized=raw.replace(/\//g,'-').slice(0,10);
   const parsed=Date.parse(normalized+'T00:00:00Z');
-  return Number.isFinite(parsed)?normalized:null;
+  return Number.isFinite(parsed)&&new Date(parsed).toISOString().slice(0,10)===normalized?normalized:null;
  }).filter((value):value is string=>Boolean(value)):[];
  const sortedDates=[...dateValues].sort();
  const periodStart=sortedDates[0]??null,periodEnd=sortedDates[sortedDates.length-1]??null;
