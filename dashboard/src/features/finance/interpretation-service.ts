@@ -1,7 +1,7 @@
 import {dashboardDb} from '../../server/db';
 import {requireWorkspaceRole,type VerifiedDashboardActor} from '../../server/workspace-access';
 import {loadPreparedDatasetVersion} from '../../engines/ingestion/load-prepared';
-import {interpretFinance,type FinanceFieldRole} from '../../engines/finance/interpret';
+import {interpretFinance,FINANCE_FIELD_ROLES,type FinanceFieldRole} from '../../engines/finance/interpret';
 import {readFinanceConfiguration} from '../../engines/finance/configuration';
 
 export async function getFinanceDatasetInterpretation(actor:VerifiedDashboardActor,workspaceId:string,datasetId:string,versionId:string){
@@ -25,7 +25,7 @@ export async function getFinanceDatasetInterpretation(actor:VerifiedDashboardAct
  for(const item of saved){
   if(!item||typeof item!=='object'||Array.isArray(item))continue;
   const mapping=item as Record<string,unknown>;
-  if(typeof mapping.sourceField==='string'&&typeof mapping.canonicalConcept==='string'){overrides[mapping.sourceField]=mapping.canonicalConcept as FinanceFieldRole;overrideSources[mapping.sourceField]=mapping.confirmationSource==='AUTO'?'AUTO':'USER';}
+  if(typeof mapping.sourceField==='string'&&typeof mapping.canonicalConcept==='string'&&FINANCE_FIELD_ROLES.includes(mapping.canonicalConcept as FinanceFieldRole)){overrides[mapping.sourceField]=mapping.canonicalConcept as FinanceFieldRole;overrideSources[mapping.sourceField]=mapping.confirmationSource==='AUTO'?'AUTO':'USER';}
  }
  return {ok:true as const,versionId,interpretation:interpretFinance(prepared,overrides,overrideSources)};
 }
