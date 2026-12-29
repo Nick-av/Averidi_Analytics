@@ -25,7 +25,7 @@ const financeMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend
   role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional(),
 });
 export const financeAnalysisConfirmationSchema=z.object({
-  confirmedMappings:z.array(financeMappingSchema).min(1).max(100),
+  confirmedMappings:z.array(financeMappingSchema).max(100),
   metricRules:financeMetricRulesSchema,
 }).strict();
 export type FinanceAnalysisConfirmation=z.infer<typeof financeAnalysisConfirmationSchema>;
