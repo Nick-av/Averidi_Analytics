@@ -7,7 +7,7 @@ import type {FinanceMetricRules} from './contracts';
 import {FINANCE_METRIC_DEFINITIONS} from './metric-definitions';
 import {dashboardBusinessDay} from '../metrics/business-period';
 import {analysisComparisonPeriods,effectiveAnalysisFilters} from '../analysis/query-contracts';
-import {interpretFinance} from './interpret';
+import {interpretFinance,type FinanceFieldRole} from './interpret';
 import {canonicalUnit} from '../metrics/units';
 
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[];currencyLabel?:string};
@@ -32,7 +32,9 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const rules=confirmation.metricRules as FinanceMetricRules;
  const suppliedMappings:MetricMapping[]=confirmation.confirmedMappings.map(mapping=>({sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:'CONFIRMED',role:mapping.role??(mapping.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE')}));
  const names=new Set(prepared.columns.map(column=>column.name));
- const interpreted=interpretFinance(prepared,Object.fromEntries(suppliedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept as never])));
+ const suppliedOverrides:Record<string,FinanceFieldRole>={};
+ for(const mapping of suppliedMappings)suppliedOverrides[mapping.sourceField]=mapping.canonicalConcept as FinanceFieldRole;
+ const interpreted=interpretFinance(prepared,suppliedOverrides);
  const mappingBySource=new Map<string,MetricMapping>();
  for(const mapping of interpreted.confirmedMappings)mappingBySource.set(mapping.sourceField,{sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:'CONFIRMED',role:mapping.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE'});
  for(const mapping of suppliedMappings)if(mappingBySource.has(mapping.sourceField))mappingBySource.set(mapping.sourceField,mapping);
@@ -94,8 +96,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  for(const group of selectedGroups){
   const cancellation=interpreted.cancellation;
   const rows=group.rows.filter(row=>!cancellation.statusField||!cancellation.excludedStatuses.includes(String(row[cancellation.statusField]??'').trim().toLowerCase())),currency=group.currency;
-  const groupOverrides=Object.fromEntries(mappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept as never]));
-  const groupOverrideSources=Object.fromEntries(mappings.map(mapping=>[mapping.sourceField,suppliedMappings.some(supplied=>supplied.sourceField===mapping.sourceField)?'USER':'AUTO' as const]));
+  const groupOverrides:Record<string,FinanceFieldRole>={},groupOverrideSources:Record<string,'AUTO'|'USER'>={};
+  for(const mapping of mappings){groupOverrides[mapping.sourceField]=mapping.canonicalConcept as FinanceFieldRole;groupOverrideSources[mapping.sourceField]=suppliedMappings.some(supplied=>supplied.sourceField===mapping.sourceField)?'USER':'AUTO';}
   const groupInterpreted=interpretFinance({...prepared,rows},groupOverrides,groupOverrideSources);
   const revenueBasis=groupInterpreted.revenueBasis;
   const repeatedFields=new Set<string>(),repeatedNotes:string[]=[];
