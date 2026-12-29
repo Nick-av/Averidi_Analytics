@@ -56,7 +56,7 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const domainConfig=financeConfig??marketingConfig??operationsConfig;
     const domainMappingsStale=operationsMappingsStale||financeMappingsStale||marketingMappingsStale;
     const confirmed=domainConfig
-      ?!domainMappingsStale&&!operationsRulesStale&&!financeRulesStale&&!marketingRulesStale&&Array.isArray(domainConfig.confirmedMappings)&&domainConfig.confirmedMappings.length>0&&(financeConfig?financeMetricRulesSchema.safeParse(domainConfig.metricRules).success:marketingConfig?marketingMetricRulesSchema.safeParse(domainConfig.metricRules).success:operationsMetricRulesSchema.safeParse(domainConfig.metricRules).success)
+      ?!domainMappingsStale&&!financeRulesStale&&!marketingRulesStale&&Array.isArray(domainConfig.confirmedMappings)&&domainConfig.confirmedMappings.length>0&&(financeConfig?financeMetricRulesSchema.safeParse(domainConfig.metricRules).success:marketingConfig?marketingMetricRulesSchema.safeParse(domainConfig.metricRules).success:operationsConfig?true:operationsMetricRulesSchema.safeParse(domainConfig.metricRules).success)
       :Boolean(semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"confirmationRequired" in semantics&&semantics.confirmationRequired===false);
     const rawFields=semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"fields" in semantics&&Array.isArray(semantics.fields)?semantics.fields:[];
     // Return only proposed field names and business concepts, never row values or raw metadata.
@@ -285,7 +285,7 @@ export async function confirmWorkspaceDatasetFields(
         where:{id:latest.id},data:{semantics:retained as Prisma.InputJsonValue,semanticRevision:{increment:1}},
       });
     }
-    return {ok:true as const,versionId:latest.id,mappingCount:validated.mappings.length,metricConfirmationRequired:true as const};
+    return {ok:true as const,versionId:latest.id,mappingCount:validated.mappings.length,metricConfirmationRequired:!operationsScope};
   },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
 }
 
