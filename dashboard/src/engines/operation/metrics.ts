@@ -1,68 +1,96 @@
 import {OPERATIONS_METRIC_DEFINITIONS} from "./metric-definitions";
 import {createHash} from "node:crypto";
 import {projectDashboardBusinessRows} from "./canonical-metric-rows";
-import {eligibleMetricMappings,type MetricContext,type MetricDefinition,type MetricOutcome} from "./metric-engine";
+import {eligibleMetricMappings,type MetricContext,type MetricOutcome} from "./metric-engine";
 import {operationsMetricRulesSchema,type OperationsMetricRules,type OperationsCalculationContract,type OperationsCalculationResult} from "./contracts";
 
-/** Governed operations metrics only use explicitly confirmed period-aligned totals.
- * Never infer working time or completion status from arbitrary IDs/row labels. */
-
 export type OperationsPolicy=Omit<OperationsMetricRules,'versionId'>;
-export function calculateDashboardOperationsMetrics(ctx:MetricContext,policy:OperationsPolicy):MetricOutcome[]{
+type OperationsConceptKey='OPERATIONS_COMPLETED'|'OPERATIONS_HOURS'|'OPERATIONS_CYCLE_HOURS'|'OPERATIONS_ERRORS'|'OPERATIONS_INSPECTED';
+
+function fieldsFor(ctx:MetricContext,concept:OperationsConceptKey){
+ return eligibleMetricMappings(ctx.mappings,concept);
+}
+function completeNonnegativeValues(rows:MetricContext['rows'],field:string,count=false):{ok:boolean;total:number;reason:string|null}{
+ let total=0;
+ for(const row of rows){
+  const value=row[field];
+  if(typeof value!=='number'||!Number.isFinite(value)||value<0)
+   return {ok:false,total:0,reason:`The field ${field} contains missing, nonnumeric or negative values.`};
+  if(count&&!Number.isSafeInteger(value))
+   return {ok:false,total:0,reason:`The field ${field} contains fractional values although this measure represents a count.`};
+  total+=value;
+  if(!Number.isFinite(total)||(count&&!Number.isSafeInteger(total)))
+   return {ok:false,total:0,reason:`The total for ${field} exceeds supported numeric precision.`};
+ }
+ return {ok:true,total,reason:null};
+}
+function repeatedDocumentTotal(ctx:MetricContext,field:string):string|null{
+ const order=ctx.mappings.find(mapping=>mapping.canonicalConcept==='ORDER');
+ const line=ctx.mappings.find(mapping=>mapping.canonicalConcept==='LINE_ITEM');
+ if(!order||!line)return null;
+ const groups=new Map<string,number[]>();
+ for(const row of ctx.rows){
+  const orderValue=row[order.sourceField],lineValue=row[line.sourceField],amount=row[field];
+  if(orderValue===null||orderValue===undefined||lineValue===null||lineValue===undefined||typeof amount!=='number'||!Number.isFinite(amount))continue;
+  const key=String(orderValue),items=groups.get(key)??[];
+  items.push(amount);groups.set(key,items);
+ }
+ for(const [orderId,values] of groups){
+  if(values.length>1&&values.every(value=>Object.is(value,values[0])))
+   return `The same ${field} value is repeated across multiple line items for order ${orderId}; it may be an order-level total and is not summed to avoid double counting.`;
+ }
+ return null;
+}
+function explicitDefectSemantics(field:string):boolean{
+ return /defect|defective|rejected|non.?conform|scrap/i.test(field);
+}
+
+/** Each Operations measure is evaluated independently against the prepared records.
+ * No row-grain, period, labor-population or questionnaire confirmation is a global gate. */
+export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:OperationsPolicy):MetricOutcome[]{
  const projected=projectDashboardBusinessRows(ctx.rows,ctx.mappings);
  return OPERATIONS_METRIC_DEFINITIONS.map(definition=>{
-  const matched=definition.requires.map(k=>eligibleMetricMappings(ctx.mappings,k));
-  const lineage={datasetVersionId:ctx.versionId,fields:matched.flatMap(xs=>xs.map(x=>x.sourceField)),rowCount:ctx.rows.length,period:null,currency:null,definitionVersion:"operations-v1-"+createHash("sha256").update(JSON.stringify({definition,policy})).digest("hex").slice(0,20),filters:ctx.appliedFilters??[]};
-  const reject=(reason:string,status:"NEEDS_CONFIRMATION"|"UNAVAILABLE"="NEEDS_CONFIRMATION"):MetricOutcome=>({key:definition.key,status,value:null,reason,definition,lineage});
-  if(ctx.qualityStatus==="FAIL")return reject("Data-quality checks failed.","UNAVAILABLE");
-  if(!ctx.rows.length)return reject("No operational records available.","UNAVAILABLE");
-  if(!["CONFIRMED","AUTO_CONFIRMED"].includes(ctx.grainStatus))return reject("Confirm row grain.");
-  const periodSensitiveMetric=["OPERATIONS_PRODUCTIVITY","OPERATIONS_AVG_CYCLE_HOURS","OPERATIONS_DEFECT_RATE"].includes(definition.key);
-  if(periodSensitiveMetric&&policy.operationsPeriodConfirmed!==true)return reject("Confirm operational fields measure the same observation period and are not duplicated.",policy.operationsPeriodConfirmed===false?"UNAVAILABLE":"NEEDS_CONFIRMATION");
-  if(matched.some(xs=>xs.length!==1))return reject("Confirm exactly one source field for each required operational measure.");
-  if(definition.requires.includes("OPERATIONS_HOURS")&&policy.operationsHoursBasisConfirmed!==true)
-   return reject("Confirm labor hours refer to the same completed-work period.",policy.operationsHoursBasisConfirmed===false?"UNAVAILABLE":"NEEDS_CONFIRMATION");
-  if(definition.key==="OPERATIONS_PRODUCTIVITY"&&policy.operationsLaborPopulationConfirmed!==true)
-   return reject("Confirm completed work and labor hours cover the same workers, teams or operating population.",policy.operationsLaborPopulationConfirmed===false?"UNAVAILABLE":"NEEDS_CONFIRMATION");
-  if(definition.requires.includes("OPERATIONS_CYCLE_HOURS")&&policy.operationsCycleTimeBasisConfirmed!==true)
-   return reject("Confirm cycle hours are total hours of the counted completed jobs.",policy.operationsCycleTimeBasisConfirmed===false?"UNAVAILABLE":"NEEDS_CONFIRMATION");
-  if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&policy.operationsCyclePopulationConfirmed!==true)
-   return reject("Confirm cycle-time totals cover the same jobs or units counted as completed.",policy.operationsCyclePopulationConfirmed===false?"UNAVAILABLE":"NEEDS_CONFIRMATION");
-  if(definition.key==="OPERATIONS_DEFECT_RATE"&&policy.operationsErrorsAreDefectiveUnits!==true)
-   return reject("Confirm error counts represent defective inspected units (not incidents or repeated errors).",policy.operationsErrorsAreDefectiveUnits===false?"UNAVAILABLE":"NEEDS_CONFIRMATION");
-  if(definition.key==="OPERATIONS_DEFECT_RATE"&&policy.operationsInspectionPopulationConfirmed!==true)
-   return reject("Confirm defective and inspected units refer to the same inspection population.",policy.operationsInspectionPopulationConfirmed===false?"UNAVAILABLE":"NEEDS_CONFIRMATION");
+  const matched=definition.requires.map(key=>eligibleMetricMappings(ctx.mappings,key));
+  const lineage={datasetVersionId:ctx.versionId,fields:matched.flatMap(items=>items.map(item=>item.sourceField)),rowCount:ctx.rows.length,period:null,currency:null,definitionVersion:"operations-v2-"+createHash("sha256").update(JSON.stringify({definition,fields:lineageFields(matched)})).digest("hex").slice(0,20),filters:ctx.appliedFilters??[]};
+  const reject=(reason:string):MetricOutcome=>({key:definition.key,status:"UNAVAILABLE",value:null,reason,definition,lineage});
+  if(!ctx.rows.length)return reject("No operational records are available for this calculation.");
+  if(matched.some(items=>items.length!==1))return reject("The required operational source field is missing or has more than one competing mapping.");
+  const fields=matched.map(items=>items[0].sourceField);
+  const repeated=fields.map(field=>repeatedDocumentTotal(ctx,field)).find(Boolean);
+  if(repeated)return reject(repeated);
+  const countConcepts=new Set(["OPERATIONS_COMPLETED","OPERATIONS_ERRORS","OPERATIONS_INSPECTED"]);
   const totals=new Map<string,number>();
-  for(const concept of definition.requires){
-   let total=0;
-   for(const row of projected){
-    const n=row[concept];
-    if(typeof n!=="number"||!Number.isFinite(n)||n<0||
-       (["OPERATIONS_COMPLETED","OPERATIONS_ERRORS","OPERATIONS_INSPECTED"].includes(concept)&&!Number.isSafeInteger(n)))
-      return reject("Operational measures must be complete and nonnegative, and counts must be safe whole numbers.","UNAVAILABLE");
-    total+=n;
-    if(!Number.isFinite(total)||(["OPERATIONS_COMPLETED","OPERATIONS_ERRORS","OPERATIONS_INSPECTED"].includes(concept)&&!Number.isSafeInteger(total)))
-     return reject("Operational totals exceed supported precision.","UNAVAILABLE");
-   }
-   totals.set(concept,total);
+  for(let index=0;index<definition.requires.length;index++){
+   const concept=definition.requires[index] as OperationsConceptKey;
+   const field=fields[index];
+   const result=completeNonnegativeValues(ctx.rows,field,countConcepts.has(concept));
+   if(!result.ok)return reject(result.reason??"The source values are not suitable for this measure.");
+   totals.set(concept,result.total);
   }
-  const count=totals.get("OPERATIONS_COMPLETED")??0,hours=totals.get("OPERATIONS_HOURS")??0,errors=totals.get("OPERATIONS_ERRORS")??0,inspected=totals.get("OPERATIONS_INSPECTED")??0;
-  if(definition.key==="OPERATIONS_DEFECT_RATE"&&errors>inspected)return reject("Defective units exceed inspected units.","UNAVAILABLE");
+  const completed=totals.get("OPERATIONS_COMPLETED")??0;
+  const hours=totals.get("OPERATIONS_HOURS")??0;
+  const errors=totals.get("OPERATIONS_ERRORS")??0;
+  const inspected=totals.get("OPERATIONS_INSPECTED")??0;
+  if(definition.key==="OPERATIONS_DEFECT_RATE"&&!explicitDefectSemantics(fields[0]))
+   return reject("The error field does not explicitly identify defective units; operational errors are retained as a separate measure.");
+  if(definition.key==="OPERATIONS_DEFECT_RATE"&&errors>inspected)
+   return reject("Defective units exceed inspected units, so the defect rate is not valid.");
   let value:number|null=null;
   switch(definition.key){
-   case "OPERATIONS_COMPLETED_TOTAL":value=count;break;
+   case "OPERATIONS_COMPLETED_TOTAL":value=completed;break;
    case "OPERATIONS_LABOR_HOURS":value=hours;break;
-   case "OPERATIONS_PRODUCTIVITY":value=hours>0?count/hours:null;break;
-   case "OPERATIONS_AVG_CYCLE_HOURS":value=count>0?totals.get("OPERATIONS_CYCLE_HOURS")!/count:null;break;
+   case "OPERATIONS_PRODUCTIVITY":value=hours>0?completed/hours:null;break;
+   case "OPERATIONS_AVG_CYCLE_HOURS":value=completed>0?(totals.get("OPERATIONS_CYCLE_HOURS")??0)/completed:null;break;
    case "OPERATIONS_ERRORS_TOTAL":value=errors;break;
    case "OPERATIONS_DEFECT_RATE":value=inspected>0?errors/inspected:null;break;
   }
-  if(value===null||!Number.isFinite(value))return reject("A denominator is zero or the calculated result is invalid.","UNAVAILABLE");
+  if(value===null||!Number.isFinite(value))return reject("A required denominator is zero or the calculated result is invalid.");
   return {key:definition.key,status:"READY",value,reason:null,definition,lineage};
  });
 }
+function lineageFields(matched:ReturnType<typeof eligibleMetricMappings>[]){return matched.flatMap(items=>items.map(item=>item.sourceField));}
 
-/** Domain entry point that accepts only Operations-owned policy and its metric context. */
+/** Domain entry point accepts Operations-owned policy; legacy saved confirmations are ignored. */
 export function calculateOperationsFromContract(contract:OperationsCalculationContract):OperationsCalculationResult{
  if(contract.versionId!==contract.context.versionId)throw Error("INVALID_OPERATIONS_CONTRACT");
  const parsed=operationsMetricRulesSchema.safeParse(contract.policy);
