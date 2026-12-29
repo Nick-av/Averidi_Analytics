@@ -81,10 +81,21 @@ export type FinanceInterpretation={
  warnings:string[];notes:string[];
 };
 export function interpretFinance(data:DashboardPreparedData,overrides:Record<string,FinanceFieldRole>={},overrideSources:Record<string,'AUTO'|'USER'>={}):FinanceInterpretation{
- const fields=identifyFinanceFields(data).map(field=>{
+ let fields=identifyFinanceFields(data).map(field=>{
   const role=overrides[field.sourceField];
   return role?{...field,role,confidence:1,confirmed:true,ambiguous:false,evidence:['Explicit Finance field interpretation override.']}:field;
  });
+ const roleGroups=new Map<FinanceFieldRole,FinanceFieldInterpretation[]>();
+ for(const field of fields)if(field.role&&field.role!=='IGNORE')roleGroups.set(field.role,[...(roleGroups.get(field.role)??[]),field]);
+ for(const [role,group] of roleGroups){
+  if(group.length<2)continue;
+  const userSelected=group.filter(field=>overrides[field.sourceField]===role&&overrideSources[field.sourceField]==='USER');
+  if(userSelected.length===1){
+   fields=fields.map(field=>group.includes(field)&&field!==userSelected[0]?{...field,role:null,confirmed:false,ambiguous:true,evidence:[...field.evidence,'Another source column was explicitly selected for this Finance concept.']}:field);
+  }else{
+   fields=fields.map(field=>group.includes(field)?{...field,role:null,confirmed:false,ambiguous:true,evidence:[...field.evidence,'Multiple source columns match this Finance concept; the correct field is not established automatically.']}:field);
+  }
+ }
  const autoConfirmedMappings=fields.filter(field=>field.role&&field.confirmed&&(!overrides[field.sourceField]||overrideSources[field.sourceField]==='AUTO')).map(field=>({sourceField:field.sourceField,canonicalConcept:field.role!,confidence:field.confidence,evidence:field.evidence}));
  const confirmedMappings=fields.filter(field=>field.role&&field.confirmed).map(field=>({sourceField:field.sourceField,canonicalConcept:field.role!,confidence:field.confidence,evidence:field.evidence}));
  const find=(role:FinanceFieldRole)=>fields.filter(field=>field.role===role);
