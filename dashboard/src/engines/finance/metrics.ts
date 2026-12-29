@@ -122,7 +122,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const totalCostFromCategories=!ambiguousCostCandidates.length&&!unitCostIncomplete&&presentCostFields.length>0&&costParts.length===presentCostFields.length&&costParts.every(part=>part.value!==null)
    ?{field:costParts.map(part=>part.field).join(', '),value:costParts.reduce((total,part)=>total+(part.value??0),0)}:null;
   const totalCost=costDirect?.value!==null&&costDirect?costDirect:totalCostFromCategories;
-  const revenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:adjustmentMeasures.length===0&&!ambiguousRevenueAdjustmentCandidates.length?grossRevenue:null;
+  const revenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
   const dateFilter=filters.find(filter=>filter.type==='DATE_RANGE');
   const period=dateFilter?.type==='DATE_RANGE'&&dateFilter.end?{start:dateFilter.value,end:dateFilter.end}:null;
   const lineage=(sources:(string|null|undefined)[],unit?:string)=>({datasetVersionId:versionId,...(unit?{unit}:{}),fields:[...new Set(sources.filter((value):value is string=>Boolean(value)).flatMap(value=>value.split(', ')))],rowCount:rows.length,period,currency,definitionVersion:'finance-independent-v2',filters});
