@@ -1,7 +1,7 @@
 import type {FinanceInterpretation} from './interpret';
 import type {FinanceMetricRules} from './contracts';
 
-/** Build version-bound Finance defaults from prepared-data evidence, not questionnaire answers. */
+/** Build version-bound Finance calculation configuration from prepared-data evidence. */
 export function financeAutomaticDefaults(
  interpretation:FinanceInterpretation,
  versionId:string,
