@@ -14,13 +14,11 @@ export function mergeMarketingConfiguration(semantics:unknown,update:MarketingCo
 }
 
 
-/** Invalidate only Marketing-owned attribution and spend assumptions. */
+/** Remove migrated Marketing answer/evidence flags; source interpretation owns attribution and spend policy. */
 export function invalidateMarketingMetricRules(value:unknown,changedConcepts:ReadonlySet<string>){
  if(value===null||value===undefined)return value;
  const next={...record(value)};
- const has=(...concepts:string[])=>concepts.some(concept=>changedConcepts.has(concept));
- if(has('CAMPAIGN','CHANNEL','CUSTOMER','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE'))next.marketingAttribution='UNCONFIRMED';
- if(has('MARKETING_SPEND'))delete next.marketingSpendDeduplicated;
- if(has('MARKETING_ACQUISITIONS','CUSTOMER','MARKETING_CONVERSIONS'))delete next.marketingAcquisitionsConfirmed;
+ for(const key of ['marketingAttribution','marketingSpendDeduplicated','marketingSpendAggregationStatus','marketingDeduplicatedSpendGroups','marketingSourceAttributedRevenueField','marketingSourceAttributedConversionField','marketingCurrencyField','marketingFractionalConversions','marketingAcquisitionsConfirmed'])delete next[key];
+ if(changedConcepts.has('CURRENCY')){next.currency=null;next.currencyMode='UNSPECIFIED';}
  return next;
 }
