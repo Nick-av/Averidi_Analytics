@@ -7,7 +7,7 @@ export const FINANCE_FIELD_ROLES:readonly FinanceFieldRole[]=['RECORDED_REVENUE'
 const aliases:Record<FinanceFieldRole,string[]>={
  RECORDED_REVENUE:['recorded revenue','sales amount','sales value','turnover','amount received','transaction amount'],
  REVENUE:['revenue','total revenue','revenue amount','sales','total sales','sales total'],
- GROSS:['gross','gross sales','gross revenue','sales before discounts','pre discount sales','pre-discount sales'],
+ GROSS:['gross','gross amount','sales before discounts','pre discount sales','pre-discount sales'],
  GROSS_REVENUE:['gross revenue','gross sales','gross amount','gross merchandise value','gmv'],
  NET_REVENUE:['net revenue','net sales','net amount','revenue after discounts'],
  COST:['total cost','total costs','cost','cost amount','total expense','total expenses'],
@@ -60,7 +60,7 @@ export function identifyFinanceFields(source:DashboardPreparedData|readonly stri
     else if(!isNumeric){score=Math.min(score,0.5);evidence+=' Values are not consistently finite numbers.';}
     if(isNumeric&&['QUANTITY','RETURN_QUANTITY'].includes(item.role)&&values.some(value=>(value as number)<0)){score=Math.min(score,0.82);evidence+=' Negative quantity values require review.';}
    }
-   if(['ORDER','INVOICE','LINE_ITEM','TRANSACTION','IDENTIFIER'].includes(item.role)&&!unique){score=Math.min(score,0.82);evidence+=' Values do not form a complete unique key in this prepared version.';}
+   if(['ORDER','INVOICE','LINE_ITEM','TRANSACTION'].includes(item.role)&&!complete){score=Math.min(score,0.82);evidence+=' Some identifier values are missing.';}\n   if(item.role==='IDENTIFIER'&&!unique){score=Math.min(score,0.82);evidence+=' Values do not form a complete unique key in this prepared version.';}
    if(item.role==='TIME'&&column?.dataType!=='DATE'){score=Math.min(score,0.78);evidence+=' Prepared values do not establish a typed date field.';}
    if(item.role==='CURRENCY'&&complete){const codes=new Set(values.map(value=>String(value).trim().toUpperCase()));if([...codes].every(value=>/^[A-Z]{3}$/.test(value)))evidence+=' Values contain ISO-style currency codes: '+[...codes].slice(0,8).join(', ')+'.';else score=Math.min(score,0.84);}
    return {...item,score,evidence};
@@ -79,19 +79,21 @@ export type FinanceInterpretation={
  repeatedDocumentTotals:{fields:string[];documentField:string|null;repeatedFields:string[];evidence:string[]};
  warnings:string[];notes:string[];
 };
-export function interpretFinance(data:DashboardPreparedData,overrides:Record<string,FinanceFieldRole>={}):FinanceInterpretation{
+export function interpretFinance(data:DashboardPreparedData,overrides:Record<string,FinanceFieldRole>={},overrideSources:Record<string,'AUTO'|'USER'>={}):FinanceInterpretation{
  const fields=identifyFinanceFields(data).map(field=>{
   const role=overrides[field.sourceField];
   return role?{...field,role,confidence:1,confirmed:true,ambiguous:false,evidence:['Explicit Finance field interpretation override.']}:field;
  });
- const autoConfirmedMappings=fields.filter(field=>field.role&&field.confirmed).map(field=>({sourceField:field.sourceField,canonicalConcept:field.role!,confidence:field.confidence,evidence:field.evidence}));
- const confirmedMappings=autoConfirmedMappings;
+ const autoConfirmedMappings=fields.filter(field=>field.role&&field.confirmed&&(!overrides[field.sourceField]||overrideSources[field.sourceField]==='AUTO')).map(field=>({sourceField:field.sourceField,canonicalConcept:field.role!,confidence:field.confidence,evidence:field.evidence}));
+ const confirmedMappings=fields.filter(field=>field.role&&field.confirmed).map(field=>({sourceField:field.sourceField,canonicalConcept:field.role!,confidence:field.confidence,evidence:field.evidence}));
  const find=(role:FinanceFieldRole)=>fields.filter(field=>field.role===role);
- const documents=[...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].filter(field=>field.unique);
- const lineFields=find('LINE_ITEM').filter(field=>field.unique);
+ const documents=[...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].filter(field=>field.complete);
+ const lineFields=find('LINE_ITEM').filter(field=>field.complete);
  let rowGrain:FinanceInterpretation['rowGrain']={level:'UNKNOWN',keyFields:[],evidence:'Prepared values do not establish a unique transaction, document or line-item grain.'};
- if(lineFields.length===1&&documents.length===1)rowGrain={level:'LINE_ITEM',keyFields:[documents[0].sourceField,lineFields[0].sourceField],evidence:'A complete unique document and line-item key establishes line-item grain.'};
- else if(documents.length===1)rowGrain={level:documents[0].role==='TRANSACTION'?'TRANSACTION':'DOCUMENT',keyFields:[documents[0].sourceField],evidence:'A complete unique document/transaction identifier establishes one row per document or transaction.'};
+ const compositeLine=documents.flatMap(document=>lineFields.map(line=>({document,line,unique:new Set(data.rows.map(row=>JSON.stringify([row[document.sourceField],row[line.sourceField]]))).size===data.rows.length&&data.rows.every(row=>present(row[document.sourceField])&&present(row[line.sourceField]))})).find(item=>item.unique);
+ const uniqueDocument=documents.find(field=>field.unique);
+ if(compositeLine)rowGrain={level:'LINE_ITEM',keyFields:[compositeLine.document.sourceField,compositeLine.line.sourceField],evidence:'A complete unique document and line-item pair establishes line-item grain.'};
+ else if(uniqueDocument)rowGrain={level:uniqueDocument.role==='TRANSACTION'?'TRANSACTION':'DOCUMENT',keyFields:[uniqueDocument.sourceField],evidence:'A complete unique document/transaction identifier establishes one row per document or transaction.'};
  else {const uniqueId=fields.find(field=>field.role==='IDENTIFIER'&&field.unique);if(uniqueId)rowGrain={level:'RECORD',keyFields:[uniqueId.sourceField],evidence:'A complete unique record identifier establishes record-level grain.'};}
  const currencyFields=find('CURRENCY'),currencyField=currencyFields.length===1?currencyFields[0].sourceField:null;
  const currencyValues=currencyField?[...new Set(data.rows.map(row=>String(row[currencyField]??'').trim().toUpperCase()).filter(value=>/^[A-Z]{3}$/.test(value)))]:[];
