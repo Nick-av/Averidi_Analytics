@@ -85,10 +85,12 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const tax=sum(['TAX']),shipping=sum(['SHIPPING']);
   const cogs=sum(['COGS']),operating=sum(['OPERATING_EXPENSE']),otherCost=sum(['OTHER_COST']);
   const costDirect=sum(['COST']);
-  const grossDerived= (!grossDirect||grossDirect.value===null)&&netDirect&&discount&&refund&&netDirect.value!==null&&discount.value!==null&&refund.value!==null
+  const adjustmentSignsSupported=Boolean(discount&&refund&&rows.every(row=>{const discountValue=amount(row,discount.field),refundValue=amount(row,refund.field);return discountValue!==null&&refundValue!==null&&discountValue>=0&&refundValue>=0;}));
+  const taxShippingDoNotConfound=(!tax||tax.value===0)&&(!shipping||shipping.value===0);
+    const grossDerived= (!grossDirect||grossDirect.value===null)&&netDirect&&discount&&refund&&netDirect.value!==null&&discount.value!==null&&refund.value!==null&&adjustmentSignsSupported&&taxShippingDoNotConfound
    ?{field:[netDirect.field,discount.field,refund.field].join(', '),value:netDirect.value+discount.value+refund.value}:null;
   const grossRevenue=grossDirect?.value!==null&&grossDirect?grossDirect:grossDerived;
-  const netDerived=(!netDirect||netDirect.value===null)&&grossDirect&&discount&&refund&&grossDirect.value!==null&&discount.value!==null&&refund.value!==null
+  const netDerived=(!netDirect||netDirect.value===null)&&grossDirect&&discount&&refund&&grossDirect.value!==null&&discount.value!==null&&refund.value!==null&&adjustmentSignsSupported&&taxShippingDoNotConfound
    ?{field:[grossDirect.field,discount.field,refund.field].join(', '),value:grossDirect.value-discount.value-refund.value}:null;
   const netRevenue=netDirect?.value!==null&&netDirect?netDirect:netDerived;
   const costParts=[cogs,operating,otherCost].filter((part):part is {field:string;value:number|null}=>Boolean(part));
