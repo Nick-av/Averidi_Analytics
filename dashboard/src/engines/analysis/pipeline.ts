@@ -58,13 +58,13 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  if(duplicateResolution?.unresolved)issues.push({code:'DUPLICATE_ROWS_UNRESOLVED',message:`${duplicateResolution.unresolved} duplicate candidates were retained because the source did not prove they were safe to remove.`});
  else if(prepared.duplicateCount&&!duplicateResolution)issues.push({code:'DUPLICATE_ROWS_UNRESOLVED',message:'Duplicate rows have no verified resolution metadata and cannot proceed to calculation.'});
  const grainConcept=({ORDER:'ORDER',TRANSACTION:'IDENTIFIER',CUSTOMER:'CUSTOMER',PRODUCT:'PRODUCT',PERIOD:'TIME',RECORD:null,INVOICE:null,INVOICE_ITEM:null,ORDER_ITEM:null,DAY:null} as const)[rules.grain];
- if(grainConcept){
+ if(grainConcept&&scope!=='MARKETING'){
   const identity=mappings.filter(m=>m.canonicalConcept===grainConcept);
   const values=identity.length===1?prepared.rows.map(r=>r[identity[0].sourceField]):[];
   if(identity.length!==1||values.some(v=>v===null||v===undefined||String(v).trim()===''||typeof v==='number'&&!Number.isSafeInteger(v))||new Set(values.map(String)).size!==prepared.rows.length)
    issues.push({code:'ROW_GRAIN',message:`${rules.grain} rows require one complete, unique ${grainConcept} field. Choose the actual row grain or correct the data.`});
  }
- if(["INVOICE","INVOICE_ITEM","ORDER_ITEM","DAY"].includes(rules.grain)&&!newRowGrainValid(prepared.rows,mappings,rules.grain,rules.timezone))
+ if(scope!=='MARKETING'&&["INVOICE","INVOICE_ITEM","ORDER_ITEM","DAY"].includes(rules.grain)&&!newRowGrainValid(prepared.rows,mappings,rules.grain,rules.timezone))
   issues.push({code:"ROW_GRAIN",message:"Confirmed row grain requires complete, unique document/line keys, or one valid business day per row in the confirmed timezone. Review identity fields and grain."});
  const dims=confirmedDimensions(confirmation,scope);
  const population=isolated?{rows:normalized.rows,rules,historical,filters,queryFilters:filters}:prepareSalesAnalysisPopulation({
