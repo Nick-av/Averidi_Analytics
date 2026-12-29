@@ -22,6 +22,6 @@ export function mergeFinanceConfiguration(semantics:unknown,update:FinanceConfig
 export function invalidateFinanceMetricRules(value:unknown,_changedConcepts:ReadonlySet<string>){
  if(value===null||value===undefined)return value;
  const next={...record(value)};
- for(const key of ['revenueBasis','costBasis','refundsIncluded','discountsIncluded','taxIncluded','shippingIncluded','cancellationTreatment','returnTreatment','currency','currencyMode'])delete next[key];
+ for(const key of ['revenueBasis','costBasis','refundsIncluded','discountsIncluded','taxIncluded','shippingIncluded','cancellationTreatment','returnTreatment','currency','currencyMode','grain','rowAmountsConfirmed'])delete next[key];
  return next;
 }
