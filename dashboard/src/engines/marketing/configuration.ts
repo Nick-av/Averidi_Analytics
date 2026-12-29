@@ -18,7 +18,6 @@ export function mergeMarketingConfiguration(semantics:unknown,update:MarketingCo
 export function invalidateMarketingMetricRules(value:unknown,changedConcepts:ReadonlySet<string>){
  if(value===null||value===undefined)return value;
  const next={...record(value)};
- for(const key of ['marketingAttribution','marketingSpendDeduplicated','marketingSpendAggregationStatus','marketingDeduplicatedSpendGroups','marketingSourceAttributedRevenueField','marketingSourceAttributedConversionField','marketingCurrencyField','marketingFractionalConversions','marketingAcquisitionsConfirmed'])delete next[key];
- if(changedConcepts.has('CURRENCY')){next.currency=null;next.currencyMode='UNSPECIFIED';}
+ for(const key of ['grain','rowAmountsConfirmed','currency','currencyMode','marketingAttribution','marketingSpendDeduplicated','marketingSpendAggregationStatus','marketingDeduplicatedSpendGroups','marketingSourceAttributedRevenueField','marketingSourceAttributedConversionField','marketingCurrencyField','marketingFractionalConversions','marketingAcquisitionsConfirmed'])delete next[key];
  return next;
 }
