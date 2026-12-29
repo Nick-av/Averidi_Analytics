@@ -73,8 +73,13 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   const errors=totals.get("OPERATIONS_ERRORS")??0;
   const inspected=totals.get("OPERATIONS_INSPECTED")??0;
   if(definition.key==="OPERATIONS_DEFECT_RATE"){
-   if(errors>inspected)return reject("Defective units exceed inspected units, so the defect rate is not valid.");
-   const unitIdentityField=defectEvidence?.unitIdentityField;if(!unitIdentityField||!ctx.rows.every(row=>row[unitIdentityField]!==null&&row[unitIdentityField]!==undefined&&String(row[unitIdentityField]).trim()!==''&&(row[fields[0]]===0||row[fields[0]]===1)&&(row[fields[1]]===0||row[fields[1]]===1)))return reject("Distinct defective units cannot be established: each selected record must have a unique unit identity and binary defect and inspected indicators.");
+   const unitIdentityField=defectEvidence?.unitIdentityField;
+   if(!unitIdentityField||!ctx.rows.every(row=>row[unitIdentityField]!==null&&row[unitIdentityField]!==undefined&&String(row[unitIdentityField]).trim()!==''&&(row[fields[0]]===0||row[fields[0]]===1)&&(row[fields[1]]===0||row[fields[1]]===1)))return reject("Distinct defective units cannot be established: a complete physical unit identity and binary defect and inspected indicators are required on every inspection record.");
+   const units=new Map<string,{defective:boolean;inspected:boolean}>();
+   for(const row of ctx.rows){const key=String(row[unitIdentityField]),unit=units.get(key)??{defective:false,inspected:false};unit.defective=unit.defective||row[fields[0]]===1;unit.inspected=unit.inspected||row[fields[1]]===1;units.set(key,unit);}
+   const inspectedUnits=[...units.values()].filter(unit=>unit.inspected),defectiveUnits=inspectedUnits.filter(unit=>unit.defective);
+   if([...units.values()].some(unit=>unit.defective&&!unit.inspected))return reject("A unit is marked defective without being marked inspected; the distinct-unit defect population is inconsistent.");
+   totals.set("OPERATIONS_ERRORS",defectiveUnits.length);totals.set("OPERATIONS_INSPECTED",inspectedUnits.length);
   }
   let value:number|null=null;
   switch(definition.key){
