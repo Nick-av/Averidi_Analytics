@@ -32,7 +32,7 @@ function OperationsMetricCard({ outcome, label, locale, comparison }: { outcome?
       {outcome && comparison ? <p className={styles.reason}>Previous period: {formatDashboardMetricValue(comparison.previous, outcome.definition.format, locale, outcome.lineage.currency)} · Change: {comparison.percentage === null ? 'Unavailable' : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(comparison.percentage)}</p> : null}
       {outcome ? <details className={styles.details}><summary>Calculation basis</summary>
         <p>{outcome.definition.description}</p><p>{outcome.definition.formula}</p>
-        <p>Source rows: {outcome.lineage.rowCount}</p><p>Reporting period: {outcome.lineage.period?`${outcome.lineage.period.start} to ${outcome.lineage.period.end}`:'Not identified; all selected prepared records are included.'}</p><p>Source fields: {outcome.lineage.fields.join(', ') || 'Unavailable'}</p>
+        <p>Source rows: {outcome.lineage.rowCount}</p><p>Reporting period: {outcome.lineage.period?`${outcome.lineage.period.start} to ${outcome.lineage.period.end}`:'No complete period coverage; all selected prepared records are included.'}</p><p>Source fields: {outcome.lineage.fields.join(', ') || 'Unavailable'}</p>
       </details> : <p className={styles.reason}>This metric is not available in the current governed Operations result.</p>}
     </article>
   );
