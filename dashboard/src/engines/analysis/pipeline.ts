@@ -88,8 +88,10 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  if(scope!=='MARKETING'&&scope!=='SALES_CHART'){
   // Operations row-grain uncertainty is evaluated per measure; unresolved duplicate
   // rows and all other blocking quality issues remain fatal to additive metrics.
+  const operationsDateField=dims.find(dimension=>dimension.role==='DATE')?.field??null;
+  const operationsContextBase={...metricsContext,dateField:operationsDateField};
   const operationsContext=scope==='OPERATIONS'&&issues.length>0&&issues.every(issue=>issue.code==='ROW_GRAIN')
-   ?{...metricsContext,qualityStatus:'PASS' as const}:metricsContext;
+   ?{...operationsContextBase,qualityStatus:'PASS' as const}:operationsContextBase;
   operations=calculateOperationsFromContract({versionId,context:operationsContext,policy:rules as OperationsMetricRules});
  }
  if(scope==='OPERATIONS'){
