@@ -54,10 +54,11 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const preparedIndexBySource=new Map((provenance?.preparedSourceRowIndexes??[]).map((sourceIndex,index)=>[sourceIndex,index] as const));
   for(const decision of unresolvedDecisions){
    const sourceRow=prepared.rawRows[decision.sourceRowIndex];if(!sourceRow)continue;
+   const decisionPreparedIndex=preparedIndexBySource.get(decision.sourceRowIndex);
    let affectedSourceIndexes=[decision.sourceRowIndex];
    if(decision.identityField&&present(sourceRow[decision.identityField])){
-    const identity=String(sourceRow[decision.identityField]);
-    affectedSourceIndexes=prepared.rawRows.flatMap((row,index)=>String(row[decision.identityField]??'')===identity?[index]:[]);
+    const identity=decisionPreparedIndex===undefined?sourceRow[decision.identityField]:prepared.rows[decisionPreparedIndex][decision.identityField];
+    affectedSourceIndexes=prepared.rows.flatMap((row,index)=>String(row[decision.identityField]??'')===String(identity)?[(provenance?.preparedSourceRowIndexes??[])[index]??index]:[]);
    }
    const affectedRows=affectedSourceIndexes.map(index=>preparedIndexBySource.get(index)).filter((index):index is number=>index!==undefined).map(index=>prepared.rows[index]);
    for(const column of prepared.columns)if(column.dataType==='NUMBER'&&affectedRows.some(row=>amount(row,column.name)!==null))duplicateAffectedFields.add(column.name);
