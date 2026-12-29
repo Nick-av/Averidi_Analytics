@@ -1,4 +1,4 @@
-import type {DashboardPreparedData} from '../ingestion/ingest';
+import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import {MARKETING_AUTO_MAPPING_CONFIDENCE,MARKETING_BASE_FIELD_CONCEPTS,MARKETING_FIELD_CONCEPTS,type MarketingConcept,type MarketingInterpretation} from './contracts';
 import {identifyMarketingFields} from './recognition';
 import {inferMarketingSchema} from './schema-inference';
@@ -7,6 +7,8 @@ const supported=new Set<string>([...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_F
 const numericConcepts=new Set<MarketingConcept>(['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE','REVENUE','COST','QUANTITY','IMPRESSIONS','CLICKS','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','GROSS_SOLD_QUANTITY','REFUND','RETURN_QUANTITY','DISCOUNT','SALES_OPEN_PIPELINE_VALUE']);
 const dateConcepts=new Set<MarketingConcept>(['TIME','SALES_OPPORTUNITY_OPENED','SALES_OPPORTUNITY_CLOSED']);
 const canonicalConcept=(concept:MarketingConcept):MarketingConcept|null=>supported.has(concept)?concept:null;
+const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
+const marketingName=(field:string)=>field.toLowerCase().replace(/[_-]+/g,' ').trim();
 
 /** Domain-specific interpretation of the prepared Marketing version; it never changes Studio's data. */
 export function interpretMarketing(data:DashboardPreparedData,overrides:Record<string,MarketingConcept>={}):MarketingInterpretation{
