@@ -20,6 +20,7 @@ import {calculateOperationsFromContract} from '../operation/metrics';
 import type {OperationsMetricRules} from '../operation/contracts';
 import {calculateDashboardInventoryMetrics} from '../metrics/inventory-metrics';
 import {calculateMarketingFromContract} from '../marketing/metrics';
+import {interpretMarketing} from '../marketing/interpret';
 import type {MarketingMetricRules} from '../marketing/contracts';
 import {dashboardBusinessDay} from '../metrics/business-period';
 
@@ -110,7 +111,18 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
    engineVersion:ANALYSIS_ENGINE_VERSION,quality
   });
  }
- const marketing=calculateMarketingFromContract({versionId,context:metricsContext,policy:rules as MarketingMetricRules});
+ const marketingOverrides=Object.fromEntries(mappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
+ const marketingInterpretation=interpretMarketing(prepared,marketingOverrides as Record<string,import('../marketing/contracts').MarketingConcept>);
+ const marketingPolicy={...(rules as MarketingMetricRules),
+  marketingAttribution:marketingInterpretation.attribution.sourceReported?'SOURCE_REPORTED':'UNCONFIRMED',
+  marketingSourceAttributedRevenueField:marketingInterpretation.attribution.revenueField,
+  marketingSourceAttributedConversionField:marketingInterpretation.attribution.conversionField,
+  marketingSpendAggregationStatus:marketingInterpretation.spendAggregation.status,
+  marketingSpendDeduplicated:marketingInterpretation.spendAggregation.status==='SAFE'||marketingInterpretation.spendAggregation.status==='DEDUPLICATED',
+  marketingDeduplicatedSpendGroups:marketingInterpretation.spendAggregation.deduplicatedGroups,
+  marketingCurrencyField:marketingInterpretation.currency.field,
+ };
+ const marketing=calculateMarketingFromContract({versionId,context:metricsContext,policy:marketingPolicy});
  if(scope==='MARKETING'){
   const outcomes=rows.length?marketing:marketing.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
   let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
