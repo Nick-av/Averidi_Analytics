@@ -78,7 +78,9 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const rows=group.rows,currency=group.currency;
   const sum=(concepts:string[])=>{const source=field(...concepts);return source?{field:source,value:unresolvedDuplicateRows||repeatedFields.has(source)?null:sumField(rows,source)}:null;};
   const issueFor=(measure:{field:string;value:number|null}|null,label:string,missing:string)=>{if(!measure)return missing;if(unresolvedDuplicateRows)return 'Unresolved duplicate source rows prevent safe additive aggregation.';if(repeatedFields.has(measure.field))return label+' repeats identical amounts within documents; its additive total is withheld to prevent double-counting.';if(measure.value===null)return label+' values are incomplete or invalid.';return '';};
-  const recordedDirect=sum(['RECORDED_REVENUE']),genericRevenueDirect=sum(['REVENUE']);\n  const recorded=recordedDirect??genericRevenueDirect;\n  const revenueAlias=genericRevenueDirect??recordedDirect;
+  const recordedDirect=sum(['RECORDED_REVENUE']),genericRevenueDirect=sum(['REVENUE']);
+  const recorded=recordedDirect??genericRevenueDirect;
+  const revenueAlias=genericRevenueDirect??recordedDirect;
   const grossDirect=sum(['GROSS_REVENUE','GROSS']);
   const netDirect=sum(['NET_REVENUE']);
   const discount=sum(['DISCOUNT']),refund=sum(['REFUND']),returnAmount=sum(['RETURN_AMOUNT']);
