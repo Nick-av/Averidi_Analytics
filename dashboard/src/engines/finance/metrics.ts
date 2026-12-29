@@ -133,6 +133,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const unresolvedAdjustmentAlignment=Boolean((discount&&interpreted.revenueBasis.discountsAligned!==true)||(refund&&interpreted.revenueBasis.refundsAligned!==true));
   const adjustmentMeasures=[...(discount&&interpreted.revenueBasis.discountsAligned===true?[discount]:[]),...(refund&&interpreted.revenueBasis.refundsAligned===true?[refund]:[])];
   if(interpreted.cancellation.excludedRows&&!groupNotes.includes(interpreted.cancellation.evidence))groupNotes.push(interpreted.cancellation.evidence);
+  if(interpreted.revenueBasis.refundRelationshipEvidence&&!groupNotes.includes(interpreted.revenueBasis.refundRelationshipEvidence))groupNotes.push(interpreted.revenueBasis.refundRelationshipEvidence);
   if(interpreted.revenueBasis.evidence&&!groupNotes.includes(interpreted.revenueBasis.evidence))groupNotes.push(interpreted.revenueBasis.evidence);
   const adjustmentFields=adjustmentMeasures.map(measure=>measure.field);
   const adjustmentSignsSupported=adjustmentMeasures.length>0&&!unresolvedAdjustmentAlignment&&!ambiguousRevenueAdjustmentCandidates.length&&adjustmentMeasures.every(measure=>measure.value!==null&&rows.every(row=>amount(row,measure.field)!==null))&&adjustmentMeasures.every(measure=>{
@@ -195,10 +196,13 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   emit('NET_REVENUE',netRevenue?.value??null,[netRevenue?.field],issueFor(netRevenue,'Net revenue','Net revenue was not supplied as a distinct source measure.'));
   emit('DISCOUNTS',discount?.value??null,[discount?.field],issueFor(discount,'Discount','No separate discount amount was supplied.'));
   emit('REFUNDS',refund?.value??null,[refund?.field],issueFor(refund,'Refund','No separate refund amount was supplied.'));
-  const returnsValue=returnAmount?.value??returnQuantity?.value??null;
-  const returnsField=returnAmount?.value!==null&&returnAmount?returnAmount.field:returnQuantity?.field;
-  const returnsReason=returnsValue!==null?'':returnAmount?issueFor(returnAmount,'Return amount','No return amount was supplied.'):returnQuantity?issueFor(returnQuantity,'Returned quantity','No returned quantity was supplied.'):'No return amount or returned quantity was supplied.';
-  emit('RETURNS',returnsValue,[returnsField],returnsReason,returnAmount?.value!==null&&returnAmount?'CURRENCY':returnQuantity?'COUNT':returnAmount?'CURRENCY':'CURRENCY',returnAmount?.value!==null&&returnAmount?undefined:returnQuantity?returnUnit.label:undefined);
+  const usableReturnAmount=returnAmount?.value!==null&&returnAmount&&interpreted.revenueBasis.returnAmountAligned===true?returnAmount:null;
+  const usableReturnQuantity=returnQuantity?.value!==null&&returnQuantity&&interpreted.revenueBasis.returnQuantityAligned===true?returnQuantity:null;
+  const returnsMeasure=usableReturnAmount??usableReturnQuantity;
+  const returnsValue=returnsMeasure?.value??null;
+  const returnsField=returnsMeasure?.field;
+  const returnsReason=returnsValue!==null?'':returnAmount||returnQuantity?'Return amounts or quantities are present but cannot be safely aggregated at an established row grain.':'No return amount or returned quantity was supplied.';
+  emit('RETURNS',returnsValue,[returnsField],returnsReason,usableReturnAmount?'CURRENCY':usableReturnQuantity?'COUNT':'CURRENCY',usableReturnQuantity?returnUnit.label:undefined);
   emit('TAX',tax?.value??null,[tax?.field],issueFor(tax,'Tax','No separate tax amount was supplied.'));
   emit('SHIPPING',shipping?.value??null,[shipping?.field],issueFor(shipping,'Shipping','No separate shipping amount was supplied.'));
   emit('COGS',cogs?.value??null,[cogs?.field],issueFor(cogs,'COGS','COGS was not separately identified.'));
@@ -210,7 +214,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   emit('GROSS_PROFIT',grossProfit,[profitRevenueBasis?.field,cogs?.field],grossProfit!==null?'':'Gross profit requires a supported revenue basis (including established tax treatment) and separately identified COGS.');
   emit('GROSS_MARGIN',grossProfit!==null&&profitRevenueBasis?.value?grossProfit/profitRevenueBasis.value:null,[profitRevenueBasis?.field,cogs?.field],grossProfit!==null&&profitRevenueBasis?.value?'':'Gross margin requires supported gross profit and a non-zero matching revenue basis.');
   const operatingProfit=grossProfit!==null&&operating?.value!==null&&operating?grossProfit-operating.value:null;
-  emit('OPERATING_PROFIT',operatingProfit,[supportedRevenueBasis?.field,cogs?.field,operating?.field],operatingProfit!==null?'':'Operating profit requires gross profit and separately identified operating expenses.');
+  emit('OPERATING_PROFIT',operatingProfit,[profitRevenueBasis?.field,cogs?.field,operating?.field],operatingProfit!==null?'':'Operating profit requires gross profit and separately identified operating expenses.');
   const profitRevenue=profitRevenueBasis;
   const profitCost=totalCost?.value!==null&&totalCost?totalCost:!hasClassifiedCostFields?costDirect:null;
   const profit=profitRevenue?.value!==null&&profitRevenue&&profitCost?.value!==null&&profitCost?profitRevenue.value-profitCost.value:null;
