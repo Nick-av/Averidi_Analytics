@@ -98,6 +98,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const unitCostTotalValue=unitCostCanAggregate&&unitCostField&&quantityField?rows.reduce((total,row)=>total+(amount(row,unitCostField)??0)*(amount(row,quantityField)??0),0):null;
   const unitCostTotal=unitCostField&&quantityField&&unitCostTotalValue!==null?{field:unitCostField+', '+quantityField,value:Number.isFinite(unitCostTotalValue)?unitCostTotalValue:null}:null;
   const adjustmentMeasures=[discount,refund].filter((measure):measure is {field:string;value:number|null}=>Boolean(measure));
+  const negativeAdjustments=adjustmentMeasures.some(measure=>rows.some(row=>{const value=amount(row,measure.field);return value!==null&&value<0;}));
+  if(negativeAdjustments&&!notes.includes('Negative discount/refund values were detected; gross/net derivation is withheld because the source sign convention is not established.'))notes.push('Negative discount/refund values were detected; gross/net derivation is withheld because the source sign convention is not established.');
   const adjustmentSignsSupported=adjustmentMeasures.length>0&&!ambiguousRevenueAdjustmentCandidates.length&&adjustmentMeasures.every(measure=>measure.value!==null&&rows.every(row=>{const value=amount(row,measure.field);return value!==null&&value>=0;}));
   const adjustmentTotal=adjustmentSignsSupported?adjustmentMeasures.reduce((total,measure)=>total+(measure.value??0),0):null;
   const adjustmentFields=adjustmentMeasures.map(measure=>measure.field);
