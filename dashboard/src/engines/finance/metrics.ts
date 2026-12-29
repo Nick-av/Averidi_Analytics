@@ -36,7 +36,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const currencyRawValues=currencyField?[...new Set(prepared.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():''))]:[];
  const ambiguousCurrencyCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.alternatives.includes('CURRENCY')&&item.confidence>=0.68);
  const ambiguousCurrencyMapping=mappings.filter(mapping=>mapping.canonicalConcept==='CURRENCY'&&mapping.role!=='IGNORE').length>1||ambiguousCurrencyCandidates.length>0;
- const ambiguousCostCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.confidence>=0.68&&item.alternatives.some(role=>['UNIT_COST','COGS','OPERATING_EXPENSE','OTHER_COST'].includes(role)));
+ const ambiguousCostCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.confidence>=0.68&&item.alternatives.some(role=>['COST','UNIT_COST','COGS','OPERATING_EXPENSE','OTHER_COST'].includes(role)));
  const ambiguousTaxShippingCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.confidence>=0.68&&item.alternatives.some(role=>['TAX','SHIPPING'].includes(role)));
  const groups=currencyField
   ?currencyRawValues.filter(Boolean).map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:prepared.rows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
@@ -105,7 +105,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const netRevenue=netDirect?.value!==null&&netDirect?netDirect:netDerived;
   const cogsOrUnitCost=cogs?.value!==null&&cogs?cogs:unitCostTotal??cogs;
   const costPrimaryField=cogs?.value!==null&&cogs?cogs.field:unitCostTotal?unitCostField:cogs?.field??unitCostField;
-  const unitCostIncomplete=Boolean(unitCostField&&(!cogs||cogs.value===null)&&!unitCostTotal);
+  const unitCostIncomplete=Boolean(unitCostField&&(!cogs||cogs.value===null)&&(!unitCostTotal||unitCostTotal.value===null));
   if(unitCostField&&unitCostIncomplete&&!notes.includes('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.'))notes.push('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.');
   const costParts=[cogsOrUnitCost,operating,otherCost].filter((part):part is {field:string;value:number|null}=>Boolean(part));
   const presentCostFields=[costPrimaryField,field('OPERATING_EXPENSE'),field('OTHER_COST')].filter((source):source is string=>Boolean(source));
