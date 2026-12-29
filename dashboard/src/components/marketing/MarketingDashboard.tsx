@@ -33,7 +33,7 @@ function MarketingMetricCard({ outcome, label, locale, comparison }: { outcome?:
       {outcome && comparison ? <p className={styles.reason}>Previous period: {formatDashboardMetricValue(comparison.previous, outcome.definition.format, locale, outcome.lineage.currency)} · Change: {comparison.percentage === null ? 'Unavailable' : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(comparison.percentage)}</p> : null}
       {outcome ? <details className={styles.details}><summary>Calculation basis</summary>
         <p>{outcome.definition.description}</p><p>{outcome.definition.formula}</p>
-        <p>Currency: {outcome.lineage.currency ?? 'Not confirmed'} · Source rows: {outcome.lineage.rowCount}</p>
+        <p>Currency: {outcome.lineage.currency ?? 'Not established'} · Source rows: {outcome.lineage.rowCount}</p>
         <p>Source fields: {outcome.lineage.fields.join(', ') || 'Unavailable'}</p>
       </details> : <p className={styles.reason}>This metric is not available in the current governed Marketing result.</p>}
     </article>
