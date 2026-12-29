@@ -43,7 +43,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
   else spendEvidence.push('No identical spend repetition was found within complete campaign/date groups; source spend rows are retained.');
  }
  const currencyField=fields.find(field=>field.concept==='CURRENCY'&&recognized.has(field.name))?.name??null;
- const currencyValues=currencyField?[...new Set(data.rows.map(row=>String(row[currencyField]??'').trim().toUpperCase()).filter(value=>/^[A-Z]{3}$/.test(value)))]:[...new Set(fields.filter(field=>['MARKETING_SPEND','ATTRIBUTED_REVENUE','REVENUE','COST'].includes(field.concept)).flatMap(field=>[...field.name.toUpperCase().matchAll(/(?:^|[_\\s-])(USD|EUR|GBP|JPY|CAD|AUD|NZD|CHF|CNY|INR|SGD|HKD)(?=$|[_\\s-])/g)].map(match=>match[1])))];
+ const currencyValues=currencyField?[...new Set(data.rows.map(row=>String(row[currencyField]??'').trim().toUpperCase()).filter(Boolean))]:[...new Set(fields.filter(field=>['MARKETING_SPEND','ATTRIBUTED_REVENUE','REVENUE','COST'].includes(field.concept)).flatMap(field=>[...field.name.toUpperCase().matchAll(/(?:^|[_\\s-])(USD|EUR|GBP|JPY|CAD|AUD|NZD|CHF|CNY|INR|SGD|HKD)(?=$|[_\\s-])/g)].map(match=>match[1])))];
  const currencyMode:MarketingInterpretation['currency']['mode']=currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED';
  const conversionGrainField=fields.find(field=>field.concept==='IDENTIFIER'&&/conversion|event/i.test(field.name)&&field.unique&&recognized.has(field.name));
  const campaignGrainField=fields.find(field=>field.concept==='CAMPAIGN'&&recognized.has(field.name));
