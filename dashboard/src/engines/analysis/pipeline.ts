@@ -96,8 +96,9 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
    const previousQuery={filters:resolvedQuery.filters.map(filter=>filter===date?{...filter,value:periods.previous.start,end:periods.previous.end}:filter),compare:false};
    const prior=analyzeDashboardData(prepared,versionId,confirmation,previousQuery,historyRows,'OPERATIONS').outcomes;
    comparison=Object.fromEntries(outcomes.map(metric=>{
-    const previous=prior.find(item=>item.key===metric.key),currentValue=metric.status==='READY'?metric.value:null,previousValue=previous?.status==='READY'?previous.value:null;
-    return [metric.key,{current:currentValue,previous:previousValue,...(currentValue!==null&&previousValue!==null?metricComparison(currentValue,previousValue):{absolute:null,percentage:null})}];
+    const currencyKey=metric.lineage.currency;
+    const previous=prior.find(item=>item.key===metric.key&&item.lineage.currency===currencyKey),currentValue=metric.status==='READY'?metric.value:null,previousValue=previous?.status==='READY'?previous.value:null;
+    return [metric.key+(currencyKey?'_'+currencyKey:''),{current:currentValue,previous:previousValue,...(currentValue!==null&&previousValue!==null?metricComparison(currentValue,previousValue):{absolute:null,percentage:null})}];
    }));
   }
   return {engineVersion:OPERATIONS_ANALYSIS_ENGINE_VERSION,quality,outcomes,dimensions:dims,comparison,...(periods?{comparisonPeriods:periods}:{})};
