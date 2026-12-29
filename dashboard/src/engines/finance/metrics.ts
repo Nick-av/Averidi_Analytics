@@ -48,16 +48,20 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const field=(...concepts:string[])=>{for(const concept of concepts){const found=uniqueField(mappings,names,[concept]);if(found)return found;}return null;};
  const measureField=(...concepts:string[])=>{const measureMappings=mappings.filter(mapping=>mapping.role!=='DIMENSION'&&mapping.role!=='IGNORE');for(const concept of concepts){const found=uniqueField(measureMappings,names,[concept]);if(found)return found;}return null;};
  const currencyField=field('CURRENCY');
- const currencyRawValues=currencyField?[...new Set(activePreparedRows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():''))]:[];
+ const sourceCurrencyRawValues=currencyField?[...new Set(activePreparedRows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():''))]:[];
+ const inferredCurrencyValues=interpreted.currency.values;
+ const currencyFieldValuesMissing=Boolean(currencyField&&sourceCurrencyRawValues.length>0&&sourceCurrencyRawValues.every(value=>!value));
+ const useCurrencyCodeFallback=currencyFieldValuesMissing&&!interpreted.currency.conflict&&inferredCurrencyValues.length===1&&/^[A-Z]{3}$/.test(inferredCurrencyValues[0]);
+ const groupingCurrencyField=useCurrencyCodeFallback?null:currencyField;
+ const currencyRawValues=useCurrencyCodeFallback?[inferredCurrencyValues[0]]:sourceCurrencyRawValues;
  const ambiguousCurrencyCandidates=interpreted.fields.filter(item=>!item.role&&item.alternatives.includes('CURRENCY')&&item.confidence>=0.68&&!item.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected')));
  const ambiguousCurrencyMapping=mappings.filter(mapping=>mapping.canonicalConcept==='CURRENCY'&&mapping.role!=='IGNORE').length>1||ambiguousCurrencyCandidates.length>0;
  const ambiguousCostCandidates=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&!item.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected'))&&item.alternatives.some(role=>['TOTAL_COST','COST','UNIT_COST','COGS','OPERATING_EXPENSE','OTHER_COST'].includes(role)));
  const ambiguousTaxShippingCandidates=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&!item.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected'))&&item.alternatives.some(role=>['TAX','SHIPPING'].includes(role)));
  const ambiguousRevenueAdjustmentCandidates=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&!item.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected'))&&item.alternatives.some(role=>['DISCOUNT','REFUND'].includes(role)));
- const inferredCurrencyValues=interpreted.currency.values;
- const currencyBlocked=ambiguousCurrencyMapping||(!currencyField&&interpreted.currency.mode==='MULTI')||Boolean(currencyField&&currencyRawValues.length>0&&currencyRawValues.every(value=>!value));
- const groups=currencyField
-  ?currencyRawValues.map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:activePreparedRows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
+ const currencyBlocked=ambiguousCurrencyMapping||(!groupingCurrencyField&&interpreted.currency.mode==='MULTI'&&!useCurrencyCodeFallback)||(currencyFieldValuesMissing&&!useCurrencyCodeFallback);
+ const groups=groupingCurrencyField
+  ?currencyRawValues.map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:activePreparedRows.filter(row=>(present(row[groupingCurrencyField])?String(row[groupingCurrencyField]).trim().toUpperCase():'')===currencyRaw)}))
   :[{currency:inferredCurrencyValues.length===1&&/^[A-Z]{3}$/.test(inferredCurrencyValues[0])?inferredCurrencyValues[0]:null,currencyRaw:inferredCurrencyValues.length===1?inferredCurrencyValues[0]:null,rows:activePreparedRows}];
  const duplicateIssuePresent=Boolean(prepared.duplicateResolution?.unresolved)||(prepared.duplicateCount>0&&!prepared.duplicateResolution);
  const allUnresolvedDecisions=(prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED');
