@@ -22,7 +22,7 @@ export function mergeFinanceConfiguration(semantics:unknown,update:FinanceConfig
 export function invalidateFinanceMetricRules(value:unknown,changedConcepts:ReadonlySet<string>){
  if(value===null||value===undefined)return value;
  const next={...record(value)};
- for(const key of ['revenueBasis','costBasis','refundsIncluded','discountsIncluded','taxIncluded','shippingIncluded','cancellationTreatment','returnTreatment'])delete next[key];
+ for(const key of ['revenueBasis','costBasis','refundsIncluded','discountsIncluded','taxIncluded','shippingIncluded','cancellationTreatment','returnTreatment','currency','currencyMode'])delete next[key];
  if(changedConcepts.has('CURRENCY')){next.currency=null;next.currencyMode='UNSPECIFIED';}
  return next;
 }
