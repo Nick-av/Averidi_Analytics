@@ -61,9 +61,9 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
    continue;
   }
   if(explicitlyMappedConcepts.has(field.concept))continue;
-  if(numericConcepts.has(field.concept)&&!data.rows.every(row=>typeof row[field.name]==='number'&&Number.isFinite(row[field.name])))continue;
-  if(dateConcepts.has(field.concept)&&!data.rows.every(row=>typeof row[field.name]==='string'&&/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(String(row[field.name]))&&!Number.isNaN(Date.parse(String(row[field.name])))))continue;
-  if(['CUSTOMER','IDENTIFIER','ORDER','INVOICE','LINE_ITEM','PRODUCT','CHANNEL','CATEGORY','SUBCATEGORY','CUSTOMER_SEGMENT','GEOGRAPHY','STATUS','SALES_REPRESENTATIVE','SALES_OPPORTUNITY_ID','SALES_OPPORTUNITY_STAGE','SALES_OPPORTUNITY_QUALIFIED'].includes(field.concept)&&!field.complete)continue;
+  if(numericConcepts.has(field.concept)&&!data.rows.some(row=>typeof row[field.name]==='number'&&Number.isFinite(row[field.name])))continue;
+  if(dateConcepts.has(field.concept)&&!data.rows.some(row=>typeof row[field.name]==='string'&&/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(String(row[field.name]))&&!Number.isNaN(Date.parse(String(row[field.name])))))continue;
+  if(['CUSTOMER','IDENTIFIER','ORDER','INVOICE','LINE_ITEM'].includes(field.concept)&&!field.complete)continue;
   if(field.concept==='IDENTIFIER'&&!field.unique)continue;
   const peers=byConcept.get(field.concept)??[];
   if(field.concept==='MARKETING_CONVERSIONS'){
