@@ -61,7 +61,7 @@ export async function buildGovernedDashboardWidgets(
   const financeKeys=new Set(FINANCE_METRIC_DEFINITIONS.map(definition=>definition.key));
   const financeConfirmation=prepared?financeAnalysisConfirmationSchema.parse({confirmedMappings:source.confirmation.confirmedMappings,metricRules:source.confirmation.metricRules}):null;
   const finance=prepared&&financeConfirmation?calculateFinanceAnalysis(prepared,source.version.id,financeConfirmation,analysis.quality.status,query):{outcomes:source.result.outcomes.filter(metric=>financeKeys.has(metric.key)),comparison:source.result.comparison,comparisonPeriods:source.result.comparisonPeriods};
-  analysis={...analysis,...finance,outcomes:[...analysis.outcomes.filter(metric=>!financeKeys.has(metric.key)),...finance.outcomes]};
+  analysis={...analysis,...finance,outcomes:[...analysis.outcomes.filter(metric=>!financeKeys.has(metric.key)),...finance.outcomes],notes:[...new Set([...(analysis.notes??[]),...(finance.notes??[])])]};
  }
  const outcomes=new Map(analysis.outcomes.map(metric=>[metric.key,metric]));
  return {...calculated,analysis,visualization:resolveDomainVisualizationConfig(definition.template,calculated.widgets,definition.visualization),widgets:calculated.widgets.map(widget=>{
