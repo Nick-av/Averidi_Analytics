@@ -60,7 +60,8 @@ export function identifyFinanceFields(source:DashboardPreparedData|readonly stri
     else if(!isNumeric){score=Math.min(score,0.5);evidence+=' Values are not consistently finite numbers.';}
     if(isNumeric&&['QUANTITY','RETURN_QUANTITY'].includes(item.role)&&values.some(value=>(value as number)<0)){score=Math.min(score,0.82);evidence+=' Negative quantity values require review.';}
    }
-   if(['ORDER','INVOICE','LINE_ITEM','TRANSACTION'].includes(item.role)&&!complete){score=Math.min(score,0.82);evidence+=' Some identifier values are missing.';}\n   if(item.role==='IDENTIFIER'&&!unique){score=Math.min(score,0.82);evidence+=' Values do not form a complete unique key in this prepared version.';}
+   if(['ORDER','INVOICE','LINE_ITEM','TRANSACTION'].includes(item.role)&&!complete){score=Math.min(score,0.82);evidence+=' Some identifier values are missing.';}
+   if(item.role==='IDENTIFIER'&&!unique){score=Math.min(score,0.82);evidence+=' Values do not form a complete unique key in this prepared version.';}
    if(item.role==='TIME'&&column?.dataType!=='DATE'){score=Math.min(score,0.78);evidence+=' Prepared values do not establish a typed date field.';}
    if(item.role==='CURRENCY'&&complete){const codes=new Set(values.map(value=>String(value).trim().toUpperCase()));if([...codes].every(value=>/^[A-Z]{3}$/.test(value)))evidence+=' Values contain ISO-style currency codes: '+[...codes].slice(0,8).join(', ')+'.';else score=Math.min(score,0.84);}
    return {...item,score,evidence};
