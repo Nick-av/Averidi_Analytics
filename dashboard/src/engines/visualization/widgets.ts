@@ -52,7 +52,7 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
   };
   const ready=(key:string)=>analysis.outcomes.find(item=>item.key===key)?.status==='READY';
   if(dateField&&confirmation.metricRules.timezone){
-   for(const [key,id] of [['MARKETING_SPEND','marketing-spend-trend'],['ATTRIBUTED_REVENUE','marketing-attributed-revenue-trend'],['ATTRIBUTED_CONVERSIONS','marketing-conversions-trend']] as const){
+   for(const [key,id] of [['MARKETING_SPEND','marketing-spend-trend'],['MARKETING_CONVERSIONS','marketing-reported-conversions-trend'],['MARKETING_REPORTED_REVENUE','marketing-reported-revenue-trend'],['ATTRIBUTED_REVENUE','marketing-attributed-revenue-trend'],['ATTRIBUTED_CONVERSIONS','marketing-attributed-conversions-trend']] as const){
     const metric=analysis.outcomes.find(item=>item.key===key);
     if(metric?.status==='READY')appendMarketingPanel({id,kind:'LINE',metricKey:key,title:metric.definition.label+' over time',visible:true,order:presentationWidgets.length,dimensionField:dateField});
    }
