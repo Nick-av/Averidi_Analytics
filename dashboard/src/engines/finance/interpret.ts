@@ -179,14 +179,14 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const close=(left:number,right:number)=>Math.abs(left-right)<=Math.max(0.01,Math.max(Math.abs(left),Math.abs(right))*0.000001);
  const rowAmount=(row:DashboardRow,source:string|null)=>source&&numeric(row[source])?row[source] as number:null;
  const adjustmentFields=[discountField,refundField].filter((source):source is string=>Boolean(source));
+ const adjustmentFactors=new Map<string,number>();
  const adjustmentsComplete=adjustmentFields.length>0&&activeRows.length>0&&adjustmentFields.every(source=>{
   const values=activeRows.map(row=>rowAmount(row,source));
-  return values.every((value):value is number=>value!==null)&&(values.every(value=>value>=0)||values.every(value=>value<=0));
+  const complete=values.every((value):value is number=>value!==null);
+  if(complete&&(values.every(value=>value>=0)||values.every(value=>value<=0)))adjustmentFactors.set(source,values.every(value=>value<=0)?1:-1);
+  return complete&&(values.every(value=>value>=0)||values.every(value=>value<=0));
  });
- const adjustmentEffect=(row:DashboardRow):number|null=>adjustmentsComplete?adjustmentFields.reduce((total,source)=>{
-  const values=activeRows.map(item=>rowAmount(item,source) as number),value=rowAmount(row,source);
-  return total+(values.every(item=>item<=0)?value??0:-(value??0));
- },0):null;
+ const adjustmentEffect=(row:DashboardRow):number|null=>adjustmentsComplete?adjustmentFields.reduce((total,source)=>total+(rowAmount(row,source)??0)*(adjustmentFactors.get(source)??0),0):null;
  const netAmount=(row:DashboardRow):number|null=>{
   const direct=rowAmount(row,netField);if(direct!==null)return direct;
   const gross=rowAmount(row,grossField),effect=adjustmentEffect(row);
