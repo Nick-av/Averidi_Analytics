@@ -190,7 +190,8 @@ export function calculateFinanceAnalysis(prepared:DashboardPreparedData,versionI
  const confirmation=financeAnalysisConfirmationSchema.parse({confirmedMappings:raw.confirmedMappings,metricRules:raw.metricRules});
  const periods=analysisComparisonPeriods(query),currentQuery:AnalysisQuery={...query,filters:effectiveAnalysisFilters(query,periods)};
  const outcomes=calculateFinanceMetrics(prepared,versionId,confirmation,qualityStatus,currentQuery);
- if(!periods)return {outcomes,comparison:null,comparisonPeriods:undefined as undefined};
+ const notes=[...new Set(outcomes.flatMap(metric=>[...(metric.notes??[]),...(metric.warnings??[]),...(metric.evidence??[])]).map(note=>note.trim()).filter(Boolean))];
+ if(!periods)return {outcomes,notes,comparison:null,comparisonPeriods:undefined as undefined};
  const date=currentQuery.filters.find(filter=>filter.type==='DATE_RANGE');if(!date||!date.end)throw Error('COMPARISON_REQUIRES_ONE_DATE_RANGE');
  const previousQuery:AnalysisQuery={filters:currentQuery.filters.map(filter=>filter===date?{...filter,value:periods.previous.start,end:periods.previous.end}:filter),compare:false};
  const previous=calculateFinanceMetrics(prepared,versionId,confirmation,qualityStatus,previousQuery);
@@ -200,7 +201,7 @@ export function calculateFinanceAnalysis(prepared:DashboardPreparedData,versionI
   const currencyKey=metric.lineage.currency??metric.currencyLabel;
   return [metric.key+(currencyKey?'_'+currencyKey:''),{current:currentValue,previous:previousValue,...(currentValue!==null&&previousValue!==null?{absolute:currentValue-previousValue,percentage:previousValue===0?null:(currentValue-previousValue)/Math.abs(previousValue)}:{absolute:null,percentage:null})}];
  }));
- return {outcomes,comparison,comparisonPeriods:periods};
+ return {outcomes,notes,comparison,comparisonPeriods:periods};
 }
 export function calculateFinanceFromContract(contract:FinanceCalculationContract):FinanceMetricOutcome[]{
  const parsed=financeAnalysisConfirmationSchema.safeParse(contract.confirmation);
