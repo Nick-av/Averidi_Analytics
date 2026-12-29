@@ -54,13 +54,13 @@ export function identifyFinanceFields(source:DashboardPreparedData|readonly stri
   ranked.sort((a,b)=>b.score-a.score);
   const column=data?.columns.find(item=>item.name===sourceField),values=data?.rows.map(row=>row[sourceField])??[];
   const complete=values.length>0&&values.every(present),distinctCount=new Set(values.filter(present).map(value=>JSON.stringify(value))).size,unique=complete&&distinctCount===values.length;
-  const isNumeric=Boolean(column?.dataType==='NUMBER'&&complete&&values.every(numeric));
+  const isNumeric=Boolean(column?.dataType==='NUMBER'&&values.some(numeric)&&values.filter(present).every(numeric));
   const enriched=ranked.map(item=>{
    let score=item.score,evidence=item.evidence;
    if(['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING','QUANTITY','RETURN_QUANTITY'].includes(item.role)){
     if(column?.dataType!=='NUMBER'){score=Math.min(score,0.72);evidence+=' Prepared values are not typed as a numeric measure.';}
-    else if(!complete){score=Math.min(score,0.84);evidence+=' Some prepared values are missing; only complete measures can be aggregated.';}
-    else if(!isNumeric){score=Math.min(score,0.5);evidence+=' Values are not consistently finite numbers.';}
+    else if(!isNumeric){score=Math.min(score,0.5);evidence+=' Present values are not consistently finite numbers.';}
+    else if(!complete){evidence+=' Some prepared values are missing; the field meaning is retained and only calculations requiring those missing values are withheld.';}
     if(isNumeric&&['QUANTITY','RETURN_QUANTITY'].includes(item.role)&&values.some(value=>(value as number)<0)){score=Math.min(score,0.82);evidence+=' Negative quantity values require review.';}
    }
    if(['ORDER','INVOICE','LINE_ITEM','TRANSACTION'].includes(item.role)&&!complete){score=Math.min(score,0.82);evidence+=' Some identifier values are missing.';}
@@ -97,10 +97,12 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  for(const [role,group] of roleGroups){
   if(group.length<2)continue;
   const userSelected=group.filter(field=>overrides[field.sourceField]===role&&overrideSources[field.sourceField]==='USER');
-  if(userSelected.length===1){
-   fields=fields.map(field=>group.includes(field)&&field!==userSelected[0]?{...field,role:null,confirmed:false,ambiguous:true,evidence:[...field.evidence,'Another source column was explicitly selected for this Finance concept.']}:field);
+  const ranked=[...group].sort((left,right)=>right.confidence-left.confidence),best=ranked[0],next=ranked[1];
+  const selected=userSelected.length===1?userSelected[0]:userSelected.length===0&&best&&best.confidence>=FINANCE_AUTO_CONFIRM_THRESHOLD&&(!next||best.confidence>next.confidence)?best:null;
+  if(selected){
+   fields=fields.map(field=>group.includes(field)&&field!==selected?{...field,role:null,confirmed:false,ambiguous:false,evidence:[...field.evidence,'A stronger, uniquely supported source field was selected for this Finance concept.']}:field);
   }else{
-   fields=fields.map(field=>group.includes(field)?{...field,role:null,confirmed:false,ambiguous:true,evidence:[...field.evidence,'Multiple source columns match this Finance concept; the correct field is not established automatically.']}:field);
+   fields=fields.map(field=>group.includes(field)?{...field,role:null,confirmed:false,ambiguous:true,evidence:[...field.evidence,'Multiple equally supported source columns match this Finance concept; the correct field is not established automatically.']}:field);
   }
  }
  const autoConfirmedMappings=fields.filter(field=>field.role&&field.confirmed&&field.confirmationSource==='AUTO').map(field=>({sourceField:field.sourceField,canonicalConcept:field.role!,confidence:field.confidence,evidence:field.evidence,confirmationSource:field.confirmationSource}));
@@ -187,7 +189,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const close=(left:number,right:number)=>Math.abs(left-right)<=Math.max(0.01,Math.max(Math.abs(left),Math.abs(right))*0.000001);
  const rowAmount=(row:DashboardRow,source:string|null)=>source&&numeric(row[source])?row[source] as number:null;
  const rowGrainEstablished=rowGrain.level!=='UNKNOWN';
- const alignedOnRowGrain=(source:string|null)=>Boolean(source&&rowGrainEstablished&&!repeated.includes(source)&&activeRows.length&&activeRows.every(row=>rowAmount(row,source)!==null));
+ const alignedOnRowGrain=(source:string|null)=>Boolean(source&&!repeated.includes(source)&&activeRows.length&&activeRows.every(row=>rowAmount(row,source)!==null));
  const discountsAligned=discountField?alignedOnRowGrain(discountField):null;
  const documentTransactionLinks=transactionRelationships.filter(link=>{
   const parentRole=fields.find(field=>field.sourceField===link.parentField)?.role;
@@ -206,7 +208,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const unresolvedAdjustmentAlignment=Boolean((discountField&&discountsAligned!==true)||(refundField&&refundsAligned!==true));
  const adjustmentFields=[...(discountsAligned===true&&discountField?[discountField]:[]),...(refundsAligned===true&&refundField?[refundField]:[])];
  const adjustmentFactors=new Map<string,number>();
- const adjustmentsComplete=adjustmentFields.length>0&&!unresolvedAdjustmentAlignment&&activeRows.length>0&&adjustmentFields.every(source=>{
+ const adjustmentsComplete=adjustmentFields.length>0&&activeRows.length>0&&adjustmentFields.every(source=>{
   const values=activeRows.map(row=>rowAmount(row,source));
   const complete=values.every((value):value is number=>value!==null);
   if(complete&&(values.every(value=>value>=0)||values.every(value=>value<=0)))adjustmentFactors.set(source,values.every(value=>value<=0)?1:-1);
@@ -246,7 +248,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
   }
  }
  const inclusionFor=(source:string|null,aligned:boolean|null):boolean|null=>{
-  if(!source||aligned!==true||!adjustmentInclusionMatches.length)return null;
+  if(!source||aligned!==true||unresolvedAdjustmentAlignment||!adjustmentInclusionMatches.length)return null;
   const states=new Set(adjustmentInclusionMatches.map(included=>included.has(source)));
   return states.size===1?[...states][0]:null;
  };
