@@ -33,16 +33,16 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   const matched=definition.requires.map(key=>eligibleMetricMappings(ctx.mappings,key));
   const rawDates=ctx.dateField?ctx.rows.map(row=>row[ctx.dateField!]):[];
   const dates=rawDates.filter(value=>value!==null&&value!==undefined).map(value=>new Date(String(value))).filter(value=>!Number.isNaN(value.getTime())).sort((left,right)=>left.getTime()-right.getTime());
-  const selectedDateComplete=Boolean(ctx.dateField)&&rawDates.length===ctx.rows.length&&dates.length===rawDates.length;
-  const period=ctx.dateField&&selectedDateComplete&&dates.length
+  // Period is lineage metadata only. Date completeness is evaluated by the
+  // interpreter for the specific component populations used by each ratio;
+  // an incomplete optional dashboard date must not block otherwise valid metrics.
+  const period=ctx.dateField&&rawDates.length===ctx.rows.length&&dates.length===rawDates.length
    ?{start:dates[0].toISOString().slice(0,10),end:dates[dates.length-1].toISOString().slice(0,10)}
    :null;
   const lineage={datasetVersionId:ctx.versionId,fields:matched.flatMap(items=>items.map(item=>item.sourceField)),rowCount:ctx.rows.length,period,currency:null,definitionVersion:"operations-v2-"+createHash("sha256").update(JSON.stringify({definition,fields:lineageFields(matched)})).digest("hex").slice(0,20),filters:ctx.appliedFilters??[]};
   const reject=(reason:string):MetricOutcome=>({key:definition.key,status:"UNAVAILABLE",value:null,reason,definition,lineage});
   if(!ctx.rows.length)return reject("No operational records are available for this calculation.");
   if(matched.some(items=>items.length!==1))return reject("The required operational source field is missing or has more than one competing mapping.");
-  if(ctx.dateField&&!selectedDateComplete&&["OPERATIONS_PRODUCTIVITY","OPERATIONS_AVG_CYCLE_HOURS","OPERATIONS_DEFECT_RATE"].includes(definition.key))
-   return reject("The selected operational date field is incomplete or contains unparseable values, so the component measures cannot be reconciled to one complete reporting period. Independent totals remain available.");
   const fields=matched.map(items=>items[0].sourceField);
   const duplicateAffectedFields=new Set(ctx.duplicateAffectedFields??[]);
   if(fields.some(field=>duplicateAffectedFields.has(field)))return reject("Unresolved duplicate source rows affect a field required by this Operations measure. Independent Operations measures remain available.");
