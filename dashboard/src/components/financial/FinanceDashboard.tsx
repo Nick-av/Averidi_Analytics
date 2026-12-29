@@ -122,7 +122,7 @@ export default function FinanceDashboard({ data, title, locale = 'en-US', loadin
               const currencyLabel = currencyLabelValue ? ` · ${currencyLabelValue}` : '';
               const id = `finance-${metric.key}-${outcome.lineage.currency ?? 'unspecified'}-${index}`;
               const useWidgetPlacement = Boolean(widget && index === 0);
-              return <DashboardLayoutItem key={id} widgetId={useWidgetPlacement ? widget!.id : id} page={useWidgetPlacement ? layoutPage : null}><FinanceMetricCard label={metric.label + currencyLabel} outcome={outcome} locale={locale} comparison={data.analysis.comparison?.[metric.key + (outcome.lineage.currency ? '_' + outcome.lineage.currency : '')]}/></DashboardLayoutItem>;
+              return <DashboardLayoutItem key={id} widgetId={useWidgetPlacement ? widget!.id : id} page={useWidgetPlacement ? layoutPage : null}><FinanceMetricCard label={metric.label + currencyLabel} outcome={outcome} locale={locale} comparison={data.analysis.comparison?.[metric.key + ((outcome.lineage.currency ?? outcome.currencyLabel) ? '_' + (outcome.lineage.currency ?? outcome.currencyLabel) : '')]}/></DashboardLayoutItem>;
             });
           })}
           {kpiWidgets.filter(widget => !FINANCE_METRICS.some(metric => metric.key === widget.metricKey)).map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><FinanceMetricCard label={widget.title} outcome={widget.outcome} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/></DashboardLayoutItem>)}
