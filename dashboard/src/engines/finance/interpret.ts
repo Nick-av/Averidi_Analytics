@@ -79,7 +79,7 @@ export type FinanceInterpretation={
  version:1;fields:FinanceFieldInterpretation[];autoConfirmedMappings:{sourceField:string;canonicalConcept:FinanceFieldRole;confidence:number;evidence:string[];confirmationSource?:'AUTO'|'USER'}[];
  confirmedMappings:{sourceField:string;canonicalConcept:FinanceFieldRole;confidence:number;evidence:string[];confirmationSource?:'AUTO'|'USER'}[];
  rowGrain:{level:'LINE_ITEM'|'DOCUMENT'|'TRANSACTION'|'RECORD'|'UNKNOWN';keyFields:string[];evidence:string};
- reportingPeriod:{dateFields:string[];primaryDateField:string|null;start:string|null;end:string|null;coverageDays:number|null;evidence:string};
+ transactionRelationships:{parentField:string;childField:string;relationship:'ONE_TO_ONE'|'ONE_TO_MANY'|'MANY_TO_ONE'|'MANY_TO_MANY'|'UNKNOWN';parentCount:number;childCount:number;evidence:string}[];\n reportingPeriod:{dateFields:string[];primaryDateField:string|null;start:string|null;end:string|null;coverageDays:number|null;evidence:string};
  currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';evidence:string};
  repeatedDocumentTotals:{fields:string[];documentField:string|null;repeatedFields:string[];evidence:string[]};
  warnings:string[];notes:string[];
@@ -111,6 +111,20 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  if(compositeLine)rowGrain={level:'LINE_ITEM',keyFields:[compositeLine.document.sourceField,compositeLine.line.sourceField],evidence:'A complete unique document and line-item pair establishes line-item grain.'};
  else if(uniqueDocument)rowGrain={level:uniqueDocument.role==='TRANSACTION'?'TRANSACTION':'DOCUMENT',keyFields:[uniqueDocument.sourceField],evidence:'A complete unique document/transaction identifier establishes one row per document or transaction.'};
  else {const uniqueId=fields.find(field=>['IDENTIFIER','PRODUCT','CUSTOMER'].includes(String(field.role))&&field.unique);if(uniqueId)rowGrain={level:'RECORD',keyFields:[uniqueId.sourceField],evidence:'A complete unique record, product or customer identifier establishes record-level grain.'};}
+ const relationshipParents=[...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')];
+ const relationshipChildren=[...find('TRANSACTION'),...find('LINE_ITEM')];
+ const transactionRelationships:FinanceInterpretation['transactionRelationships']=[];
+ for(const parent of relationshipParents)for(const child of relationshipChildren){
+  if(parent.sourceField===child.sourceField)continue;
+  const pairs=data.rows.map(row=>({parent:row[parent.sourceField],child:row[child.sourceField]}));
+  const completePairs=pairs.length>0&&pairs.every(pair=>present(pair.parent)&&present(pair.child));
+  if(!completePairs){transactionRelationships.push({parentField:parent.sourceField,childField:child.sourceField,relationship:'UNKNOWN',parentCount:new Set(pairs.filter(pair=>present(pair.parent)).map(pair=>String(pair.parent))).size,childCount:new Set(pairs.filter(pair=>present(pair.child)).map(pair=>String(pair.child))).size,evidence:'The prepared rows do not contain complete values for both identifiers; their relationship is not assumed.'});continue;}
+  const parentChildren=new Map<string,Set<string>>(),childParents=new Map<string,Set<string>>();
+  for(const pair of pairs){const p=String(pair.parent),ch=String(pair.child);parentChildren.set(p,new Set([...(parentChildren.get(p)??[]),ch]));childParents.set(ch,new Set([...(childParents.get(ch)??[]),p]));}
+  const parentMany=[...parentChildren.values()].some(values=>values.size>1),childMany=[...childParents.values()].some(values=>values.size>1);
+  const relationship=parentMany?(childMany?'MANY_TO_MANY':'ONE_TO_MANY'):(childMany?'MANY_TO_ONE':'ONE_TO_ONE');
+  transactionRelationships.push({parentField:parent.sourceField,childField:child.sourceField,relationship,parentCount:parentChildren.size,childCount:childParents.size,evidence:parent.sourceField+' to '+child.sourceField+' relationship inferred from '+pairs.length+' complete prepared-row pairs.'});
+ }
  const dateFields=find('TIME');
  const dateField=dateFields.length===1?dateFields[0].sourceField:null;
  const dateCandidates=fields.filter(field=>(!field.role||field.role==='IGNORE')&&field.alternatives.includes('TIME')&&field.confidence>=0.68).map(field=>field.sourceField);
@@ -160,7 +174,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  if(!find('TAX').length)notes.push('No separate tax field was present; no tax adjustment was applied.');
  if(!find('SHIPPING').length)notes.push('No separate shipping field was present; no shipping adjustment was applied.');
  if(find('COST').length&&!find('COGS').length)notes.push('Recorded costs were recognized, but COGS was not separately established.');
- return {version:1,fields,autoConfirmedMappings,confirmedMappings,rowGrain,reportingPeriod,currency,repeatedDocumentTotals:{fields:monetary.map(field=>field.sourceField),documentField,repeatedFields:repeated,evidence:repeatedEvidence},warnings,notes};
+ return {version:1,fields,autoConfirmedMappings,confirmedMappings,rowGrain,transactionRelationships,reportingPeriod,currency,repeatedDocumentTotals:{fields:monetary.map(field=>field.sourceField),documentField,repeatedFields:repeated,evidence:repeatedEvidence},warnings,notes};
 }
 export function correctFinanceField(fields:FinanceFieldInterpretation[],sourceField:string,role:FinanceFieldRole|null):FinanceFieldInterpretation[]{
  if(!fields.some(field=>field.sourceField===sourceField))throw new Error('FINANCE_FIELD_NOT_FOUND');
