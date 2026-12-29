@@ -36,18 +36,8 @@ export const MARKETING_METRICS=[
  {key:'MARKETING_ROAS',label:'Return on ad spend (ROAS)'},
  {key:'MARKETING_ROI',label:'Revenue-based return on investment'},
 ] as const;
-/** Marketing-owned attribution, spend aggregation and source interpretation safeguards. */
-export const marketingMetricRulesShape = {
-  marketingAttribution: z.enum(["UNCONFIRMED","SOURCE_REPORTED"]).optional(),
-  marketingSpendDeduplicated: z.boolean().optional(),
-  marketingSpendAggregationStatus: z.enum(['SAFE','DEDUPLICATED','AMBIGUOUS','NOT_PRESENT']).optional(),
-  marketingDeduplicatedSpendGroups: z.number().int().nonnegative().optional(),
-  marketingSourceAttributedRevenueField: z.string().nullable().optional(),
-  marketingSourceAttributedConversionField: z.string().nullable().optional(),
-  marketingCurrencyField: z.string().nullable().optional(),
-  marketingFractionalConversions: z.boolean().optional(),
-} as const;
-export const marketingMetricRulesSchema = metricRulesBaseSchema.extend(marketingMetricRulesShape).strip().superRefine(addNeutralMetricRuleIssues);
+/** Marketing metric policy contains only version-bound neutral settings; attribution is inferred from source evidence. */
+export const marketingMetricRulesSchema = metricRulesBaseSchema.strip().superRefine(addNeutralMetricRuleIssues);
 const marketingMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()});
 export const marketingAnalysisConfirmationSchema=z.object({confirmedMappings:z.array(marketingMappingSchema).min(1).max(100),metricRules:marketingMetricRulesSchema}).strict();
 export type MarketingAnalysisConfirmation=z.infer<typeof marketingAnalysisConfirmationSchema>;
