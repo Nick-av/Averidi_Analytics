@@ -170,7 +170,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
    }
   }
  }
- const statusFields=find('STATUS').filter(field=>!/(shipping|shipment|fulfillment|delivery|dispatch|customer|product|subscription|employee)/i.test(field.sourceField));
+ const statusFields=find('STATUS').filter(field=>!/(shipping|shipment|fulfillment|delivery|dispatch|customer|product|subscription|employee|refund|return)/i.test(field.sourceField));
  const isCancellationStatus=(value:string)=>/(?:^|[\s:_-])(cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(value)&&!/(?:^|[\s:_-])not[\s:_-]+(?:cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(value);
  const cancellationCandidates=statusFields.map(field=>({field,values:[...new Set(data.rows.map(row=>present(row[field.sourceField])?String(row[field.sourceField]).trim().toLowerCase():'').filter(Boolean))]})).filter(item=>item.values.some(isCancellationStatus));
  const cancellationStatusFields=cancellationCandidates.map(item=>item.field.sourceField);
