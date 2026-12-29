@@ -167,7 +167,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const emit=(key:string,value:number|null,sourceFields:(string|null|undefined)[],reason:string|null,format?:'COUNT'|'CURRENCY'|'PERCENT',unit?:string)=>{
    const definition={...financeDefinition(key),...(format?{format}: {})};
    const currencyRequired=definition.format==='CURRENCY';
-   const blockedByCurrency=currencyBlocked&&currencyRequired;
+   const blockedByCurrency=currencyRequired&&(currencyBlocked||Boolean(currencyField&&group.currencyRaw===''));
    const outcomeValue=blockedByCurrency?null:value;
    const outcomeReason=blockedByCurrency?'Currency evidence is ambiguous or incomplete; this monetary measure is withheld without blocking independent count measures.':reason;
    const warnings=[...groupNotes,...(blockedByCurrency?['Currency evidence is insufficient for monetary aggregation; non-monetary measures remain available.']:[])];
