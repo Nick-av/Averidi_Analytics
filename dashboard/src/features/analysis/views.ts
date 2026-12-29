@@ -45,7 +45,7 @@ export async function generateWorkspaceDashboard(actor:VerifiedDashboardActor,wo
  const data=await currentAnalysis(workspaceId,p.data.datasetId,p.data.analysisId);
  if('salesProfile' in data&&p.data.template!=='SALES')throw Error('INVALID_VIEW');
  if(p.data.template==='FINANCIAL'){
-  const readyPrimaryMetrics=data.result.outcomes.filter(outcome=>['RECORDED_REVENUE','REVENUE','GROSS_REVENUE','NET_REVENUE','COST','TOTAL_COST','COGS','PROFIT','GROSS_PROFIT'].includes(outcome.key)&&outcome.status==='READY'&&typeof outcome.value==='number'&&Number.isFinite(outcome.value));
+  const readyPrimaryMetrics=data.result.outcomes.filter(outcome=>['RECORDED_REVENUE','REVENUE','GROSS_REVENUE','NET_REVENUE','DISCOUNTS','REFUNDS','RETURNS','TAX','SHIPPING','COST','TOTAL_COST','COGS','OPERATING_EXPENSES','PROFIT','GROSS_PROFIT','GROSS_MARGIN','OPERATING_PROFIT'].includes(outcome.key)&&outcome.status==='READY'&&typeof outcome.value==='number'&&Number.isFinite(outcome.value));
   if(readyPrimaryMetrics.length<1)throw Error('FINANCE_METRICS_NOT_READY');
   if(!recommendDashboardTemplates(data.result.outcomes).find(template=>template.key==='FINANCIAL')?.available)throw Error('TEMPLATE_UNAVAILABLE');
  }
