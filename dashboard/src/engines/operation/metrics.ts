@@ -1,7 +1,7 @@
 import {OPERATIONS_METRIC_DEFINITIONS} from "./metric-definitions";
 import {createHash} from "node:crypto";
 import {eligibleMetricMappings,type MetricContext,type MetricOutcome} from "./metric-engine";
-import {operationsMetricRulesSchema,type OperationsMetricRules,type OperationsCalculationContract,type OperationsCalculationResult} from "./contracts";
+import {operationsMetricRulesSchema,type OperationsMetricRules,type OperationsCalculationContract,type OperationsCalculationResult,type OperationsMetricEligibilityEvidence} from "./contracts";
 
 export type OperationsPolicy=Omit<OperationsMetricRules,'versionId'>;
 type OperationsConceptKey='OPERATIONS_COMPLETED'|'OPERATIONS_HOURS'|'OPERATIONS_CYCLE_HOURS'|'OPERATIONS_ERRORS'|'OPERATIONS_INSPECTED';
@@ -44,17 +44,22 @@ function explicitDefectSemantics(field:string):boolean{
 
 /** Each Operations measure is evaluated independently against the prepared records.
  * No row-grain, period, labor-population or questionnaire confirmation is a global gate. */
-export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:OperationsPolicy):MetricOutcome[]{
+export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:OperationsPolicy,evidence?:OperationsMetricEligibilityEvidence):MetricOutcome[]{
  return OPERATIONS_METRIC_DEFINITIONS.map(definition=>{
   const matched=definition.requires.map(key=>eligibleMetricMappings(ctx.mappings,key));
+  const interpretedPeriod=evidence?.periodCoverage.find(item=>item.complete&&item.start&&item.end);
   const dates=ctx.dateField?ctx.rows.map(row=>row[ctx.dateField!]).filter(value=>value!==null&&value!==undefined).map(value=>new Date(String(value))).filter(value=>!Number.isNaN(value.getTime())).sort((left,right)=>left.getTime()-right.getTime()):[];
-  const period=dates.length?{start:dates[0].toISOString().slice(0,10),end:dates[dates.length-1].toISOString().slice(0,10)}:null;
+  const period=interpretedPeriod?{start:interpretedPeriod.start!,end:interpretedPeriod.end!}:dates.length?{start:dates[0].toISOString().slice(0,10),end:dates[dates.length-1].toISOString().slice(0,10)}:null;
   const lineage={datasetVersionId:ctx.versionId,fields:matched.flatMap(items=>items.map(item=>item.sourceField)),rowCount:ctx.rows.length,period,currency:null,definitionVersion:"operations-v2-"+createHash("sha256").update(JSON.stringify({definition,fields:lineageFields(matched)})).digest("hex").slice(0,20),filters:ctx.appliedFilters??[]};
   const reject=(reason:string):MetricOutcome=>({key:definition.key,status:"UNAVAILABLE",value:null,reason,definition,lineage});
   if(ctx.qualityStatus==="FAIL")return reject("Prepared-data duplicate resolution or other blocking data-quality checks failed.");
   if(!ctx.rows.length)return reject("No operational records are available for this calculation.");
   if(matched.some(items=>items.length!==1))return reject("The required operational source field is missing or has more than one competing mapping.");
   const fields=matched.map(items=>items[0].sourceField);
+  const orderField=ctx.mappings.find(mapping=>mapping.canonicalConcept==='ORDER')?.sourceField;
+  const detailKeyPresent=ctx.mappings.some(mapping=>mapping.canonicalConcept==='LINE_ITEM'||mapping.canonicalConcept==='IDENTIFIER');
+  const interpretedRepeat=evidence?.repeatedTotals.find(item=>fields.includes(item.measureField)&&item.groupField===orderField&&detailKeyPresent);
+  if(interpretedRepeat)return reject(interpretedRepeat.evidence);
   const repeated=fields.map(field=>repeatedDocumentTotal(ctx,field)).find(Boolean);
   if(repeated)return reject(repeated);
   const countConcepts=new Set(["OPERATIONS_COMPLETED","OPERATIONS_ERRORS","OPERATIONS_INSPECTED"]);
@@ -95,5 +100,5 @@ export function calculateOperationsFromContract(contract:OperationsCalculationCo
  const parsed=operationsMetricRulesSchema.safeParse(contract.policy);
  if(!parsed.success||parsed.data.versionId!==contract.versionId)throw Error("INVALID_OPERATIONS_CONTRACT");
  const {versionId:_versionId,...policy}=parsed.data;
- return calculateDashboardOperationsMetrics(contract.context,policy);
+ return calculateDashboardOperationsMetrics(contract.context,policy,contract.evidence);
 }
