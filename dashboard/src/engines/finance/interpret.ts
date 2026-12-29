@@ -150,6 +150,8 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  if(currency.mode==='MULTI')warnings.push('Multiple currencies are present. Financial totals must remain separated by currency.');
  if(!currency.field)warnings.push('No currency field was established; monetary totals are shown without an asserted currency.');
  const notes:string[]=[];
+ if(rowGrain.level!=='UNKNOWN')notes.push(rowGrain.evidence);
+ if(currency.field)notes.push(currency.evidence);
  if(!find('REFUND').length)notes.push('No separate refund field was present; no refund adjustment was applied.');
  if(!find('DISCOUNT').length)notes.push('No separate discount field was present; no discount adjustment was applied.');
  if(!find('TAX').length)notes.push('No separate tax field was present; no tax adjustment was applied.');
