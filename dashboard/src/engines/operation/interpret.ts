@@ -43,8 +43,8 @@ const normalize=(value:string)=>value.normalize('NFKC').replace(/([a-z])([A-Z])/
 const aliases:Partial<Record<OperationsConcept,string[]>>={
  OPERATIONS_COMPLETED:['completed units','units completed','completed work','work completed','completed jobs','jobs completed','completed tasks','tasks completed','production volume','units produced','production quantity','output units','finished units','good units produced'],
  OPERATIONS_HOURS:['labor hours','labour hours','productive labor hours','productive labour hours','hours worked','worked hours','working hours','work hours','direct labor hours','direct labour hours'],
- OPERATIONS_CYCLE_HOURS:['total cycle hours','cycle time hours','cycle hours','total processing hours','total elapsed hours','processing time hours'],
- OPERATIONS_ERRORS:['defective units','defect count','defects','error count','operational errors','rejected units','nonconforming units','non conforming units'],
+ OPERATIONS_CYCLE_HOURS:['total cycle hours','cycle time hours','cycle hours','average cycle hours','average cycle time hours','cycle duration hours','hours per cycle','cycle time per unit','total processing hours','total elapsed hours','processing time hours'],
+ OPERATIONS_ERRORS:['defective units','defective unit count','defective quantity','defect count','defects','error count','operational errors','rejected units','rejected quantity','nonconforming units','non conforming units','scrapped units'],
  OPERATIONS_INSPECTED:['inspected units','units inspected','quantity inspected','total inspected units','inspection quantity'],
  OPERATIONS_DOWNTIME:['downtime','idle time','machine downtime','equipment downtime','unplanned downtime','planned downtime'],
  OPERATIONS_DOWNTIME_HOURS:['total downtime hours','downtime hours','machine downtime hours','equipment downtime hours','unplanned downtime hours'],
@@ -150,7 +150,7 @@ export function inferOperationsStructure(data:DashboardPreparedData):Pick<Operat
     :{field:cycleField,basis:'UNKNOWN',evidence:'The field does not establish whether duration is a total or a per-completion observation, and completed work is not exactly one per row. Average cycle time is withheld rather than applying an unsupported denominator.'};
  const defectField=data.columns.find(column=>headerCandidates(column.name).some(candidate=>candidate.concept==='OPERATIONS_ERRORS'))?.name??null;
  const defectName=defectField?normalize(defectField):'';
- const distinctDefectLabel=/\b(defective units|rejected units|nonconforming units|non conforming units|scrapped units|defective quantity|rejected quantity)\b/.test(defectName);
+ const distinctDefectLabel=/\b(defective units|defective unit count|rejected units|rejected quantity|nonconforming units|non conforming units|scrapped units|defective quantity)\b/.test(defectName);
  const defectSemantics:OperationsInterpretation['defectSemantics']=!defectField
   ?{field:null,basis:'UNKNOWN',evidence:'No defect or error field was identified.'}
   :distinctDefectLabel
@@ -172,7 +172,8 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
    if(candidate.concept==='OPERATIONS_DOWNTIME'){score=Math.min(score,84);evidence+=' The header identifies downtime but not its measurement unit or aggregation basis.';}
    if(candidate.concept==='OPERATIONS_DOWNTIME_HOURS'&&normalize(column.name)!=='total downtime hours'){score=Math.min(score,84);evidence+=' The header does not establish a total downtime aggregation basis.';}
    if(candidate.concept==='OPERATIONS_CAPACITY'){score=Math.min(score,84);evidence+=' Capacity requires confirmation of its unit and reporting period.';}
-   if(candidate.concept==='OPERATIONS_CYCLE_HOURS'&&!['total cycle hours','total processing hours','total elapsed hours'].includes(normalize(column.name))){score=Math.min(score,82);evidence+=' This header does not establish a total duration across completed jobs; confirm the aggregation basis.';}
+   // Cycle-duration field identity is independent of its total/per-completion basis.
+   // The basis is inferred and gated at calculation time rather than asked of the customer.
    if(candidate.concept==='OPERATIONS_COMPLETED'&&['production volume','production quantity'].includes(normalize(column.name))){score=Math.min(score,84);evidence+=' Production volume does not alone establish completed work; confirm the completion basis.';}
    if(candidate.concept==='OPERATIONS_HOURS'&&['working hours','work hours'].includes(normalize(column.name))){score=Math.min(score,84);evidence+=' The header does not establish that these are labor hours rather than machine or scheduled hours.';}
    if(measureConcepts.has(candidate.concept)){
