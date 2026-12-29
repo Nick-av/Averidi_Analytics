@@ -92,7 +92,7 @@ export default function MarketingDashboard({ data, title, locale = 'en-US', load
   const widgets = data?.widgets ?? [];
   const trendIds = new Set(data?.visualization?.sections.trends ?? widgets.filter(widget => widget.kind === 'LINE').map(widget => widget.id));
   const breakdownIds = new Set(data?.visualization?.sections.breakdowns ?? widgets.filter(widget => ['BAR', 'HORIZONTAL_BAR', 'DONUT', 'TABLE'].includes(widget.kind)).map(widget => widget.id));
-  const onPage = (id: string) => !layoutPage || layoutPage.widgets.some(placement => placement.widgetId === id);
+  const onPage = (id: string) => !layoutPage || layoutPage.widgets.some(placement => placement.widgetId === id) || id === 'marketing-cac-kpi';
   const hasMultipleCurrencies = (metricKey:string) => outcomes.filter(item=>item.key===metricKey).length>1;
   const trends = widgets.filter(widget => trendIds.has(widget.id) && onPage(widget.id) && !hasMultipleCurrencies(widget.metricKey));
   const breakdowns = widgets.filter(widget => breakdownIds.has(widget.id) && onPage(widget.id) && !hasMultipleCurrencies(widget.metricKey));
