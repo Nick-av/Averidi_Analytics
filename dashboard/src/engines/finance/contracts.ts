@@ -5,7 +5,7 @@ import {fieldConfirmationSchema,metricRulesBaseSchema} from "../../features/data
 import type {FinanceInterpretation} from "./interpret";
 
 /** Finance consumes only version identity, source-calendar settings and unit conversions. Currency and business assumptions are inferred from Finance source data. Legacy keys remain tolerated for migration but are never required or consumed. */
-export const financeMetricRulesSchema = metricRulesBaseSchema.pick({versionId:true,timezone:true,units:true}).passthrough();
+export const financeMetricRulesSchema = metricRulesBaseSchema.pick({versionId:true,timezone:true,units:true}).strip();
 export type FinanceMetricRules = z.infer<typeof financeMetricRulesSchema>;
 
 const financeMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({
