@@ -86,7 +86,7 @@ export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:Mark
  if(!currencyField)return calculateMarketingCurrencyGroup({...ctx,currency:ctx.currency&&/^[A-Z]{3}$/.test(ctx.currency)?ctx.currency:null,currencyMode:ctx.currencyMode==='MULTI'?'MULTI':ctx.currency&&/^[A-Z]{3}$/.test(ctx.currency)?'SINGLE':'UNSPECIFIED'},policy,interpretation);
  const groups=new Map<string,DashboardRow[]>();
  const rawCurrencies=new Set<string>();
- for(const row of ctx.rows){const raw=row[currencyField],value=normalizeMarketingCurrency(raw);const rawValue=typeof raw==='string'?raw.trim():'';if(rawValue)rawCurrencies.add(value??'__UNRECOGNIZED__');const key=!rawValue?'__MISSING__':value??'__UNRECOGNIZED__';groups.set(key,[...(groups.get(key)??[]),row]);}
+ for(const row of ctx.rows){const raw=row[currencyField],value=normalizeMarketingCurrency(raw);const rawValue=raw===null||raw===undefined?'':String(raw).trim();if(rawValue)rawCurrencies.add(value??'__UNRECOGNIZED__');const key=!rawValue?'__MISSING__':value??'__UNRECOGNIZED__';groups.set(key,[...(groups.get(key)??[]),row]);}
  if(!groups.size)return calculateMarketingCurrencyGroup({...ctx,currency:null,currencyMode:'UNSPECIFIED'},policy,interpretation);
  const multipleRawCurrencies=rawCurrencies.size>1;
  return [...groups.entries()].flatMap(([key,rows])=>{const validCurrency=/^[A-Z]{3}$/.test(key);return calculateMarketingCurrencyGroup({...ctx,rows,currency:validCurrency?key:null,currencyMode:validCurrency?'SINGLE':multipleRawCurrencies?'MULTI':'UNSPECIFIED'},policy,interpretation);});
