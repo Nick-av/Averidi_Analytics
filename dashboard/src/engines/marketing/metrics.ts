@@ -16,7 +16,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
  const campaignField=roleField('CAMPAIGN'),dateField=roleField('TIME');
  const spendField=roleField('MARKETING_SPEND');
  const spendRows=policy.marketingSpendAggregationStatus==='DEDUPLICATED'&&spendField&&campaignField&&dateField
-  ?projected.filter((row,index)=>{const key=JSON.stringify([row[campaignField],row[dateField],row[spendField]]);return projected.findIndex(candidate=>JSON.stringify([candidate[campaignField],candidate[dateField],candidate[spendField]])===key)===index;})
+  ?projected.filter((row,index)=>{if(row[campaignField]===null||row[campaignField]===undefined||row[dateField]===null||row[dateField]===undefined)return true;const key=JSON.stringify([row[campaignField],row[dateField],row[spendField]]);return projected.findIndex(candidate=>JSON.stringify([candidate[campaignField],candidate[dateField],candidate[spendField]])===key)===index;})
   :projected;
  return MARKETING_METRIC_DEFINITIONS.map(definition=>{
   const mappings=definition.requires.map(concept=>eligibleMetricMappings(ctx.mappings,concept));
@@ -29,6 +29,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
   if(mappings.some(list=>list.length>1))return fail("Multiple source fields compete for a required Marketing concept; only this affected measure needs field review.","NEEDS_CONFIRMATION");
   if(definition.requires.some(field=>field==="MARKETING_SPEND")&&policy.marketingSpendAggregationStatus==='AMBIGUOUS')
    return fail("Repeated campaign spend was detected, but the available campaign/date/conversion relationships do not prove which rows share one spend record. No repeated values were silently removed.","UNAVAILABLE");
+  if(ctx.currencyMode==='MULTI'&&!ctx.mappings.some(mapping=>mapping.canonicalConcept==='CURRENCY')&&(definition.format==='CURRENCY'||definition.requires.some(field=>['MARKETING_SPEND','ATTRIBUTED_REVENUE'].includes(field))))return fail('Multiple currencies are indicated by the source fields, but there is no row-level currency field to separate the amounts safely.','UNAVAILABLE');
   if(definition.key==='ATTRIBUTED_REVENUE'&&!policy.marketingSourceAttributedRevenueField)return fail("Source-reported attributed revenue was not established. Generic revenue and campaign/channel co-occurrence are not treated as attribution.","UNAVAILABLE");
   if(definition.key==='ATTRIBUTED_CONVERSIONS'&&!policy.marketingSourceAttributedConversionField)return fail("Source-reported attributed conversions were not established. Generic conversions remain available as a separate measure.","UNAVAILABLE");
   const totals=new Map<string,number>();
@@ -48,7 +49,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
   const revenue=totals.get("ATTRIBUTED_REVENUE")??0;
   const conversions=totals.get("MARKETING_CONVERSIONS")??0;
   const leads=totals.get("MARKETING_LEADS")??0;
-  if(definition.key==="MARKETING_CONVERSION_RATE"&&conversions>leads)return fail("Attributed conversions exceed leads; check attribution scope and grain.","UNAVAILABLE");
+  if(definition.key==="MARKETING_CONVERSION_RATE"&&conversions>leads)return fail("Conversions exceed leads; check source scope and row relationships.","UNAVAILABLE");
   let value:number|null=null;
   switch(definition.key){
    case "MARKETING_SPEND":value=spend;break;
