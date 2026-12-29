@@ -10,7 +10,7 @@ export const OPERATIONS_FIELD_CONCEPTS = [
 /** General field concepts available during Operations-specific confirmation. */
 export const OPERATIONS_BASE_FIELD_CONCEPTS=["REVENUE","COST","QUANTITY","ORDER","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","CHANNEL","CUSTOMER_SEGMENT","GEOGRAPHY","STATUS","IDENTIFIER","IGNORE"] as const;
 
-/** Metrics presented by the Operations dashboard after domain confirmation. */
+/** Metrics presented by Operations when their individual source requirements are supported. */
 export const OPERATIONS_METRICS=[
  {key:'OPERATIONS_COMPLETED_TOTAL',label:'Completed work'},
  {key:'OPERATIONS_LABOR_HOURS',label:'Labor hours'},
@@ -19,7 +19,7 @@ export const OPERATIONS_METRICS=[
  {key:'OPERATIONS_ERRORS_TOTAL',label:'Operational errors'},
  {key:'OPERATIONS_DEFECT_RATE',label:'Defect rate'},
 ] as const;
-/** Operations-owned observation-period and measure interpretation policy. */
+/** Legacy saved Operations flags retained for configuration compatibility; metric eligibility is inferred from prepared records. */
 export const operationsMetricRulesShape = {
   operationsPeriodConfirmed: z.boolean().optional(),
   operationsHoursBasisConfirmed: z.boolean().optional(),
@@ -35,9 +35,15 @@ export const operationsAnalysisConfirmationSchema=z.object({confirmedMappings:z.
 export type OperationsAnalysisConfirmation=z.infer<typeof operationsAnalysisConfirmationSchema>;
 export type OperationsMetricRules = z.infer<typeof operationsMetricRulesSchema>;
 
+export type OperationsMetricEligibilityEvidence={
+  periodCoverage:{field:string;start:string|null;end:string|null;distinctPeriods:number;complete:boolean}[];
+  repeatedTotals:{measureField:string;groupField:string;groupValue:string;value:number;rowCount:number;evidence:string}[];
+  populationRelationships:{labor:{compatible:boolean;keyFields:string[];evidence:string};cycle:{compatible:boolean;keyFields:string[];evidence:string};inspection:{compatible:boolean;keyFields:string[];evidence:string}};
+};
 export type OperationsCalculationContract = {
   versionId: string;
   context: MetricContext;
   policy: OperationsMetricRules;
+  evidence?:OperationsMetricEligibilityEvidence;
 };
 export type OperationsCalculationResult = MetricOutcome[];
