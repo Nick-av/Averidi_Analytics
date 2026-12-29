@@ -170,7 +170,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
    }
   }
  }
- const statusFields=find('STATUS').filter(field=>!/(shipping|shipment|fulfillment|delivery|dispatch|customer|product|subscription|employee|refund|return)/i.test(field.sourceField));
+ const statusFields=fields.filter(field=>(field.role==='STATUS'||(!field.role&&field.alternatives.includes('STATUS')&&field.confidence>=0.68&&!field.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected'))))&&!/(shipping|shipment|fulfillment|delivery|dispatch|customer|product|subscription|employee|refund|return)/i.test(field.sourceField));
  const isCancellationStatus=(value:string)=>/(?:^|[\s:_-])(cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(value)&&!/(?:^|[\s:_-])not[\s:_-]+(?:cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(value);
  const cancellationCandidates=statusFields.map(field=>({field,values:[...new Set(data.rows.map(row=>present(row[field.sourceField])?String(row[field.sourceField]).trim().toLowerCase():'').filter(Boolean))]})).filter(item=>item.values.some(isCancellationStatus));
  const cancellationStatusFields=cancellationCandidates.map(item=>item.field.sourceField);
