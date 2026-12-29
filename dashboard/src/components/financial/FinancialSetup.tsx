@@ -6,16 +6,14 @@ import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
 import DashboardPreparationProgress from '../studio/DashboardPreparationProgress';
-import type {DashboardJourneyStage} from '../studio/dashboard-journey-contracts';
 import {financeAutomaticDefaults} from '../../engines/finance/smart-defaults';
 import {correctFinanceField,FINANCE_FIELD_ROLES,type FinanceFieldInterpretation,type FinanceFieldRole,type FinanceInterpretation} from '../../engines/finance/interpret';
 
 type FinanceOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string;evidence?:string[];warnings?:string[];lineage?:{currency?:string|null}};
 type FinanceAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:FinanceOutcome[]}|null;
-type FinanceJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;requiredQuestionsUnanswered?:string[];upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
+type FinanceJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
 type FinanceDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null;grainSuggestion:{kind:string;confidence:number;evidence:string[];confirmationRequired:true}|null};
 const FINANCE_CONCEPTS=new Set(["RECORDED_REVENUE","REVENUE","GROSS","GROSS_REVENUE","NET_REVENUE","COST","COGS","OPERATING_EXPENSE","OTHER_COST","QUANTITY","ORDER","INVOICE","TRANSACTION","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","GEOGRAPHY","STATUS","REFUND","DISCOUNT","RETURN_AMOUNT","RETURN_QUANTITY","TAX","SHIPPING","CURRENCY","IDENTIFIER","IGNORE"]);
-const ROW_GRAINS=new Set(["RECORD","ORDER","ORDER_ITEM","INVOICE","INVOICE_ITEM","TRANSACTION","CUSTOMER","PRODUCT","DAY","PERIOD"]);
 type FinancialSetupProps={
  workspaceId:string;
  onExit:()=>void;
@@ -35,6 +33,7 @@ const FINANCIAL_METRICS=[
  {key:'TAX',label:'Tax',meaning:'Separately recorded tax.'},
  {key:'SHIPPING',label:'Shipping',meaning:'Separately recorded shipping and freight.'},
  {key:'COGS',label:'COGS',meaning:'Identifiable cost of goods sold.'},
+ {key:'COST',label:'Recorded cost',meaning:'Recorded cost usable even when COGS is not established.'},
  {key:'TOTAL_COST',label:'Total cost',meaning:'Recorded total cost or applicable cost categories.'},
  {key:'OPERATING_EXPENSES',label:'Operating expenses',meaning:'Identifiable operating expenses.'},
  {key:'GROSS_PROFIT',label:'Gross profit',meaning:'Matching revenue basis less COGS.'},
@@ -118,7 +117,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
   async function readResponse(response:Response){
    const body=await response.json().catch(()=>({}));
    if(!response.ok){
-    if(body.error==='CONFIRMATION_REQUIRED'){setConfirmed(false);throw Error('This current data needs its Finance field meanings and calculation assumptions confirmed here before analysis.');}
+    if(body.error==='CONFIRMATION_REQUIRED'){setConfirmed(false);throw Error('Finance needs at least one valid field mapping and version-bound automatic configuration for this prepared dataset.');}
     throw Error(customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
    }
    return body;
@@ -153,7 +152,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
       setMessage('Finance analysis is complete. Review the independently available financial measures.');
       return;
      }
-     const readyPrimaryMetrics=(body.analysis?.outcomes??[]).filter((item:FinanceOutcome)=>['RECORDED_REVENUE','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COGS','PROFIT','GROSS_PROFIT'].includes(item.key)&&item.status==='READY'&&typeof item.value==='number'&&Number.isFinite(item.value));
+     const readyPrimaryMetrics=(body.analysis?.outcomes??[]).filter((item:FinanceOutcome)=>['RECORDED_REVENUE','REVENUE','GROSS_REVENUE','NET_REVENUE','COST','TOTAL_COST','COGS','PROFIT','GROSS_PROFIT'].includes(item.key)&&item.status==='READY'&&typeof item.value==='number'&&Number.isFinite(item.value));
      if(readyPrimaryMetrics.length<1){setMessage('No independent primary financial total can be calculated from this dataset version. The field interpretation is retained; review the source fields or use a dataset with supported financial amounts.');return;}
      const analysisId=typeof body.analysis?.id==='string'?body.analysis.id:null;
      if(!analysisId)throw new Error('Finance analysis completed without an analysis ID.');
@@ -164,15 +163,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
      });
      const generatedBody=await generated.json().catch(()=>({}));
      if(!generated.ok){
-      if(generatedBody.error==='FINANCE_QUALITY_NOT_PASS'){
-       setMessage('Finance dashboard creation requires data quality checks to PASS. Review the source-data quality issues before continuing.');
-       return;
-      }
-      if(generatedBody.error==='FINANCE_QUESTIONS_REQUIRED'){
-       setMessage('Dashboard creation is waiting for required Finance answers. Review the questions below, save your answers, and try again.');
-       return;
-      }
-      if(generatedBody.error==='FINANCE_METRICS_NOT_READY'){
+            if(generatedBody.error==='FINANCE_METRICS_NOT_READY'){
        setMessage('Finance dashboard creation requires at least one supported primary metric: revenue, cost or gross profit.');
        return;
       }
@@ -242,7 +233,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
    {!canAnalyze||!canCreate?<p role="alert">Your workspace role does not allow analysis or dashboard creation. Ask a workspace owner to grant the required access.</p>:null}
    {busy?<p role="status">{message||'Preparing Finance dashboard…'}</p>:message?<p role="status">{message}</p>:null}
    {financeFields.length?<section aria-label="Column meanings"><h3>Column meanings</h3><p>Finance identifies fields independently. Clear matches are selected automatically. Review any uncertain column meanings before continuing.</p>{financeFields.map(field=><div key={field.sourceField} style={{display:'grid',gap:6,margin:'10px 0'}}><label htmlFor={'finance-field-'+field.sourceField}><strong>{field.sourceField}</strong> — match certainty {Math.round(field.confidence*100)}%{field.ambiguous?' · ambiguous':''}{field.confirmed?' · confirmed':' · confirmation required'}</label><select id={'finance-field-'+field.sourceField} value={field.role??''} disabled={savingFields||busy} onChange={event=>setFinanceFields(current=>correctFinanceField(current,field.sourceField,(event.target.value||null) as FinanceFieldRole|null))}><option value="">Choose a meaning or do not use this column</option>{FINANCE_FIELD_ROLES.map(role=><option key={role} value={role}>{role.replaceAll('_',' ')}</option>)}</select><small>{field.evidence.join(' ')||'No Finance-specific field-name evidence.'}{field.alternatives.length?' Alternatives: '+field.alternatives.join(', '):''}</small></div>)}<button type="button" disabled={savingFields||busy||!canAnalyze||!handoffDatasetId||!handoffVersionId||!financeFields.some(field=>field.role)} onClick={async()=>{setSavingFields(true);setMessage('Saving Finance field interpretations…');try{const mappings=financeFields.filter(field=>field.role&&FINANCE_CONCEPTS.has(field.role)).map(field=>({sourceField:field.sourceField,canonicalConcept:field.role!}));if(!mappings.length)throw new Error('Select at least one Finance field interpretation.');const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId!)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'FINANCE',versionId:handoffVersionId,mappings})});if(!response.ok)throw new Error('Finance could not save these field interpretations. Verify the current data and selected concepts.');const interpretationResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId!)+'/finance-interpretation?versionId='+encodeURIComponent(handoffVersionId!),{cache:'no-store'});if(!interpretationResponse.ok)throw new Error('Finance could not refresh its interpretation for the current prepared version.');const interpretationBody=await interpretationResponse.json() as {interpretation:FinanceInterpretation};const defaults=financeAutomaticDefaults(interpretationBody.interpretation,handoffVersionId!,{});const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId!)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'FINANCE',rules:defaults})});if(!rulesResponse.ok)throw new Error('Finance could not save its version-bound automatic configuration.');setConfirmed(false);setJob(null);setAnalysis(null);setRetryNonce(value=>value+1);setConfirmed(true);setMessage('Finance field interpretations saved. Recalculating with Finance-owned mappings.');}catch(error){setMessage(error instanceof Error?error.message:'Unable to save Finance field interpretations.');}finally{setSavingFields(false);}}}>Save Finance field interpretations</button></section>:null}
-   {analysis?<section aria-label="Your available Finance results"><h3>Your available Finance results</h3><p>{financeReady?'Data quality checks passed and at least one primary financial metric is ready for template eligibility.':'A Finance dashboard needs at least one supported total: revenue, costs or gross profit. Results that cannot be supported by confirmed data stay unavailable.'}</p><ul>{FINANCIAL_METRICS.map(metric=>{const matches=outcomes.filter(item=>item.key===metric.key);return <li key={metric.key}><strong>{metric.label}:</strong> {matches.length?matches.map((outcome,index)=><span key={String(outcome.lineage?.currency??'unknown')+index}>{index>0?' · ':''}{outcome.status==='READY'&&typeof outcome.value==='number'?outcome.value.toLocaleString()+(outcome.lineage?.currency?' '+outcome.lineage.currency:' (currency unspecified)'):outcome.reason??outcome.status}</span>):'Not available from this dataset'}<p>{metric.meaning}</p>{matches.flatMap(item=>item.evidence??[]).length?<p>Evidence: {[...new Set(matches.flatMap(item=>item.evidence??[]))].join(' ')}</p>:null}{matches.flatMap(item=>item.warnings??[]).length?<p role="status">Dataset notes: {[...new Set(matches.flatMap(item=>item.warnings??[]))].join(' ')}</p>:null}</li>;})}</ul></section>:null}
+   {analysis?<section aria-label="Your available Finance results"><h3>Your available Finance results</h3><p>{financeReady?'At least one independent financial total is supported by the prepared data.':'No primary financial total is supported by this dataset version. Review the ambiguous column meanings; missing business details are not requested.'}</p><ul>{FINANCIAL_METRICS.map(metric=>{const matches=outcomes.filter(item=>item.key===metric.key);return <li key={metric.key}><strong>{metric.label}:</strong> {matches.length?matches.map((outcome,index)=><span key={String(outcome.lineage?.currency??'unknown')+index}>{index>0?' · ':''}{outcome.status==='READY'&&typeof outcome.value==='number'?outcome.value.toLocaleString()+(outcome.lineage?.currency?' '+outcome.lineage.currency:' (currency unspecified)'):outcome.reason??outcome.status}</span>):'Not available from this dataset'}<p>{metric.meaning}</p>{matches.flatMap(item=>item.evidence??[]).length?<p>Evidence: {[...new Set(matches.flatMap(item=>item.evidence??[]))].join(' ')}</p>:null}{matches.flatMap(item=>item.warnings??[]).length?<p role="status">Dataset notes: {[...new Set(matches.flatMap(item=>item.warnings??[]))].join(' ')}</p>:null}</li>;})}</ul></section>:null}
    <details><summary>How results are calculated</summary><ul><li>Field meanings and suggestions about what each row represents are inferred from the prepared data and its profile.</li><li>Financial rules are inferred only when the source provides recognizable evidence; unknown treatments are not silently assumed.</li><li>Metrics that need information the file does not establish are marked unavailable with an explanation.</li><li>Gross profit and gross margin are shown only when revenue and cost inputs support those calculations.</li></ul></details>
    {started&&confirmed&&job?.status==='COMPLETED'&&!job.result?.viewId&&canAnalyze?<button type="button" disabled={busy} onClick={()=>{setJob(null);setAnalysis(null);setMessage('Retrying Finance analysis for the same current data…');setRetryNonce(value=>value+1);}}>Retry Finance analysis</button>:null}
   </section>
