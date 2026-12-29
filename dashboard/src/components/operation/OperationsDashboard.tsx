@@ -105,6 +105,7 @@ export default function OperationsDashboard({ data, title, locale = 'en-US', loa
           {breakdowns.length ? <h3 style={{ gridColumn: '1 / -1' }}>Workload and quality breakdowns</h3> : null}
           {breakdowns.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><OperationsBreakdownPanel widget={widget} locale={locale}/></DashboardLayoutItem>)}
         </DashboardLayoutGrid>
+        {data.analysis.notes?.length ? <section className={styles.notice} aria-label="Operations dataset notes"><h3>Dataset notes</h3><ul>{data.analysis.notes.map((note,index)=><li key={index}>{note}</li>)}</ul></section> : null}
         <section className={styles.notice} aria-label="Operations measurement safeguards">
           <h3>Operational measurement safeguards</h3>
           <p>Completed work, labor hours and cycle hours are calculated over the same selected prepared records. Productivity is completed work divided by productive labor hours. Average cycle time is recorded cycle hours divided by completed work. Missing or incompatible inputs affect only the dependent measure.</p>
