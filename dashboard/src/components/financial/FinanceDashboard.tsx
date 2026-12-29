@@ -108,7 +108,7 @@ export default function FinanceDashboard({ data, title, locale = 'en-US', loadin
       {data ? <>
         <div className={styles.quality}>
           <span>{data.analysis.quality.selectedRows.toLocaleString(locale)} selected source rows</span>
-          <span>Reporting currency: {outcomes.find(item => item.lineage.currency)?.lineage.currency ?? 'Not confirmed'}</span>
+          <span>Reporting currencies: {[...new Set(outcomes.map(item => item.lineage.currency).filter((value): value is string => Boolean(value)))].join(', ') || 'Not established'}</span>
           <span>Calculation quality: {data.analysis.quality.status}</span>
         </div>
         <DashboardLayoutGrid>
@@ -120,7 +120,8 @@ export default function FinanceDashboard({ data, title, locale = 'en-US', loadin
             return matches.map((outcome, index) => {
               const currencyLabel = outcome.lineage.currency ? ` · ${outcome.lineage.currency}` : '';
               const id = `finance-${metric.key}-${outcome.lineage.currency ?? 'unspecified'}-${index}`;
-              return <DashboardLayoutItem key={id} widgetId={widget?.id ?? id} page={widget ? layoutPage : null}><FinanceMetricCard label={metric.label + currencyLabel} outcome={outcome} locale={locale} comparison={data.analysis.comparison?.[metric.key + (outcome.lineage.currency ? '_' + outcome.lineage.currency : '')]}/></DashboardLayoutItem>;
+              const useWidgetPlacement = Boolean(widget && index === 0);
+              return <DashboardLayoutItem key={id} widgetId={useWidgetPlacement ? widget!.id : id} page={useWidgetPlacement ? layoutPage : null}><FinanceMetricCard label={metric.label + currencyLabel} outcome={outcome} locale={locale} comparison={data.analysis.comparison?.[metric.key + (outcome.lineage.currency ? '_' + outcome.lineage.currency : '')]}/></DashboardLayoutItem>;
             });
           })}
           {kpiWidgets.filter(widget => !FINANCE_METRICS.some(metric => metric.key === widget.metricKey)).map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><FinanceMetricCard label={widget.title} outcome={widget.outcome} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/></DashboardLayoutItem>)}
