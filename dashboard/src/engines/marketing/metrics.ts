@@ -72,9 +72,11 @@ export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:Mark
  const currencyField=ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')?.sourceField;
  if(!currencyField)return calculateMarketingCurrencyGroup({...ctx,currency:ctx.currency&&/^[A-Z]{3}$/.test(ctx.currency)?ctx.currency:null,currencyMode:ctx.currency&&/^[A-Z]{3}$/.test(ctx.currency)?'SINGLE':'UNSPECIFIED'},policy);
  const groups=new Map<string,DashboardRow[]>();
- for(const row of ctx.rows){const raw=row[currencyField],currency=typeof raw==='string'?raw.trim().toUpperCase():'';const key=/^[A-Z]{3}$/.test(currency)?currency:'__UNSPECIFIED__';groups.set(key,[...(groups.get(key)??[]),row]);}
+ const rawCurrencies=new Set<string>();
+ for(const row of ctx.rows){const raw=row[currencyField],value=typeof raw==='string'?raw.trim().toUpperCase():'';if(value)rawCurrencies.add(value);const key=value||'__MISSING__';groups.set(key,[...(groups.get(key)??[]),row]);}
  if(!groups.size)return calculateMarketingCurrencyGroup({...ctx,currency:null,currencyMode:'UNSPECIFIED'},policy);
- return [...groups.entries()].flatMap(([key,rows])=>calculateMarketingCurrencyGroup({...ctx,rows,currency:key==='__UNSPECIFIED__'?null:key,currencyMode:key==='__UNSPECIFIED__'?'UNSPECIFIED':'SINGLE'},policy));
+ const multipleRawCurrencies=rawCurrencies.size>1;
+ return [...groups.entries()].flatMap(([key,rows])=>{const validCurrency=/^[A-Z]{3}$/.test(key);return calculateMarketingCurrencyGroup({...ctx,rows,currency:validCurrency?key:null,currencyMode:validCurrency?'SINGLE':multipleRawCurrencies?'MULTI':'UNSPECIFIED'},policy);});
 }
 
 /** Domain entry point that accepts only Marketing-owned policy and its metric context. */
