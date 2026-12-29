@@ -12,9 +12,9 @@ import {operationsMappingConfirmationSource,type OperationsConcept} from '../../
 
 type OperationsOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string};
 type OperationsAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:OperationsOutcome[]}|null;
-type OperationsJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;requiredQuestionsUnanswered?:string[];optionalQuestionsUnanswered?:string[];upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
-type OperationsStructureSummary={rowGrain:{level:'LINE_ITEM'|'ORDER'|'RECORD'|'UNKNOWN';keyField:string|null;evidence:string};populationEvidence:{workforceFields:string[];workScopeFields:string[];inspectionFields:string[]}};
-type OperationsDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string;confidence:number;evidence:string;confirmationStatus:'AUTO_CONFIRMED'|'USER_CONFIRMED'|'NEEDS_CONFIRMATION';alternatives:{concept:string;confidence:number;evidence:string}[];ambiguous:boolean}[];confirmedMappings:{sourceField:string;canonicalConcept:string;confirmationSource?:'AUTO'|'USER'}[];metricRules:Record<string,unknown>|null;operationsMappingsStale?:boolean;operationsRulesStale?:boolean};
+type OperationsJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
+type OperationsStructureSummary={rowGrain:{level:'LINE_ITEM'|'ORDER'|'RECORD'|'UNKNOWN';keyField:string|null;evidence:string};populationEvidence:{workforceFields:string[];workScopeFields:string[];inspectionFields:string[]};periodCoverage:{field:string;start:string|null;end:string|null;distinctPeriods:number;complete:boolean}[];repeatedTotals:{measureField:string;groupField:string;groupValue:string;value:number;rowCount:number;evidence:string}[];populationRelationships:{labor:{compatible:boolean;keyFields:string[];evidence:string};cycle:{compatible:boolean;keyFields:string[];evidence:string};inspection:{compatible:boolean;keyFields:string[];evidence:string}}};
+type OperationsDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string;confidence:number;evidence:string;confirmationStatus:'AUTO_CONFIRMED'|'USER_CONFIRMED'|'NEEDS_CONFIRMATION';alternatives:{concept:string;confidence:number;evidence:string}[];ambiguous:boolean}[];confirmedMappings:{sourceField:string;canonicalConcept:string;confirmationSource?:'AUTO'|'USER'}[];metricRules:Record<string,unknown>|null;operationsMappingsStale?:boolean};
 type OperationsSetupProps={
  workspaceId:string;
  onExit:()=>void;
@@ -60,9 +60,9 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     if(!found||found.latestVersionId!==handoffVersionId)throw new Error('The handed-off Operations dataset version is no longer active. Return to Studio and select the current data.');
     const interpretationResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/operations-interpretation?versionId='+encodeURIComponent(handoffVersionId),{cache:'no-store'});
     if(!interpretationResponse.ok)throw new Error(interpretationResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not interpret the prepared dataset fields.');
-    const interpretationBody=await interpretationResponse.json() as {interpretation:{fields:{name:string;concept:string;confidence:number;evidence:string;confirmationStatus:'AUTO_CONFIRMED'|'USER_CONFIRMED'|'NEEDS_CONFIRMATION';alternatives:{concept:string;confidence:number;evidence:string}[];ambiguous:boolean}[];autoConfirmedMappings:{sourceField:string;canonicalConcept:OperationsConcept;confidence:number;evidence:string}[];ambiguousFields:string[];warnings:string[];rowGrain:OperationsStructureSummary['rowGrain'];populationEvidence:OperationsStructureSummary['populationEvidence']}};
+    const interpretationBody=await interpretationResponse.json() as {interpretation:{fields:{name:string;concept:string;confidence:number;evidence:string;confirmationStatus:'AUTO_CONFIRMED'|'USER_CONFIRMED'|'NEEDS_CONFIRMATION';alternatives:{concept:string;confidence:number;evidence:string}[];ambiguous:boolean}[];autoConfirmedMappings:{sourceField:string;canonicalConcept:OperationsConcept;confidence:number;evidence:string}[];ambiguousFields:string[];warnings:string[];rowGrain:OperationsStructureSummary['rowGrain'];populationEvidence:OperationsStructureSummary['populationEvidence'];periodCoverage:OperationsStructureSummary['periodCoverage'];repeatedTotals:OperationsStructureSummary['repeatedTotals'];populationRelationships:OperationsStructureSummary['populationRelationships']}};
     const interpretation=interpretationBody.interpretation;
-    setStructureSummary({rowGrain:interpretation.rowGrain,populationEvidence:interpretation.populationEvidence});
+    setStructureSummary({rowGrain:interpretation.rowGrain,populationEvidence:interpretation.populationEvidence,periodCoverage:interpretation.periodCoverage,repeatedTotals:interpretation.repeatedTotals,populationRelationships:interpretation.populationRelationships});
     const operationsFields=interpretation.fields.map(field=>({sourceField:field.name,proposedConcept:field.concept,confidence:field.confidence,evidence:field.evidence,confirmationStatus:field.confirmationStatus,alternatives:field.alternatives,ambiguous:field.ambiguous}));
     const info:OperationsDatasetInfo={...found,suggestedMappings:operationsFields};
     setDatasetInfo(info);
@@ -89,7 +89,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      setDatasetInfo({...refreshedDataset,suggestedMappings:operationsFields,confirmedMappings:mappings,operationsMappingsStale:false});
      autoConfiguredVersion.current=configKey;
      setConfirmed(true);
-     setMessage('Operations column matches saved. Ambiguous fields remain unconfirmed for review.');
+     setMessage('Operations column meanings were saved automatically. Only ambiguous fields remain available for correction.');
     }else if(interpretation.warnings.length){
      setMessage(interpretation.warnings.join(' '));
     }
@@ -116,7 +116,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   async function readResponse(response:Response){
    const body=await response.json().catch(()=>({}));
    if(!response.ok)throw Error(body.error==='CONFIRMATION_REQUIRED'
-    ?'This current data still needs your review. Review the Operations fields and business rules below, then submit them again.'
+    ?'The analysis service requested an obsolete Operations confirmation. Refresh the prepared dataset and retry.'
     :customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
    return body;
   }
@@ -141,7 +141,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
      else if(result?.requiredQuestionsUnanswered?.length){setMessage('The analysis service returned an obsolete Operations confirmation requirement. Refresh the prepared dataset and retry.');}
-     else if(result?.templateUnavailable){setConfirmed(false);setMessage('The current data does not yet contain a confirmed Operations metric for this dashboard. Review the available Operations field mappings; missing measures remain unavailable rather than being inferred.');}
+     else if(result?.templateUnavailable){setConfirmed(false);setMessage('The current data does not yet contain an independently supported Operations metric for this dashboard. Review the available Operations field mappings; missing measures remain unavailable rather than being inferred.');}
      else setMessage('Operations analysis completed without returning a dashboard ID. Return to Studio to review your data and try again.');
      return;
     }
@@ -213,12 +213,12 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   ['FAILED','CANCELLED'].includes(job.status)||
   job.status==='COMPLETED'&&!job.result?.viewId
  ));
- return <DashboardSetupFrame title="Operations dashboard" description="Add your data in Studio. Operations interprets prepared records and calculates each supported measure independently." objective="Operations" journeyStage={job?.result?.viewId?'DASHBOARD_READY':job?.result?.requiredQuestionsUnanswered?.length?'DOMAIN_CONFIRMATION':busy||confirmed||analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
+ return <DashboardSetupFrame title="Operations dashboard" description="Add your data in Studio. Operations interprets prepared records and calculates each supported measure independently." objective="Operations" journeyStage={job?.result?.viewId?'DASHBOARD_READY':busy||confirmed||analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
   <DashboardPreparationProgress
    upload={{status:'complete',detail:'Your data is ready.'}}
    validation={{status:autoStart&&handoffDatasetId&&handoffVersionId?'complete':'waiting',detail:autoStart&&handoffDatasetId&&handoffVersionId?'Your data has passed Studio checks.':'Waiting for data from Studio.'}}
    preparation={{status:datasetInfo?'complete':'waiting',detail:datasetInfo?'Studio has finished preparing your data.':'Starts when your data is ready.'}}
-   calculation={{status:busy?'active':analysis?.status==='READY'?'complete':analysis?'attention':confirmed?'active':'waiting',detail:busy?'Calculating your available results…':analysis?'Your results are ready.':confirmed?'Starting calculations…':'Starts after the required details are confirmed.'}}}
+   calculation={{status:busy?'active':analysis?.status==='READY'?'complete':analysis?'attention':confirmed?'active':'waiting',detail:busy?'Calculating your available results…':analysis?'Your results are ready.':confirmed?'Starting calculations…':'Starts when prepared data is ready.'}}}
    generation={{status:job?.result?.viewId?'complete':job?.status==='FAILED'||job?.status==='CANCELLED'?'attention':analysis?.status==='READY'?'active':'waiting',detail:job?.result?.viewId?'Your Operations dashboard is ready.':job?.status==='FAILED'||job?.status==='CANCELLED'?'Dashboard creation needs attention.':analysis?.status==='READY'?'Preparing your dashboard from the available results.':'Starts after the required details are confirmed.'}}
   />
 <a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Choose a different objective</button></>}>
@@ -229,7 +229,9 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    {datasetInfo?<>
     {datasetInfo.operationsMappingsStale?<p role="status">Saved field mappings belong to a different data version. The current prepared records are interpreted again.</p>:null}
     <h3>Column meanings</h3>
-    {structureSummary?<p role="status"><strong>Inferred row grain:</strong> {structureSummary.rowGrain.level}{structureSummary.rowGrain.keyField?' using '+structureSummary.rowGrain.keyField:''}. {structureSummary.rowGrain.evidence}<br/><strong>Population evidence:</strong> Workforce fields: {structureSummary.populationEvidence.workforceFields.join(', ')||'not identified'}; work-scope fields: {structureSummary.populationEvidence.workScopeFields.join(', ')||'not identified'}; inspection fields: {structureSummary.populationEvidence.inspectionFields.join(', ')||'not identified'}.</p>:null}
+    {structureSummary?<p role="status"><strong>Inferred row grain:</strong> {structureSummary.rowGrain.level}{structureSummary.rowGrain.keyField?' using '+structureSummary.rowGrain.keyField:''}. {structureSummary.rowGrain.evidence}<br/><strong>Population evidence:</strong> Workforce fields: {structureSummary.populationEvidence.workforceFields.join(', ')||'not identified'}; work-scope fields: {structureSummary.populationEvidence.workScopeFields.join(', ')||'not identified'}; inspection fields: {structureSummary.populationEvidence.inspectionFields.join(', ')||'not identified'}. <strong>Relationship checks:</strong> labor — {structureSummary.populationRelationships.labor.evidence}; cycle — {structureSummary.populationRelationships.cycle.evidence}; inspection — {structureSummary.populationRelationships.inspection.evidence}.</p>:null}
+    {structureSummary?.periodCoverage.length?<p role="status"><strong>Period coverage:</strong> {structureSummary.periodCoverage.map(period=>period.field+': '+(period.start??'unknown')+' to '+(period.end??'unknown')+' ('+period.distinctPeriods+' distinct dates'+(period.complete?', complete':', incomplete')+')').join('; ')}.</p>:null}
+    {structureSummary?.repeatedTotals.length?<div role="status"><strong>Potential repeated aggregate totals:</strong><ul>{structureSummary.repeatedTotals.map((item,index)=><li key={item.measureField+item.groupField+item.groupValue+index}>{item.measureField} repeats {item.value} across {item.rowCount} rows for {item.groupField} {item.groupValue}. {item.evidence}</li>)}</ul></div>:null}
     {datasetInfo.suggestedMappings.map(mapping=><label key={mapping.sourceField} style={{display:'block',marginTop:12,paddingBottom:10,borderBottom:'1px solid #e4eaf0'}}><strong>{mapping.sourceField}</strong><small style={{display:'block'}}>Suggested meaning: {mapping.proposedConcept==='UNKNOWN'?'Unresolved':mapping.proposedConcept} · match certainty {Math.round(mapping.confidence*100)}% · {mapping.confirmationStatus==='AUTO_CONFIRMED'?'matched automatically':mapping.confirmationStatus==='USER_CONFIRMED'?'confirmed by you':'needs confirmation'}{mapping.ambiguous?' · ambiguous':''}</small><small style={{display:'block',color:'#526273'}}>{mapping.evidence}</small>{mapping.alternatives.length?<small style={{display:'block',color:'#526273'}}>Alternatives: {mapping.alternatives.map(item=>item.concept+' ('+Math.round(item.confidence*100)+'%)').join(', ')}</small>:null}<select aria-label={'Operations meaning of '+mapping.sourceField} value={fieldChoices[mapping.sourceField]??datasetInfo.confirmedMappings.find(item=>item.sourceField===mapping.sourceField&&OPERATIONS_ALLOWED_FIELD_CONCEPTS.has(item.canonicalConcept))?.canonicalConcept??''} disabled={!canAnalyze||confirming||confirmationLoading||busy} onChange={event=>setFieldChoices(current=>({...current,[mapping.sourceField]:event.target.value}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Leave unassigned — it can be suggested again; choose Do not use to exclude it</option>{[...OPERATIONS_BASE_FIELD_CONCEPTS,...OPERATIONS_FIELD_CONCEPTS].map(concept=><option key={concept} value={concept}>{concept==='IGNORE'?'Do not use for business metrics':concept}</option>)}</select></label>)}
     <button type="button" disabled={!canAnalyze||confirming||confirmationLoading||busy||!datasetInfo} onClick={()=>void confirmDomainDetails()} style={{marginTop:18}}>{confirming?'Saving field mappings…':confirmed?'Save field corrections and recalculate':'Apply field mappings and start analysis'}</button>
    </>:null}
