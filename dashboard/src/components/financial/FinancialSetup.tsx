@@ -36,6 +36,7 @@ const FINANCIAL_METRICS=[
  {key:'COST',label:'Recorded cost',meaning:'Recorded cost usable even when COGS is not established.'},
  {key:'TOTAL_COST',label:'Total cost',meaning:'Recorded total cost or applicable cost categories.'},
  {key:'OPERATING_EXPENSES',label:'Operating expenses',meaning:'Identifiable operating expenses.'},
+ {key:'OTHER_COST',label:'Other costs',meaning:'Other separately identifiable cost categories.'},
  {key:'GROSS_PROFIT',label:'Gross profit',meaning:'Matching revenue basis less COGS.'},
  {key:'GROSS_MARGIN',label:'Gross margin',meaning:'Gross profit divided by its matching revenue basis.'},
  {key:'OPERATING_PROFIT',label:'Operating profit',meaning:'Gross profit less identified operating expenses.'},
