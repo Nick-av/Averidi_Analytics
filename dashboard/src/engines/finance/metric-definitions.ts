@@ -2,8 +2,8 @@ import type {MetricDefinition,MetricKey} from '../metrics/metric-engine';
 const key=(value:string)=>value as MetricKey;
 export const FINANCE_METRIC_DEFINITIONS:MetricDefinition[]=[
  {key:key('RECORDED_REVENUE'),label:'Recorded revenue',description:'The source-reported revenue amount, without assuming gross or net treatment.',formula:'SUM(recorded revenue)',requires:['RECORDED_REVENUE'],format:'CURRENCY'},
- {key:key('GROSS_REVENUE'),label:'Gross revenue',description:'Gross revenue directly supplied by the source or safely derived from net revenue plus separately recorded discounts and refunds.',formula:'SUM(gross revenue)',requires:['GROSS_REVENUE'],format:'CURRENCY'},
- {key:key('NET_REVENUE'),label:'Net revenue',description:'Net revenue supplied directly or safely derived from gross revenue less separately recorded discounts and refunds.',formula:'SUM(net revenue)',requires:['NET_REVENUE'],format:'CURRENCY'},
+ {key:key('GROSS_REVENUE'),label:'Gross revenue',description:'Gross revenue directly supplied by the source or safely derived from net revenue plus separately recorded discounts and refunds.',formula:'gross revenue, or net revenue + discounts + refunds',requires:['GROSS_REVENUE'],format:'CURRENCY'},
+ {key:key('NET_REVENUE'),label:'Net revenue',description:'Net revenue supplied directly or safely derived from gross revenue less separately recorded discounts and refunds.',formula:'net revenue, or gross revenue - discounts - refunds',requires:['NET_REVENUE'],format:'CURRENCY'},
  {key:key('DISCOUNTS'),label:'Discounts',description:'Separately recorded discount amounts.',formula:'SUM(discounts)',requires:['DISCOUNT'],format:'CURRENCY'},
  {key:key('REFUNDS'),label:'Refunds',description:'Separately recorded refund amounts.',formula:'SUM(refunds)',requires:['REFUND'],format:'CURRENCY'},
  {key:key('RETURNS'),label:'Returns',description:'Recorded return amounts, or returned quantities when no return amount is supplied.',formula:'SUM(return amounts or returned quantities)',requires:['RETURN_AMOUNT'],format:'CURRENCY'},
