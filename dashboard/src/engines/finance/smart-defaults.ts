@@ -22,6 +22,6 @@ export function financeAutomaticDefaults(
   versionId,grain:grain as FinanceMetricRules['grain'],
   currency,currencyMode,
   ...(sameVersion&&typeof prior.timezone==='string'?{timezone:prior.timezone}:{}),
-  ...(previous&&prior.units&&typeof previous.units==='object'?{units:previous.units as FinanceMetricRules['units']}:{}),
+  ...(sameVersion&&prior.units&&typeof prior.units==='object'?{units:prior.units as FinanceMetricRules['units']}:{}),
  };
 }
