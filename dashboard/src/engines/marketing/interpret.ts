@@ -57,15 +57,21 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const byConcept=new Map<string,typeof fields>();
  for(const field of fields){const list=byConcept.get(field.concept)??[];list.push(field);byConcept.set(field.concept,list);}
  const confirmedMappings:MarketingInterpretation['confirmedMappings']=[];
-  const explicitlyMappedConcepts=new Set(fields.filter(field=>Object.hasOwn(effectiveOverrides,field.name)).map(field=>field.concept));
+  const explicitlyMappedConcepts=new Set(fields.filter(field=>Object.hasOwn(overrides,field.name)).map(field=>field.concept));
+  const sourceOverrideConcepts=new Set(Object.values(sourceOverrides));
   for(const field of fields){
-   const canonical=canonicalConcept(field.concept),explicitlyCorrected=Object.hasOwn(effectiveOverrides,field.name);
-   if(!canonical||!explicitlyCorrected&&(field.confidence<MARKETING_AUTO_MAPPING_CONFIDENCE||schema.ambiguousFields.includes(field.name)))continue;
+   const canonical=canonicalConcept(field.concept),explicitlyCorrected=Object.hasOwn(overrides,field.name),sourceMapped=Object.hasOwn(sourceOverrides,field.name);
+   if(!canonical||!explicitlyCorrected&&!sourceMapped&&(field.confidence<MARKETING_AUTO_MAPPING_CONFIDENCE||schema.ambiguousFields.includes(field.name)))continue;
    if(explicitlyCorrected){
     confirmedMappings.push({sourceField:field.name,canonicalConcept:field.concept,confidence:field.confidence,evidence:field.evidence});
     continue;
    }
    if(explicitlyMappedConcepts.has(field.concept))continue;
+   if(sourceOverrideConcepts.has(field.concept)&&!sourceMapped&&field.concept!=='MARKETING_CONVERSIONS')continue;
+   if(sourceMapped){
+    confirmedMappings.push({sourceField:field.name,canonicalConcept:field.concept,confidence:field.confidence,evidence:field.evidence});
+    continue;
+   }
    if(numericConcepts.has(field.concept)&&!data.rows.some(row=>typeof row[field.name]==='number'&&Number.isFinite(row[field.name])))continue;
    if(dateConcepts.has(field.concept)&&!data.rows.some(row=>typeof row[field.name]==='string'&&/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(String(row[field.name]))&&!Number.isNaN(Date.parse(String(row[field.name])))))continue;
    if(['CUSTOMER','IDENTIFIER','ORDER','INVOICE','LINE_ITEM'].includes(field.concept)&&!field.complete)continue;
