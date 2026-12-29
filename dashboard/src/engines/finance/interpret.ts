@@ -180,7 +180,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const close=(left:number,right:number)=>Math.abs(left-right)<=Math.max(0.01,Math.max(Math.abs(left),Math.abs(right))*0.000001);
  const rowAmount=(row:DashboardRow,source:string|null)=>source&&numeric(row[source])?row[source] as number:null;
  const rowGrainEstablished=rowGrain.level!=='UNKNOWN';
- const alignedOnRowGrain=(source:string|null)=>Boolean(source&&rowGrainEstablished&&activeRows.length&&activeRows.every(row=>rowAmount(row,source)!==null));
+ const alignedOnRowGrain=(source:string|null)=>Boolean(source&&rowGrainEstablished&&!repeated.includes(source)&&activeRows.length&&activeRows.every(row=>rowAmount(row,source)!==null));
  const discountsAligned=discountField?alignedOnRowGrain(discountField):null;
  const documentTransactionLinks=transactionRelationships.filter(link=>{
   const parentRole=fields.find(field=>field.sourceField===link.parentField)?.role;
