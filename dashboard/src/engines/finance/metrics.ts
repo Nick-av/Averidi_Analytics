@@ -128,7 +128,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const lineage=(sources:(string|null|undefined)[],unit?:string)=>({datasetVersionId:versionId,...(unit?{unit}:{}),fields:[...new Set(sources.filter((value):value is string=>Boolean(value)).flatMap(value=>value.split(', ')))],rowCount:rows.length,period,currency,definitionVersion:'finance-independent-v2',filters});
   const emit=(key:string,value:number|null,sourceFields:(string|null|undefined)[],reason:string|null,format?:'COUNT'|'CURRENCY'|'PERCENT',unit?:string)=>{
    const definition={...financeDefinition(key),...(format?{format}: {})};
-   const warnings=[...notes];
+   const warnings=[...groupNotes];
    outcomes.push({key:definition.key,status:value!==null&&Number.isFinite(value)?'READY':'UNAVAILABLE',value:value!==null&&Number.isFinite(value)?value:null,reason:value!==null&&Number.isFinite(value)?null:reason??'The supplied data does not support this measure independently.',definition,lineage:lineage(sourceFields,unit),...(group.currencyRaw&&!currency?{currencyLabel:group.currencyRaw}:{}),evidence:[...interpreted.fields.filter(item=>item.role&&sourceFields.filter((source):source is string=>Boolean(source)).some(source=>source.split(', ').includes(item.sourceField))).flatMap(item=>item.evidence),currency?'Currency group: '+currency+'.':group.currencyRaw?'Unrecognized currency value group: '+group.currencyRaw+'.':'Currency not established; amount is not assigned a currency.'],warnings});
   };
   emit('RECORDED_REVENUE',recorded?.value??null,[recorded?.field],issueFor(recorded,'Recorded revenue','No unique recorded-revenue field was identified.'));
