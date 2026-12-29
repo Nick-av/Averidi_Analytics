@@ -12,7 +12,7 @@ export async function getFinanceDatasetInterpretation(actor:VerifiedDashboardAct
    select:{id:true,sourceFormat:true,sourceWorksheetName:true,storageKey:true,fileSize:true,checksum:true,profile:true,importSummary:true,status:true,profiledAt:true}
   }}
  });
- if(!dataset||dataset.dashboardType!=='FINANCIAL')return {ok:false as const,error:'DATASET_UNAVAILABLE' as const};
+ if(!dataset||(dataset.dashboardType!==null&&dataset.dashboardType!=='FINANCIAL'))return {ok:false as const,error:'DATASET_UNAVAILABLE' as const};
  const version=dataset.activeVersion;
  if(!version||version.id!==versionId||dataset.activeVersionId!==versionId||version.status!=='READY'||!version.profiledAt)return {ok:false as const,error:'VERSION_CONFLICT' as const};
  const settings=version.importSummary&&typeof version.importSummary==='object'&&!Array.isArray(version.importSummary)?version.importSummary as Record<string,unknown>:{};
