@@ -10,6 +10,7 @@ import styles from './MarketingDashboard.module.css';
 const MARKETING_METRICS = [
   { key: 'MARKETING_SPEND', label: 'Marketing spend' },
   { key: 'MARKETING_CONVERSIONS', label: 'Conversions' },
+  { key: 'MARKETING_CONVERSIONS', label: 'Conversions' },
   { key: 'ATTRIBUTED_REVENUE', label: 'Attributed revenue' },
   { key: 'ATTRIBUTED_CONVERSIONS', label: 'Attributed conversions' },
   { key: 'MARKETING_CONVERSION_RATE', label: 'Conversion rate' },
