@@ -10,7 +10,16 @@ const canonicalConcept=(concept:MarketingConcept):MarketingConcept|null=>support
 
 /** Domain-specific interpretation of the prepared Marketing version; it never changes Studio's data. */
 export function interpretMarketing(data:DashboardPreparedData,overrides:Record<string,MarketingConcept>={}):MarketingInterpretation{
- const recognizedFields=identifyMarketingFields(data,overrides),schema=inferMarketingSchema(data,recognizedFields,overrides),fields=schema.fields,warnings=[...schema.warnings];
+ const sourceApiVersions=[...new Set(data.rows.map(row=>typeof row.source_api_version==='string'?row.source_api_version.trim():'' ).filter(Boolean))];
+ const hasGoogleAds=sourceApiVersions.some(value=>/^google-ads-/i.test(value));
+ const hasGa4=sourceApiVersions.some(value=>/^analytics-data-/i.test(value));
+ const sourceProvider:MarketingInterpretation['sourceMetadata']['provider']=hasGoogleAds?'GOOGLE_ADS':hasGa4?'GOOGLE_ANALYTICS':'UNKNOWN';
+ const sourceColumns=new Set(data.columns.map(column=>column.name));
+ const sourceOverrides:Record<string,MarketingConcept>={};
+ if(hasGoogleAds){if(sourceColumns.has('marketing_spend_major'))sourceOverrides.marketing_spend_major='MARKETING_SPEND';if(sourceColumns.has('source_reported_conversions'))sourceOverrides.source_reported_conversions='MARKETING_CONVERSIONS';if(sourceColumns.has('source_reported_conversion_value_major'))sourceOverrides.source_reported_conversion_value_major='ATTRIBUTED_REVENUE';}
+ if(hasGa4&&sourceColumns.has('campaign_id')&&sourceColumns.has('source_medium')){if(sourceColumns.has('ga4_total_revenue_major'))sourceOverrides.ga4_total_revenue_major='ATTRIBUTED_REVENUE';if(sourceColumns.has('source_reported_purchases'))sourceOverrides.source_reported_purchases='MARKETING_CONVERSIONS';}
+ const effectiveOverrides={...sourceOverrides,...overrides};
+ const recognizedFields=identifyMarketingFields(data,effectiveOverrides),schema=inferMarketingSchema(data,recognizedFields,effectiveOverrides),fields=schema.fields,warnings=[...schema.warnings];
  const byConcept=new Map<string,typeof fields>();
  for(const field of fields){const list=byConcept.get(field.concept)??[];list.push(field);byConcept.set(field.concept,list);}
  const confirmedMappings:MarketingInterpretation['confirmedMappings']=[];
@@ -25,9 +34,10 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
   confirmedMappings.push({sourceField:field.name,canonicalConcept:field.concept,confidence:field.confidence,evidence:field.evidence});
  }
  const recognized=new Set(confirmedMappings.map(mapping=>mapping.sourceField));
- const revenueField=fields.find(field=>field.concept==='ATTRIBUTED_REVENUE'&&recognized.has(field.name)&&/attribut|attribution/i.test(field.name))?.name??null;
- const conversionField=fields.find(field=>field.concept==='MARKETING_CONVERSIONS'&&recognized.has(field.name)&&/attribut|attribution/i.test(field.name))?.name??null;
- const attributionEvidence=[...(revenueField?['Source field '+revenueField+' explicitly identifies attributed revenue.']:[]),...(conversionField?['Source field '+conversionField+' explicitly identifies attributed conversions.']:[])];
+ const revenueField=fields.find(field=>field.concept==='ATTRIBUTED_REVENUE'&&recognized.has(field.name))?.name??null;
+ const conversionField=fields.find(field=>field.concept==='MARKETING_CONVERSIONS'&&recognized.has(field.name)&&(/attribut|attribution|source/i.test(field.name)||sourceProvider==='GOOGLE_ADS'&&field.name==='source_reported_conversions'||sourceProvider==='GOOGLE_ANALYTICS'&&field.name==='source_reported_purchases'))?.name??null;
+ const sourceMetadataEvidence=sourceProvider==='GOOGLE_ADS'?['Google Ads source API metadata identifies its conversion and conversion-value fields as source-reported advertising outcomes.']:sourceProvider==='GOOGLE_ANALYTICS'?['GA4 source API metadata and session campaign/source-medium dimensions identify source-reported purchase and revenue measures.']:[];
+ const attributionEvidence=[...(revenueField?['Source field '+revenueField+' is explicitly source-reported as attributed revenue.']:[]),...(conversionField?['Source field '+conversionField+' is explicitly source-reported as attributed conversions.']:[]),...sourceMetadataEvidence];
  const sourceReported=Boolean(revenueField||conversionField);
  const spendField=fields.find(field=>field.concept==='MARKETING_SPEND'&&recognized.has(field.name))?.name??null;
  const campaignField=fields.find(field=>field.concept==='CAMPAIGN'&&recognized.has(field.name))?.name??null;
@@ -53,6 +63,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const ambiguousFields=[...new Set([...schema.ambiguousFields,...fields.filter(field=>field.concept!=='UNKNOWN'&&!recognized.has(field.name)&&!overrides[field.name]).map(field=>field.name)])];
  if(ambiguousFields.length)warnings.push('Some candidate fields remain unconfirmed because their meaning, data type, or uniqueness is ambiguous.');
  return {version:1,fields,profiles:schema.profiles,confirmedMappings,ambiguousFields,dateCandidates:schema.dateCandidates,warnings:[...new Set(warnings)],relationships:schema.relationships,grainKeys:schema.grainKeys,
+  sourceMetadata:{provider:sourceProvider,apiVersions:sourceApiVersions,evidence:sourceMetadataEvidence.length?sourceMetadataEvidence:['No recognized Marketing connector API metadata was present in the prepared rows.']},
   attribution:{sourceReported,revenueField,conversionField,evidence:attributionEvidence.length?attributionEvidence:['No explicit source-attribution field was established; campaign/channel co-occurrence is not attribution evidence.']},
   spendAggregation:{status:spendStatus,field:spendField,campaignField,dateField,conversionField:conversionIdField,deduplicatedGroups,evidence:spendEvidence},
   currency:{field:currencyField,values:currencyValues,mode:currencyMode,evidence:currencyField?'Currency inferred from source field '+currencyField+'.':currencyValues.length?'Currency inferred from explicit currency codes in monetary field names.':'No reliable source currency field or explicit currency code was established; monetary values remain unlabelled.'},rowGrain};
