@@ -197,9 +197,10 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const returnsAligned=returnAmountAligned===true||returnQuantityAligned===true?true:returnAmountAligned===false||returnQuantityAligned===false?false:null;
  const taxAligned=taxField?alignedOnRowGrain(taxField):null;
  const shippingAligned=shippingField?alignedOnRowGrain(shippingField):null;
+ const unresolvedAdjustmentAlignment=Boolean((discountField&&discountsAligned!==true)||(refundField&&refundsAligned!==true));
  const adjustmentFields=[...(discountsAligned===true&&discountField?[discountField]:[]),...(refundsAligned===true&&refundField?[refundField]:[])];
  const adjustmentFactors=new Map<string,number>();
- const adjustmentsComplete=adjustmentFields.length>0&&activeRows.length>0&&adjustmentFields.every(source=>{
+ const adjustmentsComplete=adjustmentFields.length>0&&!unresolvedAdjustmentAlignment&&activeRows.length>0&&adjustmentFields.every(source=>{
   const values=activeRows.map(row=>rowAmount(row,source));
   const complete=values.every((value):value is number=>value!==null);
   if(complete&&(values.every(value=>value>=0)||values.every(value=>value<=0)))adjustmentFactors.set(source,values.every(value=>value<=0)?1:-1);
