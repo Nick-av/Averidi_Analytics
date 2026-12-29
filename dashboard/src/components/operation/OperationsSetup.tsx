@@ -114,9 +114,13 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
 
   async function readResponse(response:Response){
    const body=await response.json().catch(()=>({}));
-   if(!response.ok)throw Error(body.error==='CONFIRMATION_REQUIRED'
-    ?'The current version-bound Operations field configuration is unavailable. Reload the prepared dataset and retry.'
-    :customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
+   if(!response.ok){
+    if(body.error==='CONFIRMATION_REQUIRED'){
+     setConfirmed(false);
+     throw Error('The current version-bound Operations field configuration is unavailable. Reload the prepared dataset and retry.');
+    }
+    throw Error(customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
+   }
    return body;
   }
 
@@ -150,7 +154,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     setMessage('Waiting for the Operations analysis job to become available…');
     timer=setTimeout(()=>void poll(),2000);
    }catch(error){
-    if(active){setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));if(error instanceof Error&&error.message.includes('still needs confirmation'))setConfirmed(false);}
+    if(active){setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));}
    }finally{
     if(active)setBusy(false);
    }
@@ -167,7 +171,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     setJob({id:body.jobId,status:body.status});
     await poll();
    }catch(error){
-    if(active){setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));if(error instanceof Error&&error.message.includes('still needs confirmation'))setConfirmed(false);}
+    if(active){setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));}
    }finally{
     if(active)setBusy(false);
    }
