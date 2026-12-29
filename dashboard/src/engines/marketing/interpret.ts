@@ -85,6 +85,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const spendField=fields.find(field=>field.concept==='MARKETING_SPEND'&&recognized.has(field.name))?.name??null;
  const campaignField=fields.find(field=>field.concept==='CAMPAIGN'&&recognized.has(field.name))?.name??null;
  const dateField=fields.find(field=>field.concept==='TIME'&&recognized.has(field.name))?.name??null;
+ const channelField=fields.find(field=>field.concept==='CHANNEL'&&recognized.has(field.name))?.name??null;
  const conversionIdField=fields.find(field=>field.concept==='IDENTIFIER'&&/conversion|event/i.test(field.name)&&recognized.has(field.name))?.name??null;
  let deduplicatedGroups=0,spendStatus:MarketingInterpretation['spendAggregation']['status']=spendField?'SAFE':'NOT_PRESENT';
  const spendEvidence:string[]=[];
@@ -94,8 +95,8 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
   if(campaignField&&dateField)for(const row of data.rows){
    const amount=row[spendField],campaign=row[campaignField],date=row[dateField];
    if(typeof amount!=='number'||!Number.isFinite(amount))continue;
-   if(!present(campaign)||!present(date)){unkeyedSpend.push(amount);continue;}
-   const key=JSON.stringify([campaign,date]),group=groups.get(key)??{rows:[]};
+   if(!present(campaign)||!present(date)||channelField&&!present(row[channelField])){unkeyedSpend.push(amount);continue;}
+   const key=JSON.stringify([campaign,date,channelField?row[channelField]:null]),group=groups.get(key)??{rows:[]};
    group.rows.push({amount,conversionId:conversionIdField&&present(row[conversionIdField])?String(row[conversionIdField]):null});groups.set(key,group);
   }else for(const row of data.rows){const amount=row[spendField];if(typeof amount==='number'&&Number.isFinite(amount))unkeyedSpend.push(amount);}
   const repeated=[...groups.values()].flatMap(group=>{
@@ -135,6 +136,6 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
   sourceMetadata:{provider:sourceProvider,apiVersions:sourceApiVersions,timezone:sourceTimezone,evidence:[...(sourceMetadataEvidence.length?sourceMetadataEvidence:['No recognized Marketing connector API metadata was present in the prepared rows.']),...(sourceTimezone?['Reporting timezone inferred from source metadata: '+sourceTimezone+'.']:sourceTimezones.length>1?['Multiple source timezones were found; no single reporting timezone was assumed.']:[])]},
   attribution:{sourceReported,revenueField,conversionField,evidence:attributionEvidence.length?attributionEvidence:['No explicit source-attribution field was established; campaign/channel co-occurrence is not attribution evidence.']},
    revenueBasis,acquisitionPopulation,
-  spendAggregation:{status:spendStatus,field:spendField,campaignField,dateField,conversionField:conversionIdField,deduplicatedGroups,evidence:spendEvidence},
+  spendAggregation:{status:spendStatus,field:spendField,campaignField,dateField,channelField,conversionField:conversionIdField,deduplicatedGroups,evidence:spendEvidence},
   currency:{field:currencyField,values:currencyValues,mode:currencyMode,conflict:currencyConflict,evidence:currencyConflict?'Currency values in '+currencyField+' conflict with explicit currency codes embedded in monetary source-field names; monetary calculations are withheld rather than mixing incompatible units.':currencyField&&rowCurrencyValues.length?'Currency values were inferred from '+currencyField+' and checked against explicit monetary-field currency codes; separate currency values remain separate groups.':currencyAmbiguous?'Currency field mapping is ambiguous; monetary measures are not combined across an unresolved currency field.':currencyValues.length?'Currency inferred from explicit currency codes in monetary field names.':'No reliable source currency field or explicit currency code was established; monetary values remain unlabelled.'},rowGrain};
 }
