@@ -36,7 +36,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const currencyRawValues=currencyField?[...new Set(prepared.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():''))]:[];
  const ambiguousCurrencyCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.alternatives.includes('CURRENCY')&&item.confidence>=0.68);
  const ambiguousCurrencyMapping=mappings.filter(mapping=>mapping.canonicalConcept==='CURRENCY'&&mapping.role!=='IGNORE').length>1||ambiguousCurrencyCandidates.length>0;
- const ambiguousCostCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.confidence>=0.68&&item.alternatives.some(role=>['COGS','OPERATING_EXPENSE','OTHER_COST'].includes(role)));
+ const ambiguousCostCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.confidence>=0.68&&item.alternatives.some(role=>['UNIT_COST','COGS','OPERATING_EXPENSE','OTHER_COST'].includes(role)));
  const ambiguousTaxShippingCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.confidence>=0.68&&item.alternatives.some(role=>['TAX','SHIPPING'].includes(role)));
  const groups=currencyField
   ?currencyRawValues.filter(Boolean).map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:prepared.rows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
@@ -70,6 +70,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  if(!currencyField&&ambiguousCurrencyMapping)notes.push('A currency-like source field is unresolved or explicitly excluded; monetary totals are withheld rather than combined.');
  if(rules.currencyMode==='MULTI'&&!currencyField)notes.push('Multiple currencies were declared in saved dataset metadata, but no usable currency field is mapped; monetary totals are withheld rather than combined.');
  if(ambiguousCostCandidates.length)notes.push('One or more cost-category fields are ambiguous; total cost is not derived from an incomplete set of cost categories.');
+ if(unitCostField&&unitCostIncomplete)notes.push('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.');
  if(ambiguousTaxShippingCandidates.length)notes.push('Tax or shipping fields are ambiguous; their amounts are not folded into gross or net revenue.');
  if(qualityStatus==='FAIL')notes.push('Shared dataset checks reported a quality issue. Finance applies field- and measure-specific safeguards so an unrelated issue does not suppress every financial measure.');
  if(unresolvedDuplicateRows)notes.push('Unresolved duplicate source rows remain. Additive financial totals are withheld because the affected rows cannot be safely distinguished.');
@@ -89,6 +90,9 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const tax=sum(['TAX']),shipping=sum(['SHIPPING']);
   const cogs=sum(['COGS']),operating=sum(['OPERATING_EXPENSE']),otherCost=sum(['OTHER_COST']);
   const costDirect=sum(['COST']);
+  const unitCostField=field('UNIT_COST'),quantityField=field('QUANTITY');
+  const unitCostCanAggregate=Boolean(unitCostField&&quantityField&&interpreted.rowGrain.level!=='UNKNOWN'&&!unresolvedDuplicateRows&&rows.every(row=>{const unitCost=amount(row,unitCostField),quantity=amount(row,quantityField);return unitCost!==null&&quantity!==null&&unitCost>=0&&quantity>=0;}));
+  const unitCostTotal=unitCostCanAggregate&&unitCostField&&quantityField?{field:unitCostField+', '+quantityField,value:rows.reduce((total,row)=>total+(amount(row,unitCostField)??0)*(amount(row,quantityField)??0),0)}:null;
   const adjustmentMeasures=[discount,refund].filter((measure):measure is {field:string;value:number|null}=>Boolean(measure));
   const adjustmentSignsSupported=adjustmentMeasures.length>0&&adjustmentMeasures.every(measure=>measure.value!==null&&rows.every(row=>{const value=amount(row,measure.field);return value!==null&&value>=0;}));
   const adjustmentTotal=adjustmentSignsSupported?adjustmentMeasures.reduce((total,measure)=>total+(measure.value??0),0):null;
@@ -99,9 +103,12 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const netDerived=(!netDirect||netDirect.value===null)&&grossDirect&&grossDirect.value!==null&&adjustmentTotal!==null
    ?{field:[grossDirect.field,...adjustmentFields].join(', '),value:grossDirect.value-adjustmentTotal}:null;
   const netRevenue=netDirect?.value!==null&&netDirect?netDirect:netDerived;
-  const costParts=[cogs,operating,otherCost].filter((part):part is {field:string;value:number|null}=>Boolean(part));
-  const presentCostFields=['COGS','OPERATING_EXPENSE','OTHER_COST'].map(concept=>field(concept)).filter((source):source is string=>Boolean(source));
-  const totalCostFromCategories=!ambiguousCostCandidates.length&&presentCostFields.length>0&&costParts.length===presentCostFields.length&&costParts.every(part=>part.value!==null)
+  const cogsOrUnitCost=cogs?.value!==null&&cogs?cogs:unitCostTotal??cogs;
+  const costPrimaryField=cogs?.value!==null&&cogs?cogs.field:unitCostTotal?unitCostField:cogs?.field??unitCostField;
+  const unitCostIncomplete=Boolean(unitCostField&&(!cogs||cogs.value===null)&&!unitCostTotal);
+  const costParts=[cogsOrUnitCost,operating,otherCost].filter((part):part is {field:string;value:number|null}=>Boolean(part));
+  const presentCostFields=[costPrimaryField,field('OPERATING_EXPENSE'),field('OTHER_COST')].filter((source):source is string=>Boolean(source));
+  const totalCostFromCategories=!ambiguousCostCandidates.length&&!unitCostIncomplete&&presentCostFields.length>0&&costParts.length===presentCostFields.length&&costParts.every(part=>part.value!==null)
    ?{field:costParts.map(part=>part.field).join(', '),value:costParts.reduce((total,part)=>total+(part.value??0),0)}:null;
   const totalCost=costDirect?.value!==null&&costDirect?costDirect:totalCostFromCategories;
   const revenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
