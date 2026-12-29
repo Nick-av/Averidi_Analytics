@@ -47,17 +47,14 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const operationsMappingsStale=Boolean(operationsConfig&&Array.isArray(operationsConfig.confirmedMappings)&&operationsConfig.confirmedMappings.length>0&&operationsConfig.versionId!==latest?.id);
     const financeMappingsStale=Boolean(financeConfig&&financeConfig.versionId&&financeConfig.versionId!==latest?.id);
     const financeRules=financeConfig?financeMetricRulesSchema.safeParse(financeConfig.metricRules):null;
-    const financeRulesStale=Boolean(financeRules&&financeRules.success&&financeRules.data.versionId!==latest?.id);
     const marketingMappingsStale=Boolean(marketingConfig&&marketingConfig.versionId&&marketingConfig.versionId!==latest?.id);
     const marketingRules=marketingConfig?marketingMetricRulesSchema.safeParse(marketingConfig.metricRules):null;
-    const marketingRulesStale=Boolean(marketingRules&&marketingRules.success&&marketingRules.data.versionId!==latest?.id);
     const operationsRules=operationsConfig?operationsMetricRulesSchema.safeParse(operationsConfig.metricRules):null;
-    const operationsRulesStale=Boolean(operationsRules&&operationsRules.success&&operationsRules.data.versionId!==latest?.id);
     const domainConfig=financeConfig??marketingConfig??operationsConfig;
     const domainMappingsStale=operationsMappingsStale||financeMappingsStale||marketingMappingsStale;
-    const confirmed=domainConfig
-      ?!domainMappingsStale&&!financeRulesStale&&!marketingRulesStale&&Array.isArray(domainConfig.confirmedMappings)&&domainConfig.confirmedMappings.length>0&&(financeConfig?financeMetricRulesSchema.safeParse(domainConfig.metricRules).success:marketingConfig?marketingMetricRulesSchema.safeParse(domainConfig.metricRules).success:operationsConfig?true:operationsMetricRulesSchema.safeParse(domainConfig.metricRules).success)
-      :Boolean(semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"confirmationRequired" in semantics&&semantics.confirmationRequired===false);
+    // Scoped domains no longer have business-answer confirmation gates. Their
+    // field mappings and version-bound settings are validated by their own engines.
+    const confirmed=domainConfig?false:Boolean(semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"confirmationRequired" in semantics&&semantics.confirmationRequired===false);
     const rawFields=semantics&&typeof semantics==="object"&&!Array.isArray(semantics)&&"fields" in semantics&&Array.isArray(semantics.fields)?semantics.fields:[];
     // Return only proposed field names and business concepts, never row values or raw metadata.
     // Suggestions remain advisory regardless of their inference confidence.
@@ -88,7 +85,7 @@ export async function listWorkspaceDatasets(actor: VerifiedDashboardActor, works
     const analysis=analyses.find(a=>a.versionId===latest?.id&&a.semanticRevision===latest?.semanticRevision&&a.engineVersion===expectedEngineVersion);
     const version=latest??newest;
     const importSummary=version?.importSummary&&typeof version.importSummary==="object"&&!Array.isArray(version.importSummary)?version.importSummary as Record<string,unknown>:null;
-    return {...dataset,analysisStatus:analysis?.status??null,latestVersionId:latest?.id??null,...(dataset.dashboardType==='OPERATIONS'?{operationsMappingsStale,operationsRulesStale}:{}),metricConfirmationRequired:!confirmed,grainSuggestion:suggestion.success?suggestion.data:null,pendingVersionId:newest?.status==="PENDING"?newest.id:null,suggestedMappings,confirmedMappings,metricRules:metricRules?.success?metricRules.data:null,fileName:typeof importSummary?.salesFileName==="string"?importSummary.salesFileName:null,rowCount:version?.rowCount??null,sourceVersion:version?.version??null,uploadedAt:version?.createdAt?.toISOString()??null,uploadStatus:newest?.status??null};
+    return {...dataset,analysisStatus:analysis?.status??null,latestVersionId:latest?.id??null,...(dataset.dashboardType==='OPERATIONS'?{operationsMappingsStale}:{}),metricConfirmationRequired:domainConfig?false:!confirmed,grainSuggestion:suggestion.success?suggestion.data:null,pendingVersionId:newest?.status==="PENDING"?newest.id:null,suggestedMappings,confirmedMappings,metricRules:metricRules?.success?metricRules.data:null,fileName:typeof importSummary?.salesFileName==="string"?importSummary.salesFileName:null,rowCount:version?.rowCount??null,sourceVersion:version?.version??null,uploadedAt:version?.createdAt?.toISOString()??null,uploadStatus:newest?.status??null};
   });
 }
 
