@@ -5,9 +5,9 @@ import {eligibleMetricMappings,type MetricContext,type MetricOutcome} from "../m
 import {projectDashboardBusinessRows} from "../metrics/canonical-metric-rows";
 import {marketingMetricRulesSchema,type MarketingMetricRules,type MarketingCalculationContract,type MarketingCalculationResult} from "./contracts";
 
-/** Campaign figures are only calculated from explicit, user-confirmed source-reported attribution.
+/** Attribution is used only when source metadata, explicit field semantics or an explicit field correction establishes it.
  * ROI here is revenue-based return on marketing spend, NOT net-profit ROI.
- * Do not mix row-grains or infer credit from channel names. */
+ * Do not mix currencies or infer credit from campaign/channel co-occurrence. */
 
 export type MarketingPolicy=Omit<MarketingMetricRules,'versionId'>;
 function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolicy):MetricOutcome[]{
