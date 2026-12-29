@@ -182,6 +182,8 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  if(scope==='MARKETING'){
  if(marketingInterpretation.sourceMetadata.provider!=='UNKNOWN')warnings.push({code:'MARKETING_SOURCE_METADATA',message:marketingInterpretation.sourceMetadata.evidence.join(' ')});
  if(marketingInterpretation.attribution.sourceReported)warnings.push({code:'MARKETING_SOURCE_ATTRIBUTION',message:marketingInterpretation.attribution.evidence.join(' ')});
+ if(marketingInterpretation.revenueBasis.reportedField)warnings.push({code:'MARKETING_REVENUE_BASIS',message:marketingInterpretation.revenueBasis.evidence});
+ if(marketingInterpretation.acquisitionPopulation.status!=='SAFE')warnings.push({code:'MARKETING_ACQUISITION_POPULATION_LIMITED',message:marketingInterpretation.acquisitionPopulation.evidence});
  else warnings.push({code:'MARKETING_ATTRIBUTION_NOT_ESTABLISHED',message:'Source-reported attribution was not established. Generic revenue and conversions remain separate, non-attributed measures.'});
  if(marketingInterpretation.spendAggregation.status==='SAFE')warnings.push({code:'MARKETING_SPEND_REPETITION_CHECKED',message:marketingInterpretation.spendAggregation.evidence.join(' ')});
  if(marketingInterpretation.spendAggregation.status==='DEDUPLICATED')warnings.push({code:'MARKETING_SPEND_DEDUPLICATED',message:marketingInterpretation.spendAggregation.evidence.join(' ')});
