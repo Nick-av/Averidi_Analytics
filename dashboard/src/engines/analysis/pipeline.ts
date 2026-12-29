@@ -199,7 +199,8 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const marketingPolicy=rules as MarketingMetricRules;
  const explicitMarketingFields=new Set(confirmation.confirmedMappings.map(mapping=>mapping.sourceField));
  const automaticMarketingMappings=marketingInterpretation.confirmedMappings.filter(mapping=>!explicitMarketingFields.has(mapping.sourceField)).map(mapping=>({...mapping,status:'CONFIRMED' as const,role:isMeasureConcept(mapping.canonicalConcept)?'MEASURE' as const:'DIMENSION' as const}));
- const marketingMappings=[...automaticMarketingMappings,...mappings];
+ const explicitMarketingMappings=mappings.map(mapping=>({...mapping,role:mapping.role==='IGNORE'||mapping.canonicalConcept==='IGNORE'?'IGNORE' as const:isMeasureConcept(mapping.canonicalConcept)?'MEASURE' as const:'DIMENSION' as const}));
+ const marketingMappings=[...automaticMarketingMappings,...explicitMarketingMappings];
  const automaticMarketingDimensions=marketingInterpretation.confirmedMappings.filter(mapping=>isDimensionConcept(mapping.canonicalConcept)&&!explicitMarketingFields.has(mapping.sourceField)).map(mapping=>({field:mapping.sourceField,concept:mapping.canonicalConcept,role:mapping.canonicalConcept==='TIME'?'DATE' as const:'DIMENSION' as const}));
  const marketingDimensions=[...automaticMarketingDimensions,...dims];
  if(scope==='MARKETING'){
