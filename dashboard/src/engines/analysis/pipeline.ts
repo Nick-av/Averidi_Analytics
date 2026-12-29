@@ -35,7 +35,14 @@ import {comparisonOptionsSchema,resolveComparisonPeriods,type ComparisonPeriods}
 
 export function confirmedDimensions(confirmation:AnalysisConfirmation,scope:'ALL'|'SALES_CHART'|'FINANCE'|'MARKETING'|'OPERATIONS'='ALL'){return confirmation.confirmedMappings.filter(m=>isDimensionConcept(m.canonicalConcept)&&(scope==='MARKETING'||m.canonicalConcept!=='CAMPAIGN')).map(m=>({field:m.sourceField,concept:m.canonicalConcept,role:m.canonicalConcept==='TIME'?'DATE' as const:'DIMENSION' as const}));}
 export function retainedTextFields(confirmation:AnalysisConfirmation){return confirmation.confirmedMappings.filter(m=>!isMeasureConcept(m.canonicalConcept)&&m.canonicalConcept!=='IGNORE'&&m.canonicalConcept!=='TIME').map(m=>m.sourceField);}
-export type DashboardAnalysis={frame?:import('../columnar/engine').ColumnarFrame;engineVersion:number;quality:{status:'FAIL'|'PASS';issues:{code:string;message:string}[];warnings:{code:string;message:string}[];sourceRows:number;selectedRows:number;duplicateRows:number};outcomes:MetricOutcome[];dimensions:ReturnType<typeof confirmedDimensions>;comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null;comparisonPeriods?:ComparisonPeriods};
+export type DashboardAnalysis={frame?:import('../columnar/engine').ColumnarFrame;engineVersion:number;quality:{status:'FAIL'|'PASS';issues:{code:string;message:string}[];warnings:{code:string;message:string}[];sourceRows:number;selectedRows:number;duplicateRows:number};outcomes:MetricOutcome[];notes?:string[];dimensions:ReturnType<typeof confirmedDimensions>;comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null;comparisonPeriods?:ComparisonPeriods};
+function collectDomainDatasetNotes(outcomes:MetricOutcome[],qualityWarnings:{code:string;message:string}[]){
+ const notes=[...qualityWarnings.map(item=>item.message),...outcomes.flatMap(metric=>[
+  ...(metric.notes??[]),...(metric.warnings??[]),...(metric.evidence??[]),
+  ...(metric.status!=='READY'&&metric.reason?[metric.definition.label+': '+metric.reason]:[])
+ ])];
+ return [...new Set(notes.map(note=>note.trim()).filter(Boolean))];
+}
 export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,query:AnalysisQuery={filters:[],compare:false},historyRows:DashboardRow[]=prepared.rows,scope:'ALL'|'SALES_CHART'|'FINANCE'|'MARKETING'|'OPERATIONS'='ALL'):DashboardAnalysis{
  const mappings=confirmation.confirmedMappings.map(m=>({...m,status:'CONFIRMED',role:m.canonicalConcept==='IGNORE'?'IGNORE':isMeasureConcept(m.canonicalConcept)?'MEASURE':'DIMENSION'}));
  // Shared orchestration reads only neutral metadata. Sales policy is parsed only
@@ -143,7 +150,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
     return [metric.key,{current:currentValue,previous:previousValue,...(currentValue!==null&&previousValue!==null?metricComparison(currentValue,previousValue):{absolute:null,percentage:null})}];
    }));
   }
-  return {engineVersion:OPERATIONS_ANALYSIS_ENGINE_VERSION,quality,outcomes,dimensions:dims,comparison,...(periods?{comparisonPeriods:periods}:{})};
+  return {engineVersion:OPERATIONS_ANALYSIS_ENGINE_VERSION,quality,outcomes,notes:collectDomainDatasetNotes(outcomes,warnings),dimensions:dims,comparison,...(periods?{comparisonPeriods:periods}:{})};
  }
  // Sales owns chart result shaping and comparison. The shared pipeline supplies only governed core calculations.
  if(scope==='SALES_CHART'){
@@ -191,7 +198,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
     return [metric.key+(currencyKey?'_'+currencyKey:''),{current:currentValue,previous:previousValue,...(currentValue!==null&&previousValue!==null?metricComparison(currentValue,previousValue):{absolute:null,percentage:null})}];
    }));
   }
-  return {engineVersion:MARKETING_ANALYSIS_ENGINE_VERSION,quality,outcomes,dimensions:dims,comparison,...(periods?{comparisonPeriods:periods}:{})};
+  return {engineVersion:MARKETING_ANALYSIS_ENGINE_VERSION,quality,outcomes,notes:collectDomainDatasetNotes(outcomes,warnings),dimensions:dims,comparison,...(periods?{comparisonPeriods:periods}:{})};
  }
  const inventory=calculateDashboardInventoryMetrics(salesMetricsContext,rules as import('../sales/metric-rules').SalesMetricRules);
  const totalFilters=filters.filter(f=>!mappings.some(m=>m.sourceField===f.field&&m.canonicalConcept==='PRODUCT'));
