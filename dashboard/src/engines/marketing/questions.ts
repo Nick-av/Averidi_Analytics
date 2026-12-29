@@ -1,9 +1,9 @@
-/** @deprecated Marketing questionnaires were retired. These empty exports preserve migration compatibility only. */
-export type MarketingRuleKey='marketingAttribution'|'marketingSpendDeduplicated'|'currencyMode'|'revenueBasis';
+/** @deprecated Marketing questionnaires were retired. Empty compatibility API only. */
+export type MarketingRuleKey=string;
 export type MarketingRuleValue=string|boolean|null;
 export type MarketingQuestion={key:MarketingRuleKey;label:string;detail:string;kind:'choice'|'boolean';options?:readonly {value:string;label:string}[]};
-export type MarketingAnswers=Partial<Record<MarketingRuleKey,MarketingRuleValue>>;
+export type MarketingAnswers=Record<string,never>;
 export type MarketingAssumption={key:MarketingRuleKey;label:string;value:string;evidence:string;inferred:boolean};
-export const marketingQuestions:readonly MarketingQuestion[]=[];
-export function requiredMarketingQuestions(){return [] as const;}
-export function optionalMarketingQuestions(){return [] as const;}
+export const marketingQuestions:readonly never[]=[];
+export function requiredMarketingQuestions(_mappedConcepts?:ReadonlySet<string>,_rules?:Record<string,unknown>){return [] as const;}
+export function optionalMarketingQuestions(_mappedConcepts?:ReadonlySet<string>,_rules?:Record<string,unknown>){return [] as const;}
