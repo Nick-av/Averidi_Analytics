@@ -124,6 +124,13 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
     warnings.push({code:'OPERATIONS_INSPECTION_POPULATION_LIMITED',message:'No complete, unique inspection/sample/lot/batch or operational-record key establishes the inspection-record grain. Defect rate remains unavailable unless defective and inspected units can be related safely.'});
   }
  }
+ const duplicateEvidence=duplicateResolution?.unresolved||(!duplicateResolution&&prepared.duplicateCount>0);
+ if(scope==='MARKETING'&&duplicateEvidence){
+  const duplicateIssues=issues.filter(issue=>issue.code==='DUPLICATE_ROWS_UNRESOLVED');
+  for(const issue of duplicateIssues)warnings.push({code:'MARKETING_AGGREGATION_LIMITED',message:issue.message+' Marketing withholds only measures whose source fields are affected; independent measures remain available.'});
+  const retained=issues.filter(issue=>issue.code!=='DUPLICATE_ROWS_UNRESOLVED');
+  issues.splice(0,issues.length,...retained);
+ }
  const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,warnings,sourceRows:prepared.rawRows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
  const calculate=(subset:DashboardRow[],appliedFilters=filters,calculationRules=rules as import('../sales/metric-rules').SalesMetricRules)=>calculateDashboardMetrics({decimalEvaluator:salesConfirmation?.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows:subset,mappings,grain:calculationRules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:calculationRules.currency,currencyMode:calculationRules.currencyMode,timezone:calculationRules.timezone,appliedFilters},salesMetricRulesToEngineSemantics(calculationRules));
  const metricsContext={rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
@@ -183,7 +190,28 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  if(marketingInterpretation.currency.mode==='UNSPECIFIED')warnings.push({code:'MARKETING_CURRENCY_UNSPECIFIED',message:marketingInterpretation.currency.evidence});
  if(marketingInterpretation.rowGrain.level==='UNKNOWN')warnings.push({code:'MARKETING_ROW_GRAIN_UNKNOWN',message:marketingInterpretation.rowGrain.evidence});
  }
- const marketingContext={...metricsContext,currency:marketingInterpretation.currency.field?null:marketingInterpretation.currency.values[0]??null,currencyMode:marketingInterpretation.currency.mode==='MULTI'?'MULTI':marketingInterpretation.currency.mode==='SINGLE'?'SINGLE':'UNSPECIFIED'};
+ const marketingDuplicateAffectedFields=(()=>{
+  if(!duplicateEvidence)return [] as string[];
+  const decisions=(prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED');
+  const provenance=prepared.profile.provenance as {preparedSourceRowIndexes?:number[]}|undefined;
+  const sourceIndexes=provenance?.preparedSourceRowIndexes??[];
+  if(!decisions.length||!sourceIndexes.length)return prepared.columns.filter(column=>column.dataType==='NUMBER').map(column=>column.name);
+  const preparedIndexBySource=new Map(sourceIndexes.map((sourceIndex,index)=>[sourceIndex,index] as const));
+  const affected=new Set<string>();
+  for(const decision of decisions){
+   const preparedIndex=preparedIndexBySource.get(decision.sourceRowIndex);if(preparedIndex===undefined)continue;
+   const sourceRow=prepared.rows[preparedIndex];let affectedRows:DashboardRow[]=[sourceRow];
+   if(decision.identityField&&sourceRow[decision.identityField]!==null&&sourceRow[decision.identityField]!==undefined&&String(sourceRow[decision.identityField]).trim()!==''){
+    const identity=String(sourceRow[decision.identityField]);affectedRows=prepared.rows.filter(row=>String(row[decision.identityField]??'')===identity);
+   }else{
+    const signature=JSON.stringify(prepared.columns.map(column=>sourceRow[column.name]??null));
+    affectedRows=prepared.rows.filter(row=>JSON.stringify(prepared.columns.map(column=>row[column.name]??null))===signature);
+   }
+   for(const column of prepared.columns)if(column.dataType==='NUMBER'&&affectedRows.some(row=>typeof row[column.name]==='number'&&Number.isFinite(row[column.name])))affected.add(column.name);
+  }
+  return [...affected];
+ })();
+ const marketingContext={...metricsContext,duplicateAffectedFields:marketingDuplicateAffectedFields,marketingRevenueBasis:marketingInterpretation.revenueBasis.basis,currency:marketingInterpretation.currency.field?null:marketingInterpretation.currency.values[0]??null,currencyMode:marketingInterpretation.currency.mode==='MULTI'?'MULTI':marketingInterpretation.currency.mode==='SINGLE'?'SINGLE':'UNSPECIFIED'};
  const marketing=calculateMarketingFromContract({versionId,context:marketingContext,policy:marketingPolicy});
  if(scope==='MARKETING'){
   const outcomes=rows.length?marketing:marketing.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
