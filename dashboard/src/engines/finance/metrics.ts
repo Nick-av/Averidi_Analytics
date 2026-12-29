@@ -70,7 +70,6 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  if(!currencyField&&ambiguousCurrencyMapping)notes.push('A currency-like source field is unresolved or explicitly excluded; monetary totals are withheld rather than combined.');
  if(rules.currencyMode==='MULTI'&&!currencyField)notes.push('Multiple currencies were declared in saved dataset metadata, but no usable currency field is mapped; monetary totals are withheld rather than combined.');
  if(ambiguousCostCandidates.length)notes.push('One or more cost-category fields are ambiguous; total cost is not derived from an incomplete set of cost categories.');
- if(unitCostField&&unitCostIncomplete)notes.push('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.');
  if(ambiguousTaxShippingCandidates.length)notes.push('Tax or shipping fields are ambiguous; their amounts are not folded into gross or net revenue.');
  if(qualityStatus==='FAIL')notes.push('Shared dataset checks reported a quality issue. Finance applies field- and measure-specific safeguards so an unrelated issue does not suppress every financial measure.');
  if(unresolvedDuplicateRows)notes.push('Unresolved duplicate source rows remain. Additive financial totals are withheld because the affected rows cannot be safely distinguished.');
@@ -106,6 +105,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const cogsOrUnitCost=cogs?.value!==null&&cogs?cogs:unitCostTotal??cogs;
   const costPrimaryField=cogs?.value!==null&&cogs?cogs.field:unitCostTotal?unitCostField:cogs?.field??unitCostField;
   const unitCostIncomplete=Boolean(unitCostField&&(!cogs||cogs.value===null)&&!unitCostTotal);
+  if(unitCostField&&unitCostIncomplete&&!notes.includes('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.'))notes.push('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.');
   const costParts=[cogsOrUnitCost,operating,otherCost].filter((part):part is {field:string;value:number|null}=>Boolean(part));
   const presentCostFields=[costPrimaryField,field('OPERATING_EXPENSE'),field('OTHER_COST')].filter((source):source is string=>Boolean(source));
   const totalCostFromCategories=!ambiguousCostCandidates.length&&!unitCostIncomplete&&presentCostFields.length>0&&costParts.length===presentCostFields.length&&costParts.every(part=>part.value!==null)
