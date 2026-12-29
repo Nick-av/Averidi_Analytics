@@ -65,6 +65,8 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   const reject=(reason:string):MetricOutcome=>({key:definition.key,status:"UNAVAILABLE",value:null,reason,definition,lineage});
   if(!ctx.rows.length)return reject("No operational records are available for this calculation.");
   if(matched.some(items=>items.length!==1))return reject("The required operational source field is missing or has more than one competing mapping.");
+  if(ctx.dateField&&!selectedDateComplete&&["OPERATIONS_PRODUCTIVITY","OPERATIONS_AVG_CYCLE_HOURS","OPERATIONS_DEFECT_RATE"].includes(definition.key))
+   return reject("The selected operational date field is incomplete or contains unparseable values, so the component measures cannot be reconciled to one complete reporting period. Independent totals remain available.");
   const fields=matched.map(items=>items[0].sourceField);
   const duplicateAffectedFields=new Set(ctx.duplicateAffectedFields??[]);
   if(fields.some(field=>duplicateAffectedFields.has(field)))return reject("Unresolved duplicate source rows affect a field required by this Operations measure. Independent Operations measures remain available.");
