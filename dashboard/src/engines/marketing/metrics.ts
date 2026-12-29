@@ -25,7 +25,8 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
   const fail=(reason:string,status:"UNAVAILABLE"|"NEEDS_CONFIRMATION"="NEEDS_CONFIRMATION"):MetricOutcome=>({key:definition.key,definition,status,value:null,reason,lineage});
   if(ctx.qualityStatus==="FAIL")return fail("Data-quality checks failed.","UNAVAILABLE");
   if(!ctx.rows.length)return fail("No records available.","UNAVAILABLE");
-  if(mappings.some(list=>list.length!==1))return fail("Confirm exactly one source field for every required marketing concept.");
+  if(mappings.some(list=>list.length===0))return fail("The source does not contain every field required for this measure; the measure is unavailable.","UNAVAILABLE");
+  if(mappings.some(list=>list.length>1))return fail("Multiple source fields compete for a required Marketing concept; only this affected measure needs field review.","NEEDS_CONFIRMATION");
   if(definition.requires.some(field=>field==="MARKETING_SPEND")&&policy.marketingSpendAggregationStatus==='AMBIGUOUS')
    return fail("Repeated campaign spend was detected, but the available campaign/date/conversion relationships do not prove which rows share one spend record. No repeated values were silently removed.","UNAVAILABLE");
   if(definition.key==='ATTRIBUTED_REVENUE'&&!policy.marketingSourceAttributedRevenueField)return fail("Source-reported attributed revenue was not established. Generic revenue and campaign/channel co-occurrence are not treated as attribution.","UNAVAILABLE");
