@@ -39,7 +39,7 @@ const FINANCIAL_METRICS=[
  {key:'GROSS_PROFIT',label:'Gross profit',meaning:'Matching revenue basis less COGS.'},
  {key:'GROSS_MARGIN',label:'Gross margin',meaning:'Gross profit divided by its matching revenue basis.'},
  {key:'OPERATING_PROFIT',label:'Operating profit',meaning:'Gross profit less identified operating expenses.'},
- {key:'PROFIT',label:'Profit using recorded costs',meaning:'Recorded revenue less recorded total cost; not mislabeled as gross profit.'}
+ {key:'PROFIT',label:'Profit using recorded costs',meaning:'A supported source revenue measure less recorded total cost; not mislabeled as gross profit.'}
 ] as const;
 
 export default function FinancialSetup({workspaceId,onExit,onCreated,handoffDatasetId,handoffVersionId,autoStart=false}:FinancialSetupProps){
