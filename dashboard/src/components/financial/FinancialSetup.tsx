@@ -26,7 +26,7 @@ type FinancialSetupProps={
 const FINANCIAL_METRICS=[
  {key:'RECORDED_REVENUE',label:'Recorded revenue',meaning:'The source-reported revenue amount.'},
  {key:'GROSS_REVENUE',label:'Gross revenue',meaning:'Gross revenue supplied directly or safely derived.'},
- {key:'NET_REVENUE',label:'Net revenue',meaning:'Net revenue supplied directly by the source.'},
+ {key:'NET_REVENUE',label:'Net revenue',meaning:'Net revenue supplied directly or derived from available discounts and refunds.'},
  {key:'DISCOUNTS',label:'Discounts',meaning:'Separately recorded discounts.'},
  {key:'REFUNDS',label:'Refunds',meaning:'Separately recorded refunds.'},
  {key:'RETURNS',label:'Returns',meaning:'Return amounts or quantities where available.'},
@@ -34,7 +34,7 @@ const FINANCIAL_METRICS=[
  {key:'SHIPPING',label:'Shipping',meaning:'Separately recorded shipping and freight.'},
  {key:'COGS',label:'COGS',meaning:'Identifiable cost of goods sold.'},
  {key:'COST',label:'Recorded cost',meaning:'Recorded cost usable even when COGS is not established.'},
- {key:'TOTAL_COST',label:'Total cost',meaning:'Recorded total cost or applicable cost categories.'},
+ {key:'TOTAL_COST',label:'Total cost',meaning:'Direct total cost or applicable cost categories, including unit cost multiplied by quantity when row grain is established.'},
  {key:'OPERATING_EXPENSES',label:'Operating expenses',meaning:'Identifiable operating expenses.'},
  {key:'OTHER_COST',label:'Other costs',meaning:'Other separately identifiable cost categories.'},
  {key:'GROSS_PROFIT',label:'Gross profit',meaning:'Matching revenue basis less COGS.'},
