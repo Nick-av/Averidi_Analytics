@@ -129,7 +129,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  if(marketingInterpretation.spendAggregation.status==='SAFE')warnings.push({code:'MARKETING_SPEND_REPETITION_CHECKED',message:marketingInterpretation.spendAggregation.evidence.join(' ')});
  if(marketingInterpretation.spendAggregation.status==='DEDUPLICATED')warnings.push({code:'MARKETING_SPEND_DEDUPLICATED',message:marketingInterpretation.spendAggregation.evidence.join(' ')});
  if(marketingInterpretation.spendAggregation.status==='AMBIGUOUS')warnings.push({code:'MARKETING_SPEND_AMBIGUOUS',message:marketingInterpretation.spendAggregation.evidence.join(' ')});
- if(marketingInterpretation.currency.mode==='MULTI')warnings.push({code:'MARKETING_CURRENCY_SEPARATED',message:'Multiple source currencies were detected. Marketing monetary measures are calculated separately by currency; no conversion or cross-currency total is produced.'});
+ if(marketingInterpretation.currency.mode==='MULTI')warnings.push({code:'MARKETING_CURRENCY_SEPARATED',message:marketingInterpretation.currency.field?'Multiple source currencies were detected. Marketing monetary measures are calculated separately by currency; no conversion or cross-currency total is produced.':marketingInterpretation.currency.evidence+' Multiple or ambiguous currency evidence prevents safe monetary aggregation.'});
  if(marketingInterpretation.currency.mode==='UNSPECIFIED')warnings.push({code:'MARKETING_CURRENCY_UNSPECIFIED',message:marketingInterpretation.currency.evidence});
  if(marketingInterpretation.rowGrain.level==='UNKNOWN')warnings.push({code:'MARKETING_ROW_GRAIN_UNKNOWN',message:marketingInterpretation.rowGrain.evidence});
  }
