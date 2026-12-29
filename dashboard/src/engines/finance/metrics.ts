@@ -28,11 +28,14 @@ function sumField(rows:DashboardRow[],field:string|null):number|null{
 function financeDefinition(key:string):MetricDefinition{return FINANCE_METRIC_DEFINITIONS.find(item=>item.key===key)!;}
 export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId:string,confirmationInput:unknown,qualityStatus:'PASS'|'FAIL'='PASS',query:AnalysisQuery={filters:[],compare:false}):FinanceMetricOutcome[]{
  const raw=confirmationInput&&typeof confirmationInput==='object'?confirmationInput as {confirmedMappings?:unknown;metricRules?:unknown}: {};
- const confirmation=financeAnalysisConfirmationSchema.parse({confirmedMappings:raw.confirmedMappings,metricRules:raw.metricRules});
+ const confirmation=financeAnalysisConfirmationSchema.parse({confirmedMappings:raw.confirmedMappings??[],metricRules:raw.metricRules??{versionId}});
  const rules=confirmation.metricRules as FinanceMetricRules;
- const mappings:MetricMapping[]=confirmation.confirmedMappings.map(mapping=>({sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:'CONFIRMED',role:mapping.role??(mapping.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE')}));
+ const suppliedMappings:MetricMapping[]=confirmation.confirmedMappings.map(mapping=>({sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:'CONFIRMED',role:mapping.role??(mapping.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE')}));
  const names=new Set(prepared.columns.map(column=>column.name));
- const interpreted=interpretFinance(prepared,Object.fromEntries(mappings.filter(mapping=>mapping.role!=='IGNORE').map(mapping=>[mapping.sourceField,mapping.canonicalConcept as never])));
+ const interpreted=interpretFinance(prepared,Object.fromEntries(suppliedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept as never])));
+ const mappingBySource=new Map<string,MetricMapping>(interpreted.confirmedMappings.map(mapping=>[mapping.sourceField,{sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:'CONFIRMED',role:mapping.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE'}]));
+ for(const mapping of suppliedMappings)mappingBySource.set(mapping.sourceField,mapping);
+ const mappings=[...mappingBySource.values()];
  const field=(...concepts:string[])=>{for(const concept of concepts){const found=uniqueField(mappings,names,[concept]);if(found)return found;}return null;};
  const currencyField=field('CURRENCY');
  const currencyRawValues=currencyField?[...new Set(prepared.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():''))]:[];
@@ -223,7 +226,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
 /** Recalculate both comparison periods using the same independent Finance definitions. */
 export function calculateFinanceAnalysis(prepared:DashboardPreparedData,versionId:string,confirmationInput:unknown,qualityStatus:'PASS'|'FAIL',query:AnalysisQuery){
  const raw=confirmationInput&&typeof confirmationInput==='object'?confirmationInput as {confirmedMappings?:unknown;metricRules?:unknown}:{};
- const confirmation=financeAnalysisConfirmationSchema.parse({confirmedMappings:raw.confirmedMappings,metricRules:raw.metricRules});
+ const confirmation=financeAnalysisConfirmationSchema.parse({confirmedMappings:raw.confirmedMappings??[],metricRules:raw.metricRules??{versionId}});
  const periods=analysisComparisonPeriods(query),currentQuery:AnalysisQuery={...query,filters:effectiveAnalysisFilters(query,periods)};
  const outcomes=calculateFinanceMetrics(prepared,versionId,confirmation,qualityStatus,currentQuery);
  const notes=[...new Set(outcomes.flatMap(metric=>[...(metric.notes??[]),...(metric.warnings??[]),...(metric.evidence??[])]).map(note=>note.trim()).filter(Boolean))];
