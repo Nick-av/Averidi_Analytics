@@ -86,7 +86,11 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  if(scope==='FINANCE')return {engineVersion:FINANCE_ANALYSIS_ENGINE_VERSION,quality,outcomes:[],dimensions:dims,comparison:null};
  let operations:MetricOutcome[]=[];
  if(scope!=='MARKETING'&&scope!=='SALES_CHART'){
-  operations=calculateOperationsFromContract({versionId,context:metricsContext,policy:rules as OperationsMetricRules});
+  // Operations row-grain uncertainty is evaluated per measure; unresolved duplicate
+  // rows and all other blocking quality issues remain fatal to additive metrics.
+  const operationsContext=scope==='OPERATIONS'&&issues.length>0&&issues.every(issue=>issue.code==='ROW_GRAIN')
+   ?{...metricsContext,qualityStatus:'PASS' as const}:metricsContext;
+  operations=calculateOperationsFromContract({versionId,context:operationsContext,policy:rules as OperationsMetricRules});
  }
  if(scope==='OPERATIONS'){
   const outcomes=rows.length?operations:operations.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
