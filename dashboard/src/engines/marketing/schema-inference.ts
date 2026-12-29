@@ -44,7 +44,17 @@ export function inferMarketingRelationships(data:DashboardPreparedData,fields:re
   if(marketingDependency(data.rows,[campaign.name],channel.name))add(campaign.name,'maps consistently to',channel.name,'Each observed campaign maps to one channel in this prepared version. This does not prove conversion or revenue attribution.',.9);
   else add(campaign.name,'co-occurs with',channel.name,'Campaign and channel fields coexist, but their mapping is not one-to-one in the observed rows.',.6);
  }
- if(campaign&&spend)add(campaign.name,'can group',spend.name,'Campaign and spend fields coexist; row grain and repeated spend still require validation.',.65);
+ if(campaign&&spend){
+  const date=one('TIME'),conversion=fields.find(field=>field.concept==='IDENTIFIER'&&/conversion|event/i.test(field.name));
+  if(date&&conversion){
+   const groups=new Map<string,{spend:Set<string>;conversions:Set<string>;rows:number}>();
+   for(const row of data.rows){const amount=row[spend.name],campaignValue=row[campaign.name],dateValue=row[date.name];if(!present(amount)||!present(campaignValue)||!present(dateValue))continue;const key=JSON.stringify([campaignValue,dateValue]);const group=groups.get(key)??{spend:new Set<string>(),conversions:new Set<string>(),rows:0};group.spend.add(JSON.stringify(amount));group.conversions.add(String(row[conversion.name]));group.rows++;groups.set(key,group);}
+   const repeated=[...groups.values()].filter(group=>group.rows>1&&group.spend.size===1);
+   if(repeated.length&&repeated.every(group=>group.conversions.size===group.rows))add(campaign.name,'identifies repeated spend groups for',spend.name,'Campaign/date groups contain the same spend value on rows with distinct conversion/event identifiers; these repeated spend records can be counted once.',.95);
+   else if(repeated.length)add(campaign.name,'has ambiguous repeated values for',spend.name,'Identical spend repeats, but conversion identifiers do not prove a one-spend-to-many-conversions relationship. No rows are deduplicated.',.5);
+   else add(campaign.name,'can group',spend.name,'No identical spend repetition was observed within complete campaign/date groups.',.85);
+  }else add(campaign.name,'can group',spend.name,'Campaign and spend coexist, but date and conversion identifiers are insufficient to prove safe repeated-spend deduplication.',.6);
+ }
  if(campaign&&conversions)add(campaign.name,'can group',conversions.name,'Campaign and conversion fields coexist; source attribution is not inferred.',.65);
  if(campaign&&revenue)add(campaign.name,'can group',revenue.name,'Campaign and revenue fields coexist; attribution must be supported by source semantics.',.6);
  if(channel&&spend)add(channel.name,'can group',spend.name,'Channel and spend fields coexist; repeated spend is not automatically deduplicated.',.65);
