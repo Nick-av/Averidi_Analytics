@@ -54,7 +54,8 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const grossRevenueFields=fields.filter(field=>field.concept==='PRE_DISCOUNT_SALES'&&recognized.has(field.name));
  const netRevenueFields=fields.filter(field=>field.concept==='REVENUE'&&recognized.has(field.name)&&/\bnet\b/.test(marketingName(field.name)));
  const reportedRevenueFields=fields.filter(field=>field.concept==='REVENUE'&&recognized.has(field.name));
- const grossField=grossRevenueFields.length===1?grossRevenueFields[0].name:null;
+ const explicitlyGrossRevenueFields=fields.filter(field=>field.concept==='REVENUE'&&recognized.has(field.name)&&/\\bgross\\b/.test(marketingName(field.name)));
+ const grossField=grossRevenueFields.length===1?grossRevenueFields[0].name:grossRevenueFields.length===0&&explicitlyGrossRevenueFields.length===1?explicitlyGrossRevenueFields[0].name:null;
  const netField=netRevenueFields.length===1?netRevenueFields[0].name:null;
  const reportedField=reportedRevenueFields.length===1?reportedRevenueFields[0].name:reportedRevenueFields.length===0&&grossField?grossField:null;
  const adjustmentFields=fields.filter(field=>['REFUND','DISCOUNT'].includes(field.concept)&&recognized.has(field.name)).map(field=>field.name);
