@@ -154,7 +154,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
       setMessage('Finance analysis is complete. Review the independently available financial measures.');
       return;
      }
-     const readyPrimaryMetrics=(body.analysis?.outcomes??[]).filter((item:FinanceOutcome)=>['RECORDED_REVENUE','REVENUE','GROSS_REVENUE','NET_REVENUE','DISCOUNTS','REFUNDS','RETURNS','TAX','SHIPPING','COST','TOTAL_COST','COGS','OPERATING_EXPENSES','PROFIT','GROSS_PROFIT','GROSS_MARGIN','OPERATING_PROFIT'].includes(item.key)&&item.status==='READY'&&typeof item.value==='number'&&Number.isFinite(item.value));
+     const readyPrimaryMetrics=(body.analysis?.outcomes??[]).filter((item:FinanceOutcome)=>['RECORDED_REVENUE','REVENUE','GROSS_REVENUE','NET_REVENUE','DISCOUNTS','REFUNDS','RETURNS','TAX','SHIPPING','COST','TOTAL_COST','COGS','OPERATING_EXPENSES','OTHER_COST','PROFIT','GROSS_PROFIT','GROSS_MARGIN','OPERATING_PROFIT'].includes(item.key)&&item.status==='READY'&&typeof item.value==='number'&&Number.isFinite(item.value));
      if(readyPrimaryMetrics.length<1){setMessage('No independent financial measure can be calculated from this dataset version. The field interpretation is retained; review the source fields or use a dataset with supported financial amounts.');return;}
      const analysisId=typeof body.analysis?.id==='string'?body.analysis.id:null;
      if(!analysisId)throw new Error('Finance analysis completed without an analysis ID.');
