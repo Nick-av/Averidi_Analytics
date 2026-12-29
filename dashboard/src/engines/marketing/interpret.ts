@@ -10,8 +10,10 @@ const canonicalConcept=(concept:MarketingConcept):MarketingConcept|null=>support
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
 const marketingName=(field:string)=>field.toLowerCase().replace(/[_-]+/g,' ').trim();
 export function normalizeMarketingCurrency(value:unknown):string|null{
- if(typeof value!=='string')return null;
- const raw=value.trim().toUpperCase();if(!raw)return null;
+ if(typeof value!=='string'&&typeof value!=='number')return null;
+ const raw=String(value).trim().toUpperCase();if(!raw)return null;
+ const numericCodes:Record<string,string>={'840':'USD','978':'EUR','826':'GBP','392':'JPY','124':'CAD','036':'AUD','554':'NZD','756':'CHF','156':'CNY','356':'INR','702':'SGD','344':'HKD','410':'KRW','752':'SEK','578':'NOK','208':'DKK','985':'PLN','986':'BRL','484':'MXN','710':'ZAR','784':'AED','682':'SAR','949':'TRY','764':'THB','360':'IDR','458':'MYR','608':'PHP','704':'VND','376':'ILS','901':'TWD'};
+ if(numericCodes[raw])return numericCodes[raw];
  const compact=raw.replace(/[^A-Z]/g,'');
  const codes=new Set(['USD','EUR','GBP','JPY','CAD','AUD','NZD','CHF','CNY','INR','SGD','HKD','KRW','SEK','NOK','DKK','PLN','BRL','MXN','ZAR','AED','SAR','TRY','THB','IDR','MYR','PHP','VND','ILS','TWD']);
  if(codes.has(compact))return compact;
