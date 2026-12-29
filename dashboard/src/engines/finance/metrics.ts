@@ -49,8 +49,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const duplicateAffectedFields=new Set<string>();
  if(unresolvedDuplicateRows){
   const unresolvedDecisions=(prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED');
-  if(!unresolvedDecisions.length)for(const column of prepared.columns)if(column.dataType==='NUMBER')duplicateAffectedFields.add(column.name);
   const provenance=prepared.profile.provenance as {preparedSourceRowIndexes?:number[]}|undefined;
+  if(!unresolvedDecisions.length||!provenance?.preparedSourceRowIndexes?.length)for(const column of prepared.columns)if(column.dataType==='NUMBER')duplicateAffectedFields.add(column.name);
   const preparedIndexBySource=new Map((provenance?.preparedSourceRowIndexes??[]).map((sourceIndex,index)=>[sourceIndex,index] as const));
   for(const decision of unresolvedDecisions){
    const sourceRow=prepared.rawRows[decision.sourceRowIndex];if(!sourceRow)continue;
