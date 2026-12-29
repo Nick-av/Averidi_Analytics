@@ -1,15 +1,11 @@
 import {OPERATIONS_METRIC_DEFINITIONS} from "./metric-definitions";
 import {createHash} from "node:crypto";
-import {projectDashboardBusinessRows} from "./canonical-metric-rows";
 import {eligibleMetricMappings,type MetricContext,type MetricOutcome} from "./metric-engine";
 import {operationsMetricRulesSchema,type OperationsMetricRules,type OperationsCalculationContract,type OperationsCalculationResult} from "./contracts";
 
 export type OperationsPolicy=Omit<OperationsMetricRules,'versionId'>;
 type OperationsConceptKey='OPERATIONS_COMPLETED'|'OPERATIONS_HOURS'|'OPERATIONS_CYCLE_HOURS'|'OPERATIONS_ERRORS'|'OPERATIONS_INSPECTED';
 
-function fieldsFor(ctx:MetricContext,concept:OperationsConceptKey){
- return eligibleMetricMappings(ctx.mappings,concept);
-}
 function completeNonnegativeValues(rows:MetricContext['rows'],field:string,count=false):{ok:boolean;total:number;reason:string|null}{
  let total=0;
  for(const row of rows){
@@ -48,7 +44,6 @@ function explicitDefectSemantics(field:string):boolean{
 /** Each Operations measure is evaluated independently against the prepared records.
  * No row-grain, period, labor-population or questionnaire confirmation is a global gate. */
 export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:OperationsPolicy):MetricOutcome[]{
- const projected=projectDashboardBusinessRows(ctx.rows,ctx.mappings);
  return OPERATIONS_METRIC_DEFINITIONS.map(definition=>{
   const matched=definition.requires.map(key=>eligibleMetricMappings(ctx.mappings,key));
   const lineage={datasetVersionId:ctx.versionId,fields:matched.flatMap(items=>items.map(item=>item.sourceField)),rowCount:ctx.rows.length,period:null,currency:null,definitionVersion:"operations-v2-"+createHash("sha256").update(JSON.stringify({definition,fields:lineageFields(matched)})).digest("hex").slice(0,20),filters:ctx.appliedFilters??[]};
