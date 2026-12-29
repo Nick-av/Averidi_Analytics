@@ -20,7 +20,7 @@ import {calculateOperationsFromContract} from '../operation/metrics';
 import type {OperationsMetricRules} from '../operation/contracts';
 import {calculateDashboardInventoryMetrics} from '../metrics/inventory-metrics';
 import {calculateMarketingFromContract} from '../marketing/metrics';
-import {interpretMarketing} from '../marketing/interpret';
+import {prepareMarketingInterpretation} from '../../features/marketing/preparation';
 import type {MarketingMetricRules} from '../marketing/contracts';
 import {dashboardBusinessDay} from '../metrics/business-period';
 
@@ -111,8 +111,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
    engineVersion:ANALYSIS_ENGINE_VERSION,quality
   });
  }
- const marketingOverrides=Object.fromEntries(mappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept==='IGNORE'?'UNKNOWN':mapping.canonicalConcept]));
- const marketingInterpretation=interpretMarketing(prepared,marketingOverrides as Record<string,import('../marketing/contracts').MarketingConcept>);
+ const marketingInterpretation=prepareMarketingInterpretation(prepared,confirmation as import('../marketing/contracts').MarketingAnalysisConfirmation);
  const marketingPolicy={...(rules as MarketingMetricRules),
   marketingAttribution:marketingInterpretation.attribution.sourceReported?'SOURCE_REPORTED':'UNCONFIRMED',
   marketingSourceAttributedRevenueField:marketingInterpretation.attribution.revenueField,
