@@ -13,6 +13,7 @@ const OPERATIONS_METRICS = [
   { key: 'OPERATIONS_PRODUCTIVITY', label: 'Productivity' },
   { key: 'OPERATIONS_AVG_CYCLE_HOURS', label: 'Average cycle time' },
   { key: 'OPERATIONS_ERRORS_TOTAL', label: 'Operational errors' },
+  { key: 'OPERATIONS_INSPECTED_TOTAL', label: 'Inspected units' },
   { key: 'OPERATIONS_DEFECT_RATE', label: 'Defect rate' },
 ] as const;
 
