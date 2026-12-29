@@ -211,7 +211,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   }
   return [...affected];
  })();
- const marketingContext={...metricsContext,duplicateAffectedFields:marketingDuplicateAffectedFields,marketingRevenueBasis:marketingInterpretation.revenueBasis.basis,currency:marketingInterpretation.currency.field?null:marketingInterpretation.currency.values[0]??null,currencyMode:marketingInterpretation.currency.mode==='MULTI'?'MULTI':marketingInterpretation.currency.mode==='SINGLE'?'SINGLE':'UNSPECIFIED'};
+ const marketingContext={...metricsContext,duplicateAffectedFields:marketingDuplicateAffectedFields,currency:marketingInterpretation.currency.field?null:marketingInterpretation.currency.values[0]??null,currencyMode:marketingInterpretation.currency.mode==='MULTI'?'MULTI':marketingInterpretation.currency.mode==='SINGLE'?'SINGLE':'UNSPECIFIED'};
  const marketing=calculateMarketingFromContract({versionId,context:marketingContext,policy:marketingPolicy});
  if(scope==='MARKETING'){
   const outcomes=rows.length?marketing:marketing.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
