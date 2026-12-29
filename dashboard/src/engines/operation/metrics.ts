@@ -88,6 +88,7 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
    case "OPERATIONS_PRODUCTIVITY":value=hours>0?completed/hours:null;break;
    case "OPERATIONS_AVG_CYCLE_HOURS":value=completed>0?(totals.get("OPERATIONS_CYCLE_HOURS")??0)/completed:null;break;
    case "OPERATIONS_ERRORS_TOTAL":value=errors;break;
+   case "OPERATIONS_INSPECTED_TOTAL":value=inspected;break;
    case "OPERATIONS_DEFECT_RATE":value=inspected>0?errors/inspected:null;break;
   }
   if(value===null||!Number.isFinite(value))return reject("A required denominator is zero or the calculated result is invalid.");
