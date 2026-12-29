@@ -20,8 +20,19 @@ function completeNonnegativeValues(rows:MetricContext['rows'],field:string,count
  }
  return {ok:true,total,reason:null};
 }
-function repeatedDocumentTotal(ctx:MetricContext,field:string,groupFieldOverride?:string):string|null{
- const orderField=ctx.mappings.find(mapping=>mapping.canonicalConcept==='ORDER')?.sourceField??groupFieldOverride;
+function repeatedDocumentTotal(ctx:MetricContext,field:string,evidence?:OperationsMetricEligibilityEvidence):string|null{
+ const candidates=(evidence?.repeatedTotals??[]).filter(item=>item.measureField===field);
+ for(const candidate of candidates){
+  const rows=ctx.rows.filter(row=>String(row[candidate.groupField]??'')===candidate.groupValue);
+  if(rows.length<2)continue;
+  const values=rows.map(row=>row[field]);
+  if(!values.every(value=>typeof value==='number'&&Number.isFinite(value)&&Object.is(value,values[0])))continue;
+  // Repeated values across genuinely different detail records are evidence of a
+  // document-level total. Identical full rows are handled by duplicate-row controls.
+  const details=new Set(rows.map(row=>JSON.stringify(Object.entries(row).filter(([key])=>key!==field&&key!==candidate.groupField))));
+  if(details.size>1)return `The same ${field} value is repeated across distinct detail records for ${candidate.groupField} ${candidate.groupValue}; it may be an aggregate total and is not summed to avoid double counting.`;
+ }
+ const orderField=ctx.mappings.find(mapping=>mapping.canonicalConcept==='ORDER')?.sourceField;
  const line=ctx.mappings.find(mapping=>mapping.canonicalConcept==='LINE_ITEM')??ctx.mappings.find(mapping=>mapping.canonicalConcept==='IDENTIFIER'&&/line|row|record|operation|task|process/i.test(mapping.sourceField));
  if(!orderField||!line)return null;
  const groups=new Map<string,{line:string;amount:number}[]>();
@@ -37,9 +48,6 @@ function repeatedDocumentTotal(ctx:MetricContext,field:string,groupFieldOverride
    return `The same ${field} value is repeated across distinct detail records for work order ${orderId}; it may be a work-order aggregate total and is not summed to avoid double counting.`;
  }
  return null;
-}
-function explicitDefectSemantics(field:string):boolean{
- return /defect|defective|rejected|non.?conform|scrap/i.test(field);
 }
 
 /** Each Operations measure is evaluated independently against the prepared records.
@@ -62,14 +70,15 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   if(fields.some(field=>duplicateAffectedFields.has(field)))return reject("Unresolved duplicate source rows affect a field required by this Operations measure. Independent Operations measures remain available.");
   if(definition.key==="OPERATIONS_PRODUCTIVITY"&&!evidence?.populationRelationships.labor.compatible)
    return reject(evidence?.populationRelationships.labor.evidence??"A complete, unique workforce or operational-record key is required to establish a compatible labor population.");
-  if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&!evidence?.populationRelationships.cycle.compatible)
-   return reject(evidence?.populationRelationships.cycle.evidence??"A complete, unique work-order/job/task/line or operational-record key is required to establish a compatible cycle-time population.");
-  if(definition.key==="OPERATIONS_DEFECT_RATE"&&!evidence?.populationRelationships.inspection.compatible)
-   return reject(evidence?.populationRelationships.inspection.evidence??"A complete, unique inspection/sample/lot/batch or operational-record key is required to establish a compatible inspection population.");
+  if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&evidence?.cycleBasis.basis==="UNKNOWN")
+   return reject(evidence.cycleBasis.evidence);
+  if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&evidence?.cycleBasis.field&&fields[0]!==evidence.cycleBasis.field)
+   return reject("The inferred cycle-duration basis does not match the selected cycle-hours field.");
+  if(definition.key==="OPERATIONS_DEFECT_RATE"&&evidence?.defectSemantics.basis!=="DISTINCT_DEFECTIVE_UNITS")
+   return reject(evidence?.defectSemantics.evidence??"The source does not establish a distinct defective-unit count; operational errors remain available separately.");
   for(const field of fields){
-   const interpretedRepeat=evidence?.repeatedTotals.find(item=>item.measureField===field);
-   const repeated=repeatedDocumentTotal(ctx,field,interpretedRepeat?.groupField);
-   if(repeated)return reject(interpretedRepeat?.evidence??repeated);
+   const repeated=repeatedDocumentTotal(ctx,field,evidence);
+   if(repeated)return reject(repeated);
   }
   const countConcepts=new Set(["OPERATIONS_COMPLETED","OPERATIONS_ERRORS","OPERATIONS_INSPECTED"]);
   const totals=new Map<string,number>();
@@ -93,7 +102,19 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
    case "OPERATIONS_COMPLETED_TOTAL":value=completed;break;
    case "OPERATIONS_LABOR_HOURS":value=hours;break;
    case "OPERATIONS_PRODUCTIVITY":value=hours>0?completed/hours:null;break;
-   case "OPERATIONS_AVG_CYCLE_HOURS":value=completed>0?(totals.get("OPERATIONS_CYCLE_HOURS")??0)/completed:null;break;
+   case "OPERATIONS_AVG_CYCLE_HOURS":{
+    const cycleHours=totals.get("OPERATIONS_CYCLE_HOURS")??0;
+    if(evidence?.cycleBasis.basis==="PER_COMPLETION"){
+     let weighted=0;
+     for(let index=0;index<ctx.rows.length;index++){
+      const duration=ctx.rows[index][fields[0]],units=ctx.rows[index][fields[1]];
+      if(typeof duration!=="number"||!Number.isFinite(duration)||typeof units!=="number"||!Number.isFinite(units)){weighted=Number.NaN;break;}
+      weighted+=duration*units;
+     }
+     value=completed>0&&Number.isFinite(weighted)?weighted/completed:null;
+    }else value=completed>0?cycleHours/completed:null;
+    break;
+   }
    case "OPERATIONS_ERRORS_TOTAL":value=errors;break;
    case "OPERATIONS_INSPECTED_TOTAL":value=inspected;break;
    case "OPERATIONS_DEFECT_RATE":value=inspected>0?errors/inspected:null;break;
