@@ -197,6 +197,9 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  }
  const marketingInterpretation=prepareMarketingInterpretation(prepared,confirmation as import('../marketing/contracts').MarketingAnalysisConfirmation);
  const marketingPolicy=rules as MarketingMetricRules;
+ const explicitMarketingFields=new Set(confirmation.confirmedMappings.map(mapping=>mapping.sourceField));
+ const automaticMarketingMappings=marketingInterpretation.confirmedMappings.filter(mapping=>!explicitMarketingFields.has(mapping.sourceField)).map(mapping=>({...mapping,status:'CONFIRMED' as const,role:isMeasureConcept(mapping.canonicalConcept)?'MEASURE' as const:'DIMENSION' as const}));
+ const marketingMappings=[...automaticMarketingMappings,...mappings];
  if(scope==='MARKETING'){
  if(marketingInterpretation.sourceMetadata.provider!=='UNKNOWN')warnings.push({code:'MARKETING_SOURCE_METADATA',message:marketingInterpretation.sourceMetadata.evidence.join(' ')});
  if(marketingInterpretation.attribution.sourceReported)warnings.push({code:'MARKETING_SOURCE_ATTRIBUTION',message:marketingInterpretation.attribution.evidence.join(' ')});
@@ -231,7 +234,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   }
   return [...affected];
  })();
- const marketingContext={...metricsContext,duplicateAffectedFields:marketingDuplicateAffectedFields,currency:marketingInterpretation.currency.field?null:marketingInterpretation.currency.values[0]??null,currencyMode:marketingInterpretation.currency.mode==='MULTI'?'MULTI':marketingInterpretation.currency.mode==='SINGLE'?'SINGLE':'UNSPECIFIED'};
+ const marketingContext={...metricsContext,mappings:marketingMappings,duplicateAffectedFields:marketingDuplicateAffectedFields,currency:marketingInterpretation.currency.field?null:marketingInterpretation.currency.values[0]??null,currencyMode:marketingInterpretation.currency.mode==='MULTI'?'MULTI':marketingInterpretation.currency.mode==='SINGLE'?'SINGLE':'UNSPECIFIED'};
  const marketing=calculateMarketingFromContract({versionId,context:marketingContext,policy:marketingPolicy,interpretation:marketingInterpretation});
  if(scope==='MARKETING'){
   const outcomes=rows.length?marketing:marketing.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
