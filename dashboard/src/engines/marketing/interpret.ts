@@ -40,12 +40,32 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const revenueField=fields.find(field=>field.concept==='ATTRIBUTED_REVENUE'&&recognized.has(field.name))?.name??null;
  const conversionField=fields.find(field=>field.concept==='MARKETING_CONVERSIONS'&&recognized.has(field.name)&&(/attribut|attribution/i.test(field.name)||sourceProvider==='GOOGLE_ADS'&&field.name==='source_reported_conversions'||sourceProvider==='GOOGLE_ANALYTICS'&&field.name==='source_reported_purchases'))?.name??null;
  const grossRevenueFields=fields.filter(field=>field.concept==='PRE_DISCOUNT_SALES'&&recognized.has(field.name));
-  const netRevenueFields=fields.filter(field=>field.concept==='REVENUE'&&recognized.has(field.name)&&/\bnet\b/.test(marketingName(field.name)));
-  const reportedRevenueFields=fields.filter(field=>['REVENUE','PRE_DISCOUNT_SALES'].includes(field.concept)&&recognized.has(field.name));
-  const grossField=grossRevenueFields.length===1?grossRevenueFields[0].name:null;
-  const netField=netRevenueFields.length===1?netRevenueFields[0].name:null;
-  const reportedField=reportedRevenueFields.length===1?reportedRevenueFields[0].name:null;
-  const revenueBasis:MarketingInterpretation['revenueBasis']={reportedField,basis:netField&&reportedField===netField?'NET':grossField&&reportedField===grossField?'GROSS':'UNKNOWN',grossField,netField,adjustmentFields:fields.filter(field=>['REFUND','DISCOUNT'].includes(field.concept)&&recognized.has(field.name)).map(field=>field.name),evidence:netField&&reportedField===netField?'The reported revenue field is explicitly named as net revenue/sales.':grossField&&reportedField===grossField?'The reported revenue field is explicitly identified as gross/pre-adjustment sales.':'The reported revenue basis is not explicit or has competing fields. It remains reported revenue without assuming gross or net treatment.'};
+ const netRevenueFields=fields.filter(field=>field.concept==='REVENUE'&&recognized.has(field.name)&&/\bnet\b/.test(marketingName(field.name)));
+ const reportedRevenueFields=fields.filter(field=>field.concept==='REVENUE'&&recognized.has(field.name));
+ const grossField=grossRevenueFields.length===1?grossRevenueFields[0].name:null;
+ const netField=netRevenueFields.length===1?netRevenueFields[0].name:null;
+ const reportedField=reportedRevenueFields.length===1?reportedRevenueFields[0].name:reportedRevenueFields.length===0&&grossField?grossField:null;
+ const adjustmentFields=fields.filter(field=>['REFUND','DISCOUNT'].includes(field.concept)&&recognized.has(field.name)).map(field=>field.name);
+ const rowNumber=(row:DashboardRow,field:string|null)=>field&&typeof row[field]==='number'&&Number.isFinite(row[field])?row[field] as number:null;
+ const adjustmentFactors=new Map<string,number>();
+ const adjustmentsComplete=adjustmentFields.length>0&&data.rows.length>0&&adjustmentFields.every(field=>{
+  const values=data.rows.map(row=>rowNumber(row,field));
+  const complete=values.every((value):value is number=>value!==null);
+  if(complete&&(values.every(value=>value>=0)||values.every(value=>value<=0))&&(values.some(value=>value!==0)))adjustmentFactors.set(field,values.every(value=>value<=0)?1:-1);
+  return complete&&(values.every(value=>value>=0)||values.every(value=>value<=0))&&(values.some(value=>value!==0));
+ });
+ const closeRevenue=(left:number,right:number)=>Math.abs(left-right)<=Math.max(0.01,Math.max(Math.abs(left),Math.abs(right))*0.000001);
+ const matchesRevenue=(expected:(row:DashboardRow)=>number|null)=>Boolean(reportedField&&data.rows.length&&data.rows.every(row=>{const actual=rowNumber(row,reportedField),value=expected(row);return actual!==null&&value!==null&&closeRevenue(actual,value);}));
+ const grossMatches=Boolean(grossField&&reportedField&&matchesRevenue(row=>rowNumber(row,grossField)));
+ const netMatches=Boolean(grossField&&reportedField&&adjustmentsComplete&&matchesRevenue(row=>{
+  const gross=rowNumber(row,grossField);if(gross===null)return null;
+  return gross+adjustmentFields.reduce((total,field)=>total+(rowNumber(row,field)??0)*(adjustmentFactors.get(field)??0),0);
+ }));
+ const revenueBasis:MarketingInterpretation['revenueBasis']={
+  reportedField,basis:netField&&reportedField===netField?'NET':grossField&&reportedField===grossField?'GROSS':netMatches?'NET':grossMatches?'GROSS':'UNKNOWN',
+  grossField,netField,adjustmentFields,
+  evidence:netField&&reportedField===netField?'The reported revenue field is explicitly named as net revenue/sales.':grossField&&reportedField===grossField?'The reported revenue field is explicitly identified as gross/pre-adjustment sales.':netMatches?'Reported revenue reconciles row by row to gross sales less the separately recorded refunds/discounts.':grossMatches?'Reported revenue reconciles row by row to the identified gross sales field.':'The reported revenue basis is not explicit or cannot be reconciled from complete row-level evidence. It remains reported revenue without assuming gross or net treatment.'
+ };
   const acquisitionEntityCandidates=fields.filter(field=>field.concept==='CUSTOMER'&&recognized.has(field.name)&&field.complete);
   const acquisitionEntityField=acquisitionEntityCandidates.length===1?acquisitionEntityCandidates[0].name:null;
   const acquisitionOverlapRows=acquisitionEntityField?data.rows.length-new Set(data.rows.map(row=>String(row[acquisitionEntityField]))).size:0;
