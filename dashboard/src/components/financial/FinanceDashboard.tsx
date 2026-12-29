@@ -108,7 +108,7 @@ export default function FinanceDashboard({ data, title, locale = 'en-US', loadin
       {data ? <>
         <div className={styles.quality}>
           <span>{data.analysis.quality.selectedRows.toLocaleString(locale)} selected source rows</span>
-          <span>Reporting currencies: {[...new Set(outcomes.map(item => item.lineage.currency).filter((value): value is string => Boolean(value)))].join(', ') || 'Not established'}</span>
+          <span>Reporting currencies: {[...new Set(outcomes.map(item => item.lineage.currency ?? item.currencyLabel).filter((value): value is string => Boolean(value)))].join(', ') || 'Not established'}</span>
           <span>Calculation quality: {data.analysis.quality.status}</span>
         </div>
         <DashboardLayoutGrid>
@@ -118,7 +118,8 @@ export default function FinanceDashboard({ data, title, locale = 'en-US', loadin
             const widget = kpiWidgets.find(item => item.metricKey === metric.key);
             if (!matches.length) return [<DashboardLayoutItem key={metric.key} widgetId={`finance-fixed-${metric.key}`}><FinanceMetricCard label={metric.label} locale={locale}/></DashboardLayoutItem>];
             return matches.map((outcome, index) => {
-              const currencyLabel = outcome.lineage.currency ? ` · ${outcome.lineage.currency}` : '';
+              const currencyLabelValue = outcome.lineage.currency ?? outcome.currencyLabel;
+              const currencyLabel = currencyLabelValue ? ` · ${currencyLabelValue}` : '';
               const id = `finance-${metric.key}-${outcome.lineage.currency ?? 'unspecified'}-${index}`;
               const useWidgetPlacement = Boolean(widget && index === 0);
               return <DashboardLayoutItem key={id} widgetId={useWidgetPlacement ? widget!.id : id} page={useWidgetPlacement ? layoutPage : null}><FinanceMetricCard label={metric.label + currencyLabel} outcome={outcome} locale={locale} comparison={data.analysis.comparison?.[metric.key + (outcome.lineage.currency ? '_' + outcome.lineage.currency : '')]}/></DashboardLayoutItem>;
