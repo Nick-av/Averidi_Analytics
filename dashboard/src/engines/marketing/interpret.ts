@@ -79,7 +79,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
   }
   const recognized=new Set(confirmedMappings.map(mapping=>mapping.sourceField));
  const revenueField=fields.find(field=>field.concept==='ATTRIBUTED_REVENUE'&&recognized.has(field.name))?.name??null;
-  const conversionField=fields.find(field=>field.concept==='MARKETING_CONVERSIONS'&&recognized.has(field.name)&&(/attribut|attribution|source[_\\s-]*reported[_\\s-]*(?:conversions|purchases)/i.test(field.name)||sourceProvider==='GOOGLE_ADS'&&field.name==='source_reported_conversions'||sourceProvider==='GOOGLE_ANALYTICS'&&field.name==='source_reported_purchases'))?.name??null;
+  const conversionField=fields.find(field=>field.concept==='MARKETING_CONVERSIONS'&&recognized.has(field.name)&&(/attribut|attribution|source[_\s-]*reported[_\s-]*(?:conversions|purchases)/i.test(field.name)||sourceProvider==='GOOGLE_ADS'&&field.name==='source_reported_conversions'||sourceProvider==='GOOGLE_ANALYTICS'&&field.name==='source_reported_purchases'))?.name??null;
  const grossRevenueFields=fields.filter(field=>field.concept==='PRE_DISCOUNT_SALES'&&recognized.has(field.name));
  const netRevenueFields=fields.filter(field=>field.concept==='REVENUE'&&recognized.has(field.name)&&/\bnet\b/.test(marketingName(field.name)));
  const reportedRevenueFields=fields.filter(field=>field.concept==='REVENUE'&&recognized.has(field.name));
