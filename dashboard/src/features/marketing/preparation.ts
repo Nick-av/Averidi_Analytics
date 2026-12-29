@@ -8,7 +8,7 @@ import {marketingAnalysisConfirmationSchema,type MarketingAnalysisConfirmation,m
 export function prepareMarketingAnalysisConfirmation(semantics:unknown,versionId:string):MarketingAnalysisConfirmation{
  const marketing=readMarketingConfiguration(semantics);
  if(marketing.versionId!==undefined&&marketing.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
- const rules=marketingMetricRulesSchema.safeParse(marketing.metricRules);
+ const rules=marketingMetricRulesSchema.safeParse(marketing.metricRules??{versionId});
  if(!rules.success||rules.data.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
  const parsed=marketingAnalysisConfirmationSchema.safeParse({confirmedMappings:marketing.confirmedMappings??[],metricRules:rules.data});
  if(!parsed.success)throw Error('CONFIRMATION_REQUIRED');
