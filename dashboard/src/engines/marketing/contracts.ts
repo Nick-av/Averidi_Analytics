@@ -25,7 +25,7 @@ export type MarketingInterpretation={
 /** Field concepts selectable during Marketing's domain-specific confirmation. */
 export const MARKETING_BASE_FIELD_CONCEPTS=["REVENUE","COST","QUANTITY","ORDER","INVOICE","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CAMPAIGN","CATEGORY","SUBCATEGORY","CHANNEL","CUSTOMER_SEGMENT","GEOGRAPHY","STATUS","IDENTIFIER","CURRENCY","PRE_DISCOUNT_SALES","REFUND_ELIGIBLE_SALES","GROSS_SOLD_QUANTITY","REFUND","RETURN_QUANTITY","DISCOUNT","SALES_REPRESENTATIVE","SALES_OPPORTUNITY_ID","SALES_OPPORTUNITY_OPENED","SALES_OPPORTUNITY_CLOSED","SALES_OPPORTUNITY_STAGE","SALES_OPPORTUNITY_QUALIFIED","SALES_OPEN_PIPELINE_VALUE","IGNORE"] as const;
 
-/** Metrics presented by the Marketing dashboard after domain confirmation. */
+/** Independently supported measures presented by the governed Marketing dashboard. */
 export const MARKETING_METRICS=[
  {key:'MARKETING_SPEND',label:'Marketing spend'},
  {key:'MARKETING_CONVERSIONS',label:'Conversions'},
@@ -36,7 +36,7 @@ export const MARKETING_METRICS=[
  {key:'MARKETING_ROAS',label:'Return on ad spend (ROAS)'},
  {key:'MARKETING_ROI',label:'Revenue-based return on investment'},
 ] as const;
-/** Marketing-owned attribution and spend policy; acquisition recognition is separate from CAC policy. */
+/** Marketing-owned attribution, spend aggregation and source interpretation safeguards. */
 export const marketingMetricRulesShape = {
   marketingAttribution: z.enum(["UNCONFIRMED","SOURCE_REPORTED"]).optional(),
   marketingSpendDeduplicated: z.boolean().optional(),
