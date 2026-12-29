@@ -20,13 +20,13 @@ function completeNonnegativeValues(rows:MetricContext['rows'],field:string,count
  }
  return {ok:true,total,reason:null};
 }
-function repeatedDocumentTotal(ctx:MetricContext,field:string):string|null{
- const order=ctx.mappings.find(mapping=>mapping.canonicalConcept==='ORDER');
- const line=ctx.mappings.find(mapping=>mapping.canonicalConcept==='LINE_ITEM')??ctx.mappings.find(mapping=>mapping.canonicalConcept==='IDENTIFIER');
- if(!order||!line)return null;
+function repeatedDocumentTotal(ctx:MetricContext,field:string,groupFieldOverride?:string):string|null{
+ const orderField=ctx.mappings.find(mapping=>mapping.canonicalConcept==='ORDER')?.sourceField??groupFieldOverride;
+ const line=ctx.mappings.find(mapping=>mapping.canonicalConcept==='LINE_ITEM')??ctx.mappings.find(mapping=>mapping.canonicalConcept==='IDENTIFIER'&&/line|row|record|operation|task|process/i.test(mapping.sourceField));
+ if(!orderField||!line)return null;
  const groups=new Map<string,{line:string;amount:number}[]>();
  for(const row of ctx.rows){
-  const orderValue=row[order.sourceField],lineValue=row[line.sourceField],amount=row[field];
+  const orderValue=row[orderField],lineValue=row[line.sourceField],amount=row[field];
   if(orderValue===null||orderValue===undefined||lineValue===null||lineValue===undefined||typeof amount!=='number'||!Number.isFinite(amount))continue;
   const key=String(orderValue),items=groups.get(key)??[];
   items.push({line:String(lineValue),amount});groups.set(key,items);
@@ -34,7 +34,7 @@ function repeatedDocumentTotal(ctx:MetricContext,field:string):string|null{
  for(const [orderId,items] of groups){
   const distinctLines=new Set(items.map(item=>item.line));
   if(items.length>1&&distinctLines.size===items.length&&items.every(item=>Object.is(item.amount,items[0].amount)))
-   return `The same ${field} value is repeated across distinct line items for order ${orderId}; it may be an order-level total and is not summed to avoid double counting.`;
+   return `The same ${field} value is repeated across distinct detail records for work order ${orderId}; it may be a work-order aggregate total and is not summed to avoid double counting.`;
  }
  return null;
 }
@@ -56,15 +56,10 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   if(!ctx.rows.length)return reject("No operational records are available for this calculation.");
   if(matched.some(items=>items.length!==1))return reject("The required operational source field is missing or has more than one competing mapping.");
   const fields=matched.map(items=>items[0].sourceField);
-  const repeatedField=fields.find(field=>Boolean(repeatedDocumentTotal(ctx,field))||Boolean(evidence?.repeatedTotals.some(item=>item.measureField===field)));
-  if(repeatedField){
-   const orderField=ctx.mappings.find(mapping=>mapping.canonicalConcept==='ORDER')?.sourceField;
-   const detailKeyPresent=ctx.mappings.some(mapping=>mapping.canonicalConcept==='LINE_ITEM'||
-    mapping.canonicalConcept==='IDENTIFIER'&&/line|row|record|operation|task|process/i.test(mapping.sourceField));
-   const interpretedRepeat=evidence?.repeatedTotals.find(item=>item.measureField===repeatedField&&detailKeyPresent&&(!orderField||item.groupField===orderField));
-   if(interpretedRepeat)return reject(interpretedRepeat.evidence);
-   const repeated=repeatedDocumentTotal(ctx,repeatedField);
-   if(repeated)return reject(repeated);
+  for(const field of fields){
+   const interpretedRepeat=evidence?.repeatedTotals.find(item=>item.measureField===field);
+   const repeated=repeatedDocumentTotal(ctx,field,interpretedRepeat?.groupField);
+   if(repeated)return reject(interpretedRepeat?.evidence??repeated);
   }
   const countConcepts=new Set(["OPERATIONS_COMPLETED","OPERATIONS_ERRORS","OPERATIONS_INSPECTED"]);
   const totals=new Map<string,number>();
