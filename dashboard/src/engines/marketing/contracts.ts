@@ -1,6 +1,6 @@
 import {z} from "zod";
 import type {MetricContext,MetricOutcome} from "../metrics/metric-engine";
-import {fieldConfirmationSchema,metricRulesBaseSchema,addNeutralMetricRuleIssues} from "../../features/datasets/metric-rules";
+import {fieldConfirmationSchema,metricRulesBaseSchema} from "../../features/datasets/metric-rules";
 
 export const MARKETING_AUTO_MAPPING_CONFIDENCE=0.9;
 export const MARKETING_FIELD_CONCEPTS=['MARKETING_SPEND','MARKETING_LEADS','MARKETING_CONVERSIONS','MARKETING_ACQUISITIONS','ATTRIBUTED_REVENUE'] as const;
@@ -39,7 +39,7 @@ export const MARKETING_METRICS=[
  {key:'MARKETING_ROI',label:'Revenue-based return on investment'},
 ] as const;
 /** Marketing metric policy contains only version-bound neutral settings; attribution is inferred from source evidence. */
-export const marketingMetricRulesSchema = metricRulesBaseSchema.strip().superRefine(addNeutralMetricRuleIssues);
+export const marketingMetricRulesSchema = metricRulesBaseSchema.pick({versionId:true,timezone:true,units:true}).strip();
 const marketingMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()});
 export const marketingAnalysisConfirmationSchema=z.object({confirmedMappings:z.array(marketingMappingSchema).max(100),metricRules:marketingMetricRulesSchema}).strict();
 export type MarketingAnalysisConfirmation=z.infer<typeof marketingAnalysisConfirmationSchema>;
