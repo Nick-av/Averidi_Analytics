@@ -13,6 +13,7 @@ import {canonicalUnit} from '../metrics/units';
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[];currencyLabel?:string};
 const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Number.isFinite(row[field])?row[field] as number:null;
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
+const sourceCalendarDay=(value:unknown):string|null=>{if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);if(typeof value!=='string')return null;const raw=value.trim();if(!/^\d{4}[-/]\d{2}[-/]\d{2}(?:[T ][0-9:.+\-Z]+)?$/i.test(raw))return null;const day=raw.replace(/\//g,'-').slice(0,10),parsed=Date.parse(day+'T00:00:00Z');return Number.isFinite(parsed)&&new Date(parsed).toISOString().slice(0,10)===day?day:null;};
 const monetaryConcepts=['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'];
 const uniqueField=(mappings:MetricMapping[],names:Set<string>,concepts:string[])=>{
  const found=mappings.filter(mapping=>concepts.includes(mapping.canonicalConcept)&&mapping.role!=='IGNORE'&&names.has(mapping.sourceField));
@@ -47,7 +48,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const selectedGroups=groups.map(group=>({...group,rows:group.rows.filter(row=>filters.every(filter=>{
   if(filter.type==='MISSING')return row[filter.field]===null||row[filter.field]===undefined;
   if(filter.type==='CATEGORY')return present(row[filter.field])&&String(row[filter.field])===filter.value;
-  if(filter.type==='DATE_RANGE'){if(!rules.timezone||!filter.end)return false;const day=dashboardBusinessDay(row[filter.field],rules.timezone);return Boolean(day&&day>=filter.value&&day<=filter.end);}
+  if(filter.type==='DATE_RANGE'){if(!filter.end)return false;const day=rules.timezone?dashboardBusinessDay(row[filter.field],rules.timezone):sourceCalendarDay(row[filter.field]);return Boolean(day&&day>=filter.value&&day<=filter.end);}
   return true;
  }))})).filter(group=>group.rows.length>0);
  const documentField=field('ORDER')??field('INVOICE')??field('TRANSACTION');
@@ -66,6 +67,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   }
  }
  const notes=[...interpreted.warnings.filter(warning=>!(warning.startsWith('No currency field was established')&&rules.currencyMode==='SINGLE'&&Boolean(rules.currency))),...interpreted.notes,...repeatedNotes];
+ if(filters.some(filter=>filter.type==='DATE_RANGE')&&!rules.timezone)notes.push('Date-range filters use the source calendar date because no business timezone is established.');
  if(currencyRawValues.length>1)notes.push('Currency totals are presented separately; amounts in different currencies are never added together.');
  if(currencyField&&currencyRawValues.includes(''))notes.push('Rows with missing currency values are excluded from monetary totals rather than combined with a known or unknown currency group.');
  if(!currencyField&&ambiguousCurrencyMapping)notes.push('A currency-like source field is unresolved or explicitly excluded; monetary totals are withheld rather than combined.');
