@@ -118,12 +118,19 @@ export function inferOperationsStructure(data:DashboardPreparedData):Pick<Operat
   }
   if(repeatedTotals.length>=30)break;
  }
- const completeKeyFields=(fields:string[])=>fields.filter(field=>data.rows.length>0&&data.rows.every(row=>present(row[field])));
- const laborKeys=completeKeyFields(workforceFields),workKeys=completeKeyFields(workScopeFields),inspectionKeys=completeKeyFields(inspectionFields);
+ const completeUniqueKeys=(pattern:RegExp)=>data.columns
+  .filter(column=>pattern.test(column.name)&&completeUnique(column.name))
+  .map(column=>column.name);
+ // Population compatibility requires a complete, unique identifier at the grain of the
+ // records being aggregated. Machine, facility, plant, work-center, team and shift labels
+ // are not treated as row keys merely because their values happen to be complete.
+ const laborKeys=completeUniqueKeys(/employee.?id|operator.?id|worker.?id|technician.?id|staff.?id|laborer.?id|labourer.?id|record.?id|row.?id|line.?item.?id|operation.?id|process.?id/i);
+ const workKeys=completeUniqueKeys(/work.?order.?id|production.?order.?id|job.?id|task.?id|work.?order.?line|job.?line|task.?line|line.?item.?id|operation.?id|process.?id|production.?run.?id|record.?id|row.?id/i);
+ const inspectionKeys=completeUniqueKeys(/inspection.?id|inspection.?record.?id|quality.?check.?id|sample.?id|lot.?id|batch.?id|record.?id|row.?id/i);
  const populationRelationships:OperationsInterpretation['populationRelationships']={
-  labor:{compatible:laborKeys.length>0&&data.columns.some(column=>/labor|labour|hours/i.test(column.name))&&data.columns.some(column=>/completed|production|output|units/i.test(column.name)),keyFields:laborKeys,evidence:laborKeys.length?'Complete workforce identifiers occur on the same prepared records as operational measures; this supports a shared workforce population.':'No complete employee, operator, worker or team key establishes the labor population.'},
-  cycle:{compatible:workKeys.length>0&&data.columns.some(column=>/cycle|duration|elapsed|processing/i.test(column.name))&&data.columns.some(column=>/completed|production|output|units/i.test(column.name)),keyFields:workKeys,evidence:workKeys.length?'Complete job/work-scope identifiers occur with completed-work and duration fields on the same prepared records.':'No complete job/work-scope key establishes the cycle-time population.'},
-  inspection:{compatible:inspectionKeys.length>0&&data.columns.some(column=>/inspection|inspected/i.test(column.name))&&data.columns.some(column=>/defect|defective|reject|non.?conform/i.test(column.name)),keyFields:inspectionKeys,evidence:inspectionKeys.length?'Complete inspection, lot, batch or sample identifiers occur with inspection and defect fields.':'No complete inspection/lot/batch/sample key establishes a shared inspection population.'}
+  labor:{compatible:laborKeys.length>0,keyFields:laborKeys,evidence:laborKeys.length?'A complete, unique workforce or operational-record identifier establishes the aggregation grain for the selected records. The mapped labor-hours and completed-work fields must also be complete on these same records before productivity is calculated.':'No complete, unique employee/operator/worker identifier or operational-record key establishes the labor aggregation grain. A team, shift, machine or facility label alone is insufficient.'},
+  cycle:{compatible:workKeys.length>0,keyFields:workKeys,evidence:workKeys.length?'A complete, unique work-order/job/task/line or operational-record identifier establishes the aggregation grain. The mapped cycle-duration and completed-work fields must also be complete on these same records before average cycle time is calculated.':'No complete, unique work-order/job/task/line or operational-record key establishes the cycle-time aggregation grain. Machine, equipment, work-center or facility labels alone are insufficient.'},
+  inspection:{compatible:inspectionKeys.length>0,keyFields:inspectionKeys,evidence:inspectionKeys.length?'A complete, unique inspection/sample/lot/batch or operational-record identifier establishes the inspection-record grain. The mapped defective-unit and inspected-unit fields must also be complete on these same records before defect rate is calculated.':'No complete, unique inspection/sample/lot/batch or operational-record identifier establishes the inspection-record grain. An inspector name or general quality label alone is insufficient.'}
  };
  return {rowGrain,populationEvidence:{workforceFields,workScopeFields,inspectionFields},periodCoverage,repeatedTotals,populationRelationships};
 }
