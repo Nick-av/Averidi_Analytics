@@ -156,13 +156,16 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const currency:FinanceInterpretation['currency']={field:currencyField,values:currencyValues,mode:currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED',evidence:currencyField?'Currency values were read from the prepared currency field and will be kept in separate groups.':currencyValues.length?'An explicit currency code was inferred from monetary source-field names: '+currencyValues.join(', ')+'.':'No unambiguous source currency code was established; monetary values remain unlabelled rather than receiving a customer-entered or invented currency.'};
  const monetary=fields.filter(field=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'].includes(String(field.role))&&field.numeric);
  const repeated:string[]=[],repeatedEvidence:string[]=[];
- const documentField=find('ORDER')[0]?.sourceField??find('INVOICE')[0]?.sourceField??find('TRANSACTION')[0]?.sourceField??null;
- if(documentField){
+ const documentFields=[...new Set([...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].map(field=>field.sourceField))];
+ const documentField=documentFields[0]??null;
+ if(documentFields.length){
   for(const field of monetary){
-   const groups=new Map<string,number[]>();
-   for(const row of data.rows){const id=row[documentField],value=row[field.sourceField];if(!present(id)||!numeric(value))continue;const key=String(id);groups.set(key,[...(groups.get(key)??[]),value]);}
-   const repeatedGroups=[...groups.values()].filter(values=>values.length>1&&values.every(value=>value===values[0]));
-   if(repeatedGroups.length){repeated.push(field.sourceField);repeatedEvidence.push(isDocumentTotalField(field.sourceField)?field.sourceField+' repeats an identical amount within '+repeatedGroups.length+' document group(s); summing every line could double-count document totals.':field.sourceField+' repeats an identical amount within '+repeatedGroups.length+' multi-row document group(s). The source does not establish whether this is a repeated document total or equal row-level amounts; only this additive measure is withheld rather than guessed.');}
+   for(const keyField of documentFields){
+    const groups=new Map<string,number[]>();
+    for(const row of data.rows){const id=row[keyField],value=row[field.sourceField];if(!present(id)||!numeric(value))continue;const key=String(id);groups.set(key,[...(groups.get(key)??[]),value]);}
+    const repeatedGroups=[...groups.values()].filter(values=>values.length>1&&values.every(value=>value===values[0]));
+    if(repeatedGroups.length){repeated.push(field.sourceField);repeatedEvidence.push(isDocumentTotalField(field.sourceField)?field.sourceField+' repeats an identical amount within '+repeatedGroups.length+' document group(s) keyed by '+keyField+'; summing every line could double-count document totals.':field.sourceField+' repeats an identical amount within '+repeatedGroups.length+' multi-row document group(s) keyed by '+keyField+'. The source does not establish whether this is a repeated document total or equal row-level amounts; only this additive measure is withheld rather than guessed.');break;}
+   }
   }
  }
  const statusFields=find('STATUS');
