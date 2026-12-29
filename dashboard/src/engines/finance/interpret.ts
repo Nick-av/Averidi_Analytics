@@ -101,7 +101,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const currency:FinanceInterpretation['currency']={field:currencyField,values:currencyValues,mode:currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED',evidence:currencyField?'Currency codes were read from the prepared currency field.': 'No unambiguous currency-code field was established; monetary values are not assigned an invented currency.'};
  const monetary=fields.filter(field=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'].includes(String(field.role))&&field.numeric);
  const repeated:string[]=[],repeatedEvidence:string[]=[];
- const documentField=documents.length===1?documents[0].sourceField:null;
+ const documentField=find('ORDER')[0]?.sourceField??find('INVOICE')[0]?.sourceField??find('TRANSACTION')[0]?.sourceField??null;
  if(documentField){
   for(const field of monetary){
    const groups=new Map<string,number[]>();
