@@ -96,21 +96,30 @@ export function inferOperationsStructure(data:DashboardPreparedData):Pick<Operat
  const lineItem=uniqueColumns.find(column=>/line.?item|job.?line|task.?line|work.?order.?line/i.test(column.name));
  const order=uniqueColumns.find(column=>/work.?order|production.?order|job.?id|task.?id/i.test(column.name));
  const record=uniqueColumns.find(column=>/record.?id|row.?id|operation.?id|process.?id|production.?run.?id/i.test(column.name));
+ const identifierColumns=data.columns.filter(column=>/work.?order|production.?order|job|task|line.?item|batch|lot|employee|operator|worker|technician|shift|machine|equipment|work.?center|operation|process|inspection|sample|serial|unit|record|row.?id/i.test(column.name)&&data.rows.length>0&&data.rows.every(row=>present(row[column.name])));
+ const compositeKeys:string[]=[];
+ for(let i=0;i<identifierColumns.length;i++)for(let j=i+1;j<identifierColumns.length;j++){
+  const pair=[identifierColumns[i].name,identifierColumns[j].name],values=data.rows.map(row=>JSON.stringify(pair.map(field=>row[field])));
+  if(values.every(value=>value!=='null')&&new Set(values).size===values.length)compositeKeys.push(pair.join(' + '));
+ }
+ const preferredComposite=compositeKeys.find(key=>/line.?item|job.?line|task.?line|work.?order.?line/i.test(key)&&/work.?order|production.?order|job|task/i.test(key))??compositeKeys.find(key=>/work.?order|production.?order|job|task/i.test(key))??compositeKeys[0]??null;
  const key=lineItem??order??record;
  const rowGrain:OperationsInterpretation['rowGrain']=key
   ?{level:lineItem?'LINE_ITEM':order?'ORDER':'RECORD',keyField:key.name,evidence:'A complete unique '+(lineItem?'line-item':order?'order':'record')+' key was found in the prepared rows.'}
-  :{level:'UNKNOWN',keyField:null,evidence:'No complete unique operational line, order or record key establishes row grain; aggregation safeguards are applied independently to each measure.'};
+  :preferredComposite
+   ?{level:/line.?item|job.?line|task.?line/i.test(preferredComposite)?'LINE_ITEM':/work.?order|production.?order|job|task/i.test(preferredComposite)?'ORDER':'RECORD',keyField:preferredComposite,evidence:'A complete unique composite operational key was inferred from '+preferredComposite+'.'}
+   :{level:'UNKNOWN',keyField:null,evidence:'No complete unique operational line, order or record key establishes row grain; aggregation safeguards are applied independently to each measure.'};
  const names=data.columns.map(column=>column.name);
  const workforceFields=names.filter(name=>/employee|operator|worker|technician|staff|crew|team|shift/i.test(name));
  const workScopeFields=names.filter(name=>/work.?order|production.?order|job|task|work.?center|machine|equipment|facility|plant|production.?line|operation|process/i.test(name));
  const inspectionFields=names.filter(name=>/inspection|inspector|quality.?check|lot|batch|sample|serial|unit.?id/i.test(name));
  const dayKey=(value:unknown):string|null=>{if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);if(typeof value!=='string'&&typeof value!=='number')return null;const parsed=new Date(value);return Number.isNaN(parsed.getTime())?null:parsed.toISOString().slice(0,10);};
  const periodCoverage=data.columns.filter(column=>column.dataType==='DATE'||/date|period|day|week|month/i.test(column.name)).map(column=>{const raw=data.rows.map(row=>row[column.name]),dates=raw.map(dayKey),valid=dates.filter((value):value is string=>Boolean(value)).sort();return {field:column.name,start:valid[0]??null,end:valid[valid.length-1]??null,distinctPeriods:new Set(valid).size,complete:raw.length>0&&dates.length===raw.length&&valid.length===raw.length};});
- const groupingFields=data.columns.filter(column=>/work.?order|production.?order|job|task|batch|lot|employee|operator|worker|technician|shift|machine|equipment|work.?center|operation|process|inspection|sample|serial|unit|record|row.?id/i.test(column.name)&&data.rows.length>0&&data.rows.every(row=>present(row[column.name])));
+ const groupingFields=data.columns.filter(column=>/work.?order|production.?order|job|task|line.?item|batch|lot|employee|operator|worker|technician|shift|machine|equipment|work.?center|operation|process|inspection|sample|serial|unit|record|row.?id/i.test(column.name)&&data.rows.length>0&&data.rows.every(row=>present(row[column.name])));
  const measures=data.columns.filter(column=>column.dataType==='NUMBER'&&headerCandidates(column.name).some(candidate=>measureConcepts.has(candidate.concept)));
  const repeatedTotals:Array<OperationsInterpretation['repeatedTotals'][number]>=[];
  for(const groupField of groupingFields)for(const measure of measures){const groups=new Map<string,number[]>();for(const row of data.rows){const keyValue=row[groupField.name],value=row[measure.name];if(!present(keyValue)||!numeric(value))continue;const group=String(keyValue),values=groups.get(group)??[];values.push(value);groups.set(group,values);}for(const [groupValue,values] of groups)if(values.length>1&&values.every(value=>Object.is(value,values[0])))repeatedTotals.push({measureField:measure.name,groupField:groupField.name,groupValue,value:values[0],rowCount:values.length,evidence:'The same numeric value repeats across distinct operational records grouped by '+groupField.name+'. It may be a repeated aggregate; do not add it without detail-level evidence.'});}
- const uniqueOperationalKeys=groupingFields.filter(column=>completeUnique(column.name)).map(column=>column.name),rowKey=rowGrain.keyField&&completeUnique(rowGrain.keyField)?rowGrain.keyField:null;
+ const uniqueOperationalKeys=[...groupingFields.filter(column=>completeUnique(column.name)).map(column=>column.name),...compositeKeys],rowKey=rowGrain.keyField&&uniqueOperationalKeys.includes(rowGrain.keyField)?rowGrain.keyField:null;
  const relationshipKeys=(patterns:RegExp[])=>uniqueOperationalKeys.filter(name=>patterns.some(pattern=>pattern.test(name)));
  const dateFieldFor=(pattern:RegExp)=>names.find(name=>pattern.test(name)&&/date|period|day|week|month/i.test(name))??null;
  const genericDate=periodCoverage.find(item=>item.complete&&!/labor|labour|employee|worker|operator|shift|inspection|quality|sample|cycle|process|production|completion|work.?order|job|task/i.test(item.field))?.field??null;
