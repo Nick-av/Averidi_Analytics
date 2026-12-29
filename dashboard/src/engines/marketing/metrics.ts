@@ -1,7 +1,7 @@
 import {MARKETING_METRIC_DEFINITIONS} from "./metric-definitions";
 import type {DashboardRow} from "../ingestion/ingest";
 import {dashboardDomainMetricGovernanceVersion} from "../metrics/metric-governance";
-import {eligibleMetricMappings,type MetricContext,type MetricDefinition,type MetricOutcome} from "../metrics/metric-engine";
+import {eligibleMetricMappings,type MetricContext,type MetricOutcome} from "../metrics/metric-engine";
 import {projectDashboardBusinessRows} from "../metrics/canonical-metric-rows";
 import {marketingMetricRulesSchema,type MarketingMetricRules,type MarketingCalculationContract,type MarketingCalculationResult} from "./contracts";
 
