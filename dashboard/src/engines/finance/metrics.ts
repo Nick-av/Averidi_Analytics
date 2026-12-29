@@ -173,10 +173,15 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   if(costDirect&&hasClassifiedCostFields&&!groupNotes.includes('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.'))groupNotes.push('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.');
   const supportedRevenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
   const taxFieldAmbiguous=ambiguousTaxShippingCandidates.some(item=>item.alternatives.includes('TAX'));
-  const taxTreatmentSupported=!tax?.field&&!taxFieldAmbiguous||Boolean(tax&&tax.value===0&&interpreted.revenueBasis.taxAligned===true)||interpreted.revenueBasis.taxIncluded===false||Boolean(interpreted.revenueBasis.taxIncluded===true&&interpreted.revenueBasis.taxAligned===true&&tax?.value!==null);
-  const profitRevenueBasis=supportedRevenueBasis?.value!==null&&supportedRevenueBasis&&taxTreatmentSupported
-   ?{field:supportedRevenueBasis.field+(interpreted.revenueBasis.taxIncluded===true&&tax?.field?', '+tax.field:''),value:interpreted.revenueBasis.taxIncluded===true?supportedRevenueBasis.value-(tax?.value??0):supportedRevenueBasis.value}
+  const recordedTaxTreatmentSupported=!tax?.field&&!taxFieldAmbiguous||Boolean(tax&&tax.value===0&&interpreted.revenueBasis.taxAligned===true)||interpreted.revenueBasis.taxIncluded===false||Boolean(interpreted.revenueBasis.taxIncluded===true&&interpreted.revenueBasis.taxAligned===true&&tax?.value!==null);
+  const recordedProfitRevenue=recorded?.value!==null&&recorded&&recordedTaxTreatmentSupported
+   ?{field:recorded.field+(interpreted.revenueBasis.taxIncluded===true&&tax?.field?', '+tax.field:''),value:recorded.value-(interpreted.revenueBasis.taxIncluded===true?(tax?.value??0):0)}
    :null;
+  const revenueBasisUsesRecorded=Boolean(supportedRevenueBasis&&recorded&&supportedRevenueBasis.field.split(', ').includes(recorded.field));
+  const grossProfitRevenueBasis=supportedRevenueBasis?.value!==null&&supportedRevenueBasis&&(!revenueBasisUsesRecorded||recordedTaxTreatmentSupported)
+   ?revenueBasisUsesRecorded?recordedProfitRevenue:supportedRevenueBasis
+   :null;
+  const profitRevenueBasis=grossProfitRevenueBasis??recordedProfitRevenue;
   if(interpreted.revenueBasis.shippingIncluded===true&&!groupNotes.includes('Recorded revenue includes shipping; shipping remains part of the source-reported revenue measure and is not subtracted without a separate accounting basis.'))groupNotes.push('Recorded revenue includes shipping; shipping remains part of the source-reported revenue measure and is not subtracted without a separate accounting basis.');
   const dateFilter=filters.find(filter=>filter.type==='DATE_RANGE');
   const period=dateFilter?.type==='DATE_RANGE'&&dateFilter.end?{start:dateFilter.value,end:dateFilter.end}:null;
@@ -210,11 +215,11 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   emit('TOTAL_COST',totalCost?.value??null,[totalCost?.field],totalCost?'':issueFor(directTotalCost??costDirect,'Total cost','Total cost could not be established from a direct total or complete non-overlapping cost categories.'));
   emit('OPERATING_EXPENSES',operating?.value??null,[operating?.field],issueFor(operating,'Operating expenses','No separate operating-expense field was supplied.'));
   emit('OTHER_COST',otherCost?.value??null,[otherCost?.field],issueFor(otherCost,'Other cost','No other identifiable cost category was supplied.'));
-  const grossProfit=profitRevenueBasis&&cogs&&profitRevenueBasis.value!==null&&cogs.value!==null?profitRevenueBasis.value-cogs.value:null;
-  emit('GROSS_PROFIT',grossProfit,[profitRevenueBasis?.field,cogs?.field],grossProfit!==null?'':'Gross profit requires a supported revenue basis (including established tax treatment) and separately identified COGS.');
-  emit('GROSS_MARGIN',grossProfit!==null&&profitRevenueBasis?.value?grossProfit/profitRevenueBasis.value:null,[profitRevenueBasis?.field,cogs?.field],grossProfit!==null&&profitRevenueBasis?.value?'':'Gross margin requires supported gross profit and a non-zero matching revenue basis.');
+  const grossProfit=grossProfitRevenueBasis&&cogs&&grossProfitRevenueBasis.value!==null&&cogs.value!==null?grossProfitRevenueBasis.value-cogs.value:null;
+  emit('GROSS_PROFIT',grossProfit,[grossProfitRevenueBasis?.field,cogs?.field],grossProfit!==null?'':'Gross profit requires a supported gross/net revenue basis (including established tax treatment) and separately identified COGS.');
+  emit('GROSS_MARGIN',grossProfit!==null&&grossProfitRevenueBasis?.value?grossProfit/grossProfitRevenueBasis.value:null,[grossProfitRevenueBasis?.field,cogs?.field],grossProfit!==null&&grossProfitRevenueBasis?.value?'':'Gross margin requires supported gross profit and a non-zero matching revenue basis.');
   const operatingProfit=grossProfit!==null&&operating?.value!==null&&operating?grossProfit-operating.value:null;
-  emit('OPERATING_PROFIT',operatingProfit,[profitRevenueBasis?.field,cogs?.field,operating?.field],operatingProfit!==null?'':'Operating profit requires gross profit and separately identified operating expenses.');
+  emit('OPERATING_PROFIT',operatingProfit,[grossProfitRevenueBasis?.field,cogs?.field,operating?.field],operatingProfit!==null?'':'Operating profit requires gross profit and separately identified operating expenses.');
   const profitRevenue=profitRevenueBasis;
   const profitCost=totalCost?.value!==null&&totalCost?totalCost:!hasClassifiedCostFields?costDirect:null;
   const profit=profitRevenue?.value!==null&&profitRevenue&&profitCost?.value!==null&&profitCost?profitRevenue.value-profitCost.value:null;
