@@ -239,10 +239,10 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  if(revenueBasis.recordedMatches==='UNKNOWN')warnings.push(revenueBasis.evidence);
  if(repeated.length)warnings.push('Repeated document-level monetary values were detected. Affected totals are withheld unless the source row relationship proves safe aggregation.');
  if(currency.mode==='MULTI')warnings.push('Multiple currencies are present. Financial totals must remain separated by currency.');
- if(!currency.field)warnings.push('No currency field was established; monetary totals are shown without an asserted currency.');
+ if(!currency.field&&currency.mode==='UNSPECIFIED')warnings.push('No source currency field or explicit currency code was established; monetary totals remain unlabelled.');
  const notes:string[]=[];
  if(rowGrain.level!=='UNKNOWN')notes.push(rowGrain.evidence);
- if(currency.field)notes.push(currency.evidence);
+ if(currency.values.length)notes.push(currency.evidence);
  if(!find('REFUND').length)notes.push('No separate refund field was present; no refund adjustment was applied.');
  else if(refundsAligned!==true)notes.push(refundRelationshipEvidence);
  if(!find('DISCOUNT').length)notes.push('No separate discount field was present; no discount adjustment was applied.');
