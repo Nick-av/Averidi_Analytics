@@ -55,7 +55,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const documentField=field('ORDER')??field('INVOICE')??field('TRANSACTION');
  const candidateDocumentFields=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&item.alternatives.some(role=>['ORDER','INVOICE','TRANSACTION'].includes(role))&&/(order|invoice|transaction)/i.test(item.sourceField)&&/(id|number|no|ref|reference)/i.test(item.sourceField)).map(item=>item.sourceField);
  const documentFields=[...new Set([documentField,...candidateDocumentFields].filter((value):value is string=>Boolean(value)))];
- const notes=[...interpreted.warnings.filter(warning=>!(warning.startsWith('No currency field was established')&&rules.currencyMode==='SINGLE'&&Boolean(rules.currency))),...interpreted.notes,...repeatedNotes];
+ const notes=[...interpreted.warnings.filter(warning=>!(warning.startsWith('No currency field was established')&&rules.currencyMode==='SINGLE'&&Boolean(rules.currency))),...interpreted.notes];
  if(filters.some(filter=>filter.type==='DATE_RANGE')&&!rules.timezone)notes.push('Date-range filters use the source calendar date because no business timezone is established.');
  if(currencyRawValues.length>1)notes.push('Currency totals are presented separately; amounts in different currencies are never added together.');
  if(currencyField&&currencyRawValues.includes(''))notes.push('Rows with missing currency values are excluded from monetary totals rather than combined with a known or unknown currency group.');
@@ -74,7 +74,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    for(const concept of monetaryConcepts){
     const source=field(concept);if(!source)continue;
     if(!isDocumentTotalField(source)){
-     for(const keyField of documentFields){const byDocument=new Map<string,number[]>();for(const row of rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}const repeated=[...byDocument.values()].some(values=>values.length>1&&values.every(value=>value===values[0]));if(repeated){const note=source+' repeats identical values within documents, but its field name does not establish a document-level total; values are retained and are not silently discarded.';if(!groupNotes.includes(note))groupNotes.push(note);}}
+     for(const keyField of documentFields){const byDocument=new Map<string,number[]>();for(const row of rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}const repeated=[...byDocument.values()].some(values=>values.length>1&&values.every(value=>value===values[0]));if(repeated){const note=source+' repeats identical values within documents, but its field name does not establish a document-level total; values are retained and are not silently discarded.';if(!repeatedNotes.includes(note))repeatedNotes.push(note);}}
      continue;
     }
     for(const keyField of documentFields){
