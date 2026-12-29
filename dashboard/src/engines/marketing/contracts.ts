@@ -26,6 +26,7 @@ export const MARKETING_BASE_FIELD_CONCEPTS=["REVENUE","COST","QUANTITY","ORDER",
 /** Metrics presented by the Marketing dashboard after domain confirmation. */
 export const MARKETING_METRICS=[
  {key:'MARKETING_SPEND',label:'Marketing spend'},
+ {key:'MARKETING_CONVERSIONS',label:'Conversions'},
  {key:'ATTRIBUTED_CONVERSIONS',label:'Source-attributed conversions'},
  {key:'ATTRIBUTED_REVENUE',label:'Source-attributed revenue'},
  {key:'MARKETING_CONVERSION_RATE',label:'Conversion rate'},
