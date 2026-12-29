@@ -91,7 +91,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const costDirect=sum(['COST']);
   const unitCostField=field('UNIT_COST'),quantityField=field('QUANTITY');
   const unitCostCanAggregate=Boolean(unitCostField&&quantityField&&interpreted.rowGrain.level!=='UNKNOWN'&&!unresolvedDuplicateRows&&rows.every(row=>{const unitCost=amount(row,unitCostField),quantity=amount(row,quantityField);return unitCost!==null&&quantity!==null&&unitCost>=0&&quantity>=0;}));
-  const unitCostTotal=unitCostCanAggregate&&unitCostField&&quantityField?{field:unitCostField+', '+quantityField,value:rows.reduce((total,row)=>total+(amount(row,unitCostField)??0)*(amount(row,quantityField)??0),0)}:null;
+  const unitCostTotalValue=unitCostCanAggregate&&unitCostField&&quantityField?rows.reduce((total,row)=>total+(amount(row,unitCostField)??0)*(amount(row,quantityField)??0),0):null;
+  const unitCostTotal=unitCostField&&quantityField&&unitCostTotalValue!==null?{field:unitCostField+', '+quantityField,value:Number.isFinite(unitCostTotalValue)?unitCostTotalValue:null}:null;
   const adjustmentMeasures=[discount,refund].filter((measure):measure is {field:string;value:number|null}=>Boolean(measure));
   const adjustmentSignsSupported=adjustmentMeasures.length>0&&adjustmentMeasures.every(measure=>measure.value!==null&&rows.every(row=>{const value=amount(row,measure.field);return value!==null&&value>=0;}));
   const adjustmentTotal=adjustmentSignsSupported?adjustmentMeasures.reduce((total,measure)=>total+(measure.value??0),0):null;
