@@ -28,18 +28,17 @@ export function confirmedDashboardMetricKeys(metrics:MetricOutcome[]){
 }
 export function recommendDashboardTemplates(metrics:MetricOutcome[],_marketingReady=false,operationsReady=false,inventoryReady=false){
  const ready=confirmedDashboardMetricKeys(metrics);
- const operationsKeys=[...DASHBOARD_TEMPLATES.find(template=>template.key==="OPERATIONS")!.primary,...DASHBOARD_TEMPLATES.find(template=>template.key==="OPERATIONS")!.supporting];
- const operationsEligible=operationsKeys.some(key=>ready.has(key));
  const inventoryEligible=ready.has("INVENTORY_STOCK_ON_HAND")&&ready.has("INVENTORY_STOCKOUT_RATE");
- const marketingKeys=[...DASHBOARD_TEMPLATES.find(template=>template.key==='MARKETING')!.primary,...DASHBOARD_TEMPLATES.find(template=>template.key==='MARKETING')!.supporting];
- const marketingEligible=marketingKeys.some(key=>ready.has(key));
  return DASHBOARD_TEMPLATES.map(t=>{
   const salesSelection=t.key==="SALES"?salesDashboardMetricSelection(ready):null;
   const supported=salesSelection?.supported??(t.key==="OPERATIONS"||t.key==="MARKETING"?[...t.primary,...t.supporting].filter(key=>ready.has(key)):t.primary.filter(key=>ready.has(key)));
   const missing=salesSelection?.missing??(t.key==="OPERATIONS"||t.key==="MARKETING"?[...t.primary,...t.supporting].filter(key=>!ready.has(key)):t.primary.filter(key=>!ready.has(key)));
-  const specializedGap=(t.key==="INVENTORY"&&!inventoryEligible)||(t.key==="MARKETING"&&!marketingEligible)||(t.key==="OPERATIONS"&&!operationsEligible);
-  const available=(t.key==="SALES"?salesSelection!.available:t.key==="CUSTOM"?ready.size>0:t.key==="MARKETING"?marketingEligible:t.key==="OPERATIONS"?operationsEligible:t.key==="INVENTORY"?inventoryEligible:supported.length>=t.minimum)&&!specializedGap;
-  return {key:t.key,name:t.name,description:t.description,available,supported,missing,reason:available?null:specializedGap?"This template requires confirmed domain-specific metrics that are not yet part of the governed catalog.":"The required business metrics are not yet available."};
+  // Marketing and Operations are intentionally partial: any supported metric
+  // is enough to create the domain dashboard; unavailable measures remain notes.
+  const flexibleDomain=t.key==="MARKETING"||t.key==="OPERATIONS";
+  const specializedGap=t.key==="INVENTORY"&&!inventoryEligible;
+  const available=(t.key==="SALES"?salesSelection!.available:t.key==="CUSTOM"?ready.size>0:t.key==="INVENTORY"?inventoryEligible:supported.length>=(flexibleDomain?Math.max(1,t.minimum):t.minimum))&&!specializedGap;
+  return {key:t.key,name:t.name,description:t.description,available,supported,missing,reason:available?null:specializedGap?"Inventory requires supported stock-on-hand and stockout measures.":"The required business metrics are not yet available."};
  });
 }
 export function generateDashboardConfig(template:DashboardTemplateKey,metrics:MetricOutcome[],name?:string,marketingReady=false,operationsReady=false,inventoryReady=false,confirmedDimensions:readonly {field:string;role:'DATE'|'DIMENSION';concept?:string}[]=[]):DashboardConfig{
