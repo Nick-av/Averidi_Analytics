@@ -33,19 +33,18 @@ function repeatedDocumentTotal(ctx:MetricContext,field:string,evidence?:Operatio
   if(details.size>1)return `The same ${field} value is repeated across distinct detail records for ${candidate.groupField} ${candidate.groupValue}; it may be an aggregate total and is not summed to avoid double counting.`;
  }
  const orderField=ctx.mappings.find(mapping=>mapping.canonicalConcept==='ORDER')?.sourceField;
- const line=ctx.mappings.find(mapping=>mapping.canonicalConcept==='LINE_ITEM')??ctx.mappings.find(mapping=>mapping.canonicalConcept==='IDENTIFIER'&&/line|row|record|operation|task|process/i.test(mapping.sourceField));
- if(!orderField||!line)return null;
- const groups=new Map<string,{line:string;amount:number}[]>();
+ if(!orderField)return null;
+ const groups=new Map<string,MetricContext['rows']>();
  for(const row of ctx.rows){
-  const orderValue=row[orderField],lineValue=row[line.sourceField],amount=row[field];
-  if(orderValue===null||orderValue===undefined||lineValue===null||lineValue===undefined||typeof amount!=='number'||!Number.isFinite(amount))continue;
+  const orderValue=row[orderField],amount=row[field];
+  if(orderValue===null||orderValue===undefined||typeof amount!=='number'||!Number.isFinite(amount))continue;
   const key=String(orderValue),items=groups.get(key)??[];
-  items.push({line:String(lineValue),amount});groups.set(key,items);
+  items.push(row);groups.set(key,items);
  }
  for(const [orderId,items] of groups){
-  const distinctLines=new Set(items.map(item=>item.line));
-  if(items.length>1&&distinctLines.size===items.length&&items.every(item=>Object.is(item.amount,items[0].amount)))
-   return `The same ${field} value is repeated across distinct detail records for work order ${orderId}; it may be a work-order aggregate total and is not summed to avoid double counting.`;
+  if(items.length<2||!items.every(row=>Object.is(row[field],items[0][field])))continue;
+  const details=new Set(items.map(row=>JSON.stringify(Object.entries(row).filter(([key])=>key!==field&&key!==orderField))));
+  if(details.size>1)return `The same ${field} value is repeated across distinct detail records for work order ${orderId}; it may be a work-order aggregate total and is not summed to avoid double counting.`;
  }
  return null;
 }
@@ -74,7 +73,7 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
    return reject(evidence?.populationRelationships.labor.evidence??"A complete, unique workforce or operational-record key is required to establish a compatible labor population.");
   const selectedCycleName=fields[0].normalize("NFKC").replace(/[_./-]+/g," ").toLowerCase();
   const selectedCycleBasis=definition.key==="OPERATIONS_AVG_CYCLE_HOURS"
-   ?evidence&&evidence.cycleBasis.field===fields[0]?evidence.cycleBasis.basis
+   ?evidence&&evidence.cycleBasis.field===fields[0]&&evidence.cycleBasis.basis!=="UNKNOWN"?evidence.cycleBasis.basis
     :/\b(total|aggregate|cumulative)\b/.test(selectedCycleName)?"TOTAL"
     :/\b(average|avg|per unit|per job|per item|each job|each unit)\b/.test(selectedCycleName)||ctx.rows.every(row=>row[fields[1]]===1)?"PER_COMPLETION":"UNKNOWN"
    :null;
