@@ -26,6 +26,7 @@ function repeatedDocumentTotal(ctx:MetricContext,field:string,evidence?:Operatio
  return null;
 }
 
+function selectedCycleBasisForField(evidence:OperationsMetricEligibilityEvidence|undefined,field:string):'TOTAL'|'PER_COMPLETION'|'UNKNOWN'{return [...(evidence?.cycleBasis.alternatives??[]),...(evidence?.cycleBasis.field?[{field:evidence.cycleBasis.field,basis:evidence.cycleBasis.basis,evidence:evidence.cycleBasis.evidence}]:[])].find(item=>item.field===field)?.basis??'UNKNOWN';}
 /** Each Operations measure is evaluated independently against the prepared records.
  * No row-grain, period, labor-population or questionnaire confirmation is a global gate. */
 export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:OperationsPolicy,evidence?:OperationsMetricEligibilityEvidence):MetricOutcome[]{
@@ -56,6 +57,9 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   const selectedDefectBasis=defectEvidence?.basis??"UNKNOWN";
   if(definition.key==="OPERATIONS_DEFECT_RATE"&&(selectedDefectBasis!=="DISTINCT_DEFECTIVE_UNITS"||!defectEvidence?.unitIdentityField))return reject(defectEvidence?.evidence??"A distinct defective-unit rate requires a unique unit identity and a binary defect indicator; incident counts remain separately available.");
   for(const field of fields){
+   const perUnitBinaryIndicator=definition.key==="OPERATIONS_DEFECT_RATE";
+   const perCompletionDuration=definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&selectedCycleBasisForField(evidence,fields[0])==="PER_COMPLETION";
+   if(perUnitBinaryIndicator||perCompletionDuration)continue;
    const repeated=repeatedDocumentTotal(ctx,field,evidence);
    if(repeated)return reject(repeated);
   }
@@ -70,8 +74,8 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   }
   const completed=totals.get("OPERATIONS_COMPLETED")??0;
   const hours=totals.get("OPERATIONS_HOURS")??0;
-  const errors=totals.get("OPERATIONS_ERRORS")??0;
-  const inspected=totals.get("OPERATIONS_INSPECTED")??0;
+  let errors=totals.get("OPERATIONS_ERRORS")??0;
+  let inspected=totals.get("OPERATIONS_INSPECTED")??0;
   if(definition.key==="OPERATIONS_DEFECT_RATE"){
    const unitIdentityField=defectEvidence?.unitIdentityField;
    if(!unitIdentityField||!ctx.rows.every(row=>row[unitIdentityField]!==null&&row[unitIdentityField]!==undefined&&String(row[unitIdentityField]).trim()!==''&&(row[fields[0]]===0||row[fields[0]]===1)&&(row[fields[1]]===0||row[fields[1]]===1)))return reject("Distinct defective units cannot be established: a complete physical unit identity and binary defect and inspected indicators are required on every inspection record.");
@@ -79,7 +83,7 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
    for(const row of ctx.rows){const key=String(row[unitIdentityField]),unit=units.get(key)??{defective:false,inspected:false};unit.defective=unit.defective||row[fields[0]]===1;unit.inspected=unit.inspected||row[fields[1]]===1;units.set(key,unit);}
    const inspectedUnits=[...units.values()].filter(unit=>unit.inspected),defectiveUnits=inspectedUnits.filter(unit=>unit.defective);
    if([...units.values()].some(unit=>unit.defective&&!unit.inspected))return reject("A unit is marked defective without being marked inspected; the distinct-unit defect population is inconsistent.");
-   totals.set("OPERATIONS_ERRORS",defectiveUnits.length);totals.set("OPERATIONS_INSPECTED",inspectedUnits.length);
+   errors=defectiveUnits.length;inspected=inspectedUnits.length;totals.set("OPERATIONS_ERRORS",errors);totals.set("OPERATIONS_INSPECTED",inspected);
   }
   let value:number|null=null;
   switch(definition.key){
