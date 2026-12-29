@@ -113,7 +113,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const uniqueDocument=documents.find(field=>field.unique);
  if(compositeLine)rowGrain={level:'LINE_ITEM',keyFields:[compositeLine.document.sourceField,compositeLine.line.sourceField],evidence:'A complete unique document and line-item pair establishes line-item grain.'};
  else if(uniqueDocument)rowGrain={level:uniqueDocument.role==='TRANSACTION'?'TRANSACTION':'DOCUMENT',keyFields:[uniqueDocument.sourceField],evidence:'A complete unique document/transaction identifier establishes one row per document or transaction.'};
- else {const uniqueId=fields.find(field=>field.role==='IDENTIFIER'&&field.unique);if(uniqueId)rowGrain={level:'RECORD',keyFields:[uniqueId.sourceField],evidence:'A complete unique source record identifier establishes record-level grain.'};}
+ else {const uniqueId=fields.find(field=>field.role==='IDENTIFIER'&&field.unique);if(uniqueId)rowGrain={level:'RECORD',keyFields:[uniqueId.sourceField],evidence:'A complete unique source record identifier establishes record-level grain.'};else{const signatures=data.rows.map(row=>JSON.stringify(data.columns.map(column=>row[column.name]??null)));if(data.rows.length&&new Set(signatures).size===data.rows.length)rowGrain={level:'RECORD',keyFields:data.columns.map(column=>column.name),evidence:'Every prepared source row has a distinct complete row signature; calculations use the supplied row records without assuming a document grain.'};}}
  const relationshipParents=[...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')];
  const relationshipChildren=[...find('TRANSACTION'),...find('LINE_ITEM')];
  const transactionRelationships:FinanceInterpretation['transactionRelationships']=[];
