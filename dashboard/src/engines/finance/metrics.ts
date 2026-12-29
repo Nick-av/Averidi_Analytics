@@ -107,7 +107,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   emit('REFUNDS',refund?.value??null,[refund?.field],issueFor(refund,'Refund','No separate refund amount was supplied.'));
   const returnsValue=returnAmount?.value??returnQuantity?.value??null;
   const returnsField=returnAmount?.value!==null&&returnAmount?returnAmount.field:returnQuantity?.field;
-  emit('RETURNS',returnsValue,[returnsField],returnAmount||returnQuantity?'':'No return amount or returned quantity was supplied.',returnAmount?.value!==null&&returnAmount?'CURRENCY':'COUNT',returnAmount?.value!==null&&returnAmount?undefined:returnUnit.label);
+  const returnsReason=returnsValue!==null?'':returnAmount?issueFor(returnAmount,'Return amount','No return amount was supplied.'):returnQuantity?issueFor(returnQuantity,'Returned quantity','No returned quantity was supplied.'):'No return amount or returned quantity was supplied.';
+  emit('RETURNS',returnsValue,[returnsField],returnsReason,returnAmount?.value!==null&&returnAmount?'CURRENCY':'COUNT',returnAmount?.value!==null&&returnAmount?undefined:returnUnit.label);
   emit('TAX',tax?.value??null,[tax?.field],issueFor(tax,'Tax','No separate tax amount was supplied.'));
   emit('SHIPPING',shipping?.value??null,[shipping?.field],issueFor(shipping,'Shipping','No separate shipping amount was supplied.'));
   emit('COGS',cogs?.value??null,[cogs?.field],issueFor(cogs,'COGS','COGS was not separately identified.'));
