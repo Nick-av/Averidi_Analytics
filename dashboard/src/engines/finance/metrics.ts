@@ -115,7 +115,6 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const unitCostTotalValue=unitCostCanAggregate&&unitCostField&&quantityField?rows.reduce((total,row)=>total+(amount(row,unitCostField)??0)*(amount(row,quantityField)??0),0):null;
   const unitCostTotal=unitCostField&&quantityField&&unitCostTotalValue!==null?{field:unitCostField+', '+quantityField,value:Number.isFinite(unitCostTotalValue)?unitCostTotalValue:null}:null;
   const adjustmentMeasures=[discount,refund].filter((measure):measure is {field:string;value:number|null}=>Boolean(measure));
-  const recordedBasis=interpreted.revenueBasis.recordedMatches;
   if(interpreted.cancellation.excludedRows&&!groupNotes.includes(interpreted.cancellation.evidence))groupNotes.push(interpreted.cancellation.evidence);
   if(interpreted.revenueBasis.evidence&&!groupNotes.includes(interpreted.revenueBasis.evidence))groupNotes.push(interpreted.revenueBasis.evidence);
   const adjustmentFields=adjustmentMeasures.map(measure=>measure.field);
@@ -134,7 +133,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   });
   if(mixedAdjustmentSigns&&!groupNotes.includes('Discount or refund fields contain mixed positive and negative signs; derived gross/net revenue is withheld because the sign convention is ambiguous.'))groupNotes.push('Discount or refund fields contain mixed positive and negative signs; derived gross/net revenue is withheld because the sign convention is ambiguous.');
   if(adjustmentMeasures.some(measure=>rows.some(row=>{const value=amount(row,measure.field);return value!==null&&value<0;}))&&!mixedAdjustmentSigns&&!groupNotes.includes('Negative discount/refund values are treated as already signed reductions when deriving revenue.'))groupNotes.push('Negative discount/refund values are treated as already signed reductions when deriving revenue.');
-  const grossDerived=(!grossDirect||grossDirect.value===null)&&netDirect&&netDirect.value!==null&&adjustmentNetEffect!==null&&recordedBasis!=='UNKNOWN'
+  const grossDerived=(!grossDirect||grossDirect.value===null)&&netDirect&&netDirect.value!==null&&adjustmentNetEffect!==null
    ?{field:[netDirect.field,...adjustmentFields].join(', '),value:netDirect.value-adjustmentNetEffect}:null;
   const grossRevenue=grossDirect?.value!==null&&grossDirect?grossDirect:grossDerived;
   const netDerived=(!netDirect||netDirect.value===null)&&grossDirect&&grossDirect.value!==null&&adjustmentNetEffect!==null
