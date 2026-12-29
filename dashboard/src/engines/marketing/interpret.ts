@@ -54,8 +54,9 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const explicitlyMappedConcepts=new Set(fields.filter(field=>Object.hasOwn(overrides,field.name)).map(field=>field.concept));
  for(const field of fields){
   const canonical=canonicalConcept(field.concept);
-  if(!canonical||field.confidence<MARKETING_AUTO_MAPPING_CONFIDENCE||schema.ambiguousFields.includes(field.name))continue;
-  if(Object.hasOwn(overrides,field.name)){
+  const explicitlyCorrected=Object.hasOwn(overrides,field.name);
+  if(!canonical||!explicitlyCorrected&&(field.confidence<MARKETING_AUTO_MAPPING_CONFIDENCE||schema.ambiguousFields.includes(field.name)))continue;
+  if(explicitlyCorrected){
    confirmedMappings.push({sourceField:field.name,canonicalConcept:field.concept,confidence:field.confidence,evidence:field.evidence});
    continue;
   }
