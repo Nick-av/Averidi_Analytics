@@ -1,6 +1,4 @@
-import type {OperationsAnswers,OperationsAssumption} from './questions';
-
-/** No saved-answer questionnaire is used for Operations interpretation or metric eligibility. */
-export function suggestoperationsAnswers(_existing:Record<string,unknown>|null|undefined):{answers:OperationsAnswers;assumptions:OperationsAssumption[]}{
+/** @deprecated Operations answer suggestions were retired. Kept as a no-op adapter for migration compatibility. */
+export function suggestoperationsAnswers(_existing?:Record<string,unknown>|null):{answers:Record<string,never>;assumptions:never[]}{
  return {answers:{},assumptions:[]};
 }
