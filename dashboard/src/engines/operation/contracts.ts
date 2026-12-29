@@ -17,6 +17,7 @@ export const OPERATIONS_METRICS=[
  {key:'OPERATIONS_PRODUCTIVITY',label:'Completed work per labor hour'},
  {key:'OPERATIONS_AVG_CYCLE_HOURS',label:'Average cycle hours'},
  {key:'OPERATIONS_ERRORS_TOTAL',label:'Operational errors'},
+ {key:'OPERATIONS_INSPECTED_TOTAL',label:'Inspected units'},
  {key:'OPERATIONS_DEFECT_RATE',label:'Defect rate'},
 ] as const;
 /** Legacy saved Operations flags retained for configuration compatibility; metric eligibility is inferred from prepared records. */
