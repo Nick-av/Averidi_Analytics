@@ -70,10 +70,14 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   if(fields.some(field=>duplicateAffectedFields.has(field)))return reject("Unresolved duplicate source rows affect a field required by this Operations measure. Independent Operations measures remain available.");
   if(definition.key==="OPERATIONS_PRODUCTIVITY"&&!evidence?.populationRelationships.labor.compatible)
    return reject(evidence?.populationRelationships.labor.evidence??"A complete, unique workforce or operational-record key is required to establish a compatible labor population.");
-  if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&evidence?.cycleBasis.basis==="UNKNOWN")
-   return reject(evidence.cycleBasis.evidence);
-  if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&evidence?.cycleBasis.field&&fields[0]!==evidence.cycleBasis.field)
-   return reject("The inferred cycle-duration basis does not match the selected cycle-hours field.");
+  const selectedCycleName=fields[0].normalize("NFKC").replace(/[_./-]+/g," ").toLowerCase();
+  const selectedCycleBasis=definition.key==="OPERATIONS_AVG_CYCLE_HOURS"
+   ?evidence?.cycleBasis.field===fields[0]?evidence.cycleBasis.basis
+    :/\b(total|aggregate|cumulative)\b/.test(selectedCycleName)?"TOTAL"
+    :/\b(average|avg|per unit|per job|per item|each job|each unit)\b/.test(selectedCycleName)||ctx.rows.every(row=>row[fields[1]]===1)?"PER_COMPLETION":"UNKNOWN"
+   :null;
+  if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&selectedCycleBasis==="UNKNOWN")
+   return reject(evidence?.cycleBasis.field===fields[0]?evidence.cycleBasis.evidence:"The selected cycle-duration field does not establish a total or per-completion basis.");
   if(definition.key==="OPERATIONS_DEFECT_RATE"&&evidence?.defectSemantics.basis!=="DISTINCT_DEFECTIVE_UNITS")
    return reject(evidence?.defectSemantics.evidence??"The source does not establish a distinct defective-unit count; operational errors remain available separately.");
   for(const field of fields){
@@ -104,7 +108,7 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
    case "OPERATIONS_PRODUCTIVITY":value=hours>0?completed/hours:null;break;
    case "OPERATIONS_AVG_CYCLE_HOURS":{
     const cycleHours=totals.get("OPERATIONS_CYCLE_HOURS")??0;
-    if(evidence?.cycleBasis.basis==="PER_COMPLETION"){
+    if(selectedCycleBasis==="PER_COMPLETION"){
      let weighted=0;
      for(let index=0;index<ctx.rows.length;index++){
       const duration=ctx.rows[index][fields[0]],units=ctx.rows[index][fields[1]];
