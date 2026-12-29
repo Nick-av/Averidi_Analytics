@@ -37,6 +37,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const groups=currencyField
   ?currencyRawValues.map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:prepared.rows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
   :rules.currencyMode==='MULTI'?[]:[{currency:typeof rules.currency==='string'&&rules.currency?rules.currency:null,currencyRaw:null,rows:prepared.rows}];
+ const unresolvedDuplicateRows=prepared.duplicateCount>0&&(!prepared.duplicateResolution||prepared.duplicateResolution.unresolved>0);
  const filters=query.filters??[];
  const selectedGroups=groups.map(group=>({...group,rows:group.rows.filter(row=>filters.every(filter=>{
   if(filter.type==='MISSING')return row[filter.field]===null||row[filter.field]===undefined;
@@ -59,10 +60,11 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  if(currencyRawValues.length>1)notes.push('Currency totals are presented separately; amounts in different currencies are never added together.');
  if(rules.currencyMode==='MULTI'&&!currencyField)notes.push('Multiple currencies were declared in saved dataset metadata, but no usable currency field is mapped; monetary totals are withheld rather than combined.');
  if(qualityStatus==='FAIL')notes.push('Shared dataset checks reported a quality issue. Finance applies field- and measure-specific safeguards so an unrelated issue does not suppress every financial measure.');
+ if(unresolvedDuplicateRows)notes.push('Unresolved duplicate source rows remain. Additive financial totals are withheld because the affected rows cannot be safely distinguished.');
  const outcomes:FinanceMetricOutcome[]=[];
  for(const group of selectedGroups){
   const rows=group.rows,currency=group.currency;
-  const sum=(concepts:string[])=>{const source=field(...concepts);return source&&!repeatedFields.has(source)?{field:source,value:sumField(rows,source)}:null;};
+  const sum=(concepts:string[])=>{const source=field(...concepts);return source&&!repeatedFields.has(source)?{field:source,value:unresolvedDuplicateRows?null:sumField(rows,source)}:null;};
   const recorded=sum(['RECORDED_REVENUE','REVENUE']);
   const grossDirect=sum(['GROSS_REVENUE','GROSS']);
   const netDirect=sum(['NET_REVENUE']);
