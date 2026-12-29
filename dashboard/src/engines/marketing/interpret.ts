@@ -16,7 +16,8 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const sourceProvider:MarketingInterpretation['sourceMetadata']['provider']=hasGoogleAds&&!hasGa4?'GOOGLE_ADS':hasGa4&&!hasGoogleAds?'GOOGLE_ANALYTICS':'UNKNOWN';
  const sourceColumns=new Set(data.columns.map(column=>column.name));
  const sourceTimezones=[...new Set(data.rows.map(row=>typeof row.source_timezone==='string'?row.source_timezone.trim():'' ).filter(Boolean))];
- const sourceTimezone=sourceTimezones.length===1?sourceTimezones[0]:null;
+ const validSourceTimezone=(zone:string)=>{try{new Intl.DateTimeFormat('en-US',{timeZone:zone}).format();return true;}catch{return false;}};
+ const sourceTimezone=sourceTimezones.length===1&&validSourceTimezone(sourceTimezones[0])?sourceTimezones[0]:null;
  const sourceOverrides:Record<string,MarketingConcept>={};
  if(sourceProvider==='GOOGLE_ADS'){if(sourceColumns.has('marketing_spend_major'))sourceOverrides.marketing_spend_major='MARKETING_SPEND';if(sourceColumns.has('source_reported_conversions'))sourceOverrides.source_reported_conversions='MARKETING_CONVERSIONS';if(sourceColumns.has('source_reported_conversion_value_major'))sourceOverrides.source_reported_conversion_value_major='ATTRIBUTED_REVENUE';}
  if(sourceProvider==='GOOGLE_ANALYTICS'&&sourceColumns.has('campaign_id')&&sourceColumns.has('source_medium')){if(sourceColumns.has('ga4_total_revenue_major'))sourceOverrides.ga4_total_revenue_major='ATTRIBUTED_REVENUE';if(sourceColumns.has('source_reported_purchases'))sourceOverrides.source_reported_purchases='MARKETING_CONVERSIONS';}
