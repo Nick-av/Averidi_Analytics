@@ -4,7 +4,7 @@ import type {AnalysisQuery} from "../analysis/query-contracts";
 import {fieldConfirmationSchema,metricRulesBaseSchema} from "../../features/datasets/metric-rules";
 import type {FinanceInterpretation} from "./interpret";
 
-/** Finance consumes only version identity, source-calendar settings and unit conversions. Currency and business assumptions are inferred from Finance source data. Legacy keys remain tolerated for migration but are never required or consumed. */
+/** Finance consumes only version identity, source-calendar settings and unit conversions. Currency and business assumptions are inferred from Finance source data; legacy assumption keys are stripped. */
 export const financeMetricRulesSchema = metricRulesBaseSchema.pick({versionId:true,timezone:true,units:true}).strip();
 export type FinanceMetricRules = z.infer<typeof financeMetricRulesSchema>;
 
