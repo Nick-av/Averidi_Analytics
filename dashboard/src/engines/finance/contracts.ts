@@ -2,22 +2,10 @@ import {z} from "zod";
 import type {DashboardPreparedData} from "../ingestion/ingest";
 import type {AnalysisQuery} from "../analysis/query-contracts";
 import {fieldConfirmationSchema,metricRulesBaseSchema,addNeutralMetricRuleIssues} from "../../features/datasets/metric-rules";
-import {rowGrains} from "../../engines/understanding/row-grain";
 import type {FinanceInterpretation} from "./interpret";
 
-/** Legacy assumptions remain readable during migration, but are no longer required for calculation. */
-export const financeMetricRulesShape = {
-  grain:z.enum([...rowGrains,'UNKNOWN']),
-  revenueBasis:z.enum(["NET","GROSS","UNKNOWN"]).optional(),
-  costBasis:z.enum(["COGS","UNKNOWN"]).optional(),
-  refundsIncluded:z.boolean().nullable().optional(),
-  discountsIncluded:z.boolean().nullable().optional(),
-  taxIncluded:z.boolean().nullable().optional(),
-  shippingIncluded:z.boolean().nullable().optional(),
-  cancellationTreatment:z.enum(["UNKNOWN","ALREADY_EXCLUDED","EXCLUDE_ROWS"]).optional(),
-  returnTreatment:z.enum(["UNKNOWN","ALREADY_NETTED","DEDUCT_RETURNED_UNITS"]).optional(),
-} as const;
-export const financeMetricRulesSchema = metricRulesBaseSchema.extend(financeMetricRulesShape).passthrough().superRefine(addNeutralMetricRuleIssues);
+/** Legacy business assumptions are accepted as unknown migration data, never used as metric gates. */
+export const financeMetricRulesSchema = metricRulesBaseSchema.passthrough().superRefine(addNeutralMetricRuleIssues);
 export type FinanceMetricRules = z.infer<typeof financeMetricRulesSchema>;
 
 const financeMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({
