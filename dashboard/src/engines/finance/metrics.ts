@@ -127,7 +127,9 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const presentCostFields=[costPrimaryField,field('OPERATING_EXPENSE'),field('OTHER_COST')].filter((source):source is string=>Boolean(source));
   const totalCostFromCategories=!ambiguousCostCandidates.length&&!unitCostIncomplete&&presentCostFields.length>0&&costParts.length===presentCostFields.length&&costParts.every(part=>part.value!==null)
    ?{field:costParts.map(part=>part.field).join(', '),value:costParts.reduce((total,part)=>total+(part.value??0),0)}:null;
-  const totalCost=directTotalCost?.value!==null&&directTotalCost?directTotalCost:costDirect?.value!==null&&costDirect?costDirect:totalCostFromCategories;
+  const hasClassifiedCostFields=Boolean(costPrimaryField||operating?.field||otherCost?.field);
+  const totalCost=directTotalCost?.value!==null&&directTotalCost?directTotalCost:hasClassifiedCostFields?totalCostFromCategories:costDirect;
+  if(costDirect&&hasClassifiedCostFields&&!groupNotes.includes('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.'))groupNotes.push('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.');
   const revenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
   const dateFilter=filters.find(filter=>filter.type==='DATE_RANGE');
   const period=dateFilter?.type==='DATE_RANGE'&&dateFilter.end?{start:dateFilter.value,end:dateFilter.end}:null;
