@@ -65,9 +65,11 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     const suggestedMappings=identified.interpretation.fields.map(field=>({sourceField:field.name,proposedConcept:field.concept,confidence:field.confidence,evidence:field.evidence}));
     setDatasetInfo({...found,suggestedMappings});
     const safeExisting=found.confirmedMappings.filter(item=>[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].includes(item.canonicalConcept as never));
+    const automaticSources=new Set(identified.interpretation.confirmedMappings.map(item=>item.sourceField));
+    const existingSources=new Set(safeExisting.map(item=>item.sourceField));
     const inferredFieldChoices=Object.fromEntries([...identified.interpretation.confirmedMappings.filter(item=>item.confidence>=MARKETING_AUTO_MAPPING_CONFIDENCE&&!identified.interpretation.ambiguousFields.includes(item.sourceField)).map(item=>[item.sourceField,item.canonicalConcept]),...safeExisting.map(item=>[item.sourceField,item.canonicalConcept])]);
     setFieldChoices(inferredFieldChoices);
-    const mappings=identified.interpretation.fields.flatMap(field=>{const canonicalConcept=inferredFieldChoices[field.name];return canonicalConcept?[{sourceField:field.name,canonicalConcept}]:[];});
+    const mappings=identified.interpretation.fields.flatMap(field=>{const canonicalConcept=inferredFieldChoices[field.name];return canonicalConcept&&(!automaticSources.has(field.name)||existingSources.has(field.name))?[{sourceField:field.name,canonicalConcept}]:[];});
     const baseRules=found.metricRules??{};
     const existingTimezone=typeof baseRules.timezone==='string'?baseRules.timezone:null;
     const inferredRules={versionId:handoffVersionId,timezone:identified.interpretation.sourceMetadata.timezone??existingTimezone,units:baseRules.units??{}};
@@ -177,9 +179,11 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  async function confirmDomainDetails(){
   if(!canAnalyze||confirming||!datasetInfo||!handoffDatasetId||!handoffVersionId)return;
   if(datasetInfo.latestVersionId!==handoffVersionId){setMessage('The prepared Marketing version changed. Return to Studio and select the current version.');return;}
+  const automaticSources=new Set(identification?.confirmedMappings.map(mapping=>mapping.sourceField)??[]);
+  const existingSources=new Set(datasetInfo.confirmedMappings.filter(item=>[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].includes(item.canonicalConcept as never)).map(item=>item.sourceField));
   const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
    const canonicalConcept=fieldChoices[mapping.sourceField];
-   return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
+   return canonicalConcept&&(!automaticSources.has(mapping.sourceField)||existingSources.has(mapping.sourceField))?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
   });
   setConfirming(true);setMessage('');
   try{
