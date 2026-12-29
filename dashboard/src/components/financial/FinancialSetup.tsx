@@ -10,7 +10,7 @@ import type {DashboardJourneyStage} from '../studio/dashboard-journey-contracts'
 import {financeAutomaticDefaults} from '../../engines/finance/smart-defaults';
 import {correctFinanceField,FINANCE_FIELD_ROLES,type FinanceFieldInterpretation,type FinanceFieldRole,type FinanceInterpretation} from '../../engines/finance/interpret';
 
-type FinanceOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string;evidence?:string[];warnings?:string[]};
+type FinanceOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string;evidence?:string[];warnings?:string[];lineage?:{currency?:string|null}};
 type FinanceAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:FinanceOutcome[]}|null;
 type FinanceJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;requiredQuestionsUnanswered?:string[];upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
 type FinanceDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null;grainSuggestion:{kind:string;confidence:number;evidence:string[];confirmationRequired:true}|null};
