@@ -79,7 +79,8 @@ export type FinanceInterpretation={
  version:1;fields:FinanceFieldInterpretation[];autoConfirmedMappings:{sourceField:string;canonicalConcept:FinanceFieldRole;confidence:number;evidence:string[];confirmationSource?:'AUTO'|'USER'}[];
  confirmedMappings:{sourceField:string;canonicalConcept:FinanceFieldRole;confidence:number;evidence:string[];confirmationSource?:'AUTO'|'USER'}[];
  rowGrain:{level:'LINE_ITEM'|'DOCUMENT'|'TRANSACTION'|'RECORD'|'UNKNOWN';keyFields:string[];evidence:string};
- transactionRelationships:{parentField:string;childField:string;relationship:'ONE_TO_ONE'|'ONE_TO_MANY'|'MANY_TO_ONE'|'MANY_TO_MANY'|'UNKNOWN';parentCount:number;childCount:number;evidence:string}[];\n reportingPeriod:{dateFields:string[];primaryDateField:string|null;start:string|null;end:string|null;coverageDays:number|null;evidence:string};
+ transactionRelationships:{parentField:string;childField:string;relationship:'ONE_TO_ONE'|'ONE_TO_MANY'|'MANY_TO_ONE'|'MANY_TO_MANY'|'UNKNOWN';parentCount:number;childCount:number;evidence:string}[];
+ reportingPeriod:{dateFields:string[];primaryDateField:string|null;start:string|null;end:string|null;coverageDays:number|null;evidence:string};
  currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';evidence:string};
  repeatedDocumentTotals:{fields:string[];documentField:string|null;repeatedFields:string[];evidence:string[]};
  warnings:string[];notes:string[];
