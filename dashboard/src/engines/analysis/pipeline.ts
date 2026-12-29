@@ -94,11 +94,11 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
    if(operationsEvidence.repeatedTotals.length)
     warnings.push({code:'OPERATIONS_REPEATED_TOTALS',message:operationsEvidence.repeatedTotals.length+' potential repeated work-order aggregate values were identified. Affected measures are withheld only where detail identifiers establish repetition.'});
    if(!operationsEvidence.populationRelationships.labor.compatible)
-    warnings.push({code:'OPERATIONS_LABOR_POPULATION_LIMITED',message:'No complete workforce key establishes a distinct labor population. Productivity is evaluated only from complete co-observed work and labor records.'});
+    warnings.push({code:'OPERATIONS_LABOR_POPULATION_LIMITED',message:'No complete workforce key establishes a compatible labor population. Productivity is unavailable unless workforce and completed-work records can be related safely.'});
    if(!operationsEvidence.populationRelationships.cycle.compatible)
-    warnings.push({code:'OPERATIONS_CYCLE_POPULATION_LIMITED',message:'No complete work-scope key establishes a distinct cycle-time population. Cycle time is evaluated only from complete co-observed duration and completed-work records.'});
+    warnings.push({code:'OPERATIONS_CYCLE_POPULATION_LIMITED',message:'No complete work-scope key establishes a compatible cycle-time population. Average cycle time is unavailable unless duration and completed-work records can be related safely.'});
    if(!operationsEvidence.populationRelationships.inspection.compatible)
-    warnings.push({code:'OPERATIONS_INSPECTION_POPULATION_LIMITED',message:'No complete inspection/lot/batch key establishes a distinct inspection population. Defect rate additionally requires explicit defective-unit field semantics.'});
+    warnings.push({code:'OPERATIONS_INSPECTION_POPULATION_LIMITED',message:'No complete inspection/lot/batch key establishes a compatible inspection population. Defect rate is unavailable unless defective and inspected-unit records can be related safely.'});
   }
  }
  const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,warnings,sourceRows:prepared.rawRows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
