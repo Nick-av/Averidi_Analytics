@@ -104,7 +104,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  });
  const closeRevenue=(left:number,right:number)=>Math.abs(left-right)<=Math.max(0.01,Math.max(Math.abs(left),Math.abs(right))*0.000001);
  const matchesRevenue=(expected:(row:DashboardRow)=>number|null)=>Boolean(reportedField&&data.rows.length&&data.rows.every(row=>{const actual=rowNumber(row,reportedField),value=expected(row);return actual!==null&&value!==null&&closeRevenue(actual,value);}));
- const grossMatches=Boolean(schema.grainKeys.some(key=>key.unique)&&grossField&&reportedField&&matchesRevenue(row=>rowNumber(row,grossField)));
+ const grossMatches=Boolean(grossField&&reportedField&&(grossField===reportedField||schema.grainKeys.some(key=>key.unique)&&matchesRevenue(row=>rowNumber(row,grossField))));
  const netMatches=Boolean(schema.grainKeys.some(key=>key.unique)&&grossField&&reportedField&&adjustmentsComplete&&matchesRevenue(row=>{
   const gross=rowNumber(row,grossField);if(gross===null)return null;
   return gross+adjustmentFields.reduce((total,field)=>total+(rowNumber(row,field)??0)*(adjustmentFactors.get(field)??0),0);
