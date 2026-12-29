@@ -9,7 +9,7 @@ import {dashboardBusinessDay} from '../metrics/business-period';
 import {analysisComparisonPeriods,effectiveAnalysisFilters} from '../analysis/query-contracts';
 import {interpretFinance} from './interpret';
 
-export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[]};
+export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[];currencyLabel?:string};
 const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Number.isFinite(row[field])?row[field] as number:null;
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
 const monetaryConcepts=['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'];
@@ -89,7 +89,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const emit=(key:string,value:number|null,sourceFields:(string|null|undefined)[],reason:string|null,format?:'COUNT'|'CURRENCY'|'PERCENT')=>{
    const definition={...financeDefinition(key),...(format?{format}: {})};
    const warnings=[...notes];
-   outcomes.push({key:definition.key,status:value!==null&&Number.isFinite(value)?'READY':'UNAVAILABLE',value:value!==null&&Number.isFinite(value)?value:null,reason:value!==null&&Number.isFinite(value)?null:reason??'The supplied data does not support this measure independently.',definition,lineage:lineage(sourceFields),evidence:[...interpreted.fields.filter(item=>item.role&&sourceFields.some(source=>source===item.sourceField)).flatMap(item=>item.evidence),currency?'Currency group: '+currency+'.':group.currencyRaw?'Unrecognized currency value group: '+group.currencyRaw+'.':'Currency not established; amount is not assigned a currency.'],warnings});
+   outcomes.push({key:definition.key,status:value!==null&&Number.isFinite(value)?'READY':'UNAVAILABLE',value:value!==null&&Number.isFinite(value)?value:null,reason:value!==null&&Number.isFinite(value)?null:reason??'The supplied data does not support this measure independently.',definition,lineage:lineage(sourceFields),...(group.currencyRaw&&!currency?{currencyLabel:group.currencyRaw}:{}),evidence:[...interpreted.fields.filter(item=>item.role&&sourceFields.some(source=>source===item.sourceField)).flatMap(item=>item.evidence),currency?'Currency group: '+currency+'.':group.currencyRaw?'Unrecognized currency value group: '+group.currencyRaw+'.':'Currency not established; amount is not assigned a currency.'],warnings});
   };
   emit('RECORDED_REVENUE',recorded?.value??null,[recorded?.field],recorded?'': 'No unique complete recorded-revenue field was identified.');
   emit('REVENUE',recorded?.value??null,[recorded?.field],recorded?'':'No unique complete recorded-revenue field was identified.');
@@ -97,7 +97,9 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   emit('NET_REVENUE',netRevenue?.value??null,[netRevenue?.field],netRevenue?'':'Net revenue was not supplied as a distinct source measure.');
   emit('DISCOUNTS',discount?.value??null,[discount?.field],discount?'':'No separate discount amount was supplied.');
   emit('REFUNDS',refund?.value??null,[refund?.field],refund?'':'No separate refund amount was supplied.');
-  emit('RETURNS',returnAmount?.value??returnQuantity?.value??null,[returnAmount?.field??returnQuantity?.field],returnAmount||returnQuantity?'':'No return amount or returned quantity was supplied.',returnAmount?'CURRENCY':'COUNT');
+  const returnsValue=returnAmount?.value??returnQuantity?.value??null;
+  const returnsField=returnAmount?.value!==null&&returnAmount?returnAmount.field:returnQuantity?.field;
+  emit('RETURNS',returnsValue,[returnsField],returnAmount||returnQuantity?'':'No return amount or returned quantity was supplied.',returnAmount?.value!==null&&returnAmount?'CURRENCY':'COUNT');
   emit('TAX',tax?.value??null,[tax?.field],tax?'':'No separate tax amount was supplied.');
   emit('SHIPPING',shipping?.value??null,[shipping?.field],shipping?'':'No separate shipping amount was supplied.');
   emit('COGS',cogs?.value??null,[cogs?.field],cogs?'':'COGS was not separately identified.');
@@ -109,8 +111,9 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   emit('GROSS_MARGIN',grossProfit!==null&&revenueBasis?.value?grossProfit/revenueBasis.value:null,[revenueBasis?.field,cogs?.field],grossProfit!==null&&revenueBasis?.value?'':'Gross margin requires supported gross profit and a non-zero matching revenue basis.');
   const operatingProfit=grossProfit!==null&&operating?.value!==null&&operating?grossProfit-operating.value:null;
   emit('OPERATING_PROFIT',operatingProfit,[revenueBasis?.field,cogs?.field,operating?.field],operatingProfit!==null?'':'Operating profit requires gross profit and separately identified operating expenses.');
-  const profit=recorded?.value!==null&&recorded&&totalCost?.value!==null&&totalCost?recorded.value-totalCost.value:null;
-  emit('PROFIT',profit,[recorded?.field,totalCost?.field],profit!==null?'':'Profit using recorded costs requires recorded revenue and total cost.');
+  const profitRevenue=recorded?.value!==null&&recorded?recorded:netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
+  const profit=profitRevenue?.value!==null&&profitRevenue&&totalCost?.value!==null&&totalCost?profitRevenue.value-totalCost.value:null;
+  emit('PROFIT',profit,[profitRevenue?.field,totalCost?.field],profit!==null?'':'Profit using recorded costs requires a supported revenue measure and total cost.');
  }
  if(!selectedGroups.length){
   for(const definition of FINANCE_METRIC_DEFINITIONS)outcomes.push({key:definition.key,status:'UNAVAILABLE',value:null,reason:'No rows match the selected filters.',definition,lineage:{datasetVersionId:versionId,fields:[],rowCount:0,period:null,currency:null,definitionVersion:'finance-independent-v2',filters},evidence:[],warnings:notes});
