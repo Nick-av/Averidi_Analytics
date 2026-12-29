@@ -195,7 +195,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   emit('GROSS_MARGIN',grossProfit!==null&&supportedRevenueBasis?.value?grossProfit/supportedRevenueBasis.value:null,[supportedRevenueBasis?.field,cogs?.field],grossProfit!==null&&supportedRevenueBasis?.value?'':'Gross margin requires supported gross profit and a non-zero matching revenue basis.');
   const operatingProfit=grossProfit!==null&&operating?.value!==null&&operating?grossProfit-operating.value:null;
   emit('OPERATING_PROFIT',operatingProfit,[supportedRevenueBasis?.field,cogs?.field,operating?.field],operatingProfit!==null?'':'Operating profit requires gross profit and separately identified operating expenses.');
-  const profitRevenue=netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue?.value!==null&&grossRevenue?grossRevenue:interpreted.revenueBasis.taxShippingIncluded===true?null:recorded;
+  const profitRevenue=netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue?.value!==null&&grossRevenue?grossRevenue:(interpreted.revenueBasis.taxIncluded===true||interpreted.revenueBasis.shippingIncluded===true)?null:recorded;
   const profitCost=totalCost?.value!==null&&totalCost?totalCost:!hasClassifiedCostFields?costDirect:null;
   const profit=profitRevenue?.value!==null&&profitRevenue&&profitCost?.value!==null&&profitCost?profitRevenue.value-profitCost.value:null;
   emit('PROFIT',profit,[profitRevenue?.field,profitCost?.field],profit!==null?'':'Profit using recorded costs requires a supported revenue measure and a compatible recorded-cost measure.');
