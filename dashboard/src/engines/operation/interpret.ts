@@ -188,6 +188,12 @@ export function interpretOperations(data:DashboardPreparedData,overrides:Record<
    }
    if(candidate.concept==='IDENTIFIER'&&!unique){score=Math.min(score,82);evidence+=' Values are not a complete unique key in this prepared version.';}
    if(['ORDER','INVOICE','LINE_ITEM','PRODUCT','CUSTOMER','CATEGORY','GEOGRAPHY','STATUS'].includes(candidate.concept)&&!complete){score=Math.min(score,84);evidence+=' The dimension contains missing values.';}
+   // A single, specific operational measure phrase can be auto-mapped when the prepared
+   // values independently validate its numeric/count shape. Semantic basis checks (cycle
+   // duration and distinct defective units) remain separate metric-level safeguards.
+   if(score===88&&['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED'].includes(candidate.concept)&&column.dataType==='NUMBER'&&complete&&values.every(numeric)&&values.every(value=>(value as number)>=0)&&(!countConcepts.has(candidate.concept)||values.every(value=>Number.isSafeInteger(value as number)))){
+    score=92;evidence+=' The specific Operations measure phrase is supported by complete, nonnegative prepared numeric values and can be mapped automatically; its metric-specific semantic checks remain in force.';
+   }
    return {concept:candidate.concept,confidence:Math.max(0,Math.min(1,score/100)),evidence};
   });
   const allowedConcepts=new Set<string>([...OPERATIONS_BASE_FIELD_CONCEPTS,...OPERATIONS_FIELD_CONCEPTS]);
