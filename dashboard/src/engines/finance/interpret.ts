@@ -165,9 +165,9 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
   }
  }
  const statusFields=find('STATUS');
- const cancellationCandidates=statusFields.map(field=>({field,values:[...new Set(data.rows.map(row=>present(row[field.sourceField])?String(row[field.sourceField]).trim().toLowerCase():'').filter(Boolean))]})).filter(item=>item.values.some(value=>/^(cancelled|canceled|void|voided|deleted|rejected)$/.test(value)));
+ const cancellationCandidates=statusFields.map(field=>({field,values:[...new Set(data.rows.map(row=>present(row[field.sourceField])?String(row[field.sourceField]).trim().toLowerCase():'').filter(Boolean))]})).filter(item=>item.values.some(value=>/^(cancelled|canceled|void|voided|deleted)(?:$|[\\s:_-])/.test(value)));
  const cancellationField=cancellationCandidates.length===1?cancellationCandidates[0].field.sourceField:null;
- const excludedStatuses=cancellationField?cancellationCandidates[0].values.filter(value=>/^(cancelled|canceled|void|voided|deleted|rejected)$/.test(value)):[];
+ const excludedStatuses=cancellationField?cancellationCandidates[0].values.filter(value=>/^(cancelled|canceled|void|voided|deleted)(?:$|[\\s:_-])/.test(value)):[];
  const excludedRows=cancellationField?data.rows.filter(row=>excludedStatuses.includes(String(row[cancellationField]??'').trim().toLowerCase())).length:0;
  const cancellation:FinanceInterpretation['cancellation']={statusField:cancellationField,excludedStatuses,excludedRows,evidence:cancellationField?'Rows marked '+excludedStatuses.join(', ')+' are excluded from financial aggregations; refunded and returned statuses are not treated as cancellations.':statusFields.length?'Status values do not establish one unambiguous cancellation field.':'No status field was established for cancellation handling.'};
  const recordedField=find('RECORDED_REVENUE')[0]?.sourceField??find('REVENUE')[0]?.sourceField??null;
@@ -215,7 +215,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const revenueBasis:FinanceInterpretation['revenueBasis']={recordedField,recordedMatches,taxIncluded,shippingIncluded,taxShippingIncluded,evidence:recordedMatches!=='UNKNOWN'?'Recorded revenue matches the directly identified '+recordedMatches.toLowerCase()+' revenue field on every active row.':taxIncluded===true||shippingIncluded===true?'Row-level reconciliation establishes that recorded revenue includes '+[taxIncluded===true?'tax':null,shippingIncluded===true?'shipping':null].filter(Boolean).join(' and ')+'.':taxIncluded===false||shippingIncluded===false?'Row-level reconciliation establishes that at least one separately recorded tax/shipping amount is excluded from recorded revenue.':'Recorded revenue inclusion is not established by complete row-level reconciliation; it remains a recorded amount without an assumed gross/net basis.'};
  const warnings:string[]=[];
  if(rowGrain.level==='UNKNOWN')warnings.push('Row grain could not be established from a complete unique key.');
- if(cancellation.excludedRows)warnings.push(cancellation.excludedRows+' cancelled/voided rows are excluded from Finance totals.');
+ if(cancellation.excludedRows)warnings.push(cancellation.excludedRows+' cancelled/voided/deleted rows are excluded from Finance totals.');
  if(revenueBasis.recordedMatches==='UNKNOWN')warnings.push(revenueBasis.evidence);
  if(repeated.length)warnings.push('Repeated document-level monetary values were detected. Affected totals are withheld unless the source row relationship proves safe aggregation.');
  if(currency.mode==='MULTI')warnings.push('Multiple currencies are present. Financial totals must remain separated by currency.');
