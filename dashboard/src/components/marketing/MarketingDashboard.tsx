@@ -9,6 +9,7 @@ import styles from './MarketingDashboard.module.css';
 
 const MARKETING_METRICS = [
   { key: 'MARKETING_SPEND', label: 'Marketing spend' },
+  { key: 'MARKETING_CONVERSIONS', label: 'Conversions' },
   { key: 'ATTRIBUTED_REVENUE', label: 'Attributed revenue' },
   { key: 'ATTRIBUTED_CONVERSIONS', label: 'Attributed conversions' },
   { key: 'MARKETING_CONVERSION_RATE', label: 'Conversion rate' },
@@ -96,7 +97,7 @@ export default function MarketingDashboard({ data, title, locale = 'en-US', load
       {data ? <>
         <div className={styles.quality}>
           <span>{data.analysis.quality.selectedRows.toLocaleString(locale)} selected source rows</span>
-          <span>Reporting currency: {outcomes.find(item => item.lineage.currency)?.lineage.currency ?? 'Not confirmed'}</span>
+          <span>Reporting currency: {[...new Set(outcomes.map(item => item.lineage.currency).filter((value): value is string => Boolean(value)))].join(', ') || 'Not established'}</span>
           <span>Calculation quality: {data.analysis.quality.status}</span>
           <span>Attribution: {attributionReady ? 'Source-reported metrics available' : 'Not confirmed / unavailable'}</span>
         </div>
