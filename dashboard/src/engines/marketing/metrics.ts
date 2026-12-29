@@ -20,7 +20,12 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
   :projected;
  return MARKETING_METRIC_DEFINITIONS.map(definition=>{
   const concepts=definition.requires.map(concept=>definition.key==='MARKETING_REPORTED_REVENUE'&&concept==='REVENUE'&&eligibleMetricMappings(ctx.mappings,'REVENUE').length===0&&eligibleMetricMappings(ctx.mappings,'PRE_DISCOUNT_SALES').length===1?'PRE_DISCOUNT_SALES':concept);
-  const mappings=concepts.map(concept=>eligibleMetricMappings(ctx.mappings,concept));
+  const mappings=concepts.map(concept=>{
+   const candidates=eligibleMetricMappings(ctx.mappings,concept);
+   if(concept!=='MARKETING_CONVERSIONS')return candidates;
+   if(definition.key==='ATTRIBUTED_CONVERSIONS')return candidates.filter(mapping=>mapping.sourceField===interpretation.attribution.conversionField);
+   return candidates.filter(mapping=>mapping.sourceField!==interpretation.attribution.conversionField);
+  });
   const fields=mappings.flatMap(list=>list.map(item=>item.sourceField));
   const evidenceFields=[...(ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')?[ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')!.sourceField]:[]),...(definition.requires.includes('MARKETING_SPEND')&&interpretation.spendAggregation.status==='DEDUPLICATED'?[campaignField,dateField,ctx.mappings.find(mapping=>mapping.canonicalConcept==='IDENTIFIER'&&/conversion|event/i.test(mapping.sourceField))?.sourceField]:[])].filter((field):field is string=>Boolean(field));
   const lineage={datasetVersionId:ctx.versionId,fields:[...new Set([...fields,...evidenceFields])],rowCount:ctx.rows.length,period:null,currency:ctx.currency,definitionVersion:dashboardDomainMetricGovernanceVersion(definition,"marketing",policy)+"-marketing-v2-"+(interpretation.attribution.revenueField??'no-attributed-revenue')+"-"+(interpretation.attribution.conversionField??'no-attributed-conversions')+"-"+String(interpretation.spendAggregation.status)+"-"+String(interpretation.spendAggregation.deduplicatedGroups),filters:ctx.appliedFilters??[]};
