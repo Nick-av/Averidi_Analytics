@@ -21,6 +21,7 @@ const FINANCE_METRICS = [
   { key: 'COST', label: 'Recorded cost' },
   { key: 'TOTAL_COST', label: 'Total cost' },
   { key: 'OPERATING_EXPENSES', label: 'Operating expenses' },
+  { key: 'OTHER_COST', label: 'Other costs' },
   { key: 'GROSS_PROFIT', label: 'Gross profit' },
   { key: 'GROSS_MARGIN', label: 'Gross margin' },
   { key: 'OPERATING_PROFIT', label: 'Operating profit' },
