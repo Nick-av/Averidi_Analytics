@@ -51,6 +51,7 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
     presentationWidgets.push(widget);
   };
   const ready=(key:string)=>analysis.outcomes.find(item=>item.key===key)?.status==='READY';
+  if(ready('MARKETING_CAC'))appendMarketingPanel({id:'marketing-cac-kpi',kind:'KPI',metricKey:'MARKETING_CAC',title:'Customer acquisition cost (CAC)',visible:true,order:presentationWidgets.length});
   if(dateField&&confirmation.metricRules.timezone){
    for(const [key,id] of [['MARKETING_SPEND','marketing-spend-trend'],['MARKETING_CONVERSIONS','marketing-reported-conversions-trend'],['MARKETING_REPORTED_REVENUE','marketing-reported-revenue-trend'],['ATTRIBUTED_REVENUE','marketing-attributed-revenue-trend'],['ATTRIBUTED_CONVERSIONS','marketing-attributed-conversions-trend']] as const){
     const metric=analysis.outcomes.find(item=>item.key===key);
