@@ -134,7 +134,7 @@ export default function FinanceDashboard({ data, title, locale = 'en-US', loadin
           {breakdowns.length ? <h3 style={{ gridColumn: '1 / -1' }}>Financial breakdowns</h3> : null}
           {breakdowns.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><FinanceBreakdownPanel widget={widget} locale={locale}/></DashboardLayoutItem>)}
         </DashboardLayoutGrid>
-        {(() => { const notes = [...new Set([...(data.analysis.notes ?? []), ...outcomes.flatMap(item => item.warnings ?? [])])]; return notes.length ? <section className={styles.panel} aria-label="Finance dataset notes"><h3>Dataset notes</h3><ul>{notes.map((note, index) => <li key={index}>{note}</li>)}</ul></section> : null; })()}
+        {(() => { const notes = [...new Set([...(data.analysis.notes ?? []), ...outcomes.flatMap(item => item.notes ?? item.warnings ?? [])])]; return notes.length ? <section className={styles.panel} aria-label="Finance dataset notes"><h3>Dataset notes</h3><ul>{notes.map((note, index) => <li key={index}>{note}</li>)}</ul></section> : null; })()}
         <section className={styles.panel} aria-label="Finance calculation safeguards">
           <h3>Finance calculation safeguards</h3>
           <p>Calculation quality: {data.analysis.quality.status}. Finance calculates each supported measure independently, separates currency totals and withholds only measures affected by incomplete values or repeated document totals.</p>
