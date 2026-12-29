@@ -81,7 +81,7 @@ export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:Mark
  for(const row of ctx.rows){const raw=row[currencyField],value=typeof raw==='string'?raw.trim().toUpperCase():'';if(value)rawCurrencies.add(value);const key=!value?'__MISSING__':/^[A-Z]{3}$/.test(value)?value:'__UNRECOGNIZED__';groups.set(key,[...(groups.get(key)??[]),row]);}
  if(!groups.size)return calculateMarketingCurrencyGroup({...ctx,currency:null,currencyMode:'UNSPECIFIED'},policy,interpretation);
  const multipleRawCurrencies=rawCurrencies.size>1;
- return [...groups.entries()].flatMap(([key,rows])=>{const validCurrency=/^[A-Z]{3}$/.test(key);return calculateMarketingCurrencyGroup({...ctx,rows,currency:validCurrency?key:null,currencyMode:validCurrency?'SINGLE':multipleRawCurrencies?'MULTI':'UNSPECIFIED'},policy);});
+ return [...groups.entries()].flatMap(([key,rows])=>{const validCurrency=/^[A-Z]{3}$/.test(key);return calculateMarketingCurrencyGroup({...ctx,rows,currency:validCurrency?key:null,currencyMode:validCurrency?'SINGLE':multipleRawCurrencies?'MULTI':'UNSPECIFIED'},policy,interpretation);});
 }
 
 /** Domain entry point that accepts only Marketing-owned policy and its metric context. */
