@@ -40,10 +40,18 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
   if(fields.some(field=>affectedFields.has(field)))return fail('Unresolved duplicate source rows affect a field required by this measure. Independent Marketing measures remain available.','UNAVAILABLE');
   if(definition.requires.some(field=>field==="MARKETING_SPEND")&&interpretation.spendAggregation.status==='AMBIGUOUS')
    return fail("Repeated campaign spend was detected, but the available campaign/date/conversion relationships do not prove which rows share one spend record. No repeated values were silently removed.","UNAVAILABLE");
-  const monetaryMetric=['MARKETING_SPEND','MARKETING_REPORTED_REVENUE','ATTRIBUTED_REVENUE','MARKETING_ROAS','MARKETING_ROI'].includes(definition.key);
+  const monetaryMetric=['MARKETING_SPEND','MARKETING_REPORTED_REVENUE','ATTRIBUTED_REVENUE','MARKETING_ROAS','MARKETING_ROI','MARKETING_CAC'].includes(definition.key);
   if(monetaryMetric&&(interpretation.currency.conflict||ctx.currencyMode==='MULTI'&&!interpretation.currency.field||Boolean(interpretation.currency.field)&&(!ctx.currency||ctx.currencyMode!=='SINGLE')))return fail('Currency for these rows is missing, ambiguous or conflicts with source currency evidence. Monetary values are withheld for this currency group; independent non-monetary metrics remain available.','UNAVAILABLE');
   if(definition.key==='ATTRIBUTED_REVENUE'&&!interpretation.attribution.revenueField)return fail("Source-reported attributed revenue was not established. Generic revenue and campaign/channel co-occurrence are not treated as attribution.","UNAVAILABLE");
   if(definition.key==='ATTRIBUTED_CONVERSIONS'&&!interpretation.attribution.conversionField)return fail("Source-reported attributed conversions were not established. Generic conversions remain available as a separate measure.","UNAVAILABLE");
+  if(definition.key==='MARKETING_CAC'){
+   const population=interpretation.acquisitionPopulation;
+   if(population.status!=='SAFE'||!population.sourceAttributed||!population.acquisitionField||!population.entityField)return fail(population.evidence||'Source-attributed unique new-customer evidence is not established. CAC is unavailable; other Marketing metrics remain available.','UNAVAILABLE');
+   if(interpretation.spendAggregation.status==='AMBIGUOUS'||interpretation.spendAggregation.status==='NOT_PRESENT')return fail('Marketing spend is missing or its repeated-row relationship is ambiguous. CAC is unavailable without a supported spend total.','UNAVAILABLE');
+   const acquisitionMapping=eligibleMetricMappings(ctx.mappings,'MARKETING_ACQUISITIONS');
+   const customerMapping=eligibleMetricMappings(ctx.mappings,'CUSTOMER');
+   if(acquisitionMapping.length!==1||acquisitionMapping[0].sourceField!==population.acquisitionField||customerMapping.length!==1||customerMapping[0].sourceField!==population.entityField)return fail('The source-attributed acquisition count and unique customer identity do not match the independently inferred Marketing population. CAC is unavailable.','UNAVAILABLE');
+  }
   const totals=new Map<string,number>();
   for(const [index,concept] of concepts.entries()){
    let sum=0;
@@ -51,7 +59,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
    const fractionalConversionsSupported=concept==='MARKETING_CONVERSIONS'&&interpretation.sourceMetadata.provider==='GOOGLE_ADS'&&selectedConversionField===interpretation.attribution.conversionField;
    for(const row of concept==='MARKETING_SPEND'?spendRows:projected){
     const n=row[concept];
-    if(typeof n!=="number"||!Number.isFinite(n)||n<0||(["MARKETING_LEADS","MARKETING_ACQUISITIONS"].includes(concept)&&!Number.isSafeInteger(n))||(concept==='MARKETING_CONVERSIONS'&&!Number.isSafeInteger(n)&&!fractionalConversionsSupported))
+    if(typeof n!=="number"||!Number.isFinite(n)||n<0||(["MARKETING_LEADS","MARKETING_ACQUISITIONS"].includes(concept)&&!Number.isSafeInteger(n))||(definition.key==='MARKETING_CAC'&&concept==='MARKETING_ACQUISITIONS'&&n!==0&&n!==1)||(concept==='MARKETING_CONVERSIONS'&&!Number.isSafeInteger(n)&&!fractionalConversionsSupported))
      return fail("Marketing figures must be complete, nonnegative and finite; counts must be whole numbers unless the source-reported Google Ads conversion measure supports fractional attribution.","UNAVAILABLE");
     sum+=n;
     if(concept==='MARKETING_ACQUISITIONS'&&!Number.isSafeInteger(sum))return fail('Acquisition count exceeds supported whole-number precision.','UNAVAILABLE');
@@ -64,6 +72,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
   const reportedRevenue=totals.get("REVENUE")??0;
   const conversions=totals.get("MARKETING_CONVERSIONS")??0;
   const leads=totals.get("MARKETING_LEADS")??0;
+  const acquisitions=totals.get("MARKETING_ACQUISITIONS")??0;
   if(definition.key==="MARKETING_CONVERSION_RATE"&&conversions>leads)return fail("Conversions exceed leads; check source scope and row relationships.","UNAVAILABLE");
   let value:number|null=null;
   switch(definition.key){
@@ -75,6 +84,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
    case "MARKETING_CONVERSION_RATE":value=leads>0?conversions/leads:null;break;
    case "MARKETING_ROAS":value=spend>0?revenue/spend:null;break;
    case "MARKETING_ROI":value=spend>0?(revenue-spend)/spend:null;break;
+   case "MARKETING_CAC":value=acquisitions>0?spend/acquisitions:null;break;
   }
   if(value===null||!Number.isFinite(value))return fail("Metric cannot be calculated with a zero denominator or invalid inputs.","UNAVAILABLE");
   return {key:definition.key,definition,status:"READY",value,reason:null,lineage};
