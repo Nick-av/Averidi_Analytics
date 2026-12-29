@@ -40,6 +40,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  for(const mapping of suppliedMappings)if(mappingBySource.has(mapping.sourceField))mappingBySource.set(mapping.sourceField,mapping);
  const mappings=[...mappingBySource.values()];
  const field=(...concepts:string[])=>{for(const concept of concepts){const found=uniqueField(mappings,names,[concept]);if(found)return found;}return null;};
+ const measureField=(...concepts:string[])=>{const measureMappings=mappings.filter(mapping=>mapping.role!=='DIMENSION'&&mapping.role!=='IGNORE');for(const concept of concepts){const found=uniqueField(measureMappings,names,[concept]);if(found)return found;}return null;};
  const currencyField=field('CURRENCY');
  const currencyRawValues=currencyField?[...new Set(prepared.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():''))]:[];
  const ambiguousCurrencyCandidates=interpreted.fields.filter(item=>!item.role&&item.alternatives.includes('CURRENCY')&&item.confidence>=0.68&&!item.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected')));
@@ -103,7 +104,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const repeatedFields=new Set<string>(),repeatedNotes:string[]=[];
   if(documentFields.length){
    for(const concept of monetaryConcepts){
-    const source=field(concept);if(!source)continue;
+    const source=measureField(concept);if(!source)continue;
     if(!isDocumentTotalField(source)){
      for(const keyField of documentFields){const byDocument=new Map<string,number[]>();for(const row of rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}const repeated=[...byDocument.values()].some(values=>values.length>1&&values.every(value=>value===values[0]));if(repeated){repeatedFields.add(source);const note=source+' repeats identical values within document groups, but its field name does not establish whether the value is a document total or an equal row-level value; its additive total is withheld rather than guessed.';if(!repeatedNotes.includes(note))repeatedNotes.push(note);break;}}
      continue;
@@ -117,7 +118,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    }
   }
   const groupNotes=[...notes,...repeatedNotes,groupInterpreted.rowGrain.evidence];
-  const sum=(concepts:string[])=>{const source=field(...concepts);return source?{field:source,value:groupInterpreted.rowGrain.level==='UNKNOWN'||duplicateAffectedFields.has(source)||repeatedFields.has(source)?null:sumField(rows,source)}:null;};
+  const sum=(concepts:string[])=>{const source=measureField(...concepts);return source?{field:source,value:groupInterpreted.rowGrain.level==='UNKNOWN'||duplicateAffectedFields.has(source)||repeatedFields.has(source)?null:sumField(rows,source)}:null;};
   const issueFor=(measure:{field:string;value:number|null}|null,label:string,missing:string)=>{if(!measure)return missing;if(duplicateAffectedFields.has(measure.field))return 'Unresolved duplicate rows affect this source field; its additive total is withheld while independent measures remain available.';if(repeatedFields.has(measure.field))return label+' repeats identical values within documents or has an ambiguous repeated-document pattern; its additive total is withheld to prevent double-counting.';if(groupInterpreted.rowGrain.level==='UNKNOWN')return 'Finance could not establish the supplied row grain from the available complete fields; this additive measure cannot be aggregated safely.';if(measure.value===null)return label+' values are incomplete or invalid.';return '';};
   const recordedDirect=sum(['RECORDED_REVENUE']),genericRevenueDirect=sum(['REVENUE']);
   const recorded=recordedDirect?.value!==null&&recordedDirect?recordedDirect:genericRevenueDirect??recordedDirect;
@@ -133,7 +134,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const cogs=sum(['COGS']),operating=sum(['OPERATING_EXPENSE']),otherCost=sum(['OTHER_COST']);
   const costDirect=sum(['COST']);
   const directTotalCost=sum(['TOTAL_COST']);
-  const unitCostField=field('UNIT_COST'),quantityField=field('QUANTITY');
+  const unitCostField=measureField('UNIT_COST'),quantityField=measureField('QUANTITY');
   const unitCostCanAggregate=Boolean(unitCostField&&quantityField&&groupInterpreted.rowGrain.level!=='UNKNOWN'&&!duplicateAffectedFields.has(unitCostField)&&!duplicateAffectedFields.has(quantityField)&&!repeatedFields.has(quantityField)&&rows.every(row=>{const unitCost=amount(row,unitCostField),quantity=amount(row,quantityField);return unitCost!==null&&quantity!==null&&unitCost>=0&&quantity>=0;}));
   const unitCostTotalValue=unitCostCanAggregate&&unitCostField&&quantityField?rows.reduce((total,row)=>total+(amount(row,unitCostField)??0)*(amount(row,quantityField)??0),0):null;
   const unitCostTotal=unitCostField&&quantityField&&unitCostTotalValue!==null?{field:unitCostField+', '+quantityField,value:Number.isFinite(unitCostTotalValue)?unitCostTotalValue:null}:null;
@@ -172,7 +173,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   if(unitCostField&&((costDirect?.value!==null&&costDirect)||(cogs?.value!==null&&cogs))&&!groupNotes.includes('Unit cost was not added separately because a direct cost/COGS measure is already available; this avoids double counting.'))groupNotes.push('Unit cost was not added separately because a direct cost/COGS measure is already available; this avoids double counting.');
   if(unitCostField&&unitCostIncomplete&&!groupNotes.includes('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.'))groupNotes.push('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.');
   const costParts=[cogsOrUnitCost,operating,otherCost].filter((part):part is {field:string;value:number|null}=>Boolean(part));
-  const presentCostFields=[costPrimaryField,field('OPERATING_EXPENSE'),field('OTHER_COST')].filter((source):source is string=>Boolean(source));
+  const presentCostFields=[costPrimaryField,measureField('OPERATING_EXPENSE'),measureField('OTHER_COST')].filter((source):source is string=>Boolean(source));
   const totalCostFromCategories=!ambiguousCostCandidates.length&&!unitCostIncomplete&&presentCostFields.length>0&&costParts.length===presentCostFields.length&&costParts.every(part=>part.value!==null)
    ?{field:costParts.map(part=>part.field).join(', '),value:costParts.reduce((total,part)=>total+(part.value??0),0)}:null;
   const hasClassifiedCostFields=Boolean(directTotalCost?.field||costPrimaryField||operating?.field||otherCost?.field);
