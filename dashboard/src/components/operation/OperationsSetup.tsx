@@ -52,7 +52,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   if(!autoStart||!handoffDatasetId||!handoffVersionId)return;
   setConfirmationLoading(true);
   dashboardAuthenticatedFetch(api+'/datasets',{cache:'no-store'})
-   .then(async response=>{if(!response.ok)throw new Error('Unable to load the prepared dataset details for Operations confirmation.');return response.json() as Promise<{datasets:OperationsDatasetInfo[]}>;})
+   .then(async response=>{if(!response.ok)throw new Error('Unable to load the prepared dataset details for Operations field interpretation.');return response.json() as Promise<{datasets:OperationsDatasetInfo[]}>;})
    .then(async data=>{
     if(!active)return;
     const found=data.datasets.find(item=>item.id===handoffDatasetId);
@@ -81,7 +81,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'OPERATIONS',versionId:handoffVersionId,mappings})});
      if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Operations version changed. Return to Studio and reload the dataset.':'Operations could not save the column meanings.');
      const refreshedResponse=await dashboardAuthenticatedFetch(api+'/datasets',{cache:'no-store'});
-     if(!refreshedResponse.ok)throw new Error('Operations could not reload its saved confirmations after field interpretation.');
+     if(!refreshedResponse.ok)throw new Error('Operations could not reload its saved field mappings after interpretation.');
      const refreshedData=await refreshedResponse.json() as {datasets:OperationsDatasetInfo[]};
      const refreshedDataset=refreshedData.datasets.find(item=>item.id===handoffDatasetId);
      if(!refreshedDataset||refreshedDataset.latestVersionId!==handoffVersionId)throw new Error('The prepared Operations version changed. Return to Studio and reload the dataset.');
@@ -115,7 +115,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   async function readResponse(response:Response){
    const body=await response.json().catch(()=>({}));
    if(!response.ok)throw Error(body.error==='CONFIRMATION_REQUIRED'
-    ?'The analysis service requested an obsolete Operations confirmation. Refresh the prepared dataset and retry.'
+    ?'The current version-bound Operations field configuration is unavailable. Reload the prepared dataset and retry.'
     :customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
    return body;
   }
@@ -144,7 +144,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
      return;
     }
     if(['FAILED','CANCELLED'].includes(currentJob?.status??'')){
-     setMessage('Operations analysis did not finish successfully. Review the prepared data and Operations-specific confirmations here before retrying.');
+     setMessage('Operations analysis did not finish successfully. Review the prepared data and Operations field mappings here before retrying.');
      return;
     }
     setMessage('Waiting for the Operations analysis job to become available…');
