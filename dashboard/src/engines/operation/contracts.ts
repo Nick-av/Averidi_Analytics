@@ -20,17 +20,8 @@ export const OPERATIONS_METRICS=[
  {key:'OPERATIONS_INSPECTED_TOTAL',label:'Inspected units'},
  {key:'OPERATIONS_DEFECT_RATE',label:'Defect rate'},
 ] as const;
-/** Legacy saved Operations flags retained for configuration compatibility; metric eligibility is inferred from prepared records. */
-export const operationsMetricRulesShape = {
-  operationsPeriodConfirmed: z.boolean().optional(),
-  operationsHoursBasisConfirmed: z.boolean().optional(),
-  operationsCycleTimeBasisConfirmed: z.boolean().optional(),
-  operationsErrorsAreDefectiveUnits: z.boolean().optional(),
-  operationsLaborPopulationConfirmed: z.boolean().optional(),
-  operationsCyclePopulationConfirmed: z.boolean().optional(),
-  operationsInspectionPopulationConfirmed: z.boolean().optional(),
-} as const;
-export const operationsMetricRulesSchema = metricRulesBaseSchema.extend(operationsMetricRulesShape).strip().superRefine(addNeutralMetricRuleIssues);
+/** Operations metric eligibility is inferred from prepared records, never saved business answers. */
+export const operationsMetricRulesSchema = metricRulesBaseSchema.strip().superRefine(addNeutralMetricRuleIssues);
 const operationsMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()});
 export const operationsAnalysisConfirmationSchema=z.object({confirmedMappings:z.array(operationsMappingSchema).min(1).max(100),metricRules:operationsMetricRulesSchema}).strict();
 export type OperationsAnalysisConfirmation=z.infer<typeof operationsAnalysisConfirmationSchema>;
