@@ -49,7 +49,7 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   const matched=definition.requires.map(key=>eligibleMetricMappings(ctx.mappings,key));
   const interpretedPeriod=evidence?.periodCoverage.find(item=>item.complete&&item.start&&item.end);
   const dates=ctx.dateField?ctx.rows.map(row=>row[ctx.dateField!]).filter(value=>value!==null&&value!==undefined).map(value=>new Date(String(value))).filter(value=>!Number.isNaN(value.getTime())).sort((left,right)=>left.getTime()-right.getTime()):[];
-  const period=interpretedPeriod?{start:interpretedPeriod.start!,end:interpretedPeriod.end!}:dates.length?{start:dates[0].toISOString().slice(0,10),end:dates[dates.length-1].toISOString().slice(0,10)}:null;
+  const period=dates.length?{start:dates[0].toISOString().slice(0,10),end:dates[dates.length-1].toISOString().slice(0,10)}:interpretedPeriod?{start:interpretedPeriod.start!,end:interpretedPeriod.end!}:null;
   const lineage={datasetVersionId:ctx.versionId,fields:matched.flatMap(items=>items.map(item=>item.sourceField)),rowCount:ctx.rows.length,period,currency:null,definitionVersion:"operations-v2-"+createHash("sha256").update(JSON.stringify({definition,fields:lineageFields(matched)})).digest("hex").slice(0,20),filters:ctx.appliedFilters??[]};
   const reject=(reason:string):MetricOutcome=>({key:definition.key,status:"UNAVAILABLE",value:null,reason,definition,lineage});
   if(ctx.qualityStatus==="FAIL")return reject("Prepared-data duplicate resolution or other blocking data-quality checks failed.");
