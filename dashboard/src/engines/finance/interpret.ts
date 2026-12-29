@@ -85,7 +85,7 @@ export type FinanceInterpretation={
  repeatedDocumentTotals:{fields:string[];documentField:string|null;repeatedFields:string[];evidence:string[]};
  cancellation:{statusField:string|null;excludedStatuses:string[];excludedRows:number;evidence:string};
  revenueBasis:{recordedField:string|null;recordedMatches:'GROSS'|'NET'|'UNKNOWN';taxShippingIncluded:boolean|null;evidence:string};
- warnings:string[];notes:string;
+ warnings:string[];notes:string[];
 };
 export function interpretFinance(data:DashboardPreparedData,overrides:Record<string,FinanceFieldRole>={},overrideSources:Record<string,'AUTO'|'USER'>={}):FinanceInterpretation{
  let fields=identifyFinanceFields(data).map(field=>{
