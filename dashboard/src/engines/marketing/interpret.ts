@@ -25,7 +25,30 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
   confirmedMappings.push({sourceField:field.name,canonicalConcept:field.concept,confidence:field.confidence,evidence:field.evidence});
  }
  const recognized=new Set(confirmedMappings.map(mapping=>mapping.sourceField));
+ const revenueField=fields.find(field=>field.concept==='ATTRIBUTED_REVENUE'&&recognized.has(field.name)&&/attribut|attribution/i.test(field.name))?.name??null;
+ const conversionField=fields.find(field=>field.concept==='MARKETING_CONVERSIONS'&&recognized.has(field.name)&&/attribut|source/i.test(field.name))?.name??null;
+ const attributionEvidence=[...(revenueField?['Source field '+revenueField+' explicitly identifies attributed revenue.']:[]),...(conversionField?['Source field '+conversionField+' explicitly identifies attributed conversions.']:[])];
+ const sourceReported=Boolean(revenueField||conversionField);
+ const spendField=fields.find(field=>field.concept==='MARKETING_SPEND'&&recognized.has(field.name))?.name??null;
+ const campaignField=fields.find(field=>field.concept==='CAMPAIGN'&&recognized.has(field.name))?.name??null;
+ const dateField=fields.find(field=>field.concept==='TIME'&&recognized.has(field.name))?.name??null;
+ const conversionIdField=fields.find(field=>field.concept==='IDENTIFIER'&&/conversion|event/i.test(field.name)&&recognized.has(field.name))?.name??null;
+ let deduplicatedGroups=0,spendStatus:MarketingInterpretation['spendAggregation']['status']=spendField?'SAFE':'NOT_PRESENT';
+ const spendEvidence:string[]=[];
+ if(spendField){
+  const groups=new Map<string,{values:number[];conversionIds:Set<string>;rows:number}>();
+  if(campaignField&&dateField)for(const row of data.rows){const amount=row[spendField],campaign=row[campaignField],date=row[dateField];if(typeof amount!=='number'||!Number.isFinite(amount)||!present(campaign)||!present(date))continue;const key=JSON.stringify([campaign,date]);const group=groups.get(key)??{values:[],conversionIds:new Set<string>(),rows:0};group.values.push(amount);group.rows++;if(conversionIdField&&present(row[conversionIdField]))group.conversionIds.add(String(row[conversionIdField]));groups.set(key,group);}
+  const repeated=[...groups.values()].filter(group=>group.rows>1&&group.values.every(value=>value===group.values[0]));
+  if(repeated.length){const safe=Boolean(conversionIdField)&&repeated.every(group=>group.conversionIds.size===group.rows);if(safe){spendStatus='DEDUPLICATED';deduplicatedGroups=repeated.length;spendEvidence.push('Identical spend repeats within campaign/date groups with a distinct conversion identifier on every row; each spend record is counted once.');}else{spendStatus='AMBIGUOUS';spendEvidence.push('Repeated identical spend was found within campaign/date groups, but distinct conversion identifiers do not establish a safe spend-record relationship. Repeated values are not silently removed.');}}
+  else spendEvidence.push('No identical spend repetition was found within complete campaign/date groups; source spend rows are retained.');
+ }
+ const currencyField=fields.find(field=>field.concept==='CURRENCY'&&recognized.has(field.name))?.name??null;
+ const currencyValues=currencyField?[...new Set(data.rows.map(row=>String(row[currencyField]??'').trim().toUpperCase()).filter(value=>/^[A-Z]{3}$/.test(value)))]:[];
+ const currencyMode:MarketingInterpretation['currency']['mode']=currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED';
  const ambiguousFields=[...new Set([...schema.ambiguousFields,...fields.filter(field=>field.concept!=='UNKNOWN'&&!recognized.has(field.name)&&!overrides[field.name]).map(field=>field.name)])];
  if(ambiguousFields.length)warnings.push('Some candidate fields remain unconfirmed because their meaning, data type, or uniqueness is ambiguous.');
- return {version:1,fields,profiles:schema.profiles,confirmedMappings,ambiguousFields,dateCandidates:schema.dateCandidates,warnings:[...new Set(warnings)],relationships:schema.relationships,grainKeys:schema.grainKeys};
+ return {version:1,fields,profiles:schema.profiles,confirmedMappings,ambiguousFields,dateCandidates:schema.dateCandidates,warnings:[...new Set(warnings)],relationships:schema.relationships,grainKeys:schema.grainKeys,
+  attribution:{sourceReported,revenueField,conversionField,evidence:attributionEvidence.length?attributionEvidence:['No explicit source-attribution field was established; campaign/channel co-occurrence is not attribution evidence.']},
+  spendAggregation:{status:spendStatus,field:spendField,campaignField,dateField,conversionField:conversionIdField,deduplicatedGroups,evidence:spendEvidence},
+  currency:{field:currencyField,values:currencyValues,mode:currencyMode,evidence:currencyField?'Currency inferred from source field '+currencyField+'.':'No reliable source currency field was established; monetary values remain unlabelled.'}};
 }
