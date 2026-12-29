@@ -78,7 +78,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const rows=group.rows,currency=group.currency;
   const sum=(concepts:string[])=>{const source=field(...concepts);return source?{field:source,value:unresolvedDuplicateRows||repeatedFields.has(source)?null:sumField(rows,source)}:null;};
   const issueFor=(measure:{field:string;value:number|null}|null,label:string,missing:string)=>{if(!measure)return missing;if(unresolvedDuplicateRows)return 'Unresolved duplicate source rows prevent safe additive aggregation.';if(repeatedFields.has(measure.field))return label+' repeats identical amounts within documents; its additive total is withheld to prevent double-counting.';if(measure.value===null)return label+' values are incomplete or invalid.';return '';};
-  const recorded=sum(['RECORDED_REVENUE','REVENUE']);
+  const recordedDirect=sum(['RECORDED_REVENUE']),genericRevenueDirect=sum(['REVENUE']);\n  const recorded=recordedDirect??genericRevenueDirect;\n  const revenueAlias=genericRevenueDirect??recordedDirect;
   const grossDirect=sum(['GROSS_REVENUE','GROSS']);
   const netDirect=sum(['NET_REVENUE']);
   const discount=sum(['DISCOUNT']),refund=sum(['REFUND']),returnAmount=sum(['RETURN_AMOUNT']);
@@ -122,7 +122,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    outcomes.push({key:definition.key,status:value!==null&&Number.isFinite(value)?'READY':'UNAVAILABLE',value:value!==null&&Number.isFinite(value)?value:null,reason:value!==null&&Number.isFinite(value)?null:reason??'The supplied data does not support this measure independently.',definition,lineage:lineage(sourceFields,unit),...(group.currencyRaw&&!currency?{currencyLabel:group.currencyRaw}:{}),evidence:[...interpreted.fields.filter(item=>item.role&&sourceFields.filter((source):source is string=>Boolean(source)).some(source=>source.split(', ').includes(item.sourceField))).flatMap(item=>item.evidence),currency?'Currency group: '+currency+'.':group.currencyRaw?'Unrecognized currency value group: '+group.currencyRaw+'.':'Currency not established; amount is not assigned a currency.'],warnings});
   };
   emit('RECORDED_REVENUE',recorded?.value??null,[recorded?.field],issueFor(recorded,'Recorded revenue','No unique recorded-revenue field was identified.'));
-  emit('REVENUE',recorded?.value??null,[recorded?.field],issueFor(recorded,'Recorded revenue','No unique recorded-revenue field was identified.'));
+  emit('REVENUE',revenueAlias?.value??null,[revenueAlias?.field],issueFor(revenueAlias,'Revenue','No unique revenue field was identified.'));
   emit('GROSS_REVENUE',grossRevenue?.value??null,[grossRevenue?.field],issueFor(grossRevenue,'Gross revenue','Gross revenue was not supplied and could not be safely derived.'));
   emit('NET_REVENUE',netRevenue?.value??null,[netRevenue?.field],issueFor(netRevenue,'Net revenue','Net revenue was not supplied as a distinct source measure.'));
   emit('DISCOUNTS',discount?.value??null,[discount?.field],issueFor(discount,'Discount','No separate discount amount was supplied.'));
