@@ -36,6 +36,7 @@ export const financeInterpretationSchema=z.object({
  autoConfirmedMappings:z.array(z.object({sourceField:z.string(),canonicalConcept:z.string(),confidence:z.number(),evidence:z.array(z.string()),confirmationSource:z.enum(['AUTO','USER']).optional()})),
  confirmedMappings:z.array(z.object({sourceField:z.string(),canonicalConcept:z.string(),confidence:z.number(),evidence:z.array(z.string()),confirmationSource:z.enum(['AUTO','USER']).optional()})),
  rowGrain:z.object({level:z.enum(["LINE_ITEM","DOCUMENT","TRANSACTION","RECORD","UNKNOWN"]),keyFields:z.array(z.string()),evidence:z.string()}),
+ reportingPeriod:z.object({dateFields:z.array(z.string()),primaryDateField:z.string().nullable(),start:z.string().nullable(),end:z.string().nullable(),coverageDays:z.number().nullable(),evidence:z.string()}),
  currency:z.object({field:z.string().nullable(),values:z.array(z.string()),mode:z.enum(["SINGLE","MULTI","UNSPECIFIED"]),evidence:z.string()}),
  repeatedDocumentTotals:z.object({fields:z.array(z.string()),documentField:z.string().nullable(),repeatedFields:z.array(z.string()),evidence:z.array(z.string())}),
  warnings:z.array(z.string()),notes:z.array(z.string()),
