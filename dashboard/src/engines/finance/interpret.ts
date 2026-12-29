@@ -33,7 +33,7 @@ const aliases:Record<FinanceFieldRole,string[]>={
  RETURN_QUANTITY:['return quantity','returned quantity','returned units','return qty'],
  TAX:['tax','tax amount','vat amount','sales tax','gst amount'],
  SHIPPING:['shipping amount','shipping charge','delivery charge','freight amount'],
- CURRENCY:['currency','currency code','transaction currency','invoice currency'],
+ CURRENCY:['currency','currency code','currency iso code','iso currency code','currency name','currency type','currency symbol','reporting currency','transaction currency','invoice currency'],
  IDENTIFIER:['identifier','unique id','record identifier','record id','row id','reference','reference number','document id'],
  IGNORE:[]
 };
