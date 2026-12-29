@@ -56,7 +56,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   }
  }
  const notes=[...interpreted.notes,...repeatedNotes];
- if(currencyRawValues.length>1)notes.push('Currency totals are presented separately; amounts in different currencies are never added together.');\n if(rules.currencyMode==='MULTI'&&!currencyField)notes.push('Multiple currencies were declared in saved dataset metadata, but no usable currency field is mapped; monetary totals are withheld rather than combined.');
+ if(currencyRawValues.length>1)notes.push('Currency totals are presented separately; amounts in different currencies are never added together.');
+ if(rules.currencyMode==='MULTI'&&!currencyField)notes.push('Multiple currencies were declared in saved dataset metadata, but no usable currency field is mapped; monetary totals are withheld rather than combined.');
  if(qualityStatus==='FAIL')notes.push('Shared dataset checks reported a quality issue. Finance applies field- and measure-specific safeguards so an unrelated issue does not suppress every financial measure.');
  const outcomes:FinanceMetricOutcome[]=[];
  for(const group of selectedGroups){
