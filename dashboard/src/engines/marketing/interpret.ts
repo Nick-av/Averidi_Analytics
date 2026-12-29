@@ -148,7 +148,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const currencyField=currencyCandidates.length===1&&recognized.has(currencyCandidates[0].name)?currencyCandidates[0].name:null;
  const currencyAmbiguous=!currencyField&&currencyCandidates.length>0;
  const monetaryConcepts=['MARKETING_SPEND','ATTRIBUTED_REVENUE','REVENUE','COST'];
- const explicitCurrencyCodes=[...new Set(fields.filter(field=>monetaryConcepts.includes(field.concept)&&recognized.has(field.name)).flatMap(field=>[...field.name.toUpperCase().matchAll(/(?:^|[_\s-])(USD|EUR|GBP|JPY|CAD|AUD|NZD|CHF|CNY|INR|SGD|HKD)(?=$|[_\s-])/g)].map(match=>match[1])))];
+ const explicitCurrencyCodes=[...new Set(fields.filter(field=>monetaryConcepts.includes(field.concept)&&recognized.has(field.name)).flatMap(field=>[...field.name.toUpperCase().matchAll(/(?:^|[^A-Z])(USD|EUR|GBP|JPY|CAD|AUD|NZD|CHF|CNY|INR|SGD|HKD|KRW|SEK|NOK|DKK|PLN|BRL|MXN|ZAR|AED|SAR|TRY|THB|IDR|MYR|PHP|VND|ILS|TWD)(?=$|[^A-Z])/g)].map(match=>match[1])))];
  const rowCurrencyRawValues=currencyField?[...new Set(data.rows.map(row=>String(row[currencyField]??'').trim()).filter(Boolean))]:[];
  const rowCurrencyValues=[...new Set(rowCurrencyRawValues.map(normalizeMarketingCurrency).filter((value):value is string=>Boolean(value)))];
  const rowCurrencyUnrecognized=rowCurrencyRawValues.some(value=>!normalizeMarketingCurrency(value));
