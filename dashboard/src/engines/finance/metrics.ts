@@ -12,7 +12,7 @@ import {canonicalUnit} from '../metrics/units';
 
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[];currencyLabel?:string};
 const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Number.isFinite(row[field])?row[field] as number:null;
-const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
+const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';\nconst isDocumentTotalField=(field:string)=>/(^|\\b)(total|subtotal|grand total|amount due|balance due|invoice total|order total|document total)(\\b|$)/i.test(field.replace(/[_./-]+/g,' '));
 const sourceCalendarDay=(value:unknown):string|null=>{if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);if(typeof value!=='string')return null;const raw=value.trim();if(!/^\d{4}[-/]\d{2}[-/]\d{2}(?:[T ][0-9:.+\-Z]+)?$/i.test(raw))return null;const day=raw.replace(/\//g,'-').slice(0,10),parsed=Date.parse(day+'T00:00:00Z');return Number.isFinite(parsed)&&new Date(parsed).toISOString().slice(0,10)===day?day:null;};
 const monetaryConcepts=['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'];
 const uniqueField=(mappings:MetricMapping[],names:Set<string>,concepts:string[])=>{
@@ -72,7 +72,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   if(documentFields.length){
    for(const concept of monetaryConcepts){
     const source=field(concept);if(!source)continue;
-    for(const keyField of documentFields){
+    if(!isDocumentTotalField(source)){\n     for(const keyField of documentFields){const byDocument=new Map<string,number[]>();for(const row of rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}const repeated=[...byDocument.values()].some(values=>values.length>1&&values.every(value=>value===values[0]));if(repeated){const note=source+' repeats identical values within documents, but its field name does not establish a document-level total; values are retained and are not silently discarded.';if(!groupNotes.includes(note))groupNotes.push(note);}}\n     continue;\n    }\n    for(const keyField of documentFields){
      const byDocument=new Map<string,number[]>();
      for(const row of rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}
      const count=[...byDocument.values()].filter(values=>values.length>1&&values.every(value=>value===values[0])).length;
