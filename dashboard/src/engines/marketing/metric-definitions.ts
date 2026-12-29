@@ -1,7 +1,7 @@
 import type {MetricDefinition} from "../metrics/metric-engine";
 
 export const MARKETING_METRIC_DEFINITIONS:MetricDefinition[]=[
- {key:"MARKETING_SPEND",label:"Marketing spend",description:"Non-duplicated, confirmed marketing expenditure.",formula:"SUM(confirmed ad spend)",requires:["MARKETING_SPEND"],format:"CURRENCY"},
+ {key:"MARKETING_SPEND",label:"Marketing spend",description:"Source-reported marketing expenditure. Repeated values are deduplicated only when campaign, date and conversion identifiers prove they represent one spend record.",formula:"SUM(source-reported spend records)",requires:["MARKETING_SPEND"],format:"CURRENCY"},
  {key:"MARKETING_CONVERSIONS",label:"Conversions",description:"Source-reported conversion events or counts; not labelled as attributed unless the source explicitly reports attribution.",formula:"SUM(source conversion count)",requires:["MARKETING_CONVERSIONS"],format:"COUNT"},
  {key:"ATTRIBUTED_CONVERSIONS",label:"Source-attributed conversions",description:"Conversions explicitly identified as source-attributed by the source field semantics.",formula:"SUM(source-attributed conversions)",requires:["MARKETING_CONVERSIONS"],format:"COUNT"},
  {key:"MARKETING_REPORTED_REVENUE",label:"Reported revenue (not attributed)",description:"Revenue reported in the source without an established attribution relationship. It is not credited to Marketing campaigns or channels.",formula:"SUM(source-reported revenue)",requires:["REVENUE"],format:"CURRENCY"},
