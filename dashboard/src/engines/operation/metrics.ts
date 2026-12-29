@@ -22,7 +22,7 @@ function completeNonnegativeValues(rows:MetricContext['rows'],field:string,count
 }
 function repeatedDocumentTotal(ctx:MetricContext,field:string):string|null{
  const order=ctx.mappings.find(mapping=>mapping.canonicalConcept==='ORDER');
- const line=ctx.mappings.find(mapping=>mapping.canonicalConcept==='LINE_ITEM');
+ const line=ctx.mappings.find(mapping=>mapping.canonicalConcept==='LINE_ITEM')??ctx.mappings.find(mapping=>mapping.canonicalConcept==='IDENTIFIER');
  if(!order||!line)return null;
  const groups=new Map<string,{line:string;amount:number}[]>();
  for(const row of ctx.rows){
