@@ -173,7 +173,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   if(costDirect&&hasClassifiedCostFields&&!groupNotes.includes('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.'))groupNotes.push('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.');
   const supportedRevenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
   const taxFieldAmbiguous=ambiguousTaxShippingCandidates.some(item=>item.alternatives.includes('TAX'));
-  const recordedTaxTreatmentSupported=!tax?.field&&!taxFieldAmbiguous||Boolean(tax&&tax.value===0&&interpreted.revenueBasis.taxAligned===true)||interpreted.revenueBasis.taxIncluded===false||Boolean(interpreted.revenueBasis.taxIncluded===true&&interpreted.revenueBasis.taxAligned===true&&tax?.value!==null);
+  const recordedTaxTreatmentSupported=!taxFieldAmbiguous&&(!tax?.field||Boolean(tax&&tax.value===0&&interpreted.revenueBasis.taxAligned===true)||interpreted.revenueBasis.taxIncluded===false||Boolean(interpreted.revenueBasis.taxIncluded===true&&interpreted.revenueBasis.taxAligned===true&&tax?.value!==null));
   const recordedProfitRevenue=recorded?.value!==null&&recorded&&recordedTaxTreatmentSupported
    ?{field:recorded.field+(interpreted.revenueBasis.taxIncluded===true&&tax?.field?', '+tax.field:''),value:recorded.value-(interpreted.revenueBasis.taxIncluded===true?(tax?.value??0):0)}
    :null;
