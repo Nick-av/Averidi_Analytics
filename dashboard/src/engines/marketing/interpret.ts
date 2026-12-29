@@ -9,6 +9,27 @@ const dateConcepts=new Set<MarketingConcept>(['TIME','SALES_OPPORTUNITY_OPENED',
 const canonicalConcept=(concept:MarketingConcept):MarketingConcept|null=>supported.has(concept)?concept:null;
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
 const marketingName=(field:string)=>field.toLowerCase().replace(/[_-]+/g,' ').trim();
+export function normalizeMarketingCurrency(value:unknown):string|null{
+ if(typeof value!=='string')return null;
+ const raw=value.trim().toUpperCase();if(!raw)return null;
+ const compact=raw.replace(/[^A-Z]/g,'');
+ const codes=new Set(['USD','EUR','GBP','JPY','CAD','AUD','NZD','CHF','CNY','INR','SGD','HKD','KRW','SEK','NOK','DKK','PLN','BRL','MXN','ZAR','AED','SAR','TRY','THB','IDR','MYR','PHP','VND','ILS','TWD']);
+ if(codes.has(compact))return compact;
+ if(/^(US|UNITEDSTATES)DOLLARS?$/.test(compact))return 'USD';
+ if(/^EUROS?$/.test(compact)||raw==='€')return 'EUR';
+ if(/^(BRITISH|UK)POUNDS?(STERLING)?$|^POUNDSTERLING$/.test(compact)||raw==='£')return 'GBP';
+ if(/^JAPANESEYEN$/.test(compact)||raw==='¥'&&/JAPAN|JPY/i.test(value))return 'JPY';
+ if(/^CANADIANDOLLARS?$/.test(compact))return 'CAD';
+ if(/^AUSTRALIANDOLLARS?$/.test(compact))return 'AUD';
+ if(/^NEWZEALANDDOLLARS?$/.test(compact))return 'NZD';
+ if(/^SWISSFRANCS?$/.test(compact))return 'CHF';
+ if(/^(CHINESEYUAN|RENMINBI)$/.test(compact))return 'CNY';
+ if(/^INDIANRUPEES?$/.test(compact)||raw==='₹')return 'INR';
+ if(/^SINGAPOREDOLLARS?$/.test(compact))return 'SGD';
+ if(/^HONGKONGDOLLARS?$/.test(compact))return 'HKD';
+ if(/^SOUTHKOREANWON$/.test(compact)||raw==='₩')return 'KRW';
+ return null;
+}
 
 /** Domain-specific interpretation of the prepared Marketing version; it never changes Studio's data. */
 export function interpretMarketing(data:DashboardPreparedData,overrides:Record<string,MarketingConcept>={}):MarketingInterpretation{
@@ -128,10 +149,12 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const currencyAmbiguous=!currencyField&&currencyCandidates.length>0;
  const monetaryConcepts=['MARKETING_SPEND','ATTRIBUTED_REVENUE','REVENUE','COST'];
  const explicitCurrencyCodes=[...new Set(fields.filter(field=>monetaryConcepts.includes(field.concept)&&recognized.has(field.name)).flatMap(field=>[...field.name.toUpperCase().matchAll(/(?:^|[_\s-])(USD|EUR|GBP|JPY|CAD|AUD|NZD|CHF|CNY|INR|SGD|HKD)(?=$|[_\s-])/g)].map(match=>match[1])))];
- const rowCurrencyValues=currencyField?[...new Set(data.rows.map(row=>String(row[currencyField]??'').trim().toUpperCase()).filter(Boolean))]:[];
- const currencyConflict=Boolean(currencyField&&explicitCurrencyCodes.length&&(explicitCurrencyCodes.length!==1||rowCurrencyValues.some(value=>value!==explicitCurrencyCodes[0])));
+ const rowCurrencyRawValues=currencyField?[...new Set(data.rows.map(row=>String(row[currencyField]??'').trim()).filter(Boolean))]:[];
+ const rowCurrencyValues=[...new Set(rowCurrencyRawValues.map(normalizeMarketingCurrency).filter((value):value is string=>Boolean(value)))];
+ const rowCurrencyUnrecognized=rowCurrencyRawValues.some(value=>!normalizeMarketingCurrency(value));
+ const currencyConflict=Boolean(currencyField&&explicitCurrencyCodes.length&&(explicitCurrencyCodes.length!==1||rowCurrencyValues.some(value=>value!==explicitCurrencyCodes[0])||rowCurrencyUnrecognized));
  const currencyValues=currencyField?[...new Set([...rowCurrencyValues,...explicitCurrencyCodes])]:explicitCurrencyCodes;
- const currencyMode:MarketingInterpretation['currency']['mode']=currencyAmbiguous||currencyConflict||currencyValues.length>1?'MULTI':currencyValues.length===1&&/^[A-Z]{3}$/.test(currencyValues[0])?'SINGLE':'UNSPECIFIED';
+ const currencyMode:MarketingInterpretation['currency']['mode']=currencyAmbiguous||currencyConflict||rowCurrencyUnrecognized||currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED';
  const conversionGrainField=fields.find(field=>field.concept==='IDENTIFIER'&&/conversion|event/i.test(field.name)&&field.unique&&recognized.has(field.name));
  const campaignGrainField=fields.find(field=>field.concept==='CAMPAIGN'&&recognized.has(field.name));
  const dateGrainField=fields.find(field=>field.concept==='TIME'&&recognized.has(field.name));
@@ -148,5 +171,5 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
   attribution:{sourceReported,revenueField,conversionField,evidence:attributionEvidence.length?attributionEvidence:['No explicit source-attribution field was established; campaign/channel co-occurrence is not attribution evidence.']},
    revenueBasis,acquisitionPopulation,
   spendAggregation:{status:spendStatus,field:spendField,campaignField,dateField,channelField,conversionField:conversionIdField,deduplicatedGroups,evidence:spendEvidence},
-  currency:{field:currencyField,values:currencyValues,mode:currencyMode,conflict:currencyConflict,evidence:currencyConflict?'Currency values in '+currencyField+' conflict with explicit currency codes embedded in monetary source-field names; monetary calculations are withheld rather than mixing incompatible units.':currencyField&&rowCurrencyValues.length?'Currency values were inferred from '+currencyField+' and checked against explicit monetary-field currency codes; separate currency values remain separate groups.':currencyAmbiguous?'Currency field mapping is ambiguous; monetary measures are not combined across an unresolved currency field.':currencyValues.length?'Currency inferred from explicit currency codes in monetary field names.':'No reliable source currency field or explicit currency code was established; monetary values remain unlabelled.'},rowGrain};
+  currency:{field:currencyField,values:currencyValues,mode:currencyMode,conflict:currencyConflict,evidence:currencyConflict?'Currency values in '+currencyField+' conflict with explicit currency codes embedded in monetary source-field names or include unrecognized currency values; incompatible monetary units are not combined.':rowCurrencyUnrecognized?'Some values in '+currencyField+' do not identify an unambiguous currency. Recognized currency groups remain separate; unidentified groups are withheld from monetary calculations.':currencyField&&rowCurrencyValues.length?'Currency values were normalized from '+currencyField+' and checked against explicit monetary-field currency codes; separate currency values remain separate groups.':currencyAmbiguous?'Currency field mapping is ambiguous; monetary measures are not combined across an unresolved currency field.':currencyValues.length?'Currency inferred from explicit currency codes in monetary field names.':'No reliable source currency field or explicit currency code was established; monetary values remain unlabelled.'},rowGrain};
 }
