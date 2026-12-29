@@ -8,6 +8,7 @@ import {FINANCE_METRIC_DEFINITIONS} from './metric-definitions';
 import {dashboardBusinessDay} from '../metrics/business-period';
 import {analysisComparisonPeriods,effectiveAnalysisFilters} from '../analysis/query-contracts';
 import {interpretFinance} from './interpret';
+import {canonicalUnit} from '../metrics/units';
 
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[];currencyLabel?:string};
 const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Number.isFinite(row[field])?row[field] as number:null;
@@ -70,7 +71,10 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const grossDirect=sum(['GROSS_REVENUE','GROSS']);
   const netDirect=sum(['NET_REVENUE']);
   const discount=sum(['DISCOUNT']),refund=sum(['REFUND']),returnAmount=sum(['RETURN_AMOUNT']);
-  const returnQuantity=sum(['RETURN_QUANTITY']);
+  const returnQuantityRaw=sum(['RETURN_QUANTITY']);
+  const returnUnitRule=returnQuantityRaw?.field?rules.units?.[returnQuantityRaw.field]:undefined;
+  const returnUnit=returnUnitRule?canonicalUnit(returnUnitRule):{label:'items',factor:1};
+  const returnQuantity=returnQuantityRaw&&returnQuantityRaw.value!==null?{...returnQuantityRaw,value:rows.every(row=>{const value=amount(row,returnQuantityRaw.field);return value!==null&&value>=0;})&&Number.isFinite(returnQuantityRaw.value*returnUnit.factor)&&Math.abs(returnQuantityRaw.value*returnUnit.factor)<=Number.MAX_SAFE_INTEGER?returnQuantityRaw.value*returnUnit.factor:null}:returnQuantityRaw;
   const tax=sum(['TAX']),shipping=sum(['SHIPPING']);
   const cogs=sum(['COGS']),operating=sum(['OPERATING_EXPENSE']),otherCost=sum(['OTHER_COST']);
   const costDirect=sum(['COST']);
@@ -88,11 +92,11 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const revenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
   const dateFilter=filters.find(filter=>filter.type==='DATE_RANGE');
   const period=dateFilter?.type==='DATE_RANGE'&&dateFilter.end?{start:dateFilter.value,end:dateFilter.end}:null;
-  const lineage=(sources:(string|null|undefined)[])=>({datasetVersionId:versionId,fields:[...new Set(sources.filter((value):value is string=>Boolean(value)).flatMap(value=>value.split(', ')))],rowCount:rows.length,period,currency,definitionVersion:'finance-independent-v2',filters});
-  const emit=(key:string,value:number|null,sourceFields:(string|null|undefined)[],reason:string|null,format?:'COUNT'|'CURRENCY'|'PERCENT')=>{
+  const lineage=(sources:(string|null|undefined)[],unit?:string)=>({datasetVersionId:versionId,...(unit?{unit}:{}),fields:[...new Set(sources.filter((value):value is string=>Boolean(value)).flatMap(value=>value.split(', ')))],rowCount:rows.length,period,currency,definitionVersion:'finance-independent-v2',filters});
+  const emit=(key:string,value:number|null,sourceFields:(string|null|undefined)[],reason:string|null,format?:'COUNT'|'CURRENCY'|'PERCENT',unit?:string)=>{
    const definition={...financeDefinition(key),...(format?{format}: {})};
    const warnings=[...notes];
-   outcomes.push({key:definition.key,status:value!==null&&Number.isFinite(value)?'READY':'UNAVAILABLE',value:value!==null&&Number.isFinite(value)?value:null,reason:value!==null&&Number.isFinite(value)?null:reason??'The supplied data does not support this measure independently.',definition,lineage:lineage(sourceFields),...(group.currencyRaw&&!currency?{currencyLabel:group.currencyRaw}:{}),evidence:[...interpreted.fields.filter(item=>item.role&&sourceFields.some(source=>source===item.sourceField)).flatMap(item=>item.evidence),currency?'Currency group: '+currency+'.':group.currencyRaw?'Unrecognized currency value group: '+group.currencyRaw+'.':'Currency not established; amount is not assigned a currency.'],warnings});
+   outcomes.push({key:definition.key,status:value!==null&&Number.isFinite(value)?'READY':'UNAVAILABLE',value:value!==null&&Number.isFinite(value)?value:null,reason:value!==null&&Number.isFinite(value)?null:reason??'The supplied data does not support this measure independently.',definition,lineage:lineage(sourceFields,unit),...(group.currencyRaw&&!currency?{currencyLabel:group.currencyRaw}:{}),evidence:[...interpreted.fields.filter(item=>item.role&&sourceFields.some(source=>source===item.sourceField)).flatMap(item=>item.evidence),currency?'Currency group: '+currency+'.':group.currencyRaw?'Unrecognized currency value group: '+group.currencyRaw+'.':'Currency not established; amount is not assigned a currency.'],warnings});
   };
   emit('RECORDED_REVENUE',recorded?.value??null,[recorded?.field],recorded?'': 'No unique complete recorded-revenue field was identified.');
   emit('REVENUE',recorded?.value??null,[recorded?.field],recorded?'':'No unique complete recorded-revenue field was identified.');
@@ -102,7 +106,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   emit('REFUNDS',refund?.value??null,[refund?.field],refund?'':'No separate refund amount was supplied.');
   const returnsValue=returnAmount?.value??returnQuantity?.value??null;
   const returnsField=returnAmount?.value!==null&&returnAmount?returnAmount.field:returnQuantity?.field;
-  emit('RETURNS',returnsValue,[returnsField],returnAmount||returnQuantity?'':'No return amount or returned quantity was supplied.',returnAmount?.value!==null&&returnAmount?'CURRENCY':'COUNT');
+  emit('RETURNS',returnsValue,[returnsField],returnAmount||returnQuantity?'':'No return amount or returned quantity was supplied.',returnAmount?.value!==null&&returnAmount?'CURRENCY':'COUNT',returnAmount?.value!==null&&returnAmount?undefined:returnUnit.label);
   emit('TAX',tax?.value??null,[tax?.field],tax?'':'No separate tax amount was supplied.');
   emit('SHIPPING',shipping?.value??null,[shipping?.field],shipping?'':'No separate shipping amount was supplied.');
   emit('COGS',cogs?.value??null,[cogs?.field],cogs?'':'COGS was not separately identified.');
