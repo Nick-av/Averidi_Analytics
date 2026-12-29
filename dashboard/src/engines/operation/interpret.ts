@@ -96,9 +96,9 @@ export function inferOperationsStructure(data:DashboardPreparedData,resolvedMapp
  const conceptFields=(concept:string)=>mappedFields(concept).length?mappedFields(concept):data.columns.filter(column=>headerCandidates(column.name).some(candidate=>candidate.concept===concept)).map(column=>column.name);
  const completeUnique=(name:string)=>{const values=data.rows.map(row=>row[name]);return values.length>0&&values.every(value=>present(value))&&new Set(values.map(value=>JSON.stringify(value))).size===values.length;};
  const uniqueColumns=data.columns.filter(column=>completeUnique(column.name));
- const lineItem=uniqueColumns.find(column=>/line.?item|job.?line|task.?line|work.?order.?line/i.test(column.name));
- const order=uniqueColumns.find(column=>/work.?order|production.?order|job.?id|task.?id/i.test(column.name));
- const record=uniqueColumns.find(column=>/record.?id|row.?id|operation.?id|process.?id|production.?run.?id/i.test(column.name));
+ const lineItem=uniqueColumns.find(column=>column.name===mappedField('LINE_ITEM')||/line.?item|job.?line|task.?line|work.?order.?line/i.test(column.name));
+ const order=uniqueColumns.find(column=>column.name===mappedField('ORDER')||/work.?order|production.?order|job.?id|task.?id/i.test(column.name));
+ const record=uniqueColumns.find(column=>column.name===mappedField('IDENTIFIER')||/record.?id|row.?id|operation.?id|process.?id|production.?run.?id/i.test(column.name));
  const mappedIdentityFields=['ORDER','LINE_ITEM','IDENTIFIER','INVOICE','PRODUCT','CUSTOMER'].flatMap(mappedFields);
  const identifierColumns=data.columns.filter(column=>(mappedIdentityFields.includes(column.name)||/work.?order|production.?order|job|task|line.?item|batch|lot|employee|operator|worker|technician|shift|machine|equipment|work.?center|operation|process|inspection|sample|serial|unit|record|row.?id/i.test(column.name))&&data.rows.length>0&&data.rows.every(row=>present(row[column.name])));
  const compositeKeys:string[]=[];
@@ -114,9 +114,9 @@ export function inferOperationsStructure(data:DashboardPreparedData,resolvedMapp
    ?{level:/line.?item|job.?line|task.?line/i.test(preferredComposite)?'LINE_ITEM':/work.?order|production.?order|job|task/i.test(preferredComposite)?'ORDER':'RECORD',keyField:preferredComposite,evidence:'A complete unique composite operational key was inferred from '+preferredComposite+'.'}
    :{level:'UNKNOWN',keyField:null,evidence:'No complete unique operational line, order or record key establishes row grain; aggregation safeguards are applied independently to each measure.'};
  const names=data.columns.map(column=>column.name);
- const workforceFields=names.filter(name=>/employee|operator|worker|technician|staff|crew|team|shift/i.test(name));
- const workScopeFields=names.filter(name=>/work.?order|production.?order|job|task|work.?center|machine|equipment|facility|plant|production.?line|operation|process/i.test(name));
- const inspectionFields=names.filter(name=>/inspection|inspector|quality.?check|lot|batch|sample|serial|unit.?id/i.test(name));
+ const workforceFields=[...new Set([...names.filter(name=>/employee|operator|worker|technician|staff|crew|team|shift/i.test(name)),...['CUSTOMER','IDENTIFIER'].flatMap(mappedFields)])];
+ const workScopeFields=[...new Set([...names.filter(name=>/work.?order|production.?order|job|task|work.?center|machine|equipment|facility|plant|production.?line|operation|process/i.test(name)),...['ORDER','LINE_ITEM','PRODUCT'].flatMap(mappedFields)])];
+ const inspectionFields=[...new Set([...names.filter(name=>/inspection|inspector|quality.?check|lot|batch|sample|serial|unit.?id/i.test(name)),...['IDENTIFIER','LINE_ITEM'].flatMap(mappedFields)])];
  const dayKey=(value:unknown):string|null=>{if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);if(typeof value!=='string'&&typeof value!=='number')return null;const parsed=new Date(value);return Number.isNaN(parsed.getTime())?null:parsed.toISOString().slice(0,10);};
  const periodCoverage=data.columns.filter(column=>column.dataType==='DATE'||column.name===mappedField('TIME')||/date|period|day|week|month/i.test(column.name)).map(column=>{const raw=data.rows.map(row=>row[column.name]),dates=raw.map(dayKey),valid=dates.filter((value):value is string=>Boolean(value)).sort();return {field:column.name,start:valid[0]??null,end:valid[valid.length-1]??null,distinctPeriods:new Set(valid).size,complete:raw.length>0&&dates.length===raw.length&&valid.length===raw.length};});
  const groupingFields=data.columns.filter(column=>(mappedIdentityFields.includes(column.name)||/work.?order|production.?order|job|task|line.?item|batch|lot|employee|operator|worker|technician|shift|machine|equipment|work.?center|operation|process|inspection|sample|serial|unit|record|row.?id/i.test(column.name))&&data.rows.length>0&&data.rows.every(row=>present(row[column.name])));
