@@ -58,7 +58,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    if(count){repeatedFields.add(source);repeatedNotes.push(source+' repeats the same amount on multiple rows within '+count+' document(s); this field is withheld from additive totals to prevent possible double-counting.');}
   }
  }
- const notes=[...interpreted.notes,...repeatedNotes];
+ const notes=[...interpreted.warnings,...interpreted.notes,...repeatedNotes];
  if(currencyRawValues.length>1)notes.push('Currency totals are presented separately; amounts in different currencies are never added together.');
  if(currencyField&&currencyRawValues.includes(''))notes.push('Rows with missing currency values are excluded from monetary totals rather than combined with a known or unknown currency group.');
  if(!currencyField&&ambiguousCurrencyMapping)notes.push('One or more source fields may contain currency values, but the currency mapping is ambiguous; monetary totals are withheld rather than combined.');
@@ -99,7 +99,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const emit=(key:string,value:number|null,sourceFields:(string|null|undefined)[],reason:string|null,format?:'COUNT'|'CURRENCY'|'PERCENT',unit?:string)=>{
    const definition={...financeDefinition(key),...(format?{format}: {})};
    const warnings=[...notes];
-   outcomes.push({key:definition.key,status:value!==null&&Number.isFinite(value)?'READY':'UNAVAILABLE',value:value!==null&&Number.isFinite(value)?value:null,reason:value!==null&&Number.isFinite(value)?null:reason??'The supplied data does not support this measure independently.',definition,lineage:lineage(sourceFields,unit),...(group.currencyRaw&&!currency?{currencyLabel:group.currencyRaw}:{}),evidence:[...interpreted.fields.filter(item=>item.role&&sourceFields.some(source=>source===item.sourceField)).flatMap(item=>item.evidence),currency?'Currency group: '+currency+'.':group.currencyRaw?'Unrecognized currency value group: '+group.currencyRaw+'.':'Currency not established; amount is not assigned a currency.'],warnings});
+   outcomes.push({key:definition.key,status:value!==null&&Number.isFinite(value)?'READY':'UNAVAILABLE',value:value!==null&&Number.isFinite(value)?value:null,reason:value!==null&&Number.isFinite(value)?null:reason??'The supplied data does not support this measure independently.',definition,lineage:lineage(sourceFields,unit),...(group.currencyRaw&&!currency?{currencyLabel:group.currencyRaw}:{}),evidence:[...interpreted.fields.filter(item=>item.role&&sourceFields.filter((source):source is string=>Boolean(source)).some(source=>source.split(', ').includes(item.sourceField))).flatMap(item=>item.evidence),currency?'Currency group: '+currency+'.':group.currencyRaw?'Unrecognized currency value group: '+group.currencyRaw+'.':'Currency not established; amount is not assigned a currency.'],warnings});
   };
   emit('RECORDED_REVENUE',recorded?.value??null,[recorded?.field],issueFor(recorded,'Recorded revenue','No unique recorded-revenue field was identified.'));
   emit('REVENUE',recorded?.value??null,[recorded?.field],issueFor(recorded,'Recorded revenue','No unique recorded-revenue field was identified.'));
