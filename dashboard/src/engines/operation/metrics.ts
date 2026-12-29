@@ -59,6 +59,12 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   if(!ctx.rows.length)return reject("No operational records are available for this calculation.");
   if(matched.some(items=>items.length!==1))return reject("The required operational source field is missing or has more than one competing mapping.");
   const fields=matched.map(items=>items[0].sourceField);
+  if(definition.key==="OPERATIONS_PRODUCTIVITY"&&evidence&&!evidence.populationRelationships.labor.compatible)
+   return reject(evidence.populationRelationships.labor.evidence);
+  if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&evidence&&!evidence.populationRelationships.cycle.compatible)
+   return reject(evidence.populationRelationships.cycle.evidence);
+  if(definition.key==="OPERATIONS_DEFECT_RATE"&&evidence&&!evidence.populationRelationships.inspection.compatible)
+   return reject(evidence.populationRelationships.inspection.evidence);
   for(const field of fields){
    const interpretedRepeat=evidence?.repeatedTotals.find(item=>item.measureField===field);
    const repeated=repeatedDocumentTotal(ctx,field,interpretedRepeat?.groupField);
