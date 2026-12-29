@@ -166,7 +166,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
     const groups=new Map<string,number[]>();
     for(const row of data.rows){const id=row[keyField],value=row[field.sourceField];if(!present(id)||!numeric(value))continue;const key=String(id);groups.set(key,[...(groups.get(key)??[]),value]);}
     const repeatedGroups=[...groups.values()].filter(values=>values.length>1&&values.every(value=>value===values[0]));
-    if(repeatedGroups.length){repeated.push(field.sourceField);repeatedEvidence.push(isDocumentTotalField(field.sourceField)?field.sourceField+' repeats an identical value within '+repeatedGroups.length+' document group(s) keyed by '+keyField+'; summing every line could double-count document totals.':field.sourceField+' repeats an identical value within '+repeatedGroups.length+' multi-row document group(s) keyed by '+keyField+'. The source does not establish whether this is a repeated document total or equal row-level amounts; only this additive measure is withheld rather than guessed.');break;}
+    if(repeatedGroups.length){repeated.push(field.sourceField);repeatedEvidence.push(isDocumentTotalField(field.sourceField)?field.sourceField+' repeats an identical value within '+repeatedGroups.length+' document group(s) keyed by '+keyField+'; summing every line could double-count document totals.':field.sourceField+' repeats an identical value within '+repeatedGroups.length+' multi-row document group(s) keyed by '+keyField+'. The source does not establish whether this is a repeated document total or equal row-level values; only this additive measure is withheld rather than guessed.');break;}
    }
   }
  }
