@@ -19,6 +19,8 @@ export type OperationsInterpretation={
  periodCoverage:{field:string;start:string|null;end:string|null;distinctPeriods:number;complete:boolean}[];
  repeatedTotals:{measureField:string;groupField:string;groupValue:string;value:number;rowCount:number;evidence:string}[];
  populationRelationships:{labor:{compatible:boolean;keyFields:string[];evidence:string};cycle:{compatible:boolean;keyFields:string[];evidence:string};inspection:{compatible:boolean;keyFields:string[];evidence:string}};
+ cycleBasis:{field:string|null;basis:'TOTAL'|'PER_COMPLETION'|'UNKNOWN';evidence:string};
+ defectSemantics:{field:string|null;basis:'DISTINCT_DEFECTIVE_UNITS'|'INCIDENTS_OR_ERRORS'|'UNKNOWN';evidence:string};
 };
 
 /** Preserve the origin of unchanged mappings; only actual corrections become user-confirmed. */
@@ -88,7 +90,7 @@ function headerCandidates(name:string):Array<{concept:OperationsConcept;score:nu
 }
 
 /** Infer row grain only when a complete unique operational key supports it. */
-export function inferOperationsStructure(data:DashboardPreparedData):Pick<OperationsInterpretation,'rowGrain'|'populationEvidence'|'periodCoverage'|'repeatedTotals'|'populationRelationships'>{
+export function inferOperationsStructure(data:DashboardPreparedData):Pick<OperationsInterpretation,'rowGrain'|'populationEvidence'|'periodCoverage'|'repeatedTotals'|'populationRelationships'|'cycleBasis'|'defectSemantics'>{
  const completeUnique=(name:string)=>{const values=data.rows.map(row=>row[name]);return values.length>0&&values.every(value=>present(value))&&new Set(values.map(value=>JSON.stringify(value))).size===values.length;};
  const uniqueColumns=data.columns.filter(column=>completeUnique(column.name));
  const lineItem=uniqueColumns.find(column=>/line.?item|job.?line|task.?line|work.?order.?line/i.test(column.name));
@@ -107,7 +109,7 @@ export function inferOperationsStructure(data:DashboardPreparedData):Pick<Operat
   return {field:column.name,start:dates.length?dates[0].toISOString():null,end:dates.length?dates[dates.length-1].toISOString():null,distinctPeriods:new Set(dates.map(value=>value.toISOString().slice(0,10))).size,complete:raw.length>0&&raw.every(present)&&dates.length===raw.length};
  });
  const repeatedTotals:Array<OperationsInterpretation['repeatedTotals'][number]>=[];
- const groupingFields=data.columns.filter(column=>/work.?order|production.?order|job.?id|task.?id/i.test(column.name));
+ const groupingFields=data.columns.filter(column=>/work.?order|production.?order|job.?id|task.?id|batch.?id|lot.?id/i.test(column.name));
  const measures=data.columns.filter(column=>column.dataType==='NUMBER'&&headerCandidates(column.name).some(candidate=>measureConcepts.has(candidate.concept)));
  for(const groupField of groupingFields)for(const measure of measures){
   const groups=new Map<string,number[]>();
@@ -121,18 +123,40 @@ export function inferOperationsStructure(data:DashboardPreparedData):Pick<Operat
  const completeUniqueKeys=(pattern:RegExp)=>data.columns
   .filter(column=>pattern.test(column.name)&&completeUnique(column.name))
   .map(column=>column.name);
- // Population compatibility requires a complete, unique identifier at the grain of the
- // records being aggregated. Machine, facility, plant, work-center, team and shift labels
- // are not treated as row keys merely because their values happen to be complete.
+ // A ratio is population-aligned when its component measures are recorded on the
+ // same selected prepared rows. A unique employee/order/inspection ID is useful evidence,
+ // but requiring one would incorrectly reject valid row-level operational ledgers.
  const laborKeys=completeUniqueKeys(/employee.?id|operator.?id|worker.?id|technician.?id|staff.?id|laborer.?id|labourer.?id|record.?id|row.?id|line.?item.?id|operation.?id|process.?id/i);
  const workKeys=completeUniqueKeys(/work.?order.?id|production.?order.?id|job.?id|task.?id|work.?order.?line|job.?line|task.?line|line.?item.?id|operation.?id|process.?id|production.?run.?id|record.?id|row.?id/i);
  const inspectionKeys=completeUniqueKeys(/inspection.?id|inspection.?record.?id|quality.?check.?id|sample.?id|lot.?id|batch.?id|record.?id|row.?id/i);
  const populationRelationships:OperationsInterpretation['populationRelationships']={
-  labor:{compatible:laborKeys.length>0,keyFields:laborKeys,evidence:laborKeys.length?'A complete, unique workforce or operational-record identifier establishes the aggregation grain for the selected records. The mapped labor-hours and completed-work fields must also be complete on these same records before productivity is calculated.':'No complete, unique employee/operator/worker identifier or operational-record key establishes the labor aggregation grain. A team, shift, machine or facility label alone is insufficient.'},
-  cycle:{compatible:workKeys.length>0,keyFields:workKeys,evidence:workKeys.length?'A complete, unique work-order/job/task/line or operational-record identifier establishes the aggregation grain. The mapped cycle-duration and completed-work fields must also be complete on these same records before average cycle time is calculated.':'No complete, unique work-order/job/task/line or operational-record key establishes the cycle-time aggregation grain. Machine, equipment, work-center or facility labels alone are insufficient.'},
-  inspection:{compatible:inspectionKeys.length>0,keyFields:inspectionKeys,evidence:inspectionKeys.length?'A complete, unique inspection/sample/lot/batch or operational-record identifier establishes the inspection-record grain. The mapped defective-unit and inspected-unit fields must also be complete on these same records before defect rate is calculated.':'No complete, unique inspection/sample/lot/batch or operational-record identifier establishes the inspection-record grain. An inspector name or general quality label alone is insufficient.'}
+  labor:{compatible:data.rows.length>0,keyFields:laborKeys,evidence:'Labor hours and completed work are evaluated over the same selected prepared rows. A unique workforce or row identifier is retained as supporting lineage, but is not required when both measures are complete on the same records.'},
+  cycle:{compatible:data.rows.length>0,keyFields:workKeys,evidence:'Cycle duration and completed work are evaluated over the same selected prepared rows. A unique job/order identifier is supporting evidence, not a mandatory gate when both measures share the same complete row population.'},
+  inspection:{compatible:data.rows.length>0,keyFields:inspectionKeys,evidence:'Defective-unit and inspected-unit measures are evaluated over the same selected prepared rows. A unique inspection identifier is supporting evidence, not a mandatory gate when both measures share the same complete row population.'}
  };
- return {rowGrain,populationEvidence:{workforceFields,workScopeFields,inspectionFields},periodCoverage,repeatedTotals,populationRelationships};
+ const cycleField=data.columns.find(column=>headerCandidates(column.name).some(candidate=>candidate.concept==='OPERATIONS_CYCLE_HOURS'))?.name??null;
+ const completedField=data.columns.find(column=>headerCandidates(column.name).some(candidate=>candidate.concept==='OPERATIONS_COMPLETED'))?.name??null;
+ const cycleName=cycleField?normalize(cycleField):'';
+ const completionValues=completedField?data.rows.map(row=>row[completedField]):[];
+ const oneCompletionPerRow=completionValues.length>0&&completionValues.every(value=>numeric(value)&&value===1);
+ const cycleTotalLabel=/\b(total|aggregate|cumulative)\b/.test(cycleName);
+ const cyclePerCompletionLabel=/\b(average|avg|per unit|per job|per item|each job|each unit)\b/.test(cycleName);
+ const cycleBasis:OperationsInterpretation['cycleBasis']=!cycleField
+  ?{field:null,basis:'UNKNOWN',evidence:'No cycle-duration field was identified.'}
+  :cycleTotalLabel
+   ?{field:cycleField,basis:'TOTAL',evidence:'The field explicitly identifies a total or cumulative cycle duration; divide its sum by completed work.'}
+   :cyclePerCompletionLabel||oneCompletionPerRow
+    ?{field:cycleField,basis:'PER_COMPLETION',evidence:cyclePerCompletionLabel?'The field identifies a per-job/per-unit or average duration; calculate a completed-work-weighted average.':'Every selected record represents exactly one completed unit, so the recorded duration is a per-completion observation.'}
+    :{field:cycleField,basis:'UNKNOWN',evidence:'The field does not establish whether duration is a total or a per-completion observation, and completed work is not exactly one per row. Average cycle time is withheld rather than applying an unsupported denominator.'};
+ const defectField=data.columns.find(column=>headerCandidates(column.name).some(candidate=>candidate.concept==='OPERATIONS_ERRORS'))?.name??null;
+ const defectName=defectField?normalize(defectField):'';
+ const distinctDefectLabel=/\b(defective units|rejected units|nonconforming units|non conforming units|scrapped units|defective quantity|rejected quantity)\b/.test(defectName);
+ const defectSemantics:OperationsInterpretation['defectSemantics']=!defectField
+  ?{field:null,basis:'UNKNOWN',evidence:'No defect or error field was identified.'}
+  :distinctDefectLabel
+   ?{field:defectField,basis:'DISTINCT_DEFECTIVE_UNITS',evidence:'The source field explicitly reports a quantity of defective/rejected/nonconforming units, rather than generic incidents or error events.'}
+   :{field:defectField,basis:'INCIDENTS_OR_ERRORS',evidence:'The source field describes defects, errors, rejects or scrap events but does not establish a distinct defective-unit count. It remains available as operational errors; defect rate is withheld.'};
+ return {rowGrain,populationEvidence:{workforceFields,workScopeFields,inspectionFields},periodCoverage,repeatedTotals,populationRelationships,cycleBasis,defectSemantics};
 }
 
 /** Interpret the prepared Operations dataset independently; never changes source or prepared rows. */
