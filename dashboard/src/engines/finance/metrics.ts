@@ -41,9 +41,10 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const ambiguousCostCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.confidence>=0.68&&item.alternatives.some(role=>['TOTAL_COST','COST','UNIT_COST','COGS','OPERATING_EXPENSE','OTHER_COST'].includes(role)));
  const ambiguousTaxShippingCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.confidence>=0.68&&item.alternatives.some(role=>['TAX','SHIPPING'].includes(role)));
  const ambiguousRevenueAdjustmentCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.confidence>=0.68&&item.alternatives.some(role=>['DISCOUNT','REFUND'].includes(role)));
+ const currencyBlocked=ambiguousCurrencyMapping||(!currencyField&&rules.currencyMode==='MULTI')||Boolean(currencyField&&currencyRawValues.length>0&&currencyRawValues.every(value=>!value));
  const groups=currencyField
-  ?currencyRawValues.filter(Boolean).map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:prepared.rows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
-  :rules.currencyMode==='MULTI'||ambiguousCurrencyMapping?[]:[{currency:typeof rules.currency==='string'&&rules.currency?rules.currency:null,currencyRaw:null,rows:prepared.rows}];
+  ?currencyRawValues.map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:prepared.rows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
+  :[{currency:typeof rules.currency==='string'&&rules.currency?rules.currency:null,currencyRaw:null,rows:prepared.rows}];
  const unresolvedDuplicateRows=prepared.duplicateCount>0&&(!prepared.duplicateResolution||prepared.duplicateResolution.unresolved>0);
  const duplicateAffectedFields=new Set<string>();
  if(unresolvedDuplicateRows)for(const decision of (prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED')){
@@ -157,8 +158,12 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const lineage=(sources:(string|null|undefined)[],unit?:string)=>({datasetVersionId:versionId,...(unit?{unit}:{}),fields:[...new Set(sources.filter((value):value is string=>Boolean(value)).flatMap(value=>value.split(', ')))],rowCount:rows.length,period,currency,definitionVersion:'finance-independent-v2',filters});
   const emit=(key:string,value:number|null,sourceFields:(string|null|undefined)[],reason:string|null,format?:'COUNT'|'CURRENCY'|'PERCENT',unit?:string)=>{
    const definition={...financeDefinition(key),...(format?{format}: {})};
-   const warnings=[...groupNotes];
-   outcomes.push({key:definition.key,status:value!==null&&Number.isFinite(value)?'READY':'UNAVAILABLE',value:value!==null&&Number.isFinite(value)?value:null,reason:value!==null&&Number.isFinite(value)?null:reason??'The supplied data does not support this measure independently.',definition,lineage:lineage(sourceFields,unit),...(group.currencyRaw&&!currency?{currencyLabel:group.currencyRaw}:{}),evidence:[...interpreted.fields.filter(item=>item.role&&sourceFields.filter((source):source is string=>Boolean(source)).some(source=>source.split(', ').includes(item.sourceField))).flatMap(item=>item.evidence),currency?'Currency group: '+currency+'.':group.currencyRaw?'Unrecognized currency value group: '+group.currencyRaw+'.':'Currency not established; amount is not assigned a currency.'],warnings});
+   const currencyRequired=definition.format==='CURRENCY';
+   const blockedByCurrency=currencyBlocked&&currencyRequired;
+   const outcomeValue=blockedByCurrency?null:value;
+   const outcomeReason=blockedByCurrency?'Currency evidence is ambiguous or incomplete; this monetary measure is withheld without blocking independent count measures.':reason;
+   const warnings=[...groupNotes,...(blockedByCurrency?['Currency evidence is insufficient for monetary aggregation; non-monetary measures remain available.']:[])];
+   outcomes.push({key:definition.key,status:outcomeValue!==null&&Number.isFinite(outcomeValue)?'READY':'UNAVAILABLE',value:outcomeValue!==null&&Number.isFinite(outcomeValue)?outcomeValue:null,reason:outcomeValue!==null&&Number.isFinite(outcomeValue)?null:outcomeReason??'The supplied data does not support this measure independently.',definition,lineage:lineage(sourceFields,unit),...(group.currencyRaw&&!currency?{currencyLabel:group.currencyRaw}:{}),evidence:[...interpreted.fields.filter(item=>item.role&&sourceFields.filter((source):source is string=>Boolean(source)).some(source=>source.split(', ').includes(item.sourceField))).flatMap(item=>item.evidence),currency?'Currency group: '+currency+'.':group.currencyRaw?'Currency group has missing or unrecognized currency values.':'Currency not established; amount is not assigned a currency.'],warnings});
   };
   emit('RECORDED_REVENUE',recorded?.value??null,[recorded?.field],issueFor(recorded,'Recorded revenue','No unique recorded-revenue field was identified.'));
   emit('REVENUE',revenueAlias?.value??null,[revenueAlias?.field],issueFor(revenueAlias,'Revenue','No unique revenue field was identified.'));
