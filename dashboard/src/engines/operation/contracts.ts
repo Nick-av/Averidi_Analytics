@@ -31,6 +31,8 @@ export type OperationsMetricEligibilityEvidence={
   periodCoverage:{field:string;start:string|null;end:string|null;distinctPeriods:number;complete:boolean}[];
   repeatedTotals:{measureField:string;groupField:string;groupValue:string;value:number;rowCount:number;evidence:string}[];
   populationRelationships:{labor:{compatible:boolean;keyFields:string[];evidence:string};cycle:{compatible:boolean;keyFields:string[];evidence:string};inspection:{compatible:boolean;keyFields:string[];evidence:string}};
+  cycleBasis:{field:string|null;basis:'TOTAL'|'PER_COMPLETION'|'UNKNOWN';evidence:string};
+  defectSemantics:{field:string|null;basis:'DISTINCT_DEFECTIVE_UNITS'|'INCIDENTS_OR_ERRORS'|'UNKNOWN';evidence:string};
 };
 export type OperationsCalculationContract = {
   versionId: string;
