@@ -7,10 +7,15 @@ import {marketingAnalysisConfirmationSchema,type MarketingAnalysisConfirmation,m
 /** Marketing validates only its own policy and neutral dataset metadata. */
 export function prepareMarketingAnalysisConfirmation(semantics:unknown,versionId:string):MarketingAnalysisConfirmation{
  const marketing=readMarketingConfiguration(semantics);
- if(marketing.versionId!==undefined&&marketing.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
- const rules=marketingMetricRulesSchema.safeParse(marketing.metricRules??{versionId});
+ const confirmedMappings=marketing.confirmedMappings??[];
+ const hasSavedMappings=Array.isArray(confirmedMappings)&&confirmedMappings.length>0;
+ if(hasSavedMappings&&marketing.versionId!==undefined&&marketing.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
+ const savedRules=marketing.metricRules;
+ const savedRulesVersion=savedRules&&typeof savedRules==='object'&&!Array.isArray(savedRules)?(savedRules as Record<string,unknown>).versionId:undefined;
+ const rulesInput=!hasSavedMappings&&savedRulesVersion!==versionId?{versionId}:savedRules??{versionId};
+ const rules=marketingMetricRulesSchema.safeParse(rulesInput);
  if(!rules.success||rules.data.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
- const parsed=marketingAnalysisConfirmationSchema.safeParse({confirmedMappings:marketing.confirmedMappings??[],metricRules:rules.data});
+ const parsed=marketingAnalysisConfirmationSchema.safeParse({confirmedMappings,metricRules:rules.data});
  if(!parsed.success)throw Error('CONFIRMATION_REQUIRED');
  return parsed.data;
 }
