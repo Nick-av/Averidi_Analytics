@@ -158,11 +158,11 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const documentField=find('ORDER')[0]?.sourceField??find('INVOICE')[0]?.sourceField??find('TRANSACTION')[0]?.sourceField??null;
  if(documentField){
   for(const field of monetary){
-   if(!isDocumentTotalField(field.sourceField))continue;
+   if(!isDocumentTotalField(field.sourceField)&&rowGrain.level!=='LINE_ITEM'&&rowGrain.level!=='TRANSACTION')continue;
    const groups=new Map<string,number[]>();
    for(const row of data.rows){const id=row[documentField],value=row[field.sourceField];if(!present(id)||!numeric(value))continue;const key=String(id);groups.set(key,[...(groups.get(key)??[]),value]);}
    const repeatedGroups=[...groups.values()].filter(values=>values.length>1&&values.every(value=>value===values[0]));
-   if(repeatedGroups.length){repeated.push(field.sourceField);repeatedEvidence.push(field.sourceField+' repeats an identical amount within '+repeatedGroups.length+' document group(s); summing every line could double-count document totals.');}
+   if(repeatedGroups.length){repeated.push(field.sourceField);repeatedEvidence.push(isDocumentTotalField(field.sourceField)?field.sourceField+' repeats an identical amount within '+repeatedGroups.length+' document group(s); summing every line could double-count document totals.':field.sourceField+' repeats an identical amount within '+repeatedGroups.length+' multi-row document group(s). At the inferred '+rowGrain.level.toLowerCase()+' grain, the source does not establish whether this is a repeated document total or equal line-level amounts; only this additive measure is withheld rather than guessed.');}
   }
  }
  const statusFields=find('STATUS');
