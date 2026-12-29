@@ -131,7 +131,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   emit('PROFIT',profit,[profitRevenue?.field,totalCost?.field],profit!==null?'':'Profit using recorded costs requires a supported revenue measure and total cost.');
  }
  if(!selectedGroups.length){
-  for(const definition of FINANCE_METRIC_DEFINITIONS)outcomes.push({key:definition.key,status:'UNAVAILABLE',value:null,reason:'No rows match the selected filters.',definition,lineage:{datasetVersionId:versionId,fields:[],rowCount:0,period:null,currency:null,definitionVersion:'finance-independent-v2',filters},evidence:[],warnings:notes});
+  const unavailableReason=ambiguousCurrencyMapping?'Currency field mapping is ambiguous; monetary totals are withheld rather than combined.':rules.currencyMode==='MULTI'&&!currencyField?'Multiple currencies are declared but no usable currency field is mapped; monetary totals are withheld.':currencyField&&currencyRawValues.length>0&&currencyRawValues.every(value=>!value)?'All rows have missing currency values; monetary totals are withheld.':'No rows match the selected filters.';
+  for(const definition of FINANCE_METRIC_DEFINITIONS)outcomes.push({key:definition.key,status:'UNAVAILABLE',value:null,reason:unavailableReason,definition,lineage:{datasetVersionId:versionId,fields:[],rowCount:0,period:null,currency:null,definitionVersion:'finance-independent-v2',filters},evidence:[],warnings:notes});
  }
  return outcomes;
 }
