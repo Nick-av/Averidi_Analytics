@@ -51,7 +51,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
    const campaignGrainSpend=interpretation.rowGrain.level==='CAMPAIGN'&&Boolean(interpretation.spendAggregation.campaignField)&&interpretation.rowGrain.keyFields.includes(interpretation.spendAggregation.campaignField!);
    if(!interpretation.spendAggregation.campaignField||!interpretation.spendAggregation.dateField&&!campaignGrainSpend)return fail('Campaign/date scope does not establish a compatible spend population for the source-attributed new-customer count. CAC is unavailable.','UNAVAILABLE');
    const spendSource=interpretation.spendAggregation.field;
-   const campaignSource=interpretation.spendAggregation.campaignField;
+   const campaignSource=interpretation.spendAggregation.campaignField!;
    const dateSource=interpretation.spendAggregation.dateField;
    const channelSource=interpretation.spendAggregation.channelField;
    const populationKey=(row:DashboardRow)=>JSON.stringify([row[campaignSource],dateSource?row[dateSource]:'CAMPAIGN_GRAIN',channelSource?row[channelSource]:null]);
