@@ -48,6 +48,8 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
    const population=interpretation.acquisitionPopulation;
    if(population.status!=='SAFE'||!population.sourceAttributed||!population.acquisitionField||!population.entityField)return fail(population.evidence||'Source-attributed unique new-customer evidence is not established. CAC is unavailable; other Marketing metrics remain available.','UNAVAILABLE');
    if(interpretation.spendAggregation.status==='AMBIGUOUS'||interpretation.spendAggregation.status==='NOT_PRESENT')return fail('Marketing spend is missing or its repeated-row relationship is ambiguous. CAC is unavailable without a supported spend total.','UNAVAILABLE');
+   const campaignGrainSpend=interpretation.rowGrain.level==='CAMPAIGN'&&Boolean(interpretation.spendAggregation.campaignField)&&interpretation.rowGrain.keyFields.includes(interpretation.spendAggregation.campaignField!);
+   if(!interpretation.spendAggregation.campaignField||!interpretation.spendAggregation.dateField&&!campaignGrainSpend)return fail('Campaign/date scope does not establish a compatible spend population for the source-attributed new-customer count. CAC is unavailable.','UNAVAILABLE');
    const acquisitionMapping=eligibleMetricMappings(ctx.mappings,'MARKETING_ACQUISITIONS');
    const customerMapping=eligibleMetricMappings(ctx.mappings,'CUSTOMER');
    if(acquisitionMapping.length!==1||acquisitionMapping[0].sourceField!==population.acquisitionField||customerMapping.length!==1||customerMapping[0].sourceField!==population.entityField)return fail('The source-attributed acquisition count and unique customer identity do not match the independently inferred Marketing population. CAC is unavailable.','UNAVAILABLE');
