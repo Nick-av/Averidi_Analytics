@@ -32,9 +32,9 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const rules=confirmation.metricRules as FinanceMetricRules;
  const suppliedMappings:MetricMapping[]=confirmation.confirmedMappings.map(mapping=>({sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:'CONFIRMED',role:mapping.role??(mapping.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE')}));
  const names=new Set(prepared.columns.map(column=>column.name));
- const suppliedOverrides:Record<string,FinanceFieldRole>={};
- for(const mapping of suppliedMappings)suppliedOverrides[mapping.sourceField]=mapping.canonicalConcept as FinanceFieldRole;
- const interpreted=interpretFinance(prepared,suppliedOverrides);
+ const suppliedOverrides:Record<string,FinanceFieldRole>={},suppliedOverrideSources:Record<string,'AUTO'|'USER'>={};
+ for(const mapping of suppliedMappings){suppliedOverrides[mapping.sourceField]=mapping.canonicalConcept as FinanceFieldRole;suppliedOverrideSources[mapping.sourceField]='USER';}
+ const interpreted=interpretFinance(prepared,suppliedOverrides,suppliedOverrideSources);
  const mappingBySource=new Map<string,MetricMapping>();
  for(const mapping of interpreted.confirmedMappings)mappingBySource.set(mapping.sourceField,{sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:'CONFIRMED',role:mapping.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE'});
  for(const mapping of suppliedMappings)if(mappingBySource.has(mapping.sourceField))mappingBySource.set(mapping.sourceField,mapping);
