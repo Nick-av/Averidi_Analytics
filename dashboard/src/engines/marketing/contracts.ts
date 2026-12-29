@@ -15,6 +15,8 @@ export type MarketingInterpretation={
  version:1;fields:MarketingField[];profiles:MarketingFieldProfile[];
  sourceMetadata:{provider:'GOOGLE_ADS'|'GOOGLE_ANALYTICS'|'UNKNOWN';apiVersions:string[];timezone:string|null;evidence:string[]};
  attribution:{sourceReported:boolean;revenueField:string|null;conversionField:string|null;evidence:string[]};
+ revenueBasis:{reportedField:string|null;basis:'GROSS'|'NET'|'UNKNOWN';grossField:string|null;netField:string|null;adjustmentFields:string[];evidence:string};
+ acquisitionPopulation:{entityField:string|null;status:'SAFE'|'AMBIGUOUS'|'NO_ENTITY_ID';overlapRows:number;evidence:string};
  spendAggregation:{status:'SAFE'|'DEDUPLICATED'|'AMBIGUOUS'|'NOT_PRESENT';field:string|null;campaignField:string|null;dateField:string|null;conversionField:string|null;deduplicatedGroups:number;evidence:string[]};
  currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';evidence:string};
  rowGrain:{level:'CONVERSION'|'CAMPAIGN_DAY'|'CAMPAIGN'|'RECORD'|'UNKNOWN';keyFields:string[];evidence:string};
