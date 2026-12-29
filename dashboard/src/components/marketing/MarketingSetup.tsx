@@ -196,31 +196,17 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  async function confirmDomainDetails(){
   if(!canAnalyze||confirming||!datasetInfo||!handoffDatasetId||!handoffVersionId)return;
   if(datasetInfo.latestVersionId!==handoffVersionId){setMessage('The prepared Marketing version changed. Return to Studio and select the current version.');return;}
-  const currency=ruleChoices.currencyMode==='SINGLE'?String(ruleChoices.currency??'').trim().toUpperCase():null;
-  if(ruleChoices.currencyMode==='SINGLE'&&!/^[A-Z]{3}$/.test(currency??'')){setMessage('Enter the three-letter currency code for this single-currency Marketing dataset.');return;}
-  const currentRules=datasetInfo.metricRules??{versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
   const mappings=datasetInfo.suggestedMappings.flatMap(mapping=>{
    const canonicalConcept=fieldChoices[mapping.sourceField];
    return canonicalConcept?[{sourceField:mapping.sourceField,canonicalConcept}]:[];
   });
-  if(!mappings.length){setMessage('Choose and confirm at least one Marketing column meaning before starting analysis.');return;}
+  if(!mappings.length){setMessage('There are no confirmed Marketing field corrections to save. Automatic interpretation will use the available source evidence.');return;}
   setConfirming(true);setMessage('');
   try{
-   if(mappings.length){
-    const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',versionId:handoffVersionId,mappings})});
-    if(!response.ok)throw new Error(response.status===409?'The prepared Marketing version changed. Return to Studio and reload the dataset.':'Marketing field meanings could not be saved.');
-   }
-   const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',rules:{
-    ...currentRules,versionId:handoffVersionId,
-    marketingAttribution:ruleChoices.marketingAttribution==='SOURCE_REPORTED'?'SOURCE_REPORTED':'UNCONFIRMED',
-    currencyMode:ruleChoices.currencyMode==='SINGLE'?'SINGLE':ruleChoices.currencyMode==='MULTI'?'MULTI':'UNSPECIFIED',currency,
-    revenueBasis:ruleChoices.revenueBasis==='NET'||ruleChoices.revenueBasis==='GROSS'?ruleChoices.revenueBasis:'UNKNOWN',
-    marketingAcquisitionsConfirmed:ruleChoices.marketingAcquisitionsConfirmed===''?undefined:ruleChoices.marketingAcquisitionsConfirmed==='true',
-    marketingSpendDeduplicated:ruleChoices.marketingSpendDeduplicated===''?undefined:ruleChoices.marketingSpendDeduplicated==='true'
-   }} )});
-   if(!response.ok)throw new Error(response.status===409?'The prepared Marketing version changed. Return to Studio and reload the dataset.':'Marketing business rules could not be saved.');
-   setConfirmed(true);setMessage('Marketing field meanings and business rules saved. Starting Marketing analysis for this current data…');
-  }catch(error){setMessage(error instanceof Error?error.message:'Unable to save Marketing confirmations.');}
+   const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',versionId:handoffVersionId,mappings})});
+   if(!response.ok)throw new Error(response.status===409?'The prepared Marketing version changed. Return to Studio and reload the dataset.':'Marketing field corrections could not be saved.');
+   setConfirmed(true);setMessage('Marketing field corrections saved. Automatic interpretation is recalculating the supported measures.');
+  }catch(error){setMessage(error instanceof Error?error.message:'Unable to save Marketing field corrections.');}
   finally{setConfirming(false);}
  }
 
@@ -230,7 +216,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  const needsStudio=Boolean(message&&(/Return to Studio|review the current dataset/i.test(message)));
  const root='/dashboard/app/workspaces/'+encodeURIComponent(workspaceId);
  const marketingJourneyStage:DashboardJourneyStage=job?.result?.viewId?'DASHBOARD_READY':confirmed&&started?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION';
- return <DashboardSetupFrame title="Marketing dashboard" description="Add your data in Studio, confirm any marketing details that need your input, and create your Marketing dashboard." objective="Marketing" journeyStage={job?.result?.viewId?'DASHBOARD_READY':job?.result?.requiredQuestionsUnanswered?.length?'DOMAIN_CONFIRMATION':busy||confirmed||analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
+ return <DashboardSetupFrame title="Marketing dashboard" description="Add your data in Studio. Marketing interprets the prepared source automatically and asks for review only when a field meaning is genuinely ambiguous." objective="Marketing" journeyStage={job?.result?.viewId?'DASHBOARD_READY':job?.result?.requiredQuestionsUnanswered?.length?'DOMAIN_CONFIRMATION':busy||confirmed||analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
   <DashboardPreparationProgress
    upload={{status:'complete',detail:'Your data is ready.'}}
    validation={{status:autoStart&&handoffDatasetId&&handoffVersionId?'complete':'waiting',detail:autoStart&&handoffDatasetId&&handoffVersionId?'Your data has passed Studio checks.':'Waiting for data from Studio.'}}
@@ -240,8 +226,8 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
   />
 <a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Choose a different objective</button></>}>
   {autoStart&&handoffDatasetId&&handoffVersionId?<section className="av-card" aria-label="Marketing field and rule confirmations" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
-   <h2>Confirm Marketing fields and rules</h2>
-   <p>Marketing identifies fields from the current data's names and observed values. Only unambiguous mappings at or above the shared automatic-match certainty threshold ({Math.round(MARKETING_AUTO_MAPPING_CONFIDENCE*100)}%) are preselected. Lower-match certainty or ambiguous suggestions cannot become metric inputs unless you explicitly choose and confirm their meanings. Metric readiness still depends on confirmed mappings, valid values, row grain, attribution, spend deduplication and currency rules. Studio remains responsible for upload and preparation.</p>
+   <h2>Review ambiguous Marketing fields</h2>
+   <p>Marketing identifies fields from the current data's names and observed values. Only unambiguous mappings at or above the shared automatic-match certainty threshold ({Math.round(MARKETING_AUTO_MAPPING_CONFIDENCE*100)}%) are preselected. Lower-match certainty or ambiguous suggestions cannot become metric inputs unless you explicitly choose and confirm their meanings. Metric readiness is evaluated independently from source evidence. Source attribution is never inferred from campaign/channel co-occurrence; repeated spend is deduplicated only when identifiers prove the relationship; currency totals remain separate. Studio remains responsible for upload and preparation.</p>
    {confirmationLoading?<p role="status">Loading prepared Marketing data…</p>:null}
    {datasetInfo?<>
     {identification?.warnings.length?<section aria-label="Marketing interpretation warnings"><h3>Automatic interpretation notes</h3><ul>{identification.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></section>:null}
@@ -250,16 +236,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     {identification?.grainKeys.length?<details><summary>What each row may represent</summary><ul>{identification.grainKeys.map((key,index)=><li key={index}><strong>{key.fields.join(' + ')}</strong> — distinct across all prepared rows · match certainty {Math.round(key.confidence*100)}%. {key.evidence}</li>)}</ul><p>These suggestions show which columns appear to identify records. Confirm their meaning before relying on them.</p></details>:null}
     <h3>Column meanings</h3>
     {datasetInfo.suggestedMappings.filter(mapping=>mapping.proposedConcept!=='UNKNOWN'||mapping.confidence>0).map(mapping=><label key={mapping.sourceField} style={{display:'block',marginTop:10}}><strong>{mapping.sourceField}</strong><small style={{display:'block'}}>Suggested meaning: {mapping.proposedConcept} · match certainty {Math.round((mapping.confidence??0)*100)}%</small>{mapping.evidence?<small style={{display:'block',color:'#526273'}}>{mapping.evidence}</small>:null}<select aria-label={'Marketing meaning of '+mapping.sourceField} value={fieldChoices[mapping.sourceField]??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setFieldChoices(current=>({...current,[mapping.sourceField]:event.target.value}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Choose a meaning</option>{[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].map(concept=><option key={concept} value={concept}>{concept==='IGNORE'?'Do not use for business metrics':concept}</option>)}</select></label>)}
-    <h3 style={{marginTop:20}}>Marketing business questions and automatic answers</h3>
-    <p>Answers are suggested only when saved rules or explicit evidence support them. Uncertain decisions remain unresolved; required answers are checked before dashboard creation.</p>
-    {marketingQuestions.map(question=><div key={question.key} style={{display:'block',marginTop:12}}>
-     <label htmlFor={'marketing-rule-'+question.key}>{question.label}</label>
-     <small style={{display:'block',color:'#526273'}}>{question.detail}</small>
-     {question.kind==='choice'?<select id={'marketing-rule-'+question.key} aria-label={question.label} value={ruleChoices[question.key]??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>{setRuleChoices(current=>({...current,[question.key]:event.target.value}));setMarketingAssumptions(current=>current.map(item=>item.key===question.key?{...item,evidence:'Edited by you; confirm to apply this answer.',inferred:false}:item));}} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Choose an answer</option>{(question.options??[]).map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>:<select id={'marketing-rule-'+question.key} aria-label={question.label} value={ruleChoices[question.key]??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>{setRuleChoices(current=>({...current,[question.key]:event.target.value}));setMarketingAssumptions(current=>current.map(item=>item.key===question.key?{...item,evidence:'Edited by you; confirm to apply this answer.',inferred:false}:item));}} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Choose an answer</option><option value="true">Yes</option><option value="false">No</option></select>}
-     <small style={{display:'block',marginTop:4,color:'#526273'}}>{marketingAssumptions.find(item=>item.key===question.key)?.evidence??'No inference evidence recorded.'}</small>
-    </div>)}
-    {ruleChoices.currencyMode==='SINGLE'?<label style={{display:'block',marginTop:12}}>Three-letter currency code<input maxLength={3} placeholder="USD" value={ruleChoices.currency??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setRuleChoices(current=>({...current,currency:event.target.value.toUpperCase()}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}/></label>:null}
-    <button type="button" disabled={!canAnalyze||confirming||confirmationLoading||!datasetInfo} onClick={()=>void confirmDomainDetails()} style={{marginTop:18}}>{confirming?'Saving Marketing confirmations…':confirmed?'Save Marketing answers and recalculate':'Confirm Marketing details and start analysis'}</button>
+    <button type="button" disabled={!canAnalyze||confirming||confirmationLoading||!datasetInfo} onClick={()=>void confirmDomainDetails()} style={{marginTop:18}}>{confirming?'Saving Marketing confirmations…':confirmed?'Save Marketing answers and recalculate':'Save field corrections and recalculate'}</button>
    </>:null}
   </section>:null}
   <section className="av-card" aria-live="polite" aria-label="Marketing preparation status" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
@@ -269,7 +246,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
    {!canAnalyze||!canCreate?<p role="alert">Your workspace role does not allow analysis or dashboard creation. Ask a workspace owner to grant the required access.</p>:null}
    {busy?<p role="status">{message||'Preparing Marketing dashboard…'}</p>:message?<p role="status">{message}</p>:null}
    {analysis?<section aria-label="Your available Marketing results"><h3>Your available Marketing results</h3><p>{marketingReady?'The core source-attributed marketing metrics are available.':'The dashboard only shows results that can be tied back to your source data. Unconfirmed attribution or repeated spend is not counted.'}</p><ul>{MARKETING_METRICS.map(metric=>{const outcome=outcomes.find(item=>item.key===metric.key);return <li key={metric.key}><strong>{metric.label}:</strong> {outcome?.status==='READY'&&typeof outcome.value==='number'?formatDashboardMetricValue(outcome.value,outcome.definition?.format??'COUNT','en-US',outcome.lineage?.currency??null):outcome?.reason??outcome?.status??'Not available for this current data'}</li>;})}</ul>{job?.result?.optionalQuestionsUnanswered?.includes('marketingAcquisitionsConfirmed')?<p role="status">CAC confirmation is optional for dashboard generation. CAC remains unavailable until source-attributed unique new-customer counts are confirmed without overlap across rows.</p>:null}</section>:null}
-   <details><summary>Marketing calculation requirements</summary><ul><li>Conversions and revenue must be attributed by the source; attribution is never inferred.</li><li>Marketing spend must be confirmed as non-duplicated across source rows.</li><li>Currency must be confirmed as a single currency for monetary calculations; currency conversion is not assumed.</li><li>CAC requires source-attributed unique new customers, confirmed without overlap; conversions and repeat customers do not count as new acquisitions.</li><li>ROI is revenue-based and must not be presented as net-profit ROI.</li></ul></details>
+   <details><summary>Marketing calculation requirements</summary><ul><li>Conversions and revenue must be attributed by the source; attribution is never inferred.</li><li>Marketing spend is deduplicated only where campaign, date and conversion identifiers prove repeated spend represents one spend record.</li><li>Currency is inferred from source fields and monetary metrics are calculated separately for each currency. No conversion is assumed.</li><li>CAC is not part of the Marketing dashboard.</li><li>ROI is revenue-based and must not be presented as net-profit ROI.</li></ul></details>
    {needsStudio?<p><a className="av-button-primary" href={root+'/studio'}>Return to Studio to select the current data</a></p>:null}
    {started&&confirmed&&job?.status==='COMPLETED'&&!job.result?.viewId&&canAnalyze?<button type="button" disabled={busy} onClick={()=>{setJob(null);setAnalysis(null);setMessage('Retrying Marketing analysis for the same current data…');setRetryNonce(value=>value+1);}}>Retry Marketing analysis</button>:null}
   </section>
