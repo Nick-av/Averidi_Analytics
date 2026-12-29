@@ -32,7 +32,7 @@ function OperationsMetricCard({ outcome, label, locale, comparison }: { outcome?
       {outcome && comparison ? <p className={styles.reason}>Previous period: {formatDashboardMetricValue(comparison.previous, outcome.definition.format, locale, outcome.lineage.currency)} · Change: {comparison.percentage === null ? 'Unavailable' : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(comparison.percentage)}</p> : null}
       {outcome ? <details className={styles.details}><summary>Calculation basis</summary>
         <p>{outcome.definition.description}</p><p>{outcome.definition.formula}</p>
-        <p>Source rows: {outcome.lineage.rowCount}</p><p>Source fields: {outcome.lineage.fields.join(', ') || 'Unavailable'}</p>
+        <p>Source rows: {outcome.lineage.rowCount}</p><p>Reporting period: {outcome.lineage.period?`${outcome.lineage.period.start} to ${outcome.lineage.period.end}`:'Not identified; all selected prepared records are included.'}</p><p>Source fields: {outcome.lineage.fields.join(', ') || 'Unavailable'}</p>
       </details> : <p className={styles.reason}>This metric is not available in the current governed Operations result.</p>}
     </article>
   );
@@ -56,7 +56,7 @@ function OperationsTrendPanel({ widget, locale, comparison }: { widget: Operatio
       <table className={styles.chartTable}><thead><tr><th scope="col">Period</th><th scope="col">{widget.title}</th></tr></thead>
         <tbody>{points.map(point => <tr key={point.groupKey}><th scope="row">{point.label}</th><td>{formatDashboardMetricValue(point.value, widget.outcome.definition.format, locale, widget.outcome.lineage.currency)}{point.reason ? ` — ${point.reason}` : ''}</td></tr>)}</tbody>
       </table>
-      <details className={styles.details}><summary>Calculation details</summary><p>{widget.outcome.definition.description}</p><p>{widget.outcome.definition.formula}</p><p>Source fields: {widget.outcome.lineage.fields.join(', ') || 'Unavailable'}</p><p>Dataset version: {widget.outcome.lineage.datasetVersionId}</p><p>{widget.outcome.lineage.rowCount} contributing rows</p></details>
+      <details className={styles.details}><summary>Calculation details</summary><p>{widget.outcome.definition.description}</p><p>{widget.outcome.definition.formula}</p><p>Reporting period: {widget.outcome.lineage.period?`${widget.outcome.lineage.period.start} to ${widget.outcome.lineage.period.end}`:'Not identified; all selected prepared records are included.'}</p><p>Source fields: {widget.outcome.lineage.fields.join(', ') || 'Unavailable'}</p><p>Dataset version: {widget.outcome.lineage.datasetVersionId}</p><p>{widget.outcome.lineage.rowCount} contributing rows</p></details>
     </article>
   );
 }
