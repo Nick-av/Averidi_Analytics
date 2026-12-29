@@ -7,7 +7,6 @@ import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
 import DashboardPreparationProgress from '../studio/DashboardPreparationProgress';
-import type {DashboardJourneyStage} from '../studio/dashboard-journey-contracts';
 import {MARKETING_AUTO_MAPPING_CONFIDENCE,MARKETING_FIELD_CONCEPTS,MARKETING_BASE_FIELD_CONCEPTS,MARKETING_METRICS} from '../../engines/marketing/contracts';
 
 type MarketingOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string;definition?:{format:'CURRENCY'|'COUNT'|'PERCENT'|'MULTIPLE'};lineage?:{currency?:string|null}};
@@ -200,12 +199,13 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  const marketingReady=ready.has('MARKETING_SPEND')&&ready.has('ATTRIBUTED_REVENUE')&&ready.has('MARKETING_ROI');
  const needsStudio=Boolean(message&&(/Return to Studio|review the current dataset/i.test(message)));
  const root='/dashboard/app/workspaces/'+encodeURIComponent(workspaceId);
+ return <DashboardSetupFrame title="Marketing dashboard" description="Add your data in Studio. Marketing interprets the prepared source automatically and asks for review only when a field meaning is genuinely ambiguous." objective="Marketing" journeyStage={job?.result?.viewId?'DASHBOARD_READY':busy||confirmed||analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
   <DashboardPreparationProgress
    upload={{status:'complete',detail:'Your data is ready.'}}
    validation={{status:autoStart&&handoffDatasetId&&handoffVersionId?'complete':'waiting',detail:autoStart&&handoffDatasetId&&handoffVersionId?'Your data has passed Studio checks.':'Waiting for data from Studio.'}}
    preparation={{status:datasetInfo?'complete':'waiting',detail:datasetInfo?'Studio has finished preparing your data.':'Starts when your data is ready.'}}
    calculation={{status:busy?'active':analysis?.status==='READY'?'complete':analysis?'attention':confirmed?'active':'waiting',detail:busy?'Calculating your available results…':analysis?'Your results are ready.':confirmed?'Starting calculations…':'Starts after automatic interpretation.'}}}
-   generation={{status:job?.result?.viewId?'complete':job?.status==='FAILED'||job?.status==='CANCELLED'?'attention':analysis?.status==='READY'?'active':'waiting',detail:job?.result?.viewId?'Your Marketing dashboard is ready.':job?.status==='FAILED'||job?.status==='CANCELLED'?'Dashboard creation needs attention.':analysis?.status==='READY'?'Preparing your dashboard from the available results.':'Starts after the required details are confirmed.'}}
+   generation={{status:job?.result?.viewId?'complete':job?.status==='FAILED'||job?.status==='CANCELLED'?'attention':analysis?.status==='READY'?'active':'waiting',detail:job?.result?.viewId?'Your Marketing dashboard is ready.':job?.status==='FAILED'||job?.status==='CANCELLED'?'Dashboard creation needs attention.':analysis?.status==='READY'?'Preparing your dashboard from the available results.':'Starts after automatic interpretation.'}}
   />
 <a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Choose a different objective</button></>}>
   {autoStart&&handoffDatasetId&&handoffVersionId?<section className="av-card" aria-label="Marketing field mapping review" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
@@ -220,7 +220,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     {identification?.grainKeys.length?<details><summary>What each row may represent</summary><ul>{identification.grainKeys.map((key,index)=><li key={index}><strong>{key.fields.join(' + ')}</strong> — distinct across all prepared rows · match certainty {Math.round(key.confidence*100)}%. {key.evidence}</li>)}</ul><p>These suggestions show which columns appear to identify records. Confirm their meaning before relying on them.</p></details>:null}
     <h3>Column meanings</h3>
     {datasetInfo.suggestedMappings.filter(mapping=>identification?.ambiguousFields.includes(mapping.sourceField)||((mapping.confidence??0)<MARKETING_AUTO_MAPPING_CONFIDENCE&&mapping.proposedConcept!=='UNKNOWN')).map(mapping=><label key={mapping.sourceField} style={{display:'block',marginTop:10}}><strong>{mapping.sourceField}</strong><small style={{display:'block'}}>Suggested meaning: {mapping.proposedConcept} · match certainty {Math.round((mapping.confidence??0)*100)}%</small>{mapping.evidence?<small style={{display:'block',color:'#526273'}}>{mapping.evidence}</small>:null}<select aria-label={'Marketing meaning of '+mapping.sourceField} value={fieldChoices[mapping.sourceField]??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setFieldChoices(current=>({...current,[mapping.sourceField]:event.target.value}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Choose a meaning</option>{[...MARKETING_BASE_FIELD_CONCEPTS,...MARKETING_FIELD_CONCEPTS].map(concept=><option key={concept} value={concept}>{concept==='IGNORE'?'Do not use for business metrics':concept}</option>)}</select></label>)}
-    <button type="button" disabled={!canAnalyze||confirming||confirmationLoading||!datasetInfo} onClick={()=>void confirmDomainDetails()} style={{marginTop:18}}>{confirming?'Saving field mappings…':confirmed?'Save field corrections and recalculate':'Save field corrections and recalculate'}</button>
+    <button type="button" disabled={!canAnalyze||confirming||confirmationLoading||!datasetInfo} onClick={()=>void confirmDomainDetails()} style={{marginTop:18}}>{confirming?'Saving field mappings…':'Save field corrections and recalculate'}</button>
    </>:null}
   </section>:null}
   <section className="av-card" aria-live="polite" aria-label="Marketing preparation status" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
