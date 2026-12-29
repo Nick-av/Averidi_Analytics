@@ -48,14 +48,18 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   return true;
  }))})).filter(group=>group.rows.length>0);
  const documentField=field('ORDER')??field('INVOICE')??field('TRANSACTION');
+ const candidateDocumentFields=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&item.alternatives.some(role=>['ORDER','INVOICE','TRANSACTION'].includes(role))&&/(order|invoice|transaction)/i.test(item.sourceField)&&/(id|number|no|ref|reference)/i.test(item.sourceField)).map(item=>item.sourceField);
+ const documentFields=[...new Set([documentField,...candidateDocumentFields].filter((value):value is string=>Boolean(value)))];
  const repeatedFields=new Set<string>(),repeatedNotes:string[]=[];
- if(documentField){
+ if(documentFields.length){
   for(const concept of monetaryConcepts){
    const source=field(concept);if(!source)continue;
-   const byDocument=new Map<string,number[]>();
-   for(const row of prepared.rows){const id=row[documentField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}
-   const count=[...byDocument.values()].filter(values=>values.length>1&&values.every(value=>value===values[0])).length;
-   if(count){repeatedFields.add(source);repeatedNotes.push(source+' repeats the same amount on multiple rows within '+count+' document(s); this field is withheld from additive totals to prevent possible double-counting.');}
+   for(const keyField of documentFields){
+    const byDocument=new Map<string,number[]>();
+    for(const row of prepared.rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}
+    const count=[...byDocument.values()].filter(values=>values.length>1&&values.every(value=>value===values[0])).length;
+    if(count){repeatedFields.add(source);repeatedNotes.push(source+' repeats the same amount on multiple rows within '+count+' document group(s) keyed by '+keyField+'; this field is withheld from additive totals to prevent possible double-counting.');break;}
+   }
   }
  }
  const notes=[...interpreted.warnings.filter(warning=>!(warning.startsWith('No currency field was established')&&rules.currencyMode==='SINGLE'&&Boolean(rules.currency))),...interpreted.notes,...repeatedNotes];
