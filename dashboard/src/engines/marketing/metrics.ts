@@ -25,7 +25,8 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
    const candidates=eligibleMetricMappings(ctx.mappings,concept);
    if(concept!=='MARKETING_CONVERSIONS')return candidates;
    if(definition.key==='ATTRIBUTED_CONVERSIONS')return candidates.filter(mapping=>mapping.sourceField===interpretation.attribution.conversionField);
-   return candidates.filter(mapping=>mapping.sourceField!==interpretation.attribution.conversionField);
+   const nonAttributed=candidates.filter(mapping=>mapping.sourceField!==interpretation.attribution.conversionField);
+   return nonAttributed.length?nonAttributed:candidates.filter(mapping=>mapping.sourceField===interpretation.attribution.conversionField);
   });
   const fields=mappings.flatMap(list=>list.map(item=>item.sourceField));
   const evidenceFields=[...(ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')?[ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')!.sourceField]:[]),...(definition.requires.includes('MARKETING_SPEND')&&interpretation.spendAggregation.status==='DEDUPLICATED'?[campaignField,dateField,channelField,interpretation.spendAggregation.conversionField]:[])].filter((field):field is string=>Boolean(field));
