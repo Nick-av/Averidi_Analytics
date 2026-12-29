@@ -77,6 +77,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     const configKey=handoffDatasetId+':'+handoffVersionId;
     if(autoConfiguredVersion.current===configKey)return;
     autoConfiguredVersion.current=configKey;
+    setFinanceInterpretation(null);setFinanceFields([]);setConfirmed(false);setAnalysis(null);setJob(null);
     const interpretationResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/finance-interpretation?versionId='+encodeURIComponent(handoffVersionId),{cache:'no-store'});
     if(!interpretationResponse.ok)throw new Error(interpretationResponse.status===409?'The prepared Finance version changed. Return to Studio and select the current version.':'Finance could not inspect the prepared data.');
     const interpretationBody=await interpretationResponse.json() as {interpretation:FinanceInterpretation};
