@@ -13,10 +13,10 @@ export type MarketingPolicy=Omit<MarketingMetricRules,'versionId'>;
 function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolicy,interpretation:MarketingInterpretation):MetricOutcome[]{
  const projected=projectDashboardBusinessRows(ctx.rows,ctx.mappings);
  const roleField=(concept:string)=>ctx.mappings.find(mapping=>mapping.canonicalConcept===concept)?.sourceField;
- const campaignField=roleField('CAMPAIGN'),dateField=roleField('TIME');
+ const campaignField=roleField('CAMPAIGN'),dateField=roleField('TIME'),channelField=roleField('CHANNEL');
  const spendField=roleField('MARKETING_SPEND');
  const spendRows=interpretation.spendAggregation.status==='DEDUPLICATED'&&spendField&&campaignField&&dateField
-  ?projected.filter((row,index)=>{if(row[campaignField]===null||row[campaignField]===undefined||row[dateField]===null||row[dateField]===undefined)return true;const key=JSON.stringify([row[campaignField],row[dateField],row[spendField]]);return projected.findIndex(candidate=>JSON.stringify([candidate[campaignField],candidate[dateField],candidate[spendField]])===key)===index;})
+  ?projected.filter((row,index)=>{if(row[campaignField]===null||row[campaignField]===undefined||row[dateField]===null||row[dateField]===undefined)return true;const key=JSON.stringify([row[campaignField],row[dateField],channelField?row[channelField]:null,row[spendField]]);return projected.findIndex(candidate=>JSON.stringify([candidate[campaignField],candidate[dateField],channelField?candidate[channelField]:null,candidate[spendField]])===key)===index;})
   :projected;
  return MARKETING_METRIC_DEFINITIONS.map(definition=>{
   const concepts=definition.requires.map(concept=>definition.key==='MARKETING_REPORTED_REVENUE'&&concept==='REVENUE'&&eligibleMetricMappings(ctx.mappings,'REVENUE').length===0&&eligibleMetricMappings(ctx.mappings,'PRE_DISCOUNT_SALES').length===1?'PRE_DISCOUNT_SALES':concept);
