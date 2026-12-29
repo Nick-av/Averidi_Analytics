@@ -13,7 +13,7 @@ import {canonicalUnit} from '../metrics/units';
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[];currencyLabel?:string};
 const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Number.isFinite(row[field])?row[field] as number:null;
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
-const isDocumentTotalField=(field:string)=>/(^|\b)(total|subtotal|grand total|amount due|balance due|invoice total|order total|document total)(\b|$)/i.test(field.replace(/[_./-]+/g,' '));
+const isDocumentTotalField=(field:string)=>/(^|\b)(total|subtotal|grand total|amount due|balance due|invoice total|order total|document total)(\b|$)/i.test(field.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_./-]+/g,' '));
 const sourceCalendarDay=(value:unknown):string|null=>{if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);if(typeof value!=='string')return null;const raw=value.trim();if(!/^\d{4}[-/]\d{2}[-/]\d{2}(?:[T ][0-9:.+\-Z]+)?$/i.test(raw))return null;const day=raw.replace(/\//g,'-').slice(0,10),parsed=Date.parse(day+'T00:00:00Z');return Number.isFinite(parsed)&&new Date(parsed).toISOString().slice(0,10)===day?day:null;};
 const monetaryConcepts=['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'];
 const uniqueField=(mappings:MetricMapping[],names:Set<string>,concepts:string[])=>{
