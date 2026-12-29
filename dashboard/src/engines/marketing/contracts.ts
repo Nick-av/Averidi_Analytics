@@ -29,6 +29,7 @@ export const MARKETING_METRICS=[
  {key:'MARKETING_SPEND',label:'Marketing spend'},
  {key:'MARKETING_CONVERSIONS',label:'Conversions'},
  {key:'ATTRIBUTED_CONVERSIONS',label:'Source-attributed conversions'},
+ {key:'MARKETING_REPORTED_REVENUE',label:'Reported revenue (not attributed)'},
  {key:'ATTRIBUTED_REVENUE',label:'Source-attributed revenue'},
  {key:'MARKETING_CONVERSION_RATE',label:'Conversion rate'},
  {key:'MARKETING_ROAS',label:'Return on ad spend (ROAS)'},
