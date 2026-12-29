@@ -15,7 +15,7 @@ const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Numb
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
 const isDocumentTotalField=(field:string)=>/(^|\b)(total|subtotal|grand total|amount due|balance due|invoice total|order total|document total)(\b|$)/i.test(field.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_./-]+/g,' '));
 const sourceCalendarDay=(value:unknown):string|null=>{if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);if(typeof value!=='string')return null;const raw=value.trim();if(!/^\d{4}[-/]\d{2}[-/]\d{2}(?:[T ][0-9:.+\-Z]+)?$/i.test(raw))return null;const day=raw.replace(/\//g,'-').slice(0,10),parsed=Date.parse(day+'T00:00:00Z');return Number.isFinite(parsed)&&new Date(parsed).toISOString().slice(0,10)===day?day:null;};
-const monetaryConcepts=['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'];
+const monetaryConcepts=['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','RETURN_QUANTITY','QUANTITY','TAX','SHIPPING'];
 const uniqueField=(mappings:MetricMapping[],names:Set<string>,concepts:string[])=>{
  const found=mappings.filter(mapping=>concepts.includes(mapping.canonicalConcept)&&mapping.role!=='IGNORE'&&names.has(mapping.sourceField));
  return found.length===1?found[0].sourceField:null;
@@ -127,7 +127,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const costDirect=sum(['COST']);
   const directTotalCost=sum(['TOTAL_COST']);
   const unitCostField=field('UNIT_COST'),quantityField=field('QUANTITY');
-  const unitCostCanAggregate=Boolean(unitCostField&&quantityField&&interpreted.rowGrain.level!=='UNKNOWN'&&!duplicateAffectedFields.has(unitCostField)&&!duplicateAffectedFields.has(quantityField)&&rows.every(row=>{const unitCost=amount(row,unitCostField),quantity=amount(row,quantityField);return unitCost!==null&&quantity!==null&&unitCost>=0&&quantity>=0;}));
+  const unitCostCanAggregate=Boolean(unitCostField&&quantityField&&interpreted.rowGrain.level!=='UNKNOWN'&&!duplicateAffectedFields.has(unitCostField)&&!duplicateAffectedFields.has(quantityField)&&!repeatedFields.has(quantityField)&&rows.every(row=>{const unitCost=amount(row,unitCostField),quantity=amount(row,quantityField);return unitCost!==null&&quantity!==null&&unitCost>=0&&quantity>=0;}));
   const unitCostTotalValue=unitCostCanAggregate&&unitCostField&&quantityField?rows.reduce((total,row)=>total+(amount(row,unitCostField)??0)*(amount(row,quantityField)??0),0):null;
   const unitCostTotal=unitCostField&&quantityField&&unitCostTotalValue!==null?{field:unitCostField+', '+quantityField,value:Number.isFinite(unitCostTotalValue)?unitCostTotalValue:null}:null;
   const unresolvedAdjustmentAlignment=Boolean((discount&&interpreted.revenueBasis.discountsAligned!==true)||(refund&&interpreted.revenueBasis.refundsAligned!==true));
