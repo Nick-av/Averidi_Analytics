@@ -96,7 +96,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const outcomes:FinanceMetricOutcome[]=[];
  for(const group of selectedGroups){
   const cancellation=interpreted.cancellation;
-  const rows=group.rows.filter(row=>!cancellation.statusField||!cancellation.excludedStatuses.includes(String(row[cancellation.statusField]??'').trim().toLowerCase())),currency=group.currency;
+  const cancellationFields=cancellation.statusFields?.length?cancellation.statusFields:cancellation.statusField?[cancellation.statusField]:[];
+  const rows=group.rows.filter(row=>!cancellationFields.some(source=>cancellation.excludedStatuses.includes(String(row[source]??'').trim().toLowerCase()))),currency=group.currency;
   const groupOverrides:Record<string,FinanceFieldRole>={},groupOverrideSources:Record<string,'AUTO'|'USER'>={};
   for(const mapping of mappings){groupOverrides[mapping.sourceField]=mapping.canonicalConcept as FinanceFieldRole;groupOverrideSources[mapping.sourceField]=suppliedMappings.some(supplied=>supplied.sourceField===mapping.sourceField)?'USER':'AUTO';}
   const groupInterpreted=interpretFinance({...prepared,rows},groupOverrides,groupOverrideSources);
