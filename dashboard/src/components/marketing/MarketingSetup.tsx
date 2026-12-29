@@ -9,8 +9,6 @@ import DashboardSetupFrame from '../studio/DashboardSetupFrame';
 import DashboardPreparationProgress from '../studio/DashboardPreparationProgress';
 import type {DashboardJourneyStage} from '../studio/dashboard-journey-contracts';
 import {MARKETING_AUTO_MAPPING_CONFIDENCE,MARKETING_FIELD_CONCEPTS,MARKETING_BASE_FIELD_CONCEPTS,MARKETING_METRICS} from '../../engines/marketing/contracts';
-import {marketingQuestions,type MarketingAssumption} from '../../engines/marketing/questions';
-import {suggestmarketingAnswers} from '../../engines/marketing/smart-defaults';
 
 type MarketingOutcome={key:string;label?:string;status:string;value?:number|null;reason?:string;definition?:{format:'CURRENCY'|'COUNT'|'PERCENT'|'MULTIPLE'};lineage?:{currency?:string|null}};
 type MarketingAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:MarketingOutcome[]}|null;
@@ -39,8 +37,6 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  const [datasetInfo,setDatasetInfo]=useState<MarketingDatasetInfo|null>(null);
  const [identification,setIdentification]=useState<MarketingIdentification['interpretation']|null>(null);
  const [fieldChoices,setFieldChoices]=useState<Record<string,string>>({});
- const [ruleChoices,setRuleChoices]=useState<Record<string,string>>({});
- const [marketingAssumptions,setMarketingAssumptions]=useState<MarketingAssumption[]>([]);
  const [confirmationLoading,setConfirmationLoading]=useState(false);
  const [confirming,setConfirming]=useState(false);
  const [confirmed,setConfirmed]=useState(false);
@@ -73,12 +69,6 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     const inferredFieldChoices=Object.fromEntries([...identified.interpretation.confirmedMappings.filter(item=>item.confidence>=MARKETING_AUTO_MAPPING_CONFIDENCE&&!identified.interpretation.ambiguousFields.includes(item.sourceField)).map(item=>[item.sourceField,item.canonicalConcept]),...safeExisting.map(item=>[item.sourceField,item.canonicalConcept])]);
     setFieldChoices(inferredFieldChoices);
     const savedRules=found.metricRules??{};
-    const suggestions=suggestmarketingAnswers(savedRules,{fields:identified.interpretation.fields});
-    setMarketingAssumptions(suggestions.assumptions);
-    setRuleChoices({
-     ...Object.fromEntries(marketingQuestions.map(question=>{const value=suggestions.answers[question.key];return [question.key,value===null||value===undefined?'':String(value)];})),
-     currency:typeof savedRules.currency==='string'?savedRules.currency:''
-    });
     const mappings=identified.interpretation.fields.flatMap(field=>{const canonicalConcept=inferredFieldChoices[field.name];return canonicalConcept?[{sourceField:field.name,canonicalConcept}]:[];});
     if(mappings.length){
      const baseRules=found.metricRules??{versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
@@ -155,7 +145,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
       }
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
-     else if(result?.requiredQuestionsUnanswered?.length){setConfirmed(false);const labels=result.requiredQuestionsUnanswered.map(key=>marketingQuestions.find(question=>question.key===key)?.label??key);setMessage('Analysis completed, but dashboard creation needs these Marketing answers: '+labels.join('; ')+'. Review the questions below and confirm again to recalculate.');}
+     else if(result?.requiredQuestionsUnanswered?.length){setConfirmed(false);setMessage('The analysis returned an obsolete Marketing question dependency. Refresh the prepared data and retry; routine business questions are no longer part of Marketing setup.');}
      else if(result?.templateUnavailable){setConfirmed(false);setMessage('The current data does not yet contain the confirmed Marketing metrics required by this dashboard. Review the unresolved Marketing rules and available results below.');}
      else setMessage('Marketing analysis completed without returning a dashboard ID. Return to Studio to review your data and try again.');
      return;
