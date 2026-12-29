@@ -35,7 +35,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  }
  const recognized=new Set(confirmedMappings.map(mapping=>mapping.sourceField));
  const revenueField=fields.find(field=>field.concept==='ATTRIBUTED_REVENUE'&&recognized.has(field.name))?.name??null;
- const conversionField=fields.find(field=>field.concept==='MARKETING_CONVERSIONS'&&recognized.has(field.name)&&(/attribut|attribution|source/i.test(field.name)||sourceProvider==='GOOGLE_ADS'&&field.name==='source_reported_conversions'||sourceProvider==='GOOGLE_ANALYTICS'&&field.name==='source_reported_purchases'))?.name??null;
+ const conversionField=fields.find(field=>field.concept==='MARKETING_CONVERSIONS'&&recognized.has(field.name)&&(/attribut|attribution/i.test(field.name)||sourceProvider==='GOOGLE_ADS'&&field.name==='source_reported_conversions'||sourceProvider==='GOOGLE_ANALYTICS'&&field.name==='source_reported_purchases'))?.name??null;
  const sourceMetadataEvidence=sourceProvider==='GOOGLE_ADS'?['Google Ads source API metadata identifies its conversion and conversion-value fields as source-reported advertising outcomes.']:sourceProvider==='GOOGLE_ANALYTICS'?['GA4 source API metadata and session campaign/source-medium dimensions identify source-reported purchase and revenue measures.']:[];
  const attributionEvidence=[...(revenueField?['Source field '+revenueField+' is explicitly source-reported as attributed revenue.']:[]),...(conversionField?['Source field '+conversionField+' is explicitly source-reported as attributed conversions.']:[]),...sourceMetadataEvidence];
  const sourceReported=Boolean(revenueField||conversionField);
