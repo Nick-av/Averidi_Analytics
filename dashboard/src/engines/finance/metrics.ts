@@ -49,7 +49,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const ambiguousTaxShippingCandidates=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&!item.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected'))&&item.alternatives.some(role=>['TAX','SHIPPING'].includes(role)));
  const ambiguousRevenueAdjustmentCandidates=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&!item.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected'))&&item.alternatives.some(role=>['DISCOUNT','REFUND'].includes(role)));
  const inferredCurrencyValues=interpreted.currency.values;
- const currencyBlocked=ambiguousCurrencyMapping||interpreted.currency.conflict===true||(!currencyField&&interpreted.currency.mode==='MULTI')||Boolean(currencyField&&currencyRawValues.length>0&&currencyRawValues.every(value=>!value));
+ const currencyBlocked=ambiguousCurrencyMapping||(!currencyField&&interpreted.currency.mode==='MULTI')||Boolean(currencyField&&currencyRawValues.length>0&&currencyRawValues.every(value=>!value));
  const groups=currencyField
   ?currencyRawValues.map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:prepared.rows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
   :[{currency:inferredCurrencyValues.length===1&&/^[A-Z]{3}$/.test(inferredCurrencyValues[0])?inferredCurrencyValues[0]:null,currencyRaw:inferredCurrencyValues.length===1?inferredCurrencyValues[0]:null,rows:prepared.rows}];
@@ -198,7 +198,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const emit=(key:string,value:number|null,sourceFields:(string|null|undefined)[],reason:string|null,format?:'COUNT'|'CURRENCY'|'PERCENT',unit?:string)=>{
    const definition={...financeDefinition(key),...(format?{format}: {})};
    const currencyRequired=definition.format==='CURRENCY';
-   const blockedByCurrency=currencyRequired&&(currencyBlocked||Boolean(currencyField&&group.currencyRaw===''));
+   const blockedByCurrency=currencyRequired&&(currencyBlocked||groupInterpreted.currency.conflict===true||Boolean(currencyField&&group.currencyRaw===''));
    const outcomeValue=blockedByCurrency?null:value;
    const outcomeReason=blockedByCurrency?'Currency evidence is ambiguous or incomplete; this monetary measure is withheld without blocking independent count measures.':reason;
    const warnings=[...groupNotes,...(blockedByCurrency?['Currency evidence is insufficient for monetary aggregation; non-monetary measures remain available.']:[])];
