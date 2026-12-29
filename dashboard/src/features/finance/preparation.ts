@@ -5,7 +5,9 @@ import {financeAnalysisConfirmationSchema,financeMetricRulesSchema,type FinanceA
 export function prepareFinanceAnalysisConfirmation(semantics:unknown,versionId:string):FinanceAnalysisConfirmation{
  const finance=readFinanceConfiguration(semantics);
  if(finance.versionId!==undefined&&finance.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
- const rules=financeMetricRulesSchema.safeParse(finance.metricRules??{versionId});
+ const savedRules=finance.metricRules;
+ if(savedRules?.versionId===undefined&&Array.isArray(finance.confirmedMappings)&&finance.confirmedMappings.length>0)throw Error('CONFIRMATION_REQUIRED');
+ const rules=financeMetricRulesSchema.safeParse(savedRules?{...savedRules,versionId:savedRules.versionId??versionId}:{versionId});
  if(!rules.success||rules.data.versionId!==versionId)throw Error('CONFIRMATION_REQUIRED');
  const parsed=financeAnalysisConfirmationSchema.safeParse({
   confirmedMappings:finance.confirmedMappings??[],
