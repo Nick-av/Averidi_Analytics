@@ -37,7 +37,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
    let sum=0;
    for(const row of concept==='MARKETING_SPEND'?spendRows:projected){
     const n=row[concept];
-    if(typeof n!=="number"||!Number.isFinite(n)||n<0||(["MARKETING_LEADS","MARKETING_CONVERSIONS","MARKETING_ACQUISITIONS"].includes(concept)&&!Number.isSafeInteger(n)))
+    if(typeof n!=="number"||!Number.isFinite(n)||n<0||(["MARKETING_LEADS","MARKETING_ACQUISITIONS"].includes(concept)&&!Number.isSafeInteger(n))||(concept==='MARKETING_CONVERSIONS'&&!Number.isSafeInteger(n)&&policy.marketingFractionalConversions!==true))
      return fail("Marketing figures must be complete, nonnegative and finite; counts must be whole numbers.","UNAVAILABLE");
     sum+=n;
     if(concept==='MARKETING_ACQUISITIONS'&&!Number.isSafeInteger(sum))return fail('Acquisition count exceeds supported whole-number precision.','UNAVAILABLE');
