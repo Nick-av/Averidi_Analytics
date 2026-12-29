@@ -105,14 +105,14 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    for(const concept of monetaryConcepts){
     const source=field(concept);if(!source)continue;
     if(!isDocumentTotalField(source)){
-     for(const keyField of documentFields){const byDocument=new Map<string,number[]>();for(const row of rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}const repeated=[...byDocument.values()].some(values=>values.length>1&&values.every(value=>value===values[0]));if(repeated){repeatedFields.add(source);const note=source+' repeats identical values within document groups, but its field name does not establish whether the value is a document total or an equal row-level amount; its additive total is withheld rather than guessed.';if(!repeatedNotes.includes(note))repeatedNotes.push(note);break;}}
+     for(const keyField of documentFields){const byDocument=new Map<string,number[]>();for(const row of rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}const repeated=[...byDocument.values()].some(values=>values.length>1&&values.every(value=>value===values[0]));if(repeated){repeatedFields.add(source);const note=source+' repeats identical values within document groups, but its field name does not establish whether the value is a document total or an equal row-level value; its additive total is withheld rather than guessed.';if(!repeatedNotes.includes(note))repeatedNotes.push(note);break;}}
      continue;
     }
     for(const keyField of documentFields){
      const byDocument=new Map<string,number[]>();
      for(const row of rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}
      const count=[...byDocument.values()].filter(values=>values.length>1&&values.every(value=>value===values[0])).length;
-     if(count){repeatedFields.add(source);repeatedNotes.push(source+' repeats the same amount on multiple rows within '+count+' document group(s) keyed by '+keyField+'; this field is withheld from additive totals to prevent possible double-counting.');break;}
+     if(count){repeatedFields.add(source);repeatedNotes.push(source+' repeats the same value on multiple rows within '+count+' document group(s) keyed by '+keyField+'; this field is withheld from additive totals to prevent possible double-counting.');break;}
     }
    }
   }
