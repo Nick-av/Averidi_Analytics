@@ -60,7 +60,8 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
    const selectedConversionField=mappings[index]?.[0]?.sourceField;
    const fractionalConversionsSupported=concept==='MARKETING_CONVERSIONS'&&interpretation.sourceMetadata.provider==='GOOGLE_ADS'&&selectedConversionField===interpretation.attribution.conversionField;
    for(const row of concept==='MARKETING_SPEND'?spendRows:projected){
-    const n=row[concept];
+    const raw=row[concept];
+    const n=definition.key==='MARKETING_CAC'&&concept==='MARKETING_ACQUISITIONS'&&typeof raw==='boolean'?(raw?1:0):raw;
     if(typeof n!=="number"||!Number.isFinite(n)||n<0||(["MARKETING_LEADS","MARKETING_ACQUISITIONS"].includes(concept)&&!Number.isSafeInteger(n))||(definition.key==='MARKETING_CAC'&&concept==='MARKETING_ACQUISITIONS'&&n!==0&&n!==1)||(concept==='MARKETING_CONVERSIONS'&&!Number.isSafeInteger(n)&&!fractionalConversionsSupported))
      return fail("Marketing figures must be complete, nonnegative and finite; counts must be whole numbers unless the source-reported Google Ads conversion measure supports fractional attribution.","UNAVAILABLE");
     sum+=n;
