@@ -1,16 +1,17 @@
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 
-export type FinanceFieldRole='RECORDED_REVENUE'|'REVENUE'|'GROSS'|'NET_REVENUE'|'GROSS_REVENUE'|'COST'|'COGS'|'OPERATING_EXPENSE'|'OTHER_COST'|'QUANTITY'|'ORDER'|'INVOICE'|'LINE_ITEM'|'TRANSACTION'|'CUSTOMER'|'PRODUCT'|'TIME'|'CATEGORY'|'GEOGRAPHY'|'STATUS'|'REFUND'|'DISCOUNT'|'RETURN_AMOUNT'|'RETURN_QUANTITY'|'TAX'|'SHIPPING'|'CURRENCY'|'IDENTIFIER'|'IGNORE';
+export type FinanceFieldRole='RECORDED_REVENUE'|'REVENUE'|'GROSS'|'NET_REVENUE'|'GROSS_REVENUE'|'COST'|'UNIT_COST'|'COGS'|'OPERATING_EXPENSE'|'OTHER_COST'|'QUANTITY'|'ORDER'|'INVOICE'|'LINE_ITEM'|'TRANSACTION'|'CUSTOMER'|'PRODUCT'|'TIME'|'CATEGORY'|'GEOGRAPHY'|'STATUS'|'REFUND'|'DISCOUNT'|'RETURN_AMOUNT'|'RETURN_QUANTITY'|'TAX'|'SHIPPING'|'CURRENCY'|'IDENTIFIER'|'IGNORE';
 export type FinanceFieldInterpretation={sourceField:string;role:FinanceFieldRole|null;confidence:number;evidence:string[];alternatives:FinanceFieldRole[];ambiguous:boolean;confirmed:boolean;confirmationSource?:'AUTO'|'USER';dataType?:string;complete?:boolean;distinctCount?:number;unique?:boolean;numeric?:boolean};
 export const FINANCE_AUTO_CONFIRM_THRESHOLD=0.9;
-export const FINANCE_FIELD_ROLES:readonly FinanceFieldRole[]=['RECORDED_REVENUE','REVENUE','GROSS','NET_REVENUE','GROSS_REVENUE','COST','COGS','OPERATING_EXPENSE','OTHER_COST','QUANTITY','ORDER','INVOICE','LINE_ITEM','TRANSACTION','CUSTOMER','PRODUCT','TIME','CATEGORY','GEOGRAPHY','STATUS','REFUND','DISCOUNT','RETURN_AMOUNT','RETURN_QUANTITY','TAX','SHIPPING','CURRENCY','IDENTIFIER','IGNORE'];
+export const FINANCE_FIELD_ROLES:readonly FinanceFieldRole[]=['RECORDED_REVENUE','REVENUE','GROSS','NET_REVENUE','GROSS_REVENUE','COST','UNIT_COST','COGS','OPERATING_EXPENSE','OTHER_COST','QUANTITY','ORDER','INVOICE','LINE_ITEM','TRANSACTION','CUSTOMER','PRODUCT','TIME','CATEGORY','GEOGRAPHY','STATUS','REFUND','DISCOUNT','RETURN_AMOUNT','RETURN_QUANTITY','TAX','SHIPPING','CURRENCY','IDENTIFIER','IGNORE'];
 const aliases:Record<FinanceFieldRole,string[]>={
  RECORDED_REVENUE:['recorded revenue','sales amount','sales value','turnover','amount received','transaction amount'],
  REVENUE:['revenue','total revenue','revenue amount','sales','total sales','sales total'],
- GROSS:['gross','gross amount','sales before discounts','pre discount sales','pre-discount sales'],
- GROSS_REVENUE:['gross revenue','gross sales','gross amount','gross merchandise value','gmv'],
+ GROSS:['gross','sales before discounts','pre discount sales','pre-discount sales'],
+ GROSS_REVENUE:['gross revenue','gross sales','gross merchandise value','gmv'],
  NET_REVENUE:['net revenue','net sales','net amount','revenue after discounts'],
  COST:['total cost','total costs','cost','cost amount','total expense','total expenses'],
+ UNIT_COST:['unit cost','cost per unit','unit purchase cost','purchase cost per unit'],
  COGS:['cogs','cost of goods sold','cost of sales','direct product cost'],
  OPERATING_EXPENSE:['operating expense','operating expenses','opex','operational expenses','overhead'],
  OTHER_COST:['other cost','other costs','expense amount','expenses'],
