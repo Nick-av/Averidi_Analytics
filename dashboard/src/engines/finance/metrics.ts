@@ -82,7 +82,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const documentField=field('ORDER')??field('INVOICE')??field('TRANSACTION');
  const candidateDocumentFields=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&!item.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected'))&&item.alternatives.some(role=>['ORDER','INVOICE','TRANSACTION'].includes(role))&&/(order|invoice|transaction)/i.test(item.sourceField)&&/(id|number|no|ref|reference)/i.test(item.sourceField)).map(item=>item.sourceField);
  const documentFields=[...new Set([documentField,...candidateDocumentFields].filter((value):value is string=>Boolean(value)))];
- const notes=[...interpreted.warnings.filter(warning=>!warning.startsWith('Row grain could not be established')&&!warning.startsWith('Recorded revenue gross/net basis is not established')),...interpreted.notes.filter(note=>note!==interpreted.rowGrain.evidence)];
+ const notes=[...interpreted.warnings.filter(warning=>!warning.startsWith('Row grain could not be established')&&!warning.startsWith('Recorded revenue gross/net basis is not established')),...interpreted.notes.filter(note=>note!==interpreted.rowGrain.evidence&&!(interpreted.currency.conflict&&note===interpreted.currency.evidence))];
  if(filters.some(filter=>filter.type==='DATE_RANGE')&&!rules.timezone)notes.push('Date-range filters use the source calendar date because no business timezone is established.');
  if(currencyRawValues.length>1)notes.push('Currency totals are presented separately; amounts in different currencies are never added together.');
  if(currencyField&&currencyRawValues.includes(''))notes.push('Rows with missing currency values are excluded from monetary totals rather than combined with a known or unknown currency group.');
@@ -117,7 +117,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
     }
    }
   }
-  const groupNotes=[...notes,...repeatedNotes,groupInterpreted.rowGrain.evidence];
+  const groupNotes=[...notes,...repeatedNotes,groupInterpreted.rowGrain.evidence,...(groupInterpreted.currency.conflict?[groupInterpreted.currency.evidence]:[]),...(currencyField&&group.currencyRaw===''?['Currency values are missing for this group; monetary measures are unavailable for these rows.']:[])];
   const sum=(concepts:string[])=>{const source=measureField(...concepts);return source?{field:source,value:groupInterpreted.rowGrain.level==='UNKNOWN'||duplicateAffectedFields.has(source)||repeatedFields.has(source)?null:sumField(rows,source)}:null;};
   const issueFor=(measure:{field:string;value:number|null}|null,label:string,missing:string)=>{if(!measure)return missing;if(duplicateAffectedFields.has(measure.field))return 'Unresolved duplicate rows affect this source field; its additive total is withheld while independent measures remain available.';if(repeatedFields.has(measure.field))return label+' repeats identical values within documents or has an ambiguous repeated-document pattern; its additive total is withheld to prevent double-counting.';if(groupInterpreted.rowGrain.level==='UNKNOWN')return 'Finance could not establish the supplied row grain from the available complete fields; this additive measure cannot be aggregated safely.';if(measure.value===null)return label+' values are incomplete or invalid.';return '';};
   const recordedDirect=sum(['RECORDED_REVENUE']),genericRevenueDirect=sum(['REVENUE']);
