@@ -33,7 +33,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const suppliedMappings:MetricMapping[]=confirmation.confirmedMappings.map(mapping=>({sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:'CONFIRMED',role:mapping.role??(mapping.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE')}));
  const names=new Set(prepared.columns.map(column=>column.name));
  const interpreted=interpretFinance(prepared,Object.fromEntries(suppliedMappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept as never])));
- const mappingBySource=new Map<string,MetricMapping>(interpreted.confirmedMappings.map(mapping=>[mapping.sourceField,{sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:'CONFIRMED',role:mapping.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE'}]));
+ const mappingBySource=new Map<string,MetricMapping>();
+ for(const mapping of interpreted.confirmedMappings)mappingBySource.set(mapping.sourceField,{sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:'CONFIRMED',role:mapping.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE'});
  for(const mapping of suppliedMappings)mappingBySource.set(mapping.sourceField,mapping);
  const mappings=[...mappingBySource.values()];
  const field=(...concepts:string[])=>{for(const concept of concepts){const found=uniqueField(mappings,names,[concept]);if(found)return found;}return null;};
