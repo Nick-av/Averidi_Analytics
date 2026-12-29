@@ -41,7 +41,7 @@ export const MARKETING_METRICS=[
 /** Marketing metric policy contains only version-bound neutral settings; attribution is inferred from source evidence. */
 export const marketingMetricRulesSchema = metricRulesBaseSchema.strip().superRefine(addNeutralMetricRuleIssues);
 const marketingMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()});
-export const marketingAnalysisConfirmationSchema=z.object({confirmedMappings:z.array(marketingMappingSchema).min(1).max(100),metricRules:marketingMetricRulesSchema}).strict();
+export const marketingAnalysisConfirmationSchema=z.object({confirmedMappings:z.array(marketingMappingSchema).max(100),metricRules:marketingMetricRulesSchema}).strict();
 export type MarketingAnalysisConfirmation=z.infer<typeof marketingAnalysisConfirmationSchema>;
 export type MarketingMetricRules = z.infer<typeof marketingMetricRulesSchema>;
 
