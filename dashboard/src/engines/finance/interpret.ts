@@ -74,7 +74,7 @@ export function identifyFinanceFields(source:DashboardPreparedData|readonly stri
 }
 export type FinanceInterpretation={
  version:1;fields:FinanceFieldInterpretation[];autoConfirmedMappings:{sourceField:string;canonicalConcept:FinanceFieldRole;confidence:number;evidence:string[];confirmationSource?:'AUTO'|'USER'}[];
- confirmedMappings:{sourceField:string;canonicalConcept:FinanceFieldRole;confidence:number;evidence:string[]}[];
+ confirmedMappings:{sourceField:string;canonicalConcept:FinanceFieldRole;confidence:number;evidence:string[];confirmationSource?:'AUTO'|'USER'}[];
  rowGrain:{level:'LINE_ITEM'|'DOCUMENT'|'TRANSACTION'|'RECORD'|'UNKNOWN';keyFields:string[];evidence:string};
  currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';evidence:string};
  repeatedDocumentTotals:{fields:string[];documentField:string|null;repeatedFields:string[];evidence:string[]};
@@ -97,7 +97,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
   }
  }
  const autoConfirmedMappings=fields.filter(field=>field.role&&field.confirmed&&field.confirmationSource==='AUTO').map(field=>({sourceField:field.sourceField,canonicalConcept:field.role!,confidence:field.confidence,evidence:field.evidence,confirmationSource:field.confirmationSource}));
- const confirmedMappings=fields.filter(field=>field.role&&field.confirmed).map(field=>({sourceField:field.sourceField,canonicalConcept:field.role!,confidence:field.confidence,evidence:field.evidence}));
+ const confirmedMappings=fields.filter(field=>field.role&&field.confirmed).map(field=>({sourceField:field.sourceField,canonicalConcept:field.role!,confidence:field.confidence,evidence:field.evidence,confirmationSource:field.confirmationSource}));
  const find=(role:FinanceFieldRole)=>fields.filter(field=>field.role===role);
  const documents=[...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].filter(field=>field.complete);
  const lineFields=find('LINE_ITEM').filter(field=>field.complete);
