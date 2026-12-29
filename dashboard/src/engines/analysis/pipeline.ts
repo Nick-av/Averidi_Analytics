@@ -77,6 +77,30 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  historical=population.historical;
  filters=population.filters;
  const resolvedQuery={...query,filters:population.queryFilters};
+ const operationsEvidence=scope==='OPERATIONS'?inferOperationsStructure({...prepared,rows}):undefined;
+ if(scope==='OPERATIONS'){
+  const grainIssues=issues.filter(issue=>issue.code==='ROW_GRAIN');
+  if(grainIssues.length&&grainIssues.length===issues.length){
+   issues.length=0;
+   warnings.push({code:'OPERATIONS_ROW_GRAIN_UNRESOLVED',message:'A unique operational row key was not established. Row-grain uncertainty is handled per measure; unrelated measures are not globally blocked.'});
+  }
+  if(operationsEvidence){
+   if(operationsEvidence.rowGrain.level==='UNKNOWN'&&!warnings.some(item=>item.code==='OPERATIONS_ROW_GRAIN_UNRESOLVED'))
+    warnings.push({code:'OPERATIONS_ROW_GRAIN_UNKNOWN',message:operationsEvidence.rowGrain.evidence});
+   if(!operationsEvidence.periodCoverage.length)
+    warnings.push({code:'OPERATIONS_PERIOD_NOT_IDENTIFIED',message:'No explicit operational date or period field was identified. Measures cover all selected prepared records.'});
+   else if(operationsEvidence.periodCoverage.some(period=>!period.complete))
+    warnings.push({code:'OPERATIONS_PERIOD_INCOMPLETE',message:'At least one candidate operational date/period field has missing or unparseable values; period coverage is reported only where complete.'});
+   if(operationsEvidence.repeatedTotals.length)
+    warnings.push({code:'OPERATIONS_REPEATED_TOTALS',message:operationsEvidence.repeatedTotals.length+' potential repeated work-order aggregate values were identified. Affected measures are withheld only where detail identifiers establish repetition.'});
+   if(!operationsEvidence.populationRelationships.labor.compatible)
+    warnings.push({code:'OPERATIONS_LABOR_POPULATION_LIMITED',message:'No complete workforce key establishes a distinct labor population. Productivity is evaluated only from complete co-observed work and labor records.'});
+   if(!operationsEvidence.populationRelationships.cycle.compatible)
+    warnings.push({code:'OPERATIONS_CYCLE_POPULATION_LIMITED',message:'No complete work-scope key establishes a distinct cycle-time population. Cycle time is evaluated only from complete co-observed duration and completed-work records.'});
+   if(!operationsEvidence.populationRelationships.inspection.compatible)
+    warnings.push({code:'OPERATIONS_INSPECTION_POPULATION_LIMITED',message:'No complete inspection/lot/batch key establishes a distinct inspection population. Defect rate additionally requires explicit defective-unit field semantics.'});
+  }
+ }
  const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,warnings,sourceRows:prepared.rawRows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
  const calculate=(subset:DashboardRow[],appliedFilters=filters,calculationRules=rules as import('../sales/metric-rules').SalesMetricRules)=>calculateDashboardMetrics({decimalEvaluator:salesConfirmation?.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows:subset,mappings,grain:calculationRules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:calculationRules.currency,currencyMode:calculationRules.currencyMode,timezone:calculationRules.timezone,appliedFilters},salesMetricRulesToEngineSemantics(calculationRules));
  const metricsContext={rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
@@ -87,13 +111,8 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  if(scope==='FINANCE')return {engineVersion:FINANCE_ANALYSIS_ENGINE_VERSION,quality,outcomes:[],dimensions:dims,comparison:null};
  let operations:MetricOutcome[]=[];
  if(scope!=='MARKETING'&&scope!=='SALES_CHART'){
-  // Operations row-grain uncertainty is evaluated per measure; unresolved duplicate
-  // rows and all other blocking quality issues remain fatal to additive metrics.
-  const operationsDateField=dims.find(dimension=>dimension.role==='DATE')?.field??null;
-  const operationsContextBase={...metricsContext,dateField:operationsDateField};
-  const operationsContext=scope==='OPERATIONS'&&issues.length>0&&issues.every(issue=>issue.code==='ROW_GRAIN')
-   ?{...operationsContextBase,qualityStatus:'PASS' as const}:operationsContextBase;
-  const operationsEvidence=inferOperationsStructure({...prepared,rows});
+  // Operations row-grain and relationship evidence is domain-owned; unresolved duplicate rows remain blocking.
+  const operationsContext={...metricsContext,dateField:dims.find(dimension=>dimension.role==='DATE')?.field??null};
   operations=calculateOperationsFromContract({versionId,context:operationsContext,policy:rules as OperationsMetricRules,evidence:operationsEvidence});
  }
  if(scope==='OPERATIONS'){
