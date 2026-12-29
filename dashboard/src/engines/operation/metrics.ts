@@ -56,11 +56,15 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   if(!ctx.rows.length)return reject("No operational records are available for this calculation.");
   if(matched.some(items=>items.length!==1))return reject("The required operational source field is missing or has more than one competing mapping.");
   const fields=matched.map(items=>items[0].sourceField);
-  const repeatedField=fields.find(field=>Boolean(repeatedDocumentTotal(ctx,field)));
+  const repeatedField=fields.find(field=>Boolean(repeatedDocumentTotal(ctx,field))||Boolean(evidence?.repeatedTotals.some(item=>item.measureField===field)));
   if(repeatedField){
    const orderField=ctx.mappings.find(mapping=>mapping.canonicalConcept==='ORDER')?.sourceField;
-   const interpretedRepeat=evidence?.repeatedTotals.find(item=>item.measureField===repeatedField&&item.groupField===orderField);
-   return reject(interpretedRepeat?.evidence??repeatedDocumentTotal(ctx,repeatedField)!);
+   const detailKeyPresent=ctx.mappings.some(mapping=>mapping.canonicalConcept==='LINE_ITEM'||
+    mapping.canonicalConcept==='IDENTIFIER'&&/line|row|record|operation|task|process/i.test(mapping.sourceField));
+   const interpretedRepeat=evidence?.repeatedTotals.find(item=>item.measureField===repeatedField&&detailKeyPresent&&(!orderField||item.groupField===orderField));
+   if(interpretedRepeat)return reject(interpretedRepeat.evidence);
+   const repeated=repeatedDocumentTotal(ctx,repeatedField);
+   if(repeated)return reject(repeated);
   }
   const countConcepts=new Set(["OPERATIONS_COMPLETED","OPERATIONS_ERRORS","OPERATIONS_INSPECTED"]);
   const totals=new Map<string,number>();
