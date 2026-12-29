@@ -16,7 +16,7 @@ export function financeAutomaticDefaults(
  const previousCurrency=typeof prior.currency==='string'&&/^[A-Z]{3}$/.test(prior.currency)?prior.currency:null;
  const sourceCurrency=interpretation.currency.values.length===1&&/^[A-Z]{3}$/.test(interpretation.currency.values[0])?interpretation.currency.values[0]:null;
  const currency=interpretation.currency.field?(sourceCurrency):prior.currencyMode==='SINGLE'?previousCurrency:null;
- const currencyMode=interpretation.currency.field?(interpretation.currency.values.length>1?'MULTI':sourceCurrency?'SINGLE':'UNSPECIFIED'):previous.currencyMode==='SINGLE'&&previousCurrency?'SINGLE':previous.currencyMode==='MULTI'?'MULTI':'UNSPECIFIED';
+ const currencyMode=interpretation.currency.field?(interpretation.currency.values.length>1?'MULTI':sourceCurrency?'SINGLE':'UNSPECIFIED'):prior.currencyMode==='SINGLE'&&previousCurrency?'SINGLE':prior.currencyMode==='MULTI'?'MULTI':'UNSPECIFIED';
  return {
   versionId,grain:grain as FinanceMetricRules['grain'],
   currency,currencyMode,
