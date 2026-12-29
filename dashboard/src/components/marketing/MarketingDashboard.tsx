@@ -109,7 +109,7 @@ export default function MarketingDashboard({ data, title, locale = 'en-US', load
       {data ? <>
         <div className={styles.quality}>
           <span>{data.analysis.quality.selectedRows.toLocaleString(locale)} selected source rows</span>
-          <span>Reporting currency: {[...new Set(outcomes.map(item => item.lineage.currency).filter((value): value is string => Boolean(value)))].join(', ') || 'Not established'}</span>
+          <span>Reporting currencies: {[...new Set(outcomes.map(item => item.lineage.currency).filter((value): value is string => Boolean(value)))].join(', ') || 'Not established'}</span>
           <span>Calculation quality: {data.analysis.quality.status}</span>
           <span>Attribution: {attributionReady ? 'Source-reported metrics available' : 'Not confirmed / unavailable'}</span>
           {currencyPartitionedChartsOmitted?<span>Trend and breakdown charts are hidden where a metric has multiple currencies; each currency remains separately available in the KPI results.</span>:null}
