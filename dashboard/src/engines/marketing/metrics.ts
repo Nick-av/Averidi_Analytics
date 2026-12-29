@@ -47,6 +47,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
   }
   const spend=totals.get("MARKETING_SPEND")??0;
   const revenue=totals.get("ATTRIBUTED_REVENUE")??0;
+  const reportedRevenue=totals.get("REVENUE")??0;
   const conversions=totals.get("MARKETING_CONVERSIONS")??0;
   const leads=totals.get("MARKETING_LEADS")??0;
   if(definition.key==="MARKETING_CONVERSION_RATE"&&conversions>leads)return fail("Conversions exceed leads; check source scope and row relationships.","UNAVAILABLE");
@@ -55,6 +56,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
    case "MARKETING_SPEND":value=spend;break;
    case "MARKETING_CONVERSIONS":value=conversions;break;
    case "ATTRIBUTED_CONVERSIONS":value=conversions;break;
+   case "MARKETING_REPORTED_REVENUE":value=reportedRevenue;break;
    case "ATTRIBUTED_REVENUE":value=revenue;break;
    case "MARKETING_CONVERSION_RATE":value=leads>0?conversions/leads:null;break;
    case "MARKETING_ROAS":value=spend>0?revenue/spend:null;break;
