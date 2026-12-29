@@ -73,8 +73,7 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
    return reject(evidence?.populationRelationships.labor.evidence??"A complete, unique workforce or operational-record key is required to establish a compatible labor population.");
   const selectedCycleName=fields[0].normalize("NFKC").replace(/[_./-]+/g," ").toLowerCase();
   const selectedCycleBasis=definition.key==="OPERATIONS_AVG_CYCLE_HOURS"
-   ?evidence&&evidence.cycleBasis.field===fields[0]&&evidence.cycleBasis.basis!=="UNKNOWN"?evidence.cycleBasis.basis
-    :/\b(total|aggregate|cumulative)\b/.test(selectedCycleName)?"TOTAL"
+   ?/\b(total|aggregate|cumulative)\b/.test(selectedCycleName)?"TOTAL"
     :/\b(average|avg|per unit|per job|per item|each job|each unit)\b/.test(selectedCycleName)||ctx.rows.every(row=>row[fields[1]]===1)?"PER_COMPLETION":"UNKNOWN"
    :null;
   if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&selectedCycleBasis==="UNKNOWN")
