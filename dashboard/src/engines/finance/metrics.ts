@@ -35,7 +35,12 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const names=new Set(prepared.columns.map(column=>column.name));
  const suppliedOverrides:Record<string,FinanceFieldRole>={},suppliedOverrideSources:Record<string,'AUTO'|'USER'>={};
  for(const mapping of suppliedMappings){suppliedOverrides[mapping.sourceField]=mapping.canonicalConcept as FinanceFieldRole;suppliedOverrideSources[mapping.sourceField]='USER';}
- const interpreted=interpretFinance(prepared,suppliedOverrides,suppliedOverrideSources);
+ const initialInterpretation=interpretFinance(prepared,suppliedOverrides,suppliedOverrideSources);
+ const initialCancellation=initialInterpretation.cancellation;
+ const initialCancellationFields=initialCancellation.statusFields?.length?initialCancellation.statusFields:initialCancellation.statusField?[initialCancellation.statusField]:[];
+ const activePreparedRows=prepared.rows.filter(row=>!initialCancellationFields.some(source=>initialCancellation.excludedStatuses.includes(String(row[source]??'').trim().toLowerCase())));
+ const activeInterpretation=activePreparedRows.length>0&&activePreparedRows.length!==prepared.rows.length?interpretFinance({...prepared,rows:activePreparedRows},suppliedOverrides,suppliedOverrideSources):initialInterpretation;
+ const interpreted={...activeInterpretation,cancellation:initialCancellation};
  const mappingBySource=new Map<string,MetricMapping>();
  for(const mapping of interpreted.confirmedMappings)mappingBySource.set(mapping.sourceField,{sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:'CONFIRMED',role:mapping.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE'});
  for(const mapping of suppliedMappings)if(mappingBySource.has(mapping.sourceField))mappingBySource.set(mapping.sourceField,mapping);
@@ -43,7 +48,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const field=(...concepts:string[])=>{for(const concept of concepts){const found=uniqueField(mappings,names,[concept]);if(found)return found;}return null;};
  const measureField=(...concepts:string[])=>{const measureMappings=mappings.filter(mapping=>mapping.role!=='DIMENSION'&&mapping.role!=='IGNORE');for(const concept of concepts){const found=uniqueField(measureMappings,names,[concept]);if(found)return found;}return null;};
  const currencyField=field('CURRENCY');
- const currencyRawValues=currencyField?[...new Set(prepared.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():''))]:[];
+ const currencyRawValues=currencyField?[...new Set(activePreparedRows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():''))]:[];
  const ambiguousCurrencyCandidates=interpreted.fields.filter(item=>!item.role&&item.alternatives.includes('CURRENCY')&&item.confidence>=0.68&&!item.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected')));
  const ambiguousCurrencyMapping=mappings.filter(mapping=>mapping.canonicalConcept==='CURRENCY'&&mapping.role!=='IGNORE').length>1||ambiguousCurrencyCandidates.length>0;
  const ambiguousCostCandidates=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&!item.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected'))&&item.alternatives.some(role=>['TOTAL_COST','COST','UNIT_COST','COGS','OPERATING_EXPENSE','OTHER_COST'].includes(role)));
@@ -52,8 +57,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const inferredCurrencyValues=interpreted.currency.values;
  const currencyBlocked=ambiguousCurrencyMapping||(!currencyField&&interpreted.currency.mode==='MULTI')||Boolean(currencyField&&currencyRawValues.length>0&&currencyRawValues.every(value=>!value));
  const groups=currencyField
-  ?currencyRawValues.map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:prepared.rows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
-  :[{currency:inferredCurrencyValues.length===1&&/^[A-Z]{3}$/.test(inferredCurrencyValues[0])?inferredCurrencyValues[0]:null,currencyRaw:inferredCurrencyValues.length===1?inferredCurrencyValues[0]:null,rows:prepared.rows}];
+  ?currencyRawValues.map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:activePreparedRows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
+  :[{currency:inferredCurrencyValues.length===1&&/^[A-Z]{3}$/.test(inferredCurrencyValues[0])?inferredCurrencyValues[0]:null,currencyRaw:inferredCurrencyValues.length===1?inferredCurrencyValues[0]:null,rows:activePreparedRows}];
  const unresolvedDuplicateRows=Boolean(prepared.duplicateResolution?.unresolved)||(prepared.duplicateCount>0&&!prepared.duplicateResolution);
  const duplicateAffectedFields=new Set<string>();
  if(unresolvedDuplicateRows){
