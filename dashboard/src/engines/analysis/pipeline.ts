@@ -115,7 +115,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
    else if(operationsEvidence.periodCoverage.some(period=>!period.complete))
     warnings.push({code:'OPERATIONS_PERIOD_INCOMPLETE',message:'At least one candidate operational date/period field has missing or unparseable values; period coverage is reported only where complete.'});
    if(operationsEvidence.repeatedTotals.length)
-    warnings.push({code:'OPERATIONS_REPEATED_TOTALS',message:operationsEvidence.repeatedTotals.length+' potential repeated work-order, job, batch or lot aggregate values were identified. Affected measures are withheld only where distinct detail-row evidence confirms repetition.'});
+    warnings.push({code:'OPERATIONS_REPEATED_TOTALS',message:operationsEvidence.repeatedTotals.length+' potential repeated aggregate values were identified across operational grouping identifiers. Affected measures are withheld only where distinct detail-row evidence confirms repetition.'});
    if(!operationsEvidence.populationRelationships.labor.compatible)
     warnings.push({code:'OPERATIONS_LABOR_POPULATION_LIMITED',message:operationsEvidence.populationRelationships.labor.evidence});
    if(!operationsEvidence.populationRelationships.cycle.compatible)
