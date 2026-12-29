@@ -86,11 +86,18 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     const interpreted=interpretation.fields;
     setFinanceFields(interpreted);
     const mappings=interpretation.confirmedMappings.map(mapping=>({sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,confirmationSource:mapping.confirmationSource??'AUTO'}));
-    const inferredRules=financeAutomaticDefaults(interpretation,handoffVersionId,found.metricRules??{});
+    let previousRules=found.metricRules??{};
     if(mappings.length){
      const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'FINANCE',versionId:handoffVersionId,mappings})});
      if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Finance version changed. Return to Studio and select the current version.':'Finance could not save Finance column meanings.');
+     const refreshedResponse=await dashboardAuthenticatedFetch(api+'/datasets',{cache:'no-store'});
+     if(!refreshedResponse.ok)throw new Error('Finance could not reload its updated field configuration.');
+     const refreshedBody=await refreshedResponse.json() as {datasets:FinanceDatasetInfo[]};
+     const refreshedDataset=refreshedBody.datasets.find(item=>item.id===handoffDatasetId);
+     if(!refreshedDataset||refreshedDataset.latestVersionId!==handoffVersionId)throw new Error('The prepared Finance version changed. Return to Studio and select the current version.');
+     previousRules=refreshedDataset.metricRules??{};
     }
+    const inferredRules=financeAutomaticDefaults(interpretation,handoffVersionId,previousRules);
     const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'FINANCE',rules:inferredRules})});
     if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Finance version changed. Return to Studio and select the current version.':'Finance could not save Finance calculation settings.');
     if(!mappings.length){setMessage('Finance found no unambiguous field mappings. Review the uncertain column meanings below.');return;}
