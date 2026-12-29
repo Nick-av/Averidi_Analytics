@@ -174,7 +174,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  if(!find('DISCOUNT').length)notes.push('No separate discount field was present; no discount adjustment was applied.');
  if(!find('TAX').length)notes.push('No separate tax field was present; no tax adjustment was applied.');
  if(!find('SHIPPING').length)notes.push('No separate shipping field was present; no shipping adjustment was applied.');
- if(find('COST').length&&!find('COGS').length)notes.push('Recorded costs were recognized, but COGS was not separately established.');
+ if((find('COST').length||find('TOTAL_COST').length||find('UNIT_COST').length)&&!find('COGS').length)notes.push('Recorded cost fields were recognized, but COGS was not separately established; they remain available as cost measures without being mislabeled as COGS.');
  return {version:1,fields,autoConfirmedMappings,confirmedMappings,rowGrain,transactionRelationships,reportingPeriod,currency,repeatedDocumentTotals:{fields:monetary.map(field=>field.sourceField),documentField,repeatedFields:repeated,evidence:repeatedEvidence},warnings,notes};
 }
 export function correctFinanceField(fields:FinanceFieldInterpretation[],sourceField:string,role:FinanceFieldRole|null):FinanceFieldInterpretation[]{
