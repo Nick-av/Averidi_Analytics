@@ -75,8 +75,10 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
      const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',versionId:handoffVersionId,mappings})});
      if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not save suggested field meanings.');
     }
-    const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',rules:inferredRules})});
-    if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not save its version-bound automatic settings.');
+    if(mappings.length){
+     const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',rules:inferredRules})});
+     if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not save its version-bound automatic settings.');
+    }
     setConfirmed(true);
     setMessage(mappings.length?'Marketing field meanings were saved. Currency, attribution and spend handling are inferred from source evidence; independent Marketing calculations are starting.':'No manual field corrections were needed. Marketing will use the available source evidence and report only supported calculations.');
    })
@@ -185,11 +187,13 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',versionId:handoffVersionId,mappings})});
     if(!response.ok)throw new Error(response.status===409?'The prepared Marketing version changed. Return to Studio and reload the dataset.':'Marketing field corrections could not be saved.');
    }
-   const baseRules=datasetInfo.metricRules??{};
-   const existingTimezone=typeof baseRules.timezone==='string'?baseRules.timezone:null;
-   const rules={versionId:handoffVersionId,timezone:identification?.sourceMetadata.timezone??existingTimezone,units:baseRules.units??{}};
-   const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',rules})});
-   if(!rulesResponse.ok)throw new Error('Marketing field corrections were saved, but the version-bound Marketing configuration could not be refreshed.');
+   if(mappings.length){
+    const baseRules=datasetInfo.metricRules??{};
+    const existingTimezone=typeof baseRules.timezone==='string'?baseRules.timezone:null;
+    const rules={versionId:handoffVersionId,timezone:identification?.sourceMetadata.timezone??existingTimezone,units:baseRules.units??{}};
+    const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',rules})});
+    if(!rulesResponse.ok)throw new Error('Marketing field corrections were saved, but the version-bound Marketing configuration could not be refreshed.');
+   }
    setConfirmed(true);setMessage(mappings.length?'Marketing field corrections saved. Currency, attribution and spend handling remain automatic.':'No manual corrections were needed. Marketing is recalculating from the available source evidence.');
   }catch(error){setMessage(error instanceof Error?error.message:'Unable to save Marketing field corrections.');}
   finally{setConfirming(false);}
