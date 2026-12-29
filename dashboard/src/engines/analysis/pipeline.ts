@@ -84,7 +84,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  historical=population.historical;
  filters=population.filters;
  const resolvedQuery={...query,filters:population.queryFilters};
- const operationsEvidence=scope==='OPERATIONS'?inferOperationsStructure({...prepared,rows}):undefined;
+ const operationsEvidence=scope==='OPERATIONS'?inferOperationsStructure({...prepared,rows},mappings):undefined;
  if(isolated){
   // Row-grain uncertainty is a calculation constraint, not proof that the prepared
   // dataset is unusable. Each domain engine owns the measures that need a unique grain.
