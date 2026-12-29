@@ -130,7 +130,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    ?{field:[grossDirect.field,...adjustmentFields].join(', '),value:grossDirect.value+adjustmentNetEffect}:null;
   const netRevenue=netDirect?.value!==null&&netDirect?netDirect:netDerived;
   const cogsOrUnitCost=cogs?.value!==null&&cogs?cogs:unitCostTotal??cogs;
-  const costPrimaryField=cogs?.value!==null&&cogs?cogs.field:unitCostTotal?unitCostField:cogs?.field??unitCostField;
+  const costPrimaryField=cogs?.value!==null&&cogs?cogs.field:unitCostTotal?unitCostField:null;
   const unitCostIncomplete=Boolean(unitCostField&&(!cogs||cogs.value===null)&&(!unitCostTotal||unitCostTotal.value===null));
   if(unitCostField&&((costDirect?.value!==null&&costDirect)||(cogs?.value!==null&&cogs))&&!groupNotes.includes('Unit cost was not added separately because a direct cost/COGS measure is already available; this avoids double counting.'))groupNotes.push('Unit cost was not added separately because a direct cost/COGS measure is already available; this avoids double counting.');
   if(unitCostField&&unitCostIncomplete&&!groupNotes.includes('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.'))groupNotes.push('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.');
@@ -138,7 +138,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const presentCostFields=[costPrimaryField,field('OPERATING_EXPENSE'),field('OTHER_COST')].filter((source):source is string=>Boolean(source));
   const totalCostFromCategories=!ambiguousCostCandidates.length&&!unitCostIncomplete&&presentCostFields.length>0&&costParts.length===presentCostFields.length&&costParts.every(part=>part.value!==null)
    ?{field:costParts.map(part=>part.field).join(', '),value:costParts.reduce((total,part)=>total+(part.value??0),0)}:null;
-  const hasClassifiedCostFields=Boolean(costPrimaryField||operating?.field||otherCost?.field);
+  const hasClassifiedCostFields=Boolean(directTotalCost?.field||costPrimaryField||operating?.field||otherCost?.field);
   const totalCost=directTotalCost?.value!==null&&directTotalCost?directTotalCost:hasClassifiedCostFields?totalCostFromCategories:costDirect;
   if(costDirect&&hasClassifiedCostFields&&!groupNotes.includes('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.'))groupNotes.push('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.');
   const revenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
@@ -173,8 +173,9 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const operatingProfit=grossProfit!==null&&operating?.value!==null&&operating?grossProfit-operating.value:null;
   emit('OPERATING_PROFIT',operatingProfit,[revenueBasis?.field,cogs?.field,operating?.field],operatingProfit!==null?'':'Operating profit requires gross profit and separately identified operating expenses.');
   const profitRevenue=recorded?.value!==null&&recorded?recorded:netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
-  const profit=profitRevenue?.value!==null&&profitRevenue&&totalCost?.value!==null&&totalCost?profitRevenue.value-totalCost.value:null;
-  emit('PROFIT',profit,[profitRevenue?.field,totalCost?.field],profit!==null?'':'Profit using recorded costs requires a supported revenue measure and total cost.');
+  const profitCost=totalCost?.value!==null&&totalCost?totalCost:!hasClassifiedCostFields?costDirect:null;
+  const profit=profitRevenue?.value!==null&&profitRevenue&&profitCost?.value!==null&&profitCost?profitRevenue.value-profitCost.value:null;
+  emit('PROFIT',profit,[profitRevenue?.field,profitCost?.field],profit!==null?'':'Profit using recorded costs requires a supported revenue measure and a compatible recorded-cost measure.');
  }
  if(!selectedGroups.length){
   const unavailableReason=ambiguousCurrencyMapping?'Currency field mapping is unresolved or excluded; monetary totals are withheld rather than combined.':rules.currencyMode==='MULTI'&&!currencyField?'Multiple currencies are declared but no usable currency field is mapped; monetary totals are withheld.':currencyField&&currencyRawValues.length>0&&currencyRawValues.every(value=>!value)?'All rows have missing currency values; monetary totals are withheld.':'No rows match the selected filters.';
