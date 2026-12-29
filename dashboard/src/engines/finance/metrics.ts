@@ -112,6 +112,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const cogsOrUnitCost=cogs?.value!==null&&cogs?cogs:unitCostTotal??cogs;
   const costPrimaryField=cogs?.value!==null&&cogs?cogs.field:unitCostTotal?unitCostField:cogs?.field??unitCostField;
   const unitCostIncomplete=Boolean(unitCostField&&(!cogs||cogs.value===null)&&(!unitCostTotal||unitCostTotal.value===null));
+  if(unitCostField&&((costDirect?.value!==null&&costDirect)||(cogs?.value!==null&&cogs))&&!notes.includes('Unit cost was not added separately because a direct cost/COGS measure is already available; this avoids double counting.'))notes.push('Unit cost was not added separately because a direct cost/COGS measure is already available; this avoids double counting.');
   if(unitCostField&&unitCostIncomplete&&!notes.includes('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.'))notes.push('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.');
   const costParts=[cogsOrUnitCost,operating,otherCost].filter((part):part is {field:string;value:number|null}=>Boolean(part));
   const presentCostFields=[costPrimaryField,field('OPERATING_EXPENSE'),field('OTHER_COST')].filter((source):source is string=>Boolean(source));
