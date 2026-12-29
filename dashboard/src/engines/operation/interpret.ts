@@ -102,62 +102,32 @@ export function inferOperationsStructure(data:DashboardPreparedData):Pick<Operat
   :{level:'UNKNOWN',keyField:null,evidence:'No complete unique operational line, order or record key establishes row grain; aggregation safeguards are applied independently to each measure.'};
  const names=data.columns.map(column=>column.name);
  const workforceFields=names.filter(name=>/employee|operator|worker|technician|staff|crew|team|shift/i.test(name));
- const workScopeFields=names.filter(name=>/work.?order|production.?order|job.?id|task.?id|work.?center|machine|equipment|facility|plant|production.?line/i.test(name));
- const inspectionFields=names.filter(name=>/inspection|inspector|quality.?check|lot|batch|sample/i.test(name));
- const periodCoverage=data.columns.filter(column=>column.dataType==='DATE'||/date|period|day|week|month/i.test(column.name)).map(column=>{
-  const raw=data.rows.map(row=>row[column.name]),dates=raw.filter(present).map(value=>new Date(String(value))).filter(value=>!Number.isNaN(value.getTime())).sort((left,right)=>left.getTime()-right.getTime());
-  return {field:column.name,start:dates.length?dates[0].toISOString():null,end:dates.length?dates[dates.length-1].toISOString():null,distinctPeriods:new Set(dates.map(value=>value.toISOString().slice(0,10))).size,complete:raw.length>0&&raw.every(present)&&dates.length===raw.length};
- });
- const repeatedTotals:Array<OperationsInterpretation['repeatedTotals'][number]>=[];
- const groupingFields=data.columns.filter(column=>/work.?order|production.?order|job.?id|task.?id|batch.?id|lot.?id/i.test(column.name));
+ const workScopeFields=names.filter(name=>/work.?order|production.?order|job|task|work.?center|machine|equipment|facility|plant|production.?line|operation|process/i.test(name));
+ const inspectionFields=names.filter(name=>/inspection|inspector|quality.?check|lot|batch|sample|serial|unit.?id/i.test(name));
+ const dayKey=(value:unknown):string|null=>{if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);if(typeof value!=='string'&&typeof value!=='number')return null;const parsed=new Date(value);return Number.isNaN(parsed.getTime())?null:parsed.toISOString().slice(0,10);};
+ const periodCoverage=data.columns.filter(column=>column.dataType==='DATE'||/date|period|day|week|month/i.test(column.name)).map(column=>{const raw=data.rows.map(row=>row[column.name]),dates=raw.map(dayKey),valid=dates.filter((value):value is string=>Boolean(value)).sort();return {field:column.name,start:valid[0]??null,end:valid[valid.length-1]??null,distinctPeriods:new Set(valid).size,complete:raw.length>0&&dates.length===raw.length&&valid.length===raw.length};});
+ const groupingFields=data.columns.filter(column=>/work.?order|production.?order|job|task|batch|lot|employee|operator|worker|technician|shift|machine|equipment|work.?center|operation|process|inspection|sample|serial|unit|record|row.?id/i.test(column.name)&&completeUnique(column.name));
  const measures=data.columns.filter(column=>column.dataType==='NUMBER'&&headerCandidates(column.name).some(candidate=>measureConcepts.has(candidate.concept)));
- for(const groupField of groupingFields)for(const measure of measures){
-  const groups=new Map<string,number[]>();
-  for(const row of data.rows){const keyValue=row[groupField.name],value=row[measure.name];if(!present(keyValue)||!numeric(value))continue;const group=String(keyValue),values=groups.get(group)??[];values.push(value);groups.set(group,values);}
-  for(const [groupValue,values] of groups)if(values.length>1&&values.every(value=>Object.is(value,values[0]))){
-   repeatedTotals.push({measureField:measure.name,groupField:groupField.name,groupValue,value:values[0],rowCount:values.length,evidence:'The same numeric value repeats across multiple rows for this work-order/job key. It may be an aggregate total repeated on detail rows; do not sum it without row-level evidence.'});
-   if(repeatedTotals.length>=30)break;
-  }
-  if(repeatedTotals.length>=30)break;
- }
- const completeUniqueKeys=(pattern:RegExp)=>data.columns
-  .filter(column=>pattern.test(column.name)&&completeUnique(column.name))
-  .map(column=>column.name);
- // A ratio is population-aligned when its component measures are recorded on the
- // same selected prepared rows. A unique employee/order/inspection ID is useful evidence,
- // but requiring one would incorrectly reject valid row-level operational ledgers.
- const laborKeys=completeUniqueKeys(/employee.?id|operator.?id|worker.?id|technician.?id|staff.?id|laborer.?id|labourer.?id|record.?id|row.?id|line.?item.?id|operation.?id|process.?id/i);
- const workKeys=completeUniqueKeys(/work.?order.?id|production.?order.?id|job.?id|task.?id|work.?order.?line|job.?line|task.?line|line.?item.?id|operation.?id|process.?id|production.?run.?id|record.?id|row.?id/i);
- const inspectionKeys=completeUniqueKeys(/inspection.?id|inspection.?record.?id|quality.?check.?id|sample.?id|lot.?id|batch.?id|record.?id|row.?id/i);
- const populationRelationships:OperationsInterpretation['populationRelationships']={
-  labor:{compatible:data.rows.length>0,keyFields:laborKeys,evidence:'Labor hours and completed work are evaluated over the same selected prepared rows. A unique workforce or row identifier is retained as supporting lineage, but is not required when both measures are complete on the same records.'},
-  cycle:{compatible:data.rows.length>0,keyFields:workKeys,evidence:'Cycle duration and completed work are evaluated over the same selected prepared rows. A unique job/order identifier is supporting evidence, not a mandatory gate when both measures share the same complete row population.'},
-  inspection:{compatible:data.rows.length>0,keyFields:inspectionKeys,evidence:'Defective-unit and inspected-unit measures are evaluated over the same selected prepared rows. A unique inspection identifier is supporting evidence, not a mandatory gate when both measures share the same complete row population.'}
- };
- const cycleField=data.columns.find(column=>headerCandidates(column.name).some(candidate=>candidate.concept==='OPERATIONS_CYCLE_HOURS'))?.name??null;
- const completedField=data.columns.find(column=>headerCandidates(column.name).some(candidate=>candidate.concept==='OPERATIONS_COMPLETED'))?.name??null;
- const cycleName=cycleField?normalize(cycleField):'';
- const completionValues=completedField?data.rows.map(row=>row[completedField]):[];
- const oneCompletionPerRow=completionValues.length>0&&completionValues.every(value=>numeric(value)&&value===1);
- const cycleTotalLabel=/\b(total|aggregate|cumulative)\b/.test(cycleName);
- const cyclePerCompletionLabel=/\b(average|avg|per unit|per job|per item|each job|each unit)\b/.test(cycleName);
- const cycleBasis:OperationsInterpretation['cycleBasis']=!cycleField
-  ?{field:null,basis:'UNKNOWN',evidence:'No cycle-duration field was identified.'}
-  :cycleTotalLabel
-   ?{field:cycleField,basis:'TOTAL',evidence:'The field explicitly identifies a total or cumulative cycle duration; divide its sum by completed work.'}
-   :cyclePerCompletionLabel||oneCompletionPerRow
-    ?{field:cycleField,basis:'PER_COMPLETION',evidence:cyclePerCompletionLabel?'The field identifies a per-job/per-unit or average duration; calculate a completed-work-weighted average.':'Every selected record represents exactly one completed unit, so the recorded duration is a per-completion observation.'}
-    :{field:cycleField,basis:'UNKNOWN',evidence:'The field does not establish whether duration is a total or a per-completion observation, and completed work is not exactly one per row. Average cycle time is withheld rather than applying an unsupported denominator.'};
- const defectField=data.columns.find(column=>headerCandidates(column.name).some(candidate=>candidate.concept==='OPERATIONS_ERRORS'))?.name??null;
- const defectName=defectField?normalize(defectField):'';
- const distinctDefectLabel=/\b(defective units|defective unit count|rejected units|rejected quantity|nonconforming units|non conforming units|scrapped units|defective quantity)\b/.test(defectName);
- const defectSemantics:OperationsInterpretation['defectSemantics']=!defectField
-  ?{field:null,basis:'UNKNOWN',evidence:'No defect or error field was identified.'}
-  :distinctDefectLabel
-   ?{field:defectField,basis:'DISTINCT_DEFECTIVE_UNITS',evidence:'The source field explicitly reports a quantity of defective/rejected/nonconforming units, rather than generic incidents or error events.'}
-   :{field:defectField,basis:'INCIDENTS_OR_ERRORS',evidence:'The source field describes defects, errors, rejects or scrap events but does not establish a distinct defective-unit count. It remains available as operational errors; defect rate is withheld.'};
- return {rowGrain,populationEvidence:{workforceFields,workScopeFields,inspectionFields},periodCoverage,repeatedTotals,populationRelationships,cycleBasis,defectSemantics};
-}
+ const repeatedTotals:Array<OperationsInterpretation['repeatedTotals'][number]>=[];
+ for(const groupField of groupingFields)for(const measure of measures){const groups=new Map<string,number[]>();for(const row of data.rows){const keyValue=row[groupField.name],value=row[measure.name];if(!present(keyValue)||!numeric(value))continue;const group=String(keyValue),values=groups.get(group)??[];values.push(value);groups.set(group,values);}for(const [groupValue,values] of groups)if(values.length>1&&values.every(value=>Object.is(value,values[0])))repeatedTotals.push({measureField:measure.name,groupField:groupField.name,groupValue,value:values[0],rowCount:values.length,evidence:'The same numeric value repeats across distinct operational records grouped by '+groupField.name+'. It may be a repeated aggregate; do not add it without detail-level evidence.'});}
+ const uniqueOperationalKeys=groupingFields.map(column=>column.name),rowKey=rowGrain.keyField&&completeUnique(rowGrain.keyField)?rowGrain.keyField:null;
+ const relationshipKeys=(patterns:RegExp[])=>uniqueOperationalKeys.filter(name=>patterns.some(pattern=>pattern.test(name)));
+ const dateFieldFor=(pattern:RegExp)=>names.find(name=>pattern.test(name)&&/date|period|day|week|month/i.test(name))??null;
+ const genericDate=periodCoverage.find(item=>item.complete&&!/labor|labour|employee|worker|operator|shift|inspection|quality|sample|cycle|process|production|completion|work.?order|job|task/i.test(item.field))?.field??null;
+ const datesAligned=(componentFields:(string|null)[])=>{const fields=[...new Set(componentFields.filter((value):value is string=>Boolean(value)))];if(fields.length<2){const only=fields[0],componentSpecific=Boolean(only&&/labor|labour|employee|worker|operator|shift|inspection|quality|sample|cycle|process|production|completion|work.?order|job|task/i.test(only));return {aligned:!componentSpecific,fields};}for(const row of data.rows){const days=fields.map(field=>dayKey(row[field]));if(days.some(day=>!day)||new Set(days).size!==1)return {aligned:false,fields};}return {aligned:true,fields};};
+ const componentDates={labor:datesAligned([dateFieldFor(/labor|labour|employee|worker|operator|shift/i),dateFieldFor(/completion|production|work|operation|job|task/i)??genericDate]),cycle:datesAligned([dateFieldFor(/cycle|process|operation|job|task/i),dateFieldFor(/completion|production|work/i)??genericDate]),inspection:datesAligned([dateFieldFor(/inspection|quality|sample|check/i),dateFieldFor(/production|work|operation|job|task/i)??genericDate])};
+ const completeMeasure=(concept:OperationsConcept)=>data.columns.filter(item=>headerCandidates(item.name).some(candidate=>candidate.concept===concept)).some(column=>data.rows.length>0&&data.rows.every(row=>numeric(row[column.name])&&row[column.name]>=0));
+ const laborKeys=relationshipKeys([/work.?order|production.?order|job|task|employee|operator|worker|technician|shift|record|row.?id|operation|process/i]);
+ const cycleKeys=relationshipKeys([/work.?order|production.?order|job|task|operation|process|production.?run|record|row.?id/i]);
+ const inspectionKeys=relationshipKeys([/inspection|quality.?check|sample|lot|batch|serial|unit.?id|record|row.?id/i]);
+ const relationship=(name:'labor'|'cycle'|'inspection',keys:string[],measuresPresent:boolean)=>{const dateEvidence=componentDates[name],supportedKey=keys.length>0||Boolean(rowKey),compatible=measuresPresent&&supportedKey&&dateEvidence.aligned,keyEvidence=keys.length?keys.join(', '):rowKey??'none',periodEvidence=dateEvidence.fields.length?dateEvidence.aligned?'component date fields agree for every selected record':'component date fields differ or are incomplete':'no separate component date fields were identified';return {compatible,periodAligned:dateEvidence.aligned,keyFields:keys,evidence:compatible?'Compatible '+name+' populations are supported by complete component measures, operational key '+keyEvidence+', and '+periodEvidence+'.':'The '+name+' ratio is withheld: complete component measures, a shared complete operational key/row identity, and compatible reporting dates are required. Evidence: key '+keyEvidence+'; '+periodEvidence+'.'};};
+ const populationRelationships:OperationsInterpretation['populationRelationships']={labor:relationship('labor',laborKeys,completeMeasure('OPERATIONS_COMPLETED')&&completeMeasure('OPERATIONS_HOURS')),cycle:relationship('cycle',cycleKeys,completeMeasure('OPERATIONS_COMPLETED')&&completeMeasure('OPERATIONS_CYCLE_HOURS')),inspection:relationship('inspection',inspectionKeys,completeMeasure('OPERATIONS_ERRORS')&&completeMeasure('OPERATIONS_INSPECTED'))};
+ const cycleCandidates=data.columns.filter(column=>headerCandidates(column.name).some(candidate=>candidate.concept==='OPERATIONS_CYCLE_HOURS')).map(column=>{const key=normalize(column.name),completedField=data.columns.find(item=>headerCandidates(item.name).some(candidate=>candidate.concept==='OPERATIONS_COMPLETED'))?.name??null,completionValues=completedField?data.rows.map(row=>row[completedField]):[],onePerRow=completionValues.length>0&&completionValues.every(value=>numeric(value)&&value===1),basis:/\b(total|aggregate|cumulative)\b/.test(key)?'TOTAL':/\b(average|avg|per unit|per job|per item|each job|each unit)\b/.test(key)||onePerRow&&Boolean(rowKey)?'PER_COMPLETION':'UNKNOWN';return {field:column.name,basis,evidence:basis==='TOTAL'?'The selected field identifies a total or cumulative cycle duration; divide by compatible completed work.':basis==='PER_COMPLETION'?'The selected field identifies a per-completion duration, or each uniquely identified record represents exactly one completed unit.':'The selected field does not establish total versus per-completion duration; average cycle time is withheld.'};});
+ const cycleBasis=cycleCandidates[0]??{field:null,basis:'UNKNOWN' as const,evidence:'No cycle-duration field was identified.'};
+ const unitIdentity=data.columns.find(column=>/^(unit|serial|asset|item|piece|product unit|component).*(id|number|no|serial)$/i.test(normalize(column.name))&&completeUnique(column.name))?.name??null;
+ const defectCandidates=data.columns.filter(column=>headerCandidates(column.name).some(candidate=>candidate.concept==='OPERATIONS_ERRORS')).map(column=>{const binary=data.rows.length>0&&data.rows.every(row=>numeric(row[column.name])&&(row[column.name]===0||row[column.name]===1)),basis=unitIdentity&&binary?'DISTINCT_DEFECTIVE_UNITS':'INCIDENTS_OR_ERRORS';return {field:column.name,basis,unitIdentityField:basis==='DISTINCT_DEFECTIVE_UNITS'?unitIdentity:null,evidence:basis==='DISTINCT_DEFECTIVE_UNITS'?'A complete unique unit identity is present and the selected defect indicator is binary (0/1), so each unit can contribute at most once.':'The source does not establish one binary defect indicator per uniquely identified unit; this remains an incident/error count and is not used as a distinct-unit defect rate.'};});
+ const defectSemantics=defectCandidates[0]??{field:null,basis:'UNKNOWN' as const,unitIdentityField:null,evidence:'No defect or error field was identified.'};
+ return {rowGrain,populationEvidence:{workforceFields,workScopeFields,inspectionFields},periodCoverage,repeatedTotals,populationRelationships,cycleBasis:{...cycleBasis,alternatives:cycleCandidates},defectSemantics:{...defectSemantics,alternatives:defectCandidates}};}
 
 /** Interpret the prepared Operations dataset independently; never changes source or prepared rows. */
 export function interpretOperations(data:DashboardPreparedData,overrides:Record<string,OperationsConcept>={},overrideSources:Record<string,'AUTO'|'USER'>={}):OperationsInterpretation{
