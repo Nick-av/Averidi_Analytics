@@ -185,6 +185,12 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
   try{
    const response=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',versionId:handoffVersionId,mappings})});
    if(!response.ok)throw new Error(response.status===409?'The prepared Marketing version changed. Return to Studio and reload the dataset.':'Marketing field corrections could not be saved.');
+   const baseRules=datasetInfo.metricRules??{versionId:handoffVersionId,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false};
+   const currencyMode=identification?.interpretation.currency.mode??'UNSPECIFIED';
+   const currency=currencyMode==='SINGLE'?identification?.interpretation.currency.values[0]??null:null;
+   const rules={...baseRules,versionId:handoffVersionId,grain:'RECORD',currencyMode,currency,timezone:identification?.interpretation.sourceMetadata.timezone??baseRules.timezone};
+   const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',rules})});
+   if(!rulesResponse.ok)throw new Error('Marketing field corrections were saved, but the version-bound Marketing configuration could not be refreshed.');
    setConfirmed(true);setMessage('Marketing field corrections saved. Automatic interpretation is recalculating the supported measures.');
   }catch(error){setMessage(error instanceof Error?error.message:'Unable to save Marketing field corrections.');}
   finally{setConfirming(false);}
