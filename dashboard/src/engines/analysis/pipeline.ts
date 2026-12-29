@@ -122,7 +122,12 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   marketingDeduplicatedSpendGroups:marketingInterpretation.spendAggregation.deduplicatedGroups,
   marketingCurrencyField:marketingInterpretation.currency.field,
  };
- const marketing=calculateMarketingFromContract({versionId,context:metricsContext,policy:marketingPolicy});
+ if(marketingInterpretation.spendAggregation.status==='DEDUPLICATED')warnings.push({code:'MARKETING_SPEND_DEDUPLICATED',message:marketingInterpretation.spendAggregation.evidence.join(' ')});
+ if(marketingInterpretation.spendAggregation.status==='AMBIGUOUS')warnings.push({code:'MARKETING_SPEND_AMBIGUOUS',message:marketingInterpretation.spendAggregation.evidence.join(' ')});
+ if(marketingInterpretation.currency.mode==='MULTI')warnings.push({code:'MARKETING_CURRENCY_SEPARATED',message:'Multiple source currencies were detected. Marketing monetary measures are calculated separately by currency; no conversion or cross-currency total is produced.'});
+ if(marketingInterpretation.currency.mode==='UNSPECIFIED')warnings.push({code:'MARKETING_CURRENCY_UNSPECIFIED',message:marketingInterpretation.currency.evidence});
+ const marketingContext={...metricsContext,currency:marketingInterpretation.currency.field?null:marketingInterpretation.currency.values[0]??null,currencyMode:marketingInterpretation.currency.mode==='MULTI'?'MULTI':marketingInterpretation.currency.mode==='SINGLE'?'SINGLE':'UNSPECIFIED'};
+ const marketing=calculateMarketingFromContract({versionId,context:marketingContext,policy:marketingPolicy});
  if(scope==='MARKETING'){
   const outcomes=rows.length?marketing:marketing.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
   let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
