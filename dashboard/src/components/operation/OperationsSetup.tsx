@@ -140,7 +140,6 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
       if(deliveredView.current!==result.viewId){deliveredView.current=result.viewId;setCreatedViewId(null);setMessage('Operations dashboard created successfully.');onCreatedRef.current(result.viewId);}
      }else if(result?.upgradeRequired)setMessage('Analysis completed, but this workspace needs the required dashboard access before a dashboard can be created.');
      else if(result?.dashboardLimitReached)setMessage('Analysis completed, but the workspace has reached its dashboard limit.');
-     else if(result?.requiredQuestionsUnanswered?.length){setMessage('The analysis service returned an obsolete Operations confirmation requirement. Refresh the prepared dataset and retry.');}
      else if(result?.templateUnavailable){setConfirmed(false);setMessage('The current data does not yet contain an independently supported Operations metric for this dashboard. Review the available Operations field mappings; missing measures remain unavailable rather than being inferred.');}
      else setMessage('Operations analysis completed without returning a dashboard ID. Return to Studio to review your data and try again.');
      return;
