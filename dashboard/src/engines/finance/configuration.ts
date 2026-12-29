@@ -24,7 +24,7 @@ export function invalidateFinanceMetricRules(value:unknown,changedConcepts:Reado
  const next={...record(value)};
  const has=(...concepts:string[])=>concepts.some(concept=>changedConcepts.has(concept));
  if(has('REVENUE','RECORDED_REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','REFUND','DISCOUNT','TAX','SHIPPING'))next.revenueBasis='UNKNOWN';
- if(has('COST','COGS','OPERATING_EXPENSE','OTHER_COST','UNIT_COST','PROFIT'))next.costBasis='UNKNOWN';
+ if(has('COST','TOTAL_COST','COGS','OPERATING_EXPENSE','OTHER_COST','UNIT_COST','PROFIT'))next.costBasis='UNKNOWN';
  if(has('REFUND','REFUND_ELIGIBLE_SALES'))next.refundsIncluded=null;
  if(has('DISCOUNT','PRE_DISCOUNT_SALES'))next.discountsIncluded=null;
  if(has('TAX'))next.taxIncluded=null;
