@@ -28,8 +28,8 @@ export const financeInterpretationSchema=z.object({
  reportingPeriod:z.object({dateFields:z.array(z.string()),primaryDateField:z.string().nullable(),start:z.string().nullable(),end:z.string().nullable(),coverageDays:z.number().nullable(),evidence:z.string()}),
  currency:z.object({field:z.string().nullable(),values:z.array(z.string()),mode:z.enum(["SINGLE","MULTI","UNSPECIFIED"]),evidence:z.string()}),
  repeatedDocumentTotals:z.object({fields:z.array(z.string()),documentField:z.string().nullable(),repeatedFields:z.array(z.string()),evidence:z.array(z.string())}),
- cancellation:z.object({statusField:z.string().nullable(),excludedStatuses:z.array(z.string()),excludedRows:z.number().int().nonnegative(),evidence:z.string()}),
- revenueBasis:z.object({recordedField:z.string().nullable(),recordedMatches:z.enum(['GROSS','NET','UNKNOWN']),taxIncluded:z.boolean().nullable(),shippingIncluded:z.boolean().nullable(),taxShippingIncluded:z.boolean().nullable(),evidence:z.string()}),
+ cancellation:z.object({statusField:z.string().nullable(),excludedStatuses:z.array(z.string()),excludedRows:z.number().int().nonnegative(),evidence:z.string()}).optional(),
+ revenueBasis:z.object({recordedField:z.string().nullable(),recordedMatches:z.enum(['GROSS','NET','UNKNOWN']),taxIncluded:z.boolean().nullable(),shippingIncluded:z.boolean().nullable(),taxShippingIncluded:z.boolean().nullable(),evidence:z.string()}).optional(),
  warnings:z.array(z.string()),notes:z.array(z.string()),
 });
 export type FinanceInterpretationContract=z.infer<typeof financeInterpretationSchema>;
