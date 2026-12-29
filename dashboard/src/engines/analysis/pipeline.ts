@@ -56,7 +56,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const periods=analysisComparisonPeriods(query);let filters=effectiveAnalysisFilters(query,periods);
  const issues:{code:string;message:string}[]=[];
  const names=new Set(prepared.columns.map(c=>c.name));
- if(!mappings.length||mappings.some(m=>!names.has(m.sourceField)))throw Error('INVALID_CONFIRMED_FIELDS');
+ if((!mappings.length&&scope!=='MARKETING')||mappings.some(m=>!names.has(m.sourceField)))throw Error('INVALID_CONFIRMED_FIELDS');
  const warnings:{code:string;message:string}[]=[];
  const qualityIssues=Array.isArray(prepared.profile?.qualityIssues)?prepared.profile.qualityIssues as Array<Record<string,unknown>>:[];
  for(const issue of qualityIssues){if(issue.kind==='INVALID_TYPED_VALUES'&&typeof issue.field==='string'&&Number(issue.count)>0)warnings.push({code:'INVALID_TYPED_VALUES',message:`${Number(issue.count)} values in ${issue.field} could not be safely converted and were retained as missing.`});}
