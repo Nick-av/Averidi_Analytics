@@ -26,7 +26,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  }
  const recognized=new Set(confirmedMappings.map(mapping=>mapping.sourceField));
  const revenueField=fields.find(field=>field.concept==='ATTRIBUTED_REVENUE'&&recognized.has(field.name)&&/attribut|attribution/i.test(field.name))?.name??null;
- const conversionField=fields.find(field=>field.concept==='MARKETING_CONVERSIONS'&&recognized.has(field.name)&&/attribut|source/i.test(field.name))?.name??null;
+ const conversionField=fields.find(field=>field.concept==='MARKETING_CONVERSIONS'&&recognized.has(field.name)&&/attribut|attribution/i.test(field.name))?.name??null;
  const attributionEvidence=[...(revenueField?['Source field '+revenueField+' explicitly identifies attributed revenue.']:[]),...(conversionField?['Source field '+conversionField+' explicitly identifies attributed conversions.']:[])];
  const sourceReported=Boolean(revenueField||conversionField);
  const spendField=fields.find(field=>field.concept==='MARKETING_SPEND'&&recognized.has(field.name))?.name??null;
