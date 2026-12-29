@@ -137,6 +137,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   emit('COST',costDirect?.value??null,[costDirect?.field],issueFor(costDirect,'Recorded cost','No direct total-cost field was supplied.'));
   emit('TOTAL_COST',totalCost?.value??null,[totalCost?.field],totalCost?'':'Total cost could not be established from a direct total or complete non-overlapping cost categories.');
   emit('OPERATING_EXPENSES',operating?.value??null,[operating?.field],issueFor(operating,'Operating expenses','No separate operating-expense field was supplied.'));
+  emit('OTHER_COST',otherCost?.value??null,[otherCost?.field],issueFor(otherCost,'Other cost','No other identifiable cost category was supplied.'));
   const grossProfit=revenueBasis&&cogs&&revenueBasis.value!==null&&cogs.value!==null?revenueBasis.value-cogs.value:null;
   emit('GROSS_PROFIT',grossProfit,[revenueBasis?.field,cogs?.field],grossProfit!==null?'':'Gross profit requires a supported revenue basis and separately identified COGS.');
   emit('GROSS_MARGIN',grossProfit!==null&&revenueBasis?.value?grossProfit/revenueBasis.value:null,[revenueBasis?.field,cogs?.field],grossProfit!==null&&revenueBasis?.value?'':'Gross margin requires supported gross profit and a non-zero matching revenue basis.');
