@@ -45,6 +45,13 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   ?currencyRawValues.filter(Boolean).map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:prepared.rows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
   :rules.currencyMode==='MULTI'||ambiguousCurrencyMapping?[]:[{currency:typeof rules.currency==='string'&&rules.currency?rules.currency:null,currencyRaw:null,rows:prepared.rows}];
  const unresolvedDuplicateRows=prepared.duplicateCount>0&&(!prepared.duplicateResolution||prepared.duplicateResolution.unresolved>0);
+ const duplicateAffectedFields=new Set<string>();
+ if(unresolvedDuplicateRows)for(const decision of (prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED')){
+  const sourceRow=prepared.rawRows[decision.sourceRowIndex];if(!sourceRow)continue;
+  let affectedRows:DashboardRow[]=[sourceRow];
+  if(decision.identityField&&present(sourceRow[decision.identityField])){const identity=String(sourceRow[decision.identityField]);affectedRows=prepared.rawRows.filter(row=>String(row[decision.identityField]??'')===identity);}
+  for(const column of prepared.columns)if(column.dataType==='NUMBER'&&affectedRows.some(row=>amount(row,column.name)!==null))duplicateAffectedFields.add(column.name);
+ }
  const filters=query.filters??[];
  const selectedGroups=groups.map(group=>({...group,rows:group.rows.filter(row=>filters.every(filter=>{
   if(filter.type==='MISSING')return row[filter.field]===null||row[filter.field]===undefined;
@@ -65,10 +72,11 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  if(ambiguousTaxShippingCandidates.length)notes.push('Tax or shipping fields are ambiguous; their amounts are not folded into gross or net revenue.');
  if(ambiguousRevenueAdjustmentCandidates.length)notes.push('Discount or refund fields are ambiguous; derived net/gross revenue and gross profit are withheld where those adjustments are required.');
  if(qualityStatus==='FAIL')notes.push('Shared dataset checks reported a quality issue. Finance applies field- and measure-specific safeguards so an unrelated issue does not suppress every financial measure.');
- if(unresolvedDuplicateRows)notes.push('Unresolved duplicate source rows remain. Additive financial totals are withheld because the affected rows cannot be safely distinguished.');
+ if(unresolvedDuplicateRows)notes.push('Unresolved duplicate source rows remain. Only numeric source fields present on affected duplicate rows are withheld; independent financial measures remain available.');
  const outcomes:FinanceMetricOutcome[]=[];
  for(const group of selectedGroups){
-  const rows=group.rows,currency=group.currency;
+  const cancellation=interpreted.cancellation;
+  const rows=group.rows.filter(row=>!cancellation.statusField||!cancellation.excludedStatuses.includes(String(row[cancellation.statusField]??'').trim().toLowerCase())),currency=group.currency;
   const repeatedFields=new Set<string>(),repeatedNotes:string[]=[];
   if(documentFields.length){
    for(const concept of monetaryConcepts){
@@ -86,8 +94,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    }
   }
   const groupNotes=[...notes,...repeatedNotes];
-  const sum=(concepts:string[])=>{const source=field(...concepts);return source?{field:source,value:unresolvedDuplicateRows||repeatedFields.has(source)?null:sumField(rows,source)}:null;};
-  const issueFor=(measure:{field:string;value:number|null}|null,label:string,missing:string)=>{if(!measure)return missing;if(unresolvedDuplicateRows)return 'Unresolved duplicate source rows prevent safe additive aggregation.';if(repeatedFields.has(measure.field))return label+' repeats identical amounts within documents; its additive total is withheld to prevent double-counting.';if(measure.value===null)return label+' values are incomplete or invalid.';return '';};
+  const sum=(concepts:string[])=>{const source=field(...concepts);return source?{field:source,value:duplicateAffectedFields.has(source)||repeatedFields.has(source)?null:sumField(rows,source)}:null;};
+  const issueFor=(measure:{field:string;value:number|null}|null,label:string,missing:string)=>{if(!measure)return missing;if(duplicateAffectedFields.has(measure.field))return 'Unresolved duplicate rows affect this source field; its additive total is withheld while independent measures remain available.';if(repeatedFields.has(measure.field))return label+' repeats identical amounts within documents; its additive total is withheld to prevent double-counting.';if(measure.value===null)return label+' values are incomplete or invalid.';return '';};
   const recordedDirect=sum(['RECORDED_REVENUE']),genericRevenueDirect=sum(['REVENUE']);
   const recorded=recordedDirect?.value!==null&&recordedDirect?recordedDirect:genericRevenueDirect??recordedDirect;
   const revenueAlias=genericRevenueDirect?.value!==null&&genericRevenueDirect?genericRevenueDirect:recordedDirect??genericRevenueDirect;
@@ -103,10 +111,13 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const costDirect=sum(['COST']);
   const directTotalCost=sum(['TOTAL_COST']);
   const unitCostField=field('UNIT_COST'),quantityField=field('QUANTITY');
-  const unitCostCanAggregate=Boolean(unitCostField&&quantityField&&interpreted.rowGrain.level!=='UNKNOWN'&&!unresolvedDuplicateRows&&rows.every(row=>{const unitCost=amount(row,unitCostField),quantity=amount(row,quantityField);return unitCost!==null&&quantity!==null&&unitCost>=0&&quantity>=0;}));
+  const unitCostCanAggregate=Boolean(unitCostField&&quantityField&&interpreted.rowGrain.level!=='UNKNOWN'&&!duplicateAffectedFields.has(unitCostField)&&!duplicateAffectedFields.has(quantityField)&&rows.every(row=>{const unitCost=amount(row,unitCostField),quantity=amount(row,quantityField);return unitCost!==null&&quantity!==null&&unitCost>=0&&quantity>=0;}));
   const unitCostTotalValue=unitCostCanAggregate&&unitCostField&&quantityField?rows.reduce((total,row)=>total+(amount(row,unitCostField)??0)*(amount(row,quantityField)??0),0):null;
   const unitCostTotal=unitCostField&&quantityField&&unitCostTotalValue!==null?{field:unitCostField+', '+quantityField,value:Number.isFinite(unitCostTotalValue)?unitCostTotalValue:null}:null;
   const adjustmentMeasures=[discount,refund].filter((measure):measure is {field:string;value:number|null}=>Boolean(measure));
+  const recordedBasis=interpreted.revenueBasis.recordedMatches;
+  if(interpreted.cancellation.excludedRows&&!groupNotes.includes(interpreted.cancellation.evidence))groupNotes.push(interpreted.cancellation.evidence);
+  if(interpreted.revenueBasis.evidence&&!groupNotes.includes(interpreted.revenueBasis.evidence))groupNotes.push(interpreted.revenueBasis.evidence);
   const adjustmentFields=adjustmentMeasures.map(measure=>measure.field);
   const adjustmentSignsSupported=adjustmentMeasures.length>0&&!ambiguousRevenueAdjustmentCandidates.length&&adjustmentMeasures.every(measure=>measure.value!==null&&rows.every(row=>amount(row,measure.field)!==null))&&adjustmentMeasures.every(measure=>{
    const values=rows.map(row=>amount(row,measure.field) as number);
@@ -123,7 +134,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   });
   if(mixedAdjustmentSigns&&!groupNotes.includes('Discount or refund fields contain mixed positive and negative signs; derived gross/net revenue is withheld because the sign convention is ambiguous.'))groupNotes.push('Discount or refund fields contain mixed positive and negative signs; derived gross/net revenue is withheld because the sign convention is ambiguous.');
   if(adjustmentMeasures.some(measure=>rows.some(row=>{const value=amount(row,measure.field);return value!==null&&value<0;}))&&!mixedAdjustmentSigns&&!groupNotes.includes('Negative discount/refund values are treated as already signed reductions when deriving revenue.'))groupNotes.push('Negative discount/refund values are treated as already signed reductions when deriving revenue.');
-  const grossDerived=(!grossDirect||grossDirect.value===null)&&netDirect&&netDirect.value!==null&&adjustmentNetEffect!==null
+  const grossDerived=(!grossDirect||grossDirect.value===null)&&netDirect&&netDirect.value!==null&&adjustmentNetEffect!==null&&recordedBasis!=='UNKNOWN'
    ?{field:[netDirect.field,...adjustmentFields].join(', '),value:netDirect.value-adjustmentNetEffect}:null;
   const grossRevenue=grossDirect?.value!==null&&grossDirect?grossDirect:grossDerived;
   const netDerived=(!netDirect||netDirect.value===null)&&grossDirect&&grossDirect.value!==null&&adjustmentNetEffect!==null
@@ -141,7 +152,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const hasClassifiedCostFields=Boolean(directTotalCost?.field||costPrimaryField||operating?.field||otherCost?.field);
   const totalCost=directTotalCost?.value!==null&&directTotalCost?directTotalCost:hasClassifiedCostFields?totalCostFromCategories:costDirect;
   if(costDirect&&hasClassifiedCostFields&&!groupNotes.includes('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.'))groupNotes.push('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.');
-  const revenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
+  const supportedRevenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
   const dateFilter=filters.find(filter=>filter.type==='DATE_RANGE');
   const period=dateFilter?.type==='DATE_RANGE'&&dateFilter.end?{start:dateFilter.value,end:dateFilter.end}:null;
   const lineage=(sources:(string|null|undefined)[],unit?:string)=>({datasetVersionId:versionId,...(unit?{unit}:{}),fields:[...new Set(sources.filter((value):value is string=>Boolean(value)).flatMap(value=>value.split(', ')))],rowCount:rows.length,period,currency,definitionVersion:'finance-independent-v2',filters});
@@ -167,11 +178,11 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   emit('TOTAL_COST',totalCost?.value??null,[totalCost?.field],totalCost?'':issueFor(directTotalCost??costDirect,'Total cost','Total cost could not be established from a direct total or complete non-overlapping cost categories.'));
   emit('OPERATING_EXPENSES',operating?.value??null,[operating?.field],issueFor(operating,'Operating expenses','No separate operating-expense field was supplied.'));
   emit('OTHER_COST',otherCost?.value??null,[otherCost?.field],issueFor(otherCost,'Other cost','No other identifiable cost category was supplied.'));
-  const grossProfit=revenueBasis&&cogs&&revenueBasis.value!==null&&cogs.value!==null?revenueBasis.value-cogs.value:null;
-  emit('GROSS_PROFIT',grossProfit,[revenueBasis?.field,cogs?.field],grossProfit!==null?'':'Gross profit requires a supported revenue basis and separately identified COGS.');
-  emit('GROSS_MARGIN',grossProfit!==null&&revenueBasis?.value?grossProfit/revenueBasis.value:null,[revenueBasis?.field,cogs?.field],grossProfit!==null&&revenueBasis?.value?'':'Gross margin requires supported gross profit and a non-zero matching revenue basis.');
+  const grossProfit=supportedRevenueBasis&&cogs&&supportedRevenueBasis.value!==null&&cogs.value!==null?supportedRevenueBasis.value-cogs.value:null;
+  emit('GROSS_PROFIT',grossProfit,[supportedRevenueBasis?.field,cogs?.field],grossProfit!==null?'':'Gross profit requires a supported revenue basis and separately identified COGS.');
+  emit('GROSS_MARGIN',grossProfit!==null&&supportedRevenueBasis?.value?grossProfit/supportedRevenueBasis.value:null,[supportedRevenueBasis?.field,cogs?.field],grossProfit!==null&&supportedRevenueBasis?.value?'':'Gross margin requires supported gross profit and a non-zero matching revenue basis.');
   const operatingProfit=grossProfit!==null&&operating?.value!==null&&operating?grossProfit-operating.value:null;
-  emit('OPERATING_PROFIT',operatingProfit,[revenueBasis?.field,cogs?.field,operating?.field],operatingProfit!==null?'':'Operating profit requires gross profit and separately identified operating expenses.');
+  emit('OPERATING_PROFIT',operatingProfit,[supportedRevenueBasis?.field,cogs?.field,operating?.field],operatingProfit!==null?'':'Operating profit requires gross profit and separately identified operating expenses.');
   const profitRevenue=recorded?.value!==null&&recorded?recorded:netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
   const profitCost=totalCost?.value!==null&&totalCost?totalCost:!hasClassifiedCostFields?costDirect:null;
   const profit=profitRevenue?.value!==null&&profitRevenue&&profitCost?.value!==null&&profitCost?profitRevenue.value-profitCost.value:null;
