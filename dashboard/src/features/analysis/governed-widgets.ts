@@ -4,6 +4,7 @@ import type {AnalysisConfirmation,AnalysisQuery,DashboardAnalysis} from '../../e
 import type {DashboardPreparedData} from '../../engines/ingestion/ingest';
 import type {DashboardConfig} from '../../engines/generation/dashboard-templates';
 import {calculateFinanceAnalysis} from '../../engines/finance/metrics';
+import {FINANCE_METRIC_DEFINITIONS} from '../../engines/finance/metric-definitions';
 import {financeAnalysisConfirmationSchema} from '../../engines/finance/contracts';
 import {resolveDomainVisualizationConfig} from '../../engines/visualization/domain-visual-contracts';
 
@@ -57,7 +58,7 @@ export async function buildGovernedDashboardWidgets(
   projection:source.salesProfile?'SALES_PROJECTED':'SOURCE'
  },source.confirmation,query,calculated.analysis,signal);
  if(definition.template==='FINANCIAL'){
-  const financeKeys=new Set(['REVENUE','COST','PROFIT','GROSS_MARGIN','RECORDED_REVENUE','GROSS_REVENUE','NET_REVENUE','DISCOUNTS','REFUNDS','RETURNS','TAX','SHIPPING','COGS','TOTAL_COST','OPERATING_EXPENSES','OTHER_COST','GROSS_PROFIT','OPERATING_PROFIT']);
+  const financeKeys=new Set(FINANCE_METRIC_DEFINITIONS.map(definition=>definition.key));
   const financeConfirmation=prepared?financeAnalysisConfirmationSchema.parse({confirmedMappings:source.confirmation.confirmedMappings,metricRules:source.confirmation.metricRules}):null;
   const finance=prepared&&financeConfirmation?calculateFinanceAnalysis(prepared,source.version.id,financeConfirmation,analysis.quality.status,query):{outcomes:source.result.outcomes.filter(metric=>financeKeys.has(metric.key)),comparison:source.result.comparison,comparisonPeriods:source.result.comparisonPeriods};
   analysis={...analysis,...finance,outcomes:[...analysis.outcomes.filter(metric=>!financeKeys.has(metric.key)),...finance.outcomes]};
