@@ -145,7 +145,8 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
    const safe=!repeatedUnkeyed&&Boolean(conversionIdField)&&repeated.every(bucket=>bucket.rows.every(row=>row.conversionId!==null)&&new Set(bucket.rows.map(row=>row.conversionId)).size===bucket.rows.length);
    if(safe){spendStatus='DEDUPLICATED';deduplicatedGroups=repeated.length;spendEvidence.push('Repeated spend values were identified within campaign/date groups, including groups that also contain other spend amounts. Every repeated-value group has a distinct conversion/event identifier per row, supporting one spend record repeated across conversion rows.');}
    else{spendStatus='AMBIGUOUS';spendEvidence.push('Repeated spend values were found, but conversion/event identifiers do not establish which values represent one spend record. No rows are silently discarded.');}
-  }
+  }else if(unkeyedSpend.length)spendEvidence.push('Some spend rows lack complete campaign/date/channel keys. No duplication was inferred from amounts alone; source values are retained.');
+  else spendEvidence.push(campaignField&&dateField?'No repeated spend values were found within complete campaign/date/channel groups; source spend rows are retained.':'No repeated spend values were found, but campaign/date keys are incomplete; source spend rows are retained without speculative deduplication.');
  }
  const currencyCandidates=fields.filter(field=>field.concept==='CURRENCY');
  const currencyField=currencyCandidates.length===1&&recognized.has(currencyCandidates[0].name)?currencyCandidates[0].name:null;
