@@ -66,7 +66,7 @@ function OperationsBreakdownPanel({ widget, locale }: { widget: OperationsWidget
   const max = Math.max(1, ...values.map(value => Math.abs(value)));
   return (
     <article className={styles.panel}>
-      <h3>{widget.title}</h3><p className={styles.muted}>Grouped by confirmed {widget.dimensionField} field.</p>
+      <h3>{widget.title}</h3><p className={styles.muted}>Grouped by interpreted {widget.dimensionField} field.</p>
       <table className={styles.chartTable}><thead><tr><th scope="col">{widget.dimensionField}</th><th scope="col">{widget.outcome.definition.label}</th></tr></thead>
         <tbody>{widget.series.map(point => <tr key={point.groupKey}><th scope="row"><span className={styles.barTrack} aria-hidden="true"><span className={styles.barFill} style={{ width: `${point.value === null ? 0 : Math.abs(point.value) / max * 100}%` }}/></span>{point.label}</th><td>{formatDashboardMetricValue(point.value, widget.outcome.definition.format, locale, widget.outcome.lineage.currency)}</td></tr>)}</tbody>
       </table>
@@ -106,9 +106,9 @@ export default function OperationsDashboard({ data, title, locale = 'en-US', loa
         </DashboardLayoutGrid>
         <section className={styles.notice} aria-label="Operations measurement safeguards">
           <h3>Operational measurement safeguards</h3>
-          <p>Completed work, labor hours and cycle hours are compared only when their source fields represent the same confirmed observation period. Productivity is completed work divided by productive labor hours. Average cycle time is recorded cycle hours divided by completed work.</p>
-          <p>Defect rate is shown only when error counts are explicitly confirmed to represent defective inspected units. Incident counts, repeated errors and unverified capacity are not substituted for quality measurements.</p>
-          {outcomes.filter(outcome => outcome.status !== 'READY').length ? <ul>{outcomes.filter(outcome => outcome.status !== 'READY').map(outcome => <li key={outcome.key}><strong>{outcome.definition.label}:</strong> {outcome.reason ?? 'Not available under the current confirmed inputs.'}</li>)}</ul> : <p className={styles.reason}>All displayed Operations metrics passed their current domain calculation checks.</p>}
+          <p>Completed work, labor hours and cycle hours are calculated over the same selected prepared records. Productivity is completed work divided by productive labor hours. Average cycle time is recorded cycle hours divided by completed work. Missing or incompatible inputs affect only the dependent measure.</p>
+          <p>Defect rate is shown only when the source field explicitly identifies defective units and inspected-unit records are available. Generic incident/error counts remain separate and are not relabelled as defects.</p>
+          {outcomes.filter(outcome => outcome.status !== 'READY').length ? <ul>{outcomes.filter(outcome => outcome.status !== 'READY').map(outcome => <li key={outcome.key}><strong>{outcome.definition.label}:</strong> {outcome.reason ?? 'Not available from the current prepared records.'}</li>)}</ul> : <p className={styles.reason}>All displayed Operations metrics passed their current domain calculation checks.</p>}
           {data.analysis.quality.issues.length ? <ul>{data.analysis.quality.issues.map((issue, index) => <li key={issue.code + index}>{issue.message}</li>)}</ul> : null}
           {data.analysis.quality.warnings.length ? <ul>{data.analysis.quality.warnings.map((warning, index) => <li key={warning.code + index}>{warning.message}</li>)}</ul> : null}
         </section>
