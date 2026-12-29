@@ -15,7 +15,7 @@ const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Numb
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
 const isDocumentTotalField=(field:string)=>/(^|\b)(total|subtotal|grand total|amount due|balance due|invoice total|order total|document total)(\b|$)/i.test(field.replace(/[_./-]+/g,' '));
 const sourceCalendarDay=(value:unknown):string|null=>{if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);if(typeof value!=='string')return null;const raw=value.trim();if(!/^\d{4}[-/]\d{2}[-/]\d{2}(?:[T ][0-9:.+\-Z]+)?$/i.test(raw))return null;const day=raw.replace(/\//g,'-').slice(0,10),parsed=Date.parse(day+'T00:00:00Z');return Number.isFinite(parsed)&&new Date(parsed).toISOString().slice(0,10)===day?day:null;};
-const monetaryConcepts=['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'];
+const monetaryConcepts=['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'];
 const uniqueField=(mappings:MetricMapping[],names:Set<string>,concepts:string[])=>{
  const found=mappings.filter(mapping=>concepts.includes(mapping.canonicalConcept)&&mapping.role!=='IGNORE'&&names.has(mapping.sourceField));
  return found.length===1?found[0].sourceField:null;
@@ -101,6 +101,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const tax=sum(['TAX']),shipping=sum(['SHIPPING']);
   const cogs=sum(['COGS']),operating=sum(['OPERATING_EXPENSE']),otherCost=sum(['OTHER_COST']);
   const costDirect=sum(['COST']);
+  const directTotalCost=sum(['TOTAL_COST']);
   const unitCostField=field('UNIT_COST'),quantityField=field('QUANTITY');
   const unitCostCanAggregate=Boolean(unitCostField&&quantityField&&interpreted.rowGrain.level!=='UNKNOWN'&&!unresolvedDuplicateRows&&rows.every(row=>{const unitCost=amount(row,unitCostField),quantity=amount(row,quantityField);return unitCost!==null&&quantity!==null&&unitCost>=0&&quantity>=0;}));
   const unitCostTotalValue=unitCostCanAggregate&&unitCostField&&quantityField?rows.reduce((total,row)=>total+(amount(row,unitCostField)??0)*(amount(row,quantityField)??0),0):null;
@@ -126,7 +127,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const presentCostFields=[costPrimaryField,field('OPERATING_EXPENSE'),field('OTHER_COST')].filter((source):source is string=>Boolean(source));
   const totalCostFromCategories=!ambiguousCostCandidates.length&&!unitCostIncomplete&&presentCostFields.length>0&&costParts.length===presentCostFields.length&&costParts.every(part=>part.value!==null)
    ?{field:costParts.map(part=>part.field).join(', '),value:costParts.reduce((total,part)=>total+(part.value??0),0)}:null;
-  const totalCost=costDirect?.value!==null&&costDirect?costDirect:totalCostFromCategories;
+  const totalCost=directTotalCost?.value!==null&&directTotalCost?directTotalCost:costDirect?.value!==null&&costDirect?costDirect:totalCostFromCategories;
   const revenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
   const dateFilter=filters.find(filter=>filter.type==='DATE_RANGE');
   const period=dateFilter?.type==='DATE_RANGE'&&dateFilter.end?{start:dateFilter.value,end:dateFilter.end}:null;
@@ -150,7 +151,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   emit('SHIPPING',shipping?.value??null,[shipping?.field],issueFor(shipping,'Shipping','No separate shipping amount was supplied.'));
   emit('COGS',cogs?.value??null,[cogs?.field],issueFor(cogs,'COGS','COGS was not separately identified.'));
   emit('COST',costDirect?.value??null,[costDirect?.field],issueFor(costDirect,'Recorded cost','No direct total-cost field was supplied.'));
-  emit('TOTAL_COST',totalCost?.value??null,[totalCost?.field],totalCost?'':'Total cost could not be established from a direct total or complete non-overlapping cost categories.');
+  emit('TOTAL_COST',totalCost?.value??null,[totalCost?.field],totalCost?'':issueFor(directTotalCost??costDirect,'Total cost','Total cost could not be established from a direct total or complete non-overlapping cost categories.'));
   emit('OPERATING_EXPENSES',operating?.value??null,[operating?.field],issueFor(operating,'Operating expenses','No separate operating-expense field was supplied.'));
   emit('OTHER_COST',otherCost?.value??null,[otherCost?.field],issueFor(otherCost,'Other cost','No other identifiable cost category was supplied.'));
   const grossProfit=revenueBasis&&cogs&&revenueBasis.value!==null&&cogs.value!==null?revenueBasis.value-cogs.value:null;
