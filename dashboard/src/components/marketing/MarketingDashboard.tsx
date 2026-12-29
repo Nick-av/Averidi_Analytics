@@ -16,6 +16,7 @@ const MARKETING_METRICS = [
   { key: 'MARKETING_CONVERSION_RATE', label: 'Conversion rate' },
   { key: 'MARKETING_ROAS', label: 'Return on ad spend (ROAS)' },
   { key: 'MARKETING_ROI', label: 'Revenue-based marketing ROI' },
+  { key: 'MARKETING_CAC', label: 'Customer acquisition cost (CAC)' },
 ] as const;
 
 type MarketingWidget = MarketingDashboardData['widgets'][number];
@@ -97,7 +98,7 @@ export default function MarketingDashboard({ data, title, locale = 'en-US', load
   const breakdowns = widgets.filter(widget => breakdownIds.has(widget.id) && onPage(widget.id) && !hasMultipleCurrencies(widget.metricKey));
   const currencyPartitionedChartsOmitted = widgets.some(widget=>(trendIds.has(widget.id)||breakdownIds.has(widget.id))&&hasMultipleCurrencies(widget.metricKey));
   const kpiWidgets = widgets.filter(widget => widget.kind === 'KPI' && onPage(widget.id));
-  const attributionOutcomes = outcomes.filter(outcome => ['ATTRIBUTED_REVENUE', 'ATTRIBUTED_CONVERSIONS', 'MARKETING_ROAS', 'MARKETING_ROI'].includes(outcome.key));
+  const attributionOutcomes = outcomes.filter(outcome => ['ATTRIBUTED_REVENUE', 'ATTRIBUTED_CONVERSIONS', 'MARKETING_ROAS', 'MARKETING_ROI', 'MARKETING_CAC'].includes(outcome.key));
   const attributionReady = attributionOutcomes.some(outcome => outcome.status === 'READY');
   return (
     <section className={styles.marketingDashboard} aria-label="Marketing dashboard">
