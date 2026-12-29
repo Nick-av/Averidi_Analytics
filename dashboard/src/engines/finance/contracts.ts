@@ -1,11 +1,11 @@
 import {z} from "zod";
 import type {DashboardPreparedData} from "../ingestion/ingest";
 import type {AnalysisQuery} from "../analysis/query-contracts";
-import {fieldConfirmationSchema,metricRulesBaseSchema,addNeutralMetricRuleIssues} from "../../features/datasets/metric-rules";
+import {fieldConfirmationSchema,metricRulesBaseSchema} from "../../features/datasets/metric-rules";
 import type {FinanceInterpretation} from "./interpret";
 
-/** Legacy business assumptions are accepted as unknown migration data, never used as metric gates. */
-export const financeMetricRulesSchema = metricRulesBaseSchema.passthrough().superRefine(addNeutralMetricRuleIssues);
+/** Finance consumes only version identity, source-calendar settings and unit conversions. Currency and business assumptions are inferred from Finance source data. Legacy keys remain tolerated for migration but are never required or consumed. */
+export const financeMetricRulesSchema = metricRulesBaseSchema.pick({versionId:true,timezone:true,units:true}).passthrough();
 export type FinanceMetricRules = z.infer<typeof financeMetricRulesSchema>;
 
 const financeMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({
@@ -29,7 +29,7 @@ export const financeInterpretationSchema=z.object({
  currency:z.object({field:z.string().nullable(),values:z.array(z.string()),mode:z.enum(["SINGLE","MULTI","UNSPECIFIED"]),evidence:z.string()}),
  repeatedDocumentTotals:z.object({fields:z.array(z.string()),documentField:z.string().nullable(),repeatedFields:z.array(z.string()),evidence:z.array(z.string())}),
  cancellation:z.object({statusField:z.string().nullable(),excludedStatuses:z.array(z.string()),excludedRows:z.number().int().nonnegative(),evidence:z.string()}).optional(),
- revenueBasis:z.object({recordedField:z.string().nullable(),recordedMatches:z.enum(['GROSS','NET','UNKNOWN']),taxIncluded:z.boolean().nullable(),shippingIncluded:z.boolean().nullable(),taxShippingIncluded:z.boolean().nullable(),evidence:z.string()}).optional(),
+ revenueBasis:z.object({recordedField:z.string().nullable(),recordedMatches:z.enum(['GROSS','NET','UNKNOWN']),discountsAligned:z.boolean().nullable().optional(),refundsAligned:z.boolean().nullable().optional(),returnsAligned:z.boolean().nullable().optional(),taxAligned:z.boolean().nullable().optional(),shippingAligned:z.boolean().nullable().optional(),taxIncluded:z.boolean().nullable(),shippingIncluded:z.boolean().nullable(),taxShippingIncluded:z.boolean().nullable(),evidence:z.string()}).optional(),
  warnings:z.array(z.string()),notes:z.array(z.string()),
 });
 export type FinanceInterpretationContract=z.infer<typeof financeInterpretationSchema>;
