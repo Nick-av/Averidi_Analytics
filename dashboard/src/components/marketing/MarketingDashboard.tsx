@@ -14,7 +14,6 @@ const MARKETING_METRICS = [
   { key: 'MARKETING_CONVERSION_RATE', label: 'Conversion rate' },
   { key: 'MARKETING_ROAS', label: 'Return on ad spend (ROAS)' },
   { key: 'MARKETING_ROI', label: 'Revenue-based marketing ROI' },
-  { key: 'MARKETING_CAC', label: 'Customer acquisition cost (CAC)' },
 ] as const;
 
 type MarketingWidget = MarketingDashboardData['widgets'][number];
@@ -86,7 +85,7 @@ export default function MarketingDashboard({ data, title, locale = 'en-US', load
   const trends = widgets.filter(widget => trendIds.has(widget.id) && onPage(widget.id));
   const breakdowns = widgets.filter(widget => breakdownIds.has(widget.id) && onPage(widget.id));
   const kpiWidgets = widgets.filter(widget => widget.kind === 'KPI' && onPage(widget.id));
-  const attributionOutcomes = outcomes.filter(outcome => ['ATTRIBUTED_REVENUE', 'ATTRIBUTED_CONVERSIONS', 'MARKETING_ROAS', 'MARKETING_ROI', 'MARKETING_CAC'].includes(outcome.key));
+  const attributionOutcomes = outcomes.filter(outcome => ['ATTRIBUTED_REVENUE', 'ATTRIBUTED_CONVERSIONS', 'MARKETING_ROAS', 'MARKETING_ROI'].includes(outcome.key));
   const attributionReady = attributionOutcomes.some(outcome => outcome.status === 'READY');
   return (
     <section className={styles.marketingDashboard} aria-label="Marketing dashboard">
@@ -111,7 +110,7 @@ export default function MarketingDashboard({ data, title, locale = 'en-US', load
         </DashboardLayoutGrid>
         <section className={styles.notice} aria-label="Marketing attribution and metric safeguards">
           <h3>Attribution and measurement safeguards</h3>
-          <p>Attributed revenue and conversions are used only when the source attribution is explicitly confirmed. Marketing spend must be confirmed as non-duplicated. Currency, row grain and required field mappings must also be confirmed.</p>
+          <p>Attributed revenue and conversions are used only when the source attribution is explicitly confirmed. Marketing spend is deduplicated only when campaign, date and conversion identifiers establish the repeated spend relationship. Currency is inferred from source fields and kept separate.</p>
           {attributionOutcomes.filter(outcome => outcome.status !== 'READY').length ? <ul>{attributionOutcomes.filter(outcome => outcome.status !== 'READY').map(outcome => <li key={outcome.key}><strong>{outcome.definition.label}:</strong> {outcome.reason ?? 'Not available under the current confirmed inputs.'}</li>)}</ul> : <p className={styles.reason}>All displayed attribution-dependent metrics passed their current domain calculation checks.</p>}
           {data.analysis.quality.issues.length ? <ul>{data.analysis.quality.issues.map((issue, index) => <li key={issue.code + index}>{issue.message}</li>)}</ul> : null}
           {data.analysis.quality.warnings.length ? <ul>{data.analysis.quality.warnings.map((warning, index) => <li key={warning.code + index}>{warning.message}</li>)}</ul> : null}
