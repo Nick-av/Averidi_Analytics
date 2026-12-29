@@ -13,6 +13,7 @@ export type MarketingGrainKey={fields:string[];unique:boolean;confidence:number;
 export type MarketingDateCandidate={field:string;score:number;evidence:string};
 export type MarketingInterpretation={
  version:1;fields:MarketingField[];profiles:MarketingFieldProfile[];
+ sourceMetadata:{provider:'GOOGLE_ADS'|'GOOGLE_ANALYTICS'|'UNKNOWN';apiVersions:string[];evidence:string[]};
  attribution:{sourceReported:boolean;revenueField:string|null;conversionField:string|null;evidence:string[]};
  spendAggregation:{status:'SAFE'|'DEDUPLICATED'|'AMBIGUOUS'|'NOT_PRESENT';field:string|null;campaignField:string|null;dateField:string|null;conversionField:string|null;deduplicatedGroups:number;evidence:string[]};
  currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';evidence:string};
@@ -44,6 +45,7 @@ export const marketingMetricRulesShape = {
   marketingSourceAttributedRevenueField: z.string().nullable().optional(),
   marketingSourceAttributedConversionField: z.string().nullable().optional(),
   marketingCurrencyField: z.string().nullable().optional(),
+  marketingFractionalConversions: z.boolean().optional(),
 } as const;
 export const marketingMetricRulesSchema = metricRulesBaseSchema.extend(marketingMetricRulesShape).strip().superRefine(addNeutralMetricRuleIssues);
 const marketingMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()});
