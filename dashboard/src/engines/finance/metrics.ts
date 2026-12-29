@@ -26,7 +26,7 @@ function sumField(rows:DashboardRow[],field:string|null):number|null{
  return Number.isFinite(total)?total:null;
 }
 function financeDefinition(key:string):MetricDefinition{return FINANCE_METRIC_DEFINITIONS.find(item=>item.key===key)!;}
-function ambiguousCurrencyLabel(value:string|null|undefined):boolean{return new Set(['
+function ambiguousCurrencyLabel(value:string|null|undefined):boolean{const label=String(value??'').trim().toLowerCase();return label===String.fromCharCode(36)||new Set(['¥','￥','£','kr','fr','r','₨','dollar','dollars','peso','pesos','pound','pounds','franc','francs']).has(label);}
 export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId:string,confirmationInput:unknown,qualityStatus:'PASS'|'FAIL'='PASS',query:AnalysisQuery={filters:[],compare:false}):FinanceMetricOutcome[]{
  const raw=confirmationInput&&typeof confirmationInput==='object'?confirmationInput as {confirmedMappings?:unknown;metricRules?:unknown}: {};
  const confirmation=financeAnalysisConfirmationSchema.parse({confirmedMappings:raw.confirmedMappings??[],metricRules:raw.metricRules??{versionId}});
