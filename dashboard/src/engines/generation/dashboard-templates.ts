@@ -31,11 +31,12 @@ export function recommendDashboardTemplates(metrics:MetricOutcome[],marketingRea
  const operationsKeys=[...DASHBOARD_TEMPLATES.find(template=>template.key==="OPERATIONS")!.primary,...DASHBOARD_TEMPLATES.find(template=>template.key==="OPERATIONS")!.supporting];
  const operationsEligible=operationsKeys.some(key=>ready.has(key));
  const inventoryEligible=ready.has("INVENTORY_STOCK_ON_HAND")&&ready.has("INVENTORY_STOCKOUT_RATE");
- const marketingEligible=ready.has("MARKETING_SPEND")&&ready.has("ATTRIBUTED_REVENUE")&&ready.has("MARKETING_ROI");
+ const marketingKeys=[...DASHBOARD_TEMPLATES.find(template=>template.key==='MARKETING')!.primary,...DASHBOARD_TEMPLATES.find(template=>template.key==='MARKETING')!.supporting];
+ const marketingEligible=marketingKeys.some(key=>ready.has(key));
  return DASHBOARD_TEMPLATES.map(t=>{
   const salesSelection=t.key==="SALES"?salesDashboardMetricSelection(ready):null;
-  const supported=salesSelection?.supported??(t.key==="OPERATIONS"?[...t.primary,...t.supporting].filter(key=>ready.has(key)):t.primary.filter(key=>ready.has(key)));
-  const missing=salesSelection?.missing??(t.key==="OPERATIONS"?[...t.primary,...t.supporting].filter(key=>!ready.has(key)):t.primary.filter(key=>!ready.has(key)));
+  const supported=salesSelection?.supported??(t.key==="OPERATIONS"||t.key==="MARKETING"?[...t.primary,...t.supporting].filter(key=>ready.has(key)):t.primary.filter(key=>ready.has(key)));
+  const missing=salesSelection?.missing??(t.key==="OPERATIONS"||t.key==="MARKETING"?[...t.primary,...t.supporting].filter(key=>!ready.has(key)):t.primary.filter(key=>!ready.has(key)));
   const specializedGap=(t.key==="INVENTORY"&&!inventoryEligible)||(t.key==="MARKETING"&&!marketingEligible)||(t.key==="OPERATIONS"&&!operationsEligible);
   const available=(t.key==="SALES"?salesSelection!.available:t.key==="CUSTOM"?ready.size>0:t.key==="MARKETING"?marketingEligible:t.key==="OPERATIONS"?operationsEligible:t.key==="INVENTORY"?inventoryEligible:supported.length>=t.minimum)&&!specializedGap;
   return {key:t.key,name:t.name,description:t.description,available,supported,missing,reason:available?null:specializedGap?"This template requires confirmed domain-specific metrics that are not yet part of the governed catalog.":"The required business metrics are not yet available."};
