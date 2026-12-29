@@ -142,9 +142,10 @@ export function calculateFinanceAnalysis(prepared:DashboardPreparedData,versionI
  const previousQuery:AnalysisQuery={filters:currentQuery.filters.map(filter=>filter===date?{...filter,value:periods.previous.start,end:periods.previous.end}:filter),compare:false};
  const previous=calculateFinanceMetrics(prepared,versionId,confirmation,qualityStatus,previousQuery);
  const comparison=Object.fromEntries(outcomes.map(metric=>{
-  const prior=previous.find(item=>item.key===metric.key&&item.lineage.currency===metric.lineage.currency);
+  const prior=previous.find(item=>item.key===metric.key&&item.lineage.currency===metric.lineage.currency&&('currencyLabel' in item?item.currencyLabel:undefined)===metric.currencyLabel);
   const currentValue=metric.status==='READY'?metric.value:null,previousValue=prior?.status==='READY'?prior.value:null;
-  return [metric.key+(metric.lineage.currency?'_'+metric.lineage.currency:''),{current:currentValue,previous:previousValue,...(currentValue!==null&&previousValue!==null?{absolute:currentValue-previousValue,percentage:previousValue===0?null:(currentValue-previousValue)/Math.abs(previousValue)}:{absolute:null,percentage:null})}];
+  const currencyKey=metric.lineage.currency??metric.currencyLabel;
+  return [metric.key+(currencyKey?'_'+currencyKey:''),{current:currentValue,previous:previousValue,...(currentValue!==null&&previousValue!==null?{absolute:currentValue-previousValue,percentage:previousValue===0?null:(currentValue-previousValue)/Math.abs(previousValue)}:{absolute:null,percentage:null})}];
  }));
  return {outcomes,comparison,comparisonPeriods:periods};
 }
