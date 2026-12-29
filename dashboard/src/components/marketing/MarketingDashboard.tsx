@@ -26,18 +26,26 @@ function metricValue(outcome: MetricOutcome, locale: string) {
   return formatDashboardMetricValue(outcome.value, outcome.definition.format, locale, outcome.lineage.currency);
 }
 
-function MarketingMetricCard({ outcome, label, locale, comparison }: { outcome?: MetricOutcome; label: string; locale: string; comparison?: MarketingComparison }) {
+function MarketingMetricCard({ outcomes, label, locale, comparisons }: { outcomes: MetricOutcome[]; label: string; locale: string; comparisons?: Record<string,MarketingComparison> }) {
   return (
     <article className={styles.kpiCard}>
       <h3>{label}</h3>
-      {outcome?.status === 'READY' ? <strong className={styles.kpiValue}>{metricValue(outcome, locale)}</strong> : <strong className={styles.kpiValue}>Unavailable</strong>}
-      {outcome?.reason ? <p className={styles.reason}>{outcome.reason}</p> : null}
-      {outcome && comparison ? <p className={styles.reason}>Previous period: {formatDashboardMetricValue(comparison.previous, outcome.definition.format, locale, outcome.lineage.currency)} · Change: {comparison.percentage === null ? 'Unavailable' : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(comparison.percentage)}</p> : null}
-      {outcome ? <details className={styles.details}><summary>Calculation basis</summary>
-        <p>{outcome.definition.description}</p><p>{outcome.definition.formula}</p>
-        <p>Currency: {outcome.lineage.currency ?? 'Not established'} · Source rows: {outcome.lineage.rowCount}</p>
-        <p>Source fields: {outcome.lineage.fields.join(', ') || 'Unavailable'}</p>
-      </details> : <p className={styles.reason}>This metric is not available in the current governed Marketing result.</p>}
+      {outcomes.length ? outcomes.map((outcome,index) => {
+        const currency=outcome.lineage.currency;
+        const comparisonKey=outcome.key+(currency?'_'+currency:'');
+        const comparison=comparisons?.[comparisonKey];
+        return <div key={currency??'unlabelled-'+index}>
+          <p className={styles.muted}>{currency??(outcomes.length>1?'Currency not established':'')}</p>
+          {outcome.status==='READY'?<strong className={styles.kpiValue}>{metricValue(outcome,locale)}</strong>:<strong className={styles.kpiValue}>Unavailable</strong>}
+          {outcome.reason?<p className={styles.reason}>{outcome.reason}</p>:null}
+          {comparison?<p className={styles.reason}>Previous period: {formatDashboardMetricValue(comparison.previous,outcome.definition.format,locale,outcome.lineage.currency)} · Change: {comparison.percentage===null?'Unavailable':new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:2}).format(comparison.percentage)}</p>:null}
+          <details className={styles.details}><summary>Calculation basis</summary>
+            <p>{outcome.definition.description}</p><p>{outcome.definition.formula}</p>
+            <p>Currency: {outcome.lineage.currency??'Not established'} · Source rows: {outcome.lineage.rowCount}</p>
+            <p>Source fields: {outcome.lineage.fields.join(', ')||'Unavailable'}</p>
+          </details>
+        </div>;
+      }) : <p className={styles.reason}>This metric is not available in the current governed Marketing result.</p>}
     </article>
   );
 }
@@ -105,9 +113,9 @@ export default function MarketingDashboard({ data, title, locale = 'en-US', load
         </div>
         <DashboardLayoutGrid>
           {kpiWidgets.length ? <h3 style={{ gridColumn: '1 / -1' }}>Marketing overview</h3> : null}
-          {MARKETING_METRICS.map(metric => { const widget = kpiWidgets.find(item => item.metricKey === metric.key); return widget ? <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><MarketingMetricCard label={metric.label} outcome={outcomes.find(item => item.key === metric.key)} locale={locale} comparison={data.analysis.comparison?.[metric.key]}/></DashboardLayoutItem> : null; })}
+          {MARKETING_METRICS.map(metric => { const widget = kpiWidgets.find(item => item.metricKey === metric.key); return widget ? <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><MarketingMetricCard label={metric.label} outcomes={outcomes.filter(item => item.key === metric.key)} locale={locale} comparisons={data.analysis.comparison ?? {}}/></DashboardLayoutItem> : null; })}
           {trends.length ? <h3 style={{ gridColumn: '1 / -1' }}>Marketing trends</h3> : null}
-          {trends.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><MarketingTrendPanel widget={widget} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/></DashboardLayoutItem>)}
+          {trends.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><MarketingTrendPanel widget={widget} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey+(widget.outcome.lineage.currency?'_'+widget.outcome.lineage.currency:'')] }/></DashboardLayoutItem>)}
           {breakdowns.length ? <h3 style={{ gridColumn: '1 / -1' }}>Campaign and channel performance</h3> : null}
           {breakdowns.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><MarketingBreakdownPanel widget={widget} locale={locale}/></DashboardLayoutItem>)}
         </DashboardLayoutGrid>
