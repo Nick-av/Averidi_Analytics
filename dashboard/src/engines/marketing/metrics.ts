@@ -10,31 +10,30 @@ import {marketingMetricRulesSchema,type MarketingMetricRules,type MarketingCalcu
  * Do not mix row-grains or infer credit from channel names. */
 
 export type MarketingPolicy=Omit<MarketingMetricRules,'versionId'>;
-export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:MarketingPolicy):MetricOutcome[]{
+function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolicy):MetricOutcome[]{
  const projected=projectDashboardBusinessRows(ctx.rows,ctx.mappings);
+ const roleField=(concept:string)=>ctx.mappings.find(mapping=>mapping.canonicalConcept===concept)?.sourceField;
+ const campaignField=roleField('CAMPAIGN'),dateField=roleField('TIME');
+ const spendField=roleField('MARKETING_SPEND');
+ const spendRows=policy.marketingSpendAggregationStatus==='DEDUPLICATED'&&spendField&&campaignField&&dateField
+  ?projected.filter((row,index)=>{const key=JSON.stringify([row[campaignField],row[dateField],row[spendField]]);return projected.findIndex(candidate=>JSON.stringify([candidate[campaignField],candidate[dateField],candidate[spendField]])===key)===index;})
+  :projected;
  return MARKETING_METRIC_DEFINITIONS.map(definition=>{
   const mappings=definition.requires.map(concept=>eligibleMetricMappings(ctx.mappings,concept));
   const fields=mappings.flatMap(list=>list.map(item=>item.sourceField));
   const lineage={datasetVersionId:ctx.versionId,fields,rowCount:ctx.rows.length,period:null,currency:ctx.currency,definitionVersion:dashboardDomainMetricGovernanceVersion(definition,"marketing",policy)+"-marketing-v1-"+(policy.marketingAttribution??"UNCONFIRMED")+"-"+String(policy.marketingSpendDeduplicated),filters:ctx.appliedFilters??[]};
   const fail=(reason:string,status:"UNAVAILABLE"|"NEEDS_CONFIRMATION"="NEEDS_CONFIRMATION"):MetricOutcome=>({key:definition.key,definition,status,value:null,reason,lineage});
-  if(definition.key==='MARKETING_CAC')lineage.definitionVersion+='-new-customers-'+String(policy.marketingAcquisitionsConfirmed);
   if(ctx.qualityStatus==="FAIL")return fail("Data-quality checks failed.","UNAVAILABLE");
   if(!ctx.rows.length)return fail("No records available.","UNAVAILABLE");
-  if(!["CONFIRMED","AUTO_CONFIRMED"].includes(ctx.grainStatus))return fail("Confirm row grain before calculating marketing results.");
   if(mappings.some(list=>list.length!==1))return fail("Confirm exactly one source field for every required marketing concept.");
-  if(definition.requires.some(field=>field==="MARKETING_SPEND")&&policy.marketingSpendDeduplicated!==true)
-   return fail("Confirm that marketing spend is not repeated across source rows.");
-  if(definition.key==='MARKETING_CAC'&&policy.marketingAttribution!=='SOURCE_REPORTED')return fail('Confirm source-reported acquisition attribution; new-customer credit is never inferred.');
-  if(definition.requires.some(field=>field==="ATTRIBUTED_REVENUE"||field==="MARKETING_CONVERSIONS")&&policy.marketingAttribution!=="SOURCE_REPORTED")
-   return fail("Confirm that revenue and conversions are attributed by the original data source; Dashboard never infers attribution.");
-  if(definition.key==='MARKETING_CAC'&&policy.marketingAcquisitionsConfirmed!==true)return fail('Confirm that acquisition counts are source-attributed unique NEW customers and do not overlap across rows. Conversions and repeat customers are not new acquisitions.');
-  if(definition.format==="CURRENCY"||definition.requires.some(field=>["MARKETING_SPEND","ATTRIBUTED_REVENUE"].includes(field))){
-   if(ctx.currencyMode!=="SINGLE"||!ctx.currency)return fail("A single marketing currency must be confirmed. Currency conversion is not assumed.");
-  }
+  if(definition.requires.some(field=>field==="MARKETING_SPEND")&&policy.marketingSpendAggregationStatus==='AMBIGUOUS')
+   return fail("Repeated campaign spend was detected, but the available campaign/date/conversion relationships do not prove which rows share one spend record. No repeated values were silently removed.","UNAVAILABLE");
+  if(definition.key==='ATTRIBUTED_REVENUE'&&!policy.marketingSourceAttributedRevenueField)return fail("Source-reported attributed revenue was not established. Generic revenue and campaign/channel co-occurrence are not treated as attribution.","UNAVAILABLE");
+  if(definition.key==='ATTRIBUTED_CONVERSIONS'&&!policy.marketingSourceAttributedConversionField)return fail("Source-reported attributed conversions were not established. Generic conversions remain available as a separate measure.","UNAVAILABLE");
   const totals=new Map<string,number>();
   for(const concept of definition.requires){
    let sum=0;
-   for(const row of projected){
+   for(const row of concept==='MARKETING_SPEND'?spendRows:projected){
     const n=row[concept];
     if(typeof n!=="number"||!Number.isFinite(n)||n<0||(["MARKETING_LEADS","MARKETING_CONVERSIONS","MARKETING_ACQUISITIONS"].includes(concept)&&!Number.isSafeInteger(n)))
      return fail("Marketing figures must be complete, nonnegative and finite; counts must be whole numbers.","UNAVAILABLE");
@@ -52,16 +51,26 @@ export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:Mark
   let value:number|null=null;
   switch(definition.key){
    case "MARKETING_SPEND":value=spend;break;
+   case "MARKETING_CONVERSIONS":value=conversions;break;
    case "ATTRIBUTED_CONVERSIONS":value=conversions;break;
    case "ATTRIBUTED_REVENUE":value=revenue;break;
    case "MARKETING_CONVERSION_RATE":value=leads>0?conversions/leads:null;break;
    case "MARKETING_ROAS":value=spend>0?revenue/spend:null;break;
    case "MARKETING_ROI":value=spend>0?(revenue-spend)/spend:null;break;
-   case 'MARKETING_CAC':{const acquisitions=totals.get('MARKETING_ACQUISITIONS')??0;value=acquisitions>0?spend/acquisitions:null;break;}
   }
   if(value===null||!Number.isFinite(value))return fail("Metric cannot be calculated with a zero denominator or invalid inputs.","UNAVAILABLE");
   return {key:definition.key,definition,status:"READY",value,reason:null,lineage};
  });
+}
+
+/** Calculate every currency partition independently; missing currency remains unlabelled. */
+export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:MarketingPolicy):MetricOutcome[]{
+ const currencyField=ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')?.sourceField;
+ if(!currencyField)return calculateMarketingCurrencyGroup({...ctx,currency:null,currencyMode:'UNSPECIFIED'},policy);
+ const groups=new Map<string,DashboardRow[]>();
+ for(const row of ctx.rows){const raw=row[currencyField],currency=typeof raw==='string'?raw.trim().toUpperCase():'';const key=/^[A-Z]{3}$/.test(currency)?currency:'__UNSPECIFIED__';groups.set(key,[...(groups.get(key)??[]),row]);}
+ if(!groups.size)return calculateMarketingCurrencyGroup({...ctx,currency:null,currencyMode:'UNSPECIFIED'},policy);
+ return [...groups.entries()].flatMap(([key,rows])=>calculateMarketingCurrencyGroup({...ctx,rows,currency:key==='__UNSPECIFIED__'?null:key,currencyMode:key==='__UNSPECIFIED__'?'UNSPECIFIED':'SINGLE'},policy));
 }
 
 /** Domain entry point that accepts only Marketing-owned policy and its metric context. */
