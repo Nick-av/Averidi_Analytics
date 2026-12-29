@@ -13,6 +13,9 @@ export type MarketingGrainKey={fields:string[];unique:boolean;confidence:number;
 export type MarketingDateCandidate={field:string;score:number;evidence:string};
 export type MarketingInterpretation={
  version:1;fields:MarketingField[];profiles:MarketingFieldProfile[];
+ attribution:{sourceReported:boolean;revenueField:string|null;conversionField:string|null;evidence:string[]};
+ spendAggregation:{status:'SAFE'|'DEDUPLICATED'|'AMBIGUOUS'|'NOT_PRESENT';field:string|null;campaignField:string|null;dateField:string|null;conversionField:string|null;deduplicatedGroups:number;evidence:string[]};
+ currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';evidence:string};
  confirmedMappings:{sourceField:string;canonicalConcept:MarketingConcept;confidence:number;evidence:string}[];
  ambiguousFields:string[];dateCandidates:MarketingDateCandidate[];warnings:string[];relationships:MarketingRelationship[];grainKeys:MarketingGrainKey[];
 };
@@ -28,13 +31,16 @@ export const MARKETING_METRICS=[
  {key:'MARKETING_CONVERSION_RATE',label:'Conversion rate'},
  {key:'MARKETING_ROAS',label:'Return on ad spend (ROAS)'},
  {key:'MARKETING_ROI',label:'Revenue-based return on investment'},
- {key:'MARKETING_CAC',label:'Customer acquisition cost (CAC)'},
 ] as const;
 /** Marketing-owned attribution and spend policy; acquisition recognition is separate from CAC policy. */
 export const marketingMetricRulesShape = {
   marketingAttribution: z.enum(["UNCONFIRMED","SOURCE_REPORTED"]).optional(),
   marketingSpendDeduplicated: z.boolean().optional(),
-  marketingAcquisitionsConfirmed: z.boolean().optional(),
+  marketingSpendAggregationStatus: z.enum(['SAFE','DEDUPLICATED','AMBIGUOUS','NOT_PRESENT']).optional(),
+  marketingDeduplicatedSpendGroups: z.number().int().nonnegative().optional(),
+  marketingSourceAttributedRevenueField: z.string().nullable().optional(),
+  marketingSourceAttributedConversionField: z.string().nullable().optional(),
+  marketingCurrencyField: z.string().nullable().optional(),
 } as const;
 export const marketingMetricRulesSchema = metricRulesBaseSchema.extend(marketingMetricRulesShape).strip().superRefine(addNeutralMetricRuleIssues);
 const marketingMappingSchema=fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()});
