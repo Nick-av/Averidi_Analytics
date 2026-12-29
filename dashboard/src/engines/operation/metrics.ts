@@ -22,30 +22,7 @@ function completeNonnegativeValues(rows:MetricContext['rows'],field:string,count
 }
 function repeatedDocumentTotal(ctx:MetricContext,field:string,evidence?:OperationsMetricEligibilityEvidence):string|null{
  const candidates=(evidence?.repeatedTotals??[]).filter(item=>item.measureField===field);
- for(const candidate of candidates){
-  const rows=ctx.rows.filter(row=>String(row[candidate.groupField]??'')===candidate.groupValue);
-  if(rows.length<2)continue;
-  const values=rows.map(row=>row[field]);
-  if(!values.every(value=>typeof value==='number'&&Number.isFinite(value)&&Object.is(value,values[0])))continue;
-  // Repeated values across genuinely different detail records are evidence of a
-  // document-level total. Identical full rows are handled by duplicate-row controls.
-  const details=new Set(rows.map(row=>JSON.stringify(Object.entries(row).filter(([key])=>key!==field&&key!==candidate.groupField))));
-  if(details.size>1)return `The same ${field} value is repeated across distinct detail records for ${candidate.groupField} ${candidate.groupValue}; it may be an aggregate total and is not summed to avoid double counting.`;
- }
- const orderField=ctx.mappings.find(mapping=>mapping.canonicalConcept==='ORDER')?.sourceField;
- if(!orderField)return null;
- const groups=new Map<string,MetricContext['rows']>();
- for(const row of ctx.rows){
-  const orderValue=row[orderField],amount=row[field];
-  if(orderValue===null||orderValue===undefined||typeof amount!=='number'||!Number.isFinite(amount))continue;
-  const key=String(orderValue),items=groups.get(key)??[];
-  items.push(row);groups.set(key,items);
- }
- for(const [orderId,items] of groups){
-  if(items.length<2||!items.every(row=>Object.is(row[field],items[0][field])))continue;
-  const details=new Set(items.map(row=>JSON.stringify(Object.entries(row).filter(([key])=>key!==field&&key!==orderField))));
-  if(details.size>1)return `The same ${field} value is repeated across distinct detail records for work order ${orderId}; it may be a work-order aggregate total and is not summed to avoid double counting.`;
- }
+ for(const candidate of candidates){const rows=ctx.rows.filter(row=>String(row[candidate.groupField]??'')===candidate.groupValue);if(rows.length<2)continue;const values=rows.map(row=>row[field]);if(!values.every(value=>typeof value==='number'&&Number.isFinite(value)&&Object.is(value,values[0])))continue;const details=new Set(rows.map(row=>JSON.stringify(Object.entries(row).filter(([key])=>key!==field&&key!==candidate.groupField))));if(details.size>1)return `The same ${field} value repeats across distinct detail records grouped by ${candidate.groupField}; it may be an aggregate total and is withheld to prevent double counting.`;}
  return null;
 }
 
@@ -69,22 +46,15 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   const fields=matched.map(items=>items[0].sourceField);
   const duplicateAffectedFields=new Set(ctx.duplicateAffectedFields??[]);
   if(fields.some(field=>duplicateAffectedFields.has(field)))return reject("Unresolved duplicate source rows affect a field required by this Operations measure. Independent Operations measures remain available.");
-  if(definition.key==="OPERATIONS_PRODUCTIVITY"&&!evidence?.populationRelationships.labor.compatible)
-   return reject(evidence?.populationRelationships.labor.evidence??"A complete, unique workforce or operational-record key is required to establish a compatible labor population.");
-  const selectedCycleName=fields[0].normalize("NFKC").replace(/[_./-]+/g," ").toLowerCase();
-  const selectedCycleBasis=definition.key==="OPERATIONS_AVG_CYCLE_HOURS"
-   ?/\b(total|aggregate|cumulative)\b/.test(selectedCycleName)?"TOTAL"
-    :/\b(average|avg|per unit|per job|per item|each job|each unit)\b/.test(selectedCycleName)||ctx.rows.every(row=>row[fields[1]]===1)?"PER_COMPLETION":"UNKNOWN"
-   :null;
-  if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&selectedCycleBasis==="UNKNOWN")
-   return reject(evidence?.cycleBasis.field===fields[0]?evidence.cycleBasis.evidence:"The selected cycle-duration field does not establish a total or per-completion basis.");
-  const selectedDefectName=fields[0].normalize("NFKC").replace(/[_./-]+/g," ").toLowerCase();
-  const selectedDefectBasis=definition.key==="OPERATIONS_DEFECT_RATE"
-   ?evidence&&evidence.defectSemantics.field===fields[0]?evidence.defectSemantics.basis
-    :/\b(defective units|rejected units|nonconforming units|non conforming units|scrapped units|defective quantity|rejected quantity)\b/.test(selectedDefectName)?"DISTINCT_DEFECTIVE_UNITS":"INCIDENTS_OR_ERRORS"
-   :null;
-  if(definition.key==="OPERATIONS_DEFECT_RATE"&&selectedDefectBasis!=="DISTINCT_DEFECTIVE_UNITS")
-   return reject(evidence?.defectSemantics.field===fields[0]?evidence.defectSemantics.evidence:"The selected source field does not establish a distinct defective-unit count; operational errors remain available separately.");
+  if(definition.key==="OPERATIONS_PRODUCTIVITY"&&(!evidence?.populationRelationships.labor.compatible||!evidence.populationRelationships.labor.periodAligned))return reject(evidence?.populationRelationships.labor.evidence??"Labor productivity requires complete labor and completed-work populations linked by a reliable operational key and aligned reporting dates.");
+  if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&(!evidence?.populationRelationships.cycle.compatible||!evidence.populationRelationships.cycle.periodAligned))return reject(evidence?.populationRelationships.cycle.evidence??"Cycle time requires compatible completed-work and cycle-duration populations and aligned reporting dates.");
+  if(definition.key==="OPERATIONS_DEFECT_RATE"&&(!evidence?.populationRelationships.inspection.compatible||!evidence.populationRelationships.inspection.periodAligned))return reject(evidence?.populationRelationships.inspection.evidence??"Defect rate requires compatible inspection populations and aligned reporting dates.");
+  const cycleEvidence=definition.key==="OPERATIONS_AVG_CYCLE_HOURS"?[...(evidence?.cycleBasis.alternatives??[]),...(evidence?.cycleBasis.field?[{field:evidence.cycleBasis.field,basis:evidence.cycleBasis.basis,evidence:evidence.cycleBasis.evidence}]:[])].find(item=>item.field===fields[0]):null;
+  const selectedCycleBasis=cycleEvidence?.basis??"UNKNOWN";
+  if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&selectedCycleBasis==="UNKNOWN")return reject(cycleEvidence?.evidence??"No evidence establishes whether the selected cycle duration is a total or per-completion measure.");
+  const defectEvidence=definition.key==="OPERATIONS_DEFECT_RATE"?[...(evidence?.defectSemantics.alternatives??[]),...(evidence?.defectSemantics.field?[{field:evidence.defectSemantics.field,basis:evidence.defectSemantics.basis,unitIdentityField:evidence.defectSemantics.unitIdentityField??null,evidence:evidence.defectSemantics.evidence}]:[])].find(item=>item.field===fields[0]):null;
+  const selectedDefectBasis=defectEvidence?.basis??"UNKNOWN";
+  if(definition.key==="OPERATIONS_DEFECT_RATE"&&(selectedDefectBasis!=="DISTINCT_DEFECTIVE_UNITS"||!defectEvidence?.unitIdentityField))return reject(defectEvidence?.evidence??"A distinct defective-unit rate requires a unique unit identity and a binary defect indicator; incident counts remain separately available.");
   for(const field of fields){
    const repeated=repeatedDocumentTotal(ctx,field,evidence);
    if(repeated)return reject(repeated);
@@ -102,8 +72,10 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   const hours=totals.get("OPERATIONS_HOURS")??0;
   const errors=totals.get("OPERATIONS_ERRORS")??0;
   const inspected=totals.get("OPERATIONS_INSPECTED")??0;
-  if(definition.key==="OPERATIONS_DEFECT_RATE"&&errors>inspected)
-   return reject("Defective units exceed inspected units, so the defect rate is not valid.");
+  if(definition.key==="OPERATIONS_DEFECT_RATE"){
+   if(errors>inspected)return reject("Defective units exceed inspected units, so the defect rate is not valid.");
+   if(!defectEvidence?.unitIdentityField||!ctx.rows.every(row=>row[defectEvidence.unitIdentityField!]!==null&&row[defectEvidence.unitIdentityField!]!==undefined&&String(row[defectEvidence.unitIdentityField!]).trim()!==''&&(row[fields[0]]===0||row[fields[0]]===1)))return reject("Distinct defective units cannot be established: each selected record must have a unique unit identity and a binary defect indicator.");
+  }
   let value:number|null=null;
   switch(definition.key){
    case "OPERATIONS_COMPLETED_TOTAL":value=completed;break;
