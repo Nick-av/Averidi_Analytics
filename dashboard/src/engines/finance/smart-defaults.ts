@@ -13,14 +13,15 @@ export function financeAutomaticDefaults(
    ?(interpretation.rowGrain.keyFields.some(field=>/invoice/i.test(field))?'INVOICE':'ORDER')
    :interpretation.rowGrain.level==='TRANSACTION'?'TRANSACTION':'RECORD';
  const prior=previous??{};
- const previousCurrency=typeof prior.currency==='string'&&/^[A-Z]{3}$/.test(prior.currency)?prior.currency:null;
+ const sameVersion=prior.versionId===versionId;
+ const previousCurrency=sameVersion&&typeof prior.currency==='string'&&/^[A-Z]{3}$/.test(prior.currency)?prior.currency:null;
  const sourceCurrency=interpretation.currency.values.length===1&&/^[A-Z]{3}$/.test(interpretation.currency.values[0])?interpretation.currency.values[0]:null;
- const currency=interpretation.currency.field?(sourceCurrency):prior.currencyMode==='SINGLE'?previousCurrency:null;
- const currencyMode=interpretation.currency.field?(interpretation.currency.values.length>1?'MULTI':sourceCurrency?'SINGLE':'UNSPECIFIED'):prior.currencyMode==='SINGLE'&&previousCurrency?'SINGLE':prior.currencyMode==='MULTI'?'MULTI':'UNSPECIFIED';
+ const currency=interpretation.currency.field?(sourceCurrency):sameVersion&&prior.currencyMode==='SINGLE'?previousCurrency:null;
+ const currencyMode=interpretation.currency.field?(interpretation.currency.values.length>1?'MULTI':sourceCurrency?'SINGLE':'UNSPECIFIED'):sameVersion&&prior.currencyMode==='SINGLE'&&previousCurrency?'SINGLE':sameVersion&&prior.currencyMode==='MULTI'?'MULTI':'UNSPECIFIED';
  return {
   versionId,grain:grain as FinanceMetricRules['grain'],
   currency,currencyMode,
-  ...(previous&&typeof prior.timezone==='string'?{timezone:previous.timezone}:{}),
+  ...(sameVersion&&typeof prior.timezone==='string'?{timezone:prior.timezone}:{}),
   ...(previous&&prior.units&&typeof previous.units==='object'?{units:previous.units as FinanceMetricRules['units']}:{}),
  };
 }
