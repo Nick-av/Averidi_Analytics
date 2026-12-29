@@ -77,6 +77,7 @@ export type FinanceInterpretation={
  version:1;fields:FinanceFieldInterpretation[];autoConfirmedMappings:{sourceField:string;canonicalConcept:FinanceFieldRole;confidence:number;evidence:string[];confirmationSource?:'AUTO'|'USER'}[];
  confirmedMappings:{sourceField:string;canonicalConcept:FinanceFieldRole;confidence:number;evidence:string[];confirmationSource?:'AUTO'|'USER'}[];
  rowGrain:{level:'LINE_ITEM'|'DOCUMENT'|'TRANSACTION'|'RECORD'|'UNKNOWN';keyFields:string[];evidence:string};
+ reportingPeriod:{dateFields:string[];primaryDateField:string|null;start:string|null;end:string|null;coverageDays:number|null;evidence:string};
  currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';evidence:string};
  repeatedDocumentTotals:{fields:string[];documentField:string|null;repeatedFields:string[];evidence:string[]};
  warnings:string[];notes:string[];
@@ -108,6 +109,27 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  if(compositeLine)rowGrain={level:'LINE_ITEM',keyFields:[compositeLine.document.sourceField,compositeLine.line.sourceField],evidence:'A complete unique document and line-item pair establishes line-item grain.'};
  else if(uniqueDocument)rowGrain={level:uniqueDocument.role==='TRANSACTION'?'TRANSACTION':'DOCUMENT',keyFields:[uniqueDocument.sourceField],evidence:'A complete unique document/transaction identifier establishes one row per document or transaction.'};
  else {const uniqueId=fields.find(field=>['IDENTIFIER','PRODUCT','CUSTOMER'].includes(String(field.role))&&field.unique);if(uniqueId)rowGrain={level:'RECORD',keyFields:[uniqueId.sourceField],evidence:'A complete unique record, product or customer identifier establishes record-level grain.'};}
+ const dateFields=find('TIME');
+ const dateField=dateFields.length===1?dateFields[0].sourceField:null;
+ const dateCandidates=fields.filter(field=>(!field.role||field.role==='IGNORE')&&field.alternatives.includes('TIME')&&field.confidence>=0.68).map(field=>field.sourceField);
+ const dateValues=dateField?data.rows.map(row=>{
+  const value=row[dateField];
+  if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);
+  if(typeof value!=='string')return null;
+  const raw=value.trim();
+  if(!/^\d{4}[-/]\d{2}[-/]\d{2}(?:[T ][0-9:.+\-Z]+)?$/i.test(raw))return null;
+  const normalized=raw.replace(/\//g,'-').slice(0,10);
+  const parsed=Date.parse(normalized+'T00:00:00Z');
+  return Number.isFinite(parsed)?normalized:null;
+ }).filter((value):value is string=>Boolean(value)):[];
+ const sortedDates=[...dateValues].sort();
+ const periodStart=sortedDates[0]??null,periodEnd=sortedDates[sortedDates.length-1]??null;
+ const coverageDays=periodStart&&periodEnd?Math.floor((Date.parse(periodEnd+'T00:00:00Z')-Date.parse(periodStart+'T00:00:00Z'))/86400000)+1:null;
+ const reportingPeriod:FinanceInterpretation['reportingPeriod']={
+  dateFields:[...new Set([...dateFields.map(field=>field.sourceField),...dateCandidates])],
+  primaryDateField:dateField,start:periodStart,end:periodEnd,coverageDays,
+  evidence:dateField&&periodStart&&periodEnd?'Reporting period inferred from '+dateField+': '+periodStart+' through '+periodEnd+'.':dateCandidates.length?'Date-like fields were detected but their reporting-date role is ambiguous.':'No unambiguous reporting date field or valid ISO date values were established.'
+ };
  const currencyFields=find('CURRENCY'),currencyField=currencyFields.length===1?currencyFields[0].sourceField:null;
  const currencyValues=currencyField?[...new Set(data.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'' ).filter(Boolean))]:[];
  const currency:FinanceInterpretation['currency']={field:currencyField,values:currencyValues,mode:currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED',evidence:currencyField?'Currency values were read from the prepared currency field and will be kept in separate groups.': 'No unambiguous currency field was established; monetary values are not assigned an invented currency.'};
@@ -133,7 +155,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  if(!find('TAX').length)notes.push('No separate tax field was present; no tax adjustment was applied.');
  if(!find('SHIPPING').length)notes.push('No separate shipping field was present; no shipping adjustment was applied.');
  if(find('COST').length&&!find('COGS').length)notes.push('Recorded costs were recognized, but COGS was not separately established.');
- return {version:1,fields,autoConfirmedMappings,confirmedMappings,rowGrain,currency,repeatedDocumentTotals:{fields:monetary.map(field=>field.sourceField),documentField,repeatedFields:repeated,evidence:repeatedEvidence},warnings,notes};
+ return {version:1,fields,autoConfirmedMappings,confirmedMappings,rowGrain,reportingPeriod,currency,repeatedDocumentTotals:{fields:monetary.map(field=>field.sourceField),documentField,repeatedFields:repeated,evidence:repeatedEvidence},warnings,notes};
 }
 export function correctFinanceField(fields:FinanceFieldInterpretation[],sourceField:string,role:FinanceFieldRole|null):FinanceFieldInterpretation[]{
  if(!fields.some(field=>field.sourceField===sourceField))throw new Error('FINANCE_FIELD_NOT_FOUND');
