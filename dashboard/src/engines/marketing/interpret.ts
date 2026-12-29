@@ -41,7 +41,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const conversionField=fields.find(field=>field.concept==='MARKETING_CONVERSIONS'&&recognized.has(field.name)&&(/attribut|attribution/i.test(field.name)||sourceProvider==='GOOGLE_ADS'&&field.name==='source_reported_conversions'||sourceProvider==='GOOGLE_ANALYTICS'&&field.name==='source_reported_purchases'))?.name??null;
  const grossRevenueFields=fields.filter(field=>field.concept==='PRE_DISCOUNT_SALES'&&recognized.has(field.name));
   const netRevenueFields=fields.filter(field=>field.concept==='REVENUE'&&recognized.has(field.name)&&/\bnet\b/.test(marketingName(field.name)));
-  const reportedRevenueFields=fields.filter(field=>field.concept==='REVENUE'&&recognized.has(field.name));
+  const reportedRevenueFields=fields.filter(field=>['REVENUE','PRE_DISCOUNT_SALES'].includes(field.concept)&&recognized.has(field.name));
   const grossField=grossRevenueFields.length===1?grossRevenueFields[0].name:null;
   const netField=netRevenueFields.length===1?netRevenueFields[0].name:null;
   const reportedField=reportedRevenueFields.length===1?reportedRevenueFields[0].name:null;
@@ -85,7 +85,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const ambiguousFields=[...new Set([...schema.ambiguousFields,...fields.filter(field=>field.concept!=='UNKNOWN'&&!recognized.has(field.name)&&!overrides[field.name]).map(field=>field.name)])];
  if(ambiguousFields.length)warnings.push('Some candidate fields remain unconfirmed because their meaning, data type, or uniqueness is ambiguous.');
   if(revenueBasis.basis==='UNKNOWN'&&reportedField)warnings.push(revenueBasis.evidence);
-  if(acquisitionPopulation.status==='AMBIGUOUS')warnings.push(acquisitionPopulation.evidence);
+  if(acquisitionPopulation.status!=='SAFE')warnings.push(acquisitionPopulation.evidence);
  return {version:1,fields,profiles:schema.profiles,confirmedMappings,ambiguousFields,dateCandidates:schema.dateCandidates,warnings:[...new Set(warnings)],relationships:schema.relationships,grainKeys:schema.grainKeys,
   sourceMetadata:{provider:sourceProvider,apiVersions:sourceApiVersions,timezone:sourceTimezone,evidence:[...(sourceMetadataEvidence.length?sourceMetadataEvidence:['No recognized Marketing connector API metadata was present in the prepared rows.']),...(sourceTimezone?['Reporting timezone inferred from source metadata: '+sourceTimezone+'.']:sourceTimezones.length>1?['Multiple source timezones were found; no single reporting timezone was assumed.']:[])]},
   attribution:{sourceReported,revenueField,conversionField,evidence:attributionEvidence.length?attributionEvidence:['No explicit source-attribution field was established; campaign/channel co-occurrence is not attribution evidence.']},
