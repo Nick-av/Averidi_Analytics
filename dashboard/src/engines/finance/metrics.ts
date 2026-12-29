@@ -39,11 +39,11 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const field=(...concepts:string[])=>{for(const concept of concepts){const found=uniqueField(mappings,names,[concept]);if(found)return found;}return null;};
  const currencyField=field('CURRENCY');
  const currencyRawValues=currencyField?[...new Set(prepared.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():''))]:[];
- const ambiguousCurrencyCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.alternatives.includes('CURRENCY')&&item.confidence>=0.68);
+ const ambiguousCurrencyCandidates=interpreted.fields.filter(item=>!item.role&&item.alternatives.includes('CURRENCY')&&item.confidence>=0.68);
  const ambiguousCurrencyMapping=mappings.filter(mapping=>mapping.canonicalConcept==='CURRENCY'&&mapping.role!=='IGNORE').length>1||ambiguousCurrencyCandidates.length>0;
- const ambiguousCostCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.confidence>=0.68&&item.alternatives.some(role=>['TOTAL_COST','COST','UNIT_COST','COGS','OPERATING_EXPENSE','OTHER_COST'].includes(role)));
- const ambiguousTaxShippingCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.confidence>=0.68&&item.alternatives.some(role=>['TAX','SHIPPING'].includes(role)));
- const ambiguousRevenueAdjustmentCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.confidence>=0.68&&item.alternatives.some(role=>['DISCOUNT','REFUND'].includes(role)));
+ const ambiguousCostCandidates=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&item.alternatives.some(role=>['TOTAL_COST','COST','UNIT_COST','COGS','OPERATING_EXPENSE','OTHER_COST'].includes(role)));
+ const ambiguousTaxShippingCandidates=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&item.alternatives.some(role=>['TAX','SHIPPING'].includes(role)));
+ const ambiguousRevenueAdjustmentCandidates=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&item.alternatives.some(role=>['DISCOUNT','REFUND'].includes(role)));
  const inferredCurrencyValues=interpreted.currency.values;
  const currencyBlocked=ambiguousCurrencyMapping||(!currencyField&&interpreted.currency.mode==='MULTI')||Boolean(currencyField&&currencyRawValues.length>0&&currencyRawValues.every(value=>!value));
  const groups=currencyField
