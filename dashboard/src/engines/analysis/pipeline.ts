@@ -196,16 +196,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   });
  }
  const marketingInterpretation=prepareMarketingInterpretation(prepared,confirmation as import('../marketing/contracts').MarketingAnalysisConfirmation);
- const marketingPolicy={...(rules as MarketingMetricRules),
-  marketingAttribution:marketingInterpretation.attribution.sourceReported?'SOURCE_REPORTED':'UNCONFIRMED',
-  marketingSourceAttributedRevenueField:marketingInterpretation.attribution.revenueField,
-  marketingSourceAttributedConversionField:marketingInterpretation.attribution.conversionField,
-  marketingSpendAggregationStatus:marketingInterpretation.spendAggregation.status,
-  marketingSpendDeduplicated:marketingInterpretation.spendAggregation.status==='SAFE'||marketingInterpretation.spendAggregation.status==='DEDUPLICATED',
-  marketingDeduplicatedSpendGroups:marketingInterpretation.spendAggregation.deduplicatedGroups,
-  marketingCurrencyField:marketingInterpretation.currency.field,
-  marketingFractionalConversions:marketingInterpretation.sourceMetadata.provider==='GOOGLE_ADS'||Boolean(marketingInterpretation.attribution.conversionField)||marketingInterpretation.fields.some(field=>field.concept==='MARKETING_CONVERSIONS'&&/source[_\s-]reported[_\s-]conversions/i.test(field.name)),
- };
+ const marketingPolicy=rules as MarketingMetricRules;
  if(scope==='MARKETING'){
  if(marketingInterpretation.sourceMetadata.provider!=='UNKNOWN')warnings.push({code:'MARKETING_SOURCE_METADATA',message:marketingInterpretation.sourceMetadata.evidence.join(' ')});
  if(marketingInterpretation.attribution.sourceReported)warnings.push({code:'MARKETING_SOURCE_ATTRIBUTION',message:marketingInterpretation.attribution.evidence.join(' ')});
@@ -241,7 +232,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   return [...affected];
  })();
  const marketingContext={...metricsContext,duplicateAffectedFields:marketingDuplicateAffectedFields,currency:marketingInterpretation.currency.field?null:marketingInterpretation.currency.values[0]??null,currencyMode:marketingInterpretation.currency.mode==='MULTI'?'MULTI':marketingInterpretation.currency.mode==='SINGLE'?'SINGLE':'UNSPECIFIED'};
- const marketing=calculateMarketingFromContract({versionId,context:marketingContext,policy:marketingPolicy});
+ const marketing=calculateMarketingFromContract({versionId,context:marketingContext,policy:marketingPolicy,interpretation:marketingInterpretation});
  if(scope==='MARKETING'){
   const outcomes=rows.length?marketing:marketing.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
   let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
