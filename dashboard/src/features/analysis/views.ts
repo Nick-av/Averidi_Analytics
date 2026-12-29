@@ -94,7 +94,16 @@ export async function readWorkspaceDashboardData(actor:VerifiedDashboardActor,wo
   result={analysisId:view.analysisId,versionId:data.version.id,sourceChecksum:data.version.checksum,calculatedAt:data.run.createdAt,...governedWidgets,...(definition.template==='SALES'?{salesContext:salesViewContext(prepared!,data.confirmation,'salesProfile' in data?data.salesProfile:undefined,governedWidgets.analysis,query.data,breakdowns)}:{})};
   if(cache)await writeQueryCache(actor,binding,result,cache).catch(()=>false);
  }
- if(result)result.visualization=resolveDomainVisualizationConfig(definition.template,result.widgets,definition.visualization);
+ if(result){
+  if(['FINANCIAL','MARKETING','OPERATIONS'].includes(definition.template)){
+   const metricNotes=result.analysis.outcomes.flatMap(metric=>[
+    ...(metric.notes??[]),...(metric.warnings??[]),...(metric.evidence??[]),
+    ...(metric.status!=='READY'&&metric.reason?[metric.definition.label+': '+metric.reason]:[])
+   ]);
+   result.analysis.notes=[...new Set([...(result.analysis.notes??[]),...result.analysis.quality.warnings.map(item=>item.message),...metricNotes].map(note=>note.trim()).filter(Boolean))];
+  }
+  result.visualization=resolveDomainVisualizationConfig(definition.template,result.widgets,definition.visualization);
+ }
  const targets=await readWidgetTargets(actor,workspaceId,view.datasetId,query.data,result);
  const quality=await currentSourceQuality({workspaceId,datasetId:view.datasetId,versionId:data.version.id,status:data.version.status,profile:data.version.profile,semanticRevision:data.version.semanticRevision,checksum:data.version.checksum,analysisStatus:data.run.status,analysisQualityStatus:result.analysis.quality.status});
  // Recheck after expensive work so a refreshed version/confirmation cannot be labelled current.
