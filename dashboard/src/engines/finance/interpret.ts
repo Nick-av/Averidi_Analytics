@@ -26,7 +26,7 @@ const aliases:Record<FinanceFieldRole,string[]>={
  TIME:['date','time','timestamp','order date','invoice date','transaction date','created at','posting date'],
  CATEGORY:['category','product category','department','expense category'],
  GEOGRAPHY:['geography','location','country','region','state','province','city','territory','market'],
- STATUS:['status','order status','invoice status','payment status','transaction status'],
+ STATUS:['status','order status','invoice status','payment status','transaction status','order state','invoice state','payment state','transaction state','fulfillment status'],
  REFUND:['refund','refund amount','refunded amount','refund total','refund value'],
  DISCOUNT:['discount','discount amount','discount total','discount value'],
  RETURN_AMOUNT:['return amount','returned amount','returns value','return value'],
