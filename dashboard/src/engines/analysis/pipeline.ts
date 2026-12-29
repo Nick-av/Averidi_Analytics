@@ -115,16 +115,18 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
    else if(operationsEvidence.periodCoverage.some(period=>!period.complete))
     warnings.push({code:'OPERATIONS_PERIOD_INCOMPLETE',message:'At least one candidate operational date/period field has missing or unparseable values; period coverage is reported only where complete.'});
    if(operationsEvidence.repeatedTotals.length)
-    warnings.push({code:'OPERATIONS_REPEATED_TOTALS',message:operationsEvidence.repeatedTotals.length+' potential repeated work-order aggregate values were identified. Affected measures are withheld only where distinct detail-row evidence confirms repetition.'});
+    warnings.push({code:'OPERATIONS_REPEATED_TOTALS',message:operationsEvidence.repeatedTotals.length+' potential repeated work-order, job, batch or lot aggregate values were identified. Affected measures are withheld only where distinct detail-row evidence confirms repetition.'});
    if(!operationsEvidence.populationRelationships.labor.compatible)
     warnings.push({code:'OPERATIONS_LABOR_POPULATION_LIMITED',message:operationsEvidence.populationRelationships.labor.evidence});
    if(!operationsEvidence.populationRelationships.cycle.compatible)
     warnings.push({code:'OPERATIONS_CYCLE_POPULATION_LIMITED',message:operationsEvidence.populationRelationships.cycle.evidence});
    if(!operationsEvidence.populationRelationships.inspection.compatible)
     warnings.push({code:'OPERATIONS_INSPECTION_POPULATION_LIMITED',message:operationsEvidence.populationRelationships.inspection.evidence});
-   if(operationsEvidence.cycleBasis.basis==='UNKNOWN')
+   const selectedCycleField=mappings.find(mapping=>mapping.canonicalConcept==='OPERATIONS_CYCLE_HOURS')?.sourceField;
+   const selectedDefectField=mappings.find(mapping=>mapping.canonicalConcept==='OPERATIONS_ERRORS')?.sourceField;
+   if(selectedCycleField&&operationsEvidence.cycleBasis.field===selectedCycleField&&operationsEvidence.cycleBasis.basis==='UNKNOWN')
     warnings.push({code:'OPERATIONS_CYCLE_BASIS_UNRESOLVED',message:operationsEvidence.cycleBasis.evidence});
-   if(operationsEvidence.defectSemantics.basis==='INCIDENTS_OR_ERRORS')
+   if(selectedDefectField&&operationsEvidence.defectSemantics.field===selectedDefectField&&operationsEvidence.defectSemantics.basis==='INCIDENTS_OR_ERRORS')
     warnings.push({code:'OPERATIONS_DEFECT_UNIT_SEMANTICS_UNRESOLVED',message:operationsEvidence.defectSemantics.evidence});
   }
  }
