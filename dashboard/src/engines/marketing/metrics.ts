@@ -28,7 +28,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
    return candidates.filter(mapping=>mapping.sourceField!==interpretation.attribution.conversionField);
   });
   const fields=mappings.flatMap(list=>list.map(item=>item.sourceField));
-  const evidenceFields=[...(ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')?[ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')!.sourceField]:[]),...(definition.requires.includes('MARKETING_SPEND')&&interpretation.spendAggregation.status==='DEDUPLICATED'?[campaignField,dateField,ctx.mappings.find(mapping=>mapping.canonicalConcept==='IDENTIFIER'&&/conversion|event/i.test(mapping.sourceField))?.sourceField]:[])].filter((field):field is string=>Boolean(field));
+  const evidenceFields=[...(ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')?[ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')!.sourceField]:[]),...(definition.requires.includes('MARKETING_SPEND')&&interpretation.spendAggregation.status==='DEDUPLICATED'?[campaignField,dateField,channelField,interpretation.spendAggregation.conversionField]:[])].filter((field):field is string=>Boolean(field));
   const lineage={datasetVersionId:ctx.versionId,fields:[...new Set([...fields,...evidenceFields])],rowCount:ctx.rows.length,period:null,currency:ctx.currency,definitionVersion:dashboardDomainMetricGovernanceVersion(definition,"marketing",policy)+"-marketing-v2-"+(interpretation.attribution.revenueField??'no-attributed-revenue')+"-"+(interpretation.attribution.conversionField??'no-attributed-conversions')+"-"+String(interpretation.spendAggregation.status)+"-"+String(interpretation.spendAggregation.deduplicatedGroups),filters:ctx.appliedFilters??[]};
   const fail=(reason:string,status:"UNAVAILABLE"|"NEEDS_CONFIRMATION"="NEEDS_CONFIRMATION"):MetricOutcome=>({key:definition.key,definition,status,value:null,reason,lineage});
   // Metric-specific field validation below isolates invalid or incomplete inputs; unrelated quality issues do not suppress this measure.
@@ -46,10 +46,12 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
   const totals=new Map<string,number>();
   for(const [index,concept] of concepts.entries()){
    let sum=0;
+   const selectedConversionField=mappings[index]?.[0]?.sourceField;
+   const fractionalConversionsSupported=concept==='MARKETING_CONVERSIONS'&&interpretation.sourceMetadata.provider==='GOOGLE_ADS'&&selectedConversionField===interpretation.attribution.conversionField;
    for(const row of concept==='MARKETING_SPEND'?spendRows:projected){
     const n=row[concept];
-    if(typeof n!=="number"||!Number.isFinite(n)||n<0||(["MARKETING_LEADS","MARKETING_ACQUISITIONS"].includes(concept)&&!Number.isSafeInteger(n))||(concept==='MARKETING_CONVERSIONS'&&!Number.isSafeInteger(n)&&(interpretation.sourceMetadata.provider==='GOOGLE_ADS'||Boolean(interpretation.attribution.conversionField)||interpretation.fields.some(field=>field.concept==='MARKETING_CONVERSIONS'&&/source[_\s-]reported[_\s-]conversions/i.test(field.name)))!==true))
-     return fail("Marketing figures must be complete, nonnegative and finite; counts must be whole numbers.","UNAVAILABLE");
+    if(typeof n!=="number"||!Number.isFinite(n)||n<0||(["MARKETING_LEADS","MARKETING_ACQUISITIONS"].includes(concept)&&!Number.isSafeInteger(n))||(concept==='MARKETING_CONVERSIONS'&&!Number.isSafeInteger(n)&&!fractionalConversionsSupported))
+     return fail("Marketing figures must be complete, nonnegative and finite; counts must be whole numbers unless the source-reported Google Ads conversion measure supports fractional attribution.","UNAVAILABLE");
     sum+=n;
     if(concept==='MARKETING_ACQUISITIONS'&&!Number.isSafeInteger(sum))return fail('Acquisition count exceeds supported whole-number precision.','UNAVAILABLE');
     if(!Number.isFinite(sum))return fail("Marketing total exceeds supported numeric precision.","UNAVAILABLE");
