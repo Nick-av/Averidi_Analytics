@@ -82,7 +82,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
     const interpretation=interpretationBody.interpretation;
     const interpreted=interpretation.fields;
     setFinanceFields(interpreted);
-    const mappings=interpretation.autoConfirmedMappings.map(mapping=>({sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,confirmationSource:'AUTO' as const}));
+    const automaticFields=new Set(interpretation.autoConfirmedMappings.map(mapping=>mapping.sourceField));\n    const mappings=interpretation.confirmedMappings.map(mapping=>({sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,confirmationSource:automaticFields.has(mapping.sourceField)?'AUTO' as const:'USER' as const}));
     const inferredRules=financeAutomaticDefaults(interpretation,handoffVersionId,found.metricRules??{});
     if(mappings.length){
      const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'FINANCE',versionId:handoffVersionId,mappings})});
