@@ -80,7 +80,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
      if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not save its version-bound automatic settings.');
     }
     setConfirmed(true);
-    setMessage(mappings.length?'Marketing field meanings were saved. Currency, attribution and spend handling are inferred from source evidence; independent Marketing calculations are starting.':'No manual field corrections were needed. Marketing will use the available source evidence and report only supported calculations.');
+    setMessage(mappings.length?'Marketing field meanings were saved. Currency, attribution and spend handling are inferred from source evidence; independent Marketing calculations are starting.':'No high-confidence field mappings were available. Marketing will still analyse the prepared data and report only calculations supported by source evidence; review an ambiguous field only if needed.');
    })
    .catch(error=>{autoConfiguredVersion.current=null;if(active)setMessage(error instanceof Error?error.message:'Unable to complete automatic Marketing configuration.');})
    .finally(()=>{if(active)setConfirmationLoading(false);});
@@ -194,7 +194,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',rules})});
     if(!rulesResponse.ok)throw new Error('Marketing field corrections were saved, but the version-bound Marketing configuration could not be refreshed.');
    }
-   setConfirmed(true);setMessage(mappings.length?'Marketing field corrections saved. Currency, attribution and spend handling remain automatic.':'No manual corrections were needed. Marketing is recalculating from the available source evidence.');
+   setConfirmed(true);setMessage(mappings.length?'Marketing field corrections saved. Currency, attribution and spend handling remain automatic.':'No manual corrections were needed. Marketing is recalculating from the available source evidence and will leave unsupported measures unavailable.');
   }catch(error){setMessage(error instanceof Error?error.message:'Unable to save Marketing field corrections.');}
   finally{setConfirming(false);}
  }
