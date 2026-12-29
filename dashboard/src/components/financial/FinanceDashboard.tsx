@@ -9,10 +9,22 @@ import { formatDashboardMetricValue } from '../../engines/metrics/format';
 import styles from './FinanceDashboard.module.css';
 
 const FINANCE_METRICS = [
-  { key: 'REVENUE', label: 'Revenue' },
-  { key: 'COST', label: 'Cost of goods sold' },
-  { key: 'PROFIT', label: 'Gross profit' },
+  { key: 'RECORDED_REVENUE', label: 'Recorded revenue' },
+  { key: 'GROSS_REVENUE', label: 'Gross revenue' },
+  { key: 'NET_REVENUE', label: 'Net revenue' },
+  { key: 'DISCOUNTS', label: 'Discounts' },
+  { key: 'REFUNDS', label: 'Refunds' },
+  { key: 'RETURNS', label: 'Returns' },
+  { key: 'TAX', label: 'Tax' },
+  { key: 'SHIPPING', label: 'Shipping' },
+  { key: 'COGS', label: 'Cost of goods sold' },
+  { key: 'COST', label: 'Recorded cost' },
+  { key: 'TOTAL_COST', label: 'Total cost' },
+  { key: 'OPERATING_EXPENSES', label: 'Operating expenses' },
+  { key: 'GROSS_PROFIT', label: 'Gross profit' },
   { key: 'GROSS_MARGIN', label: 'Gross margin' },
+  { key: 'OPERATING_PROFIT', label: 'Operating profit' },
+  { key: 'PROFIT', label: 'Profit using recorded costs' },
 ] as const;
 
 type FinanceWidget = DashboardViewData['widgets'][number];
@@ -101,16 +113,26 @@ export default function FinanceDashboard({ data, title, locale = 'en-US', loadin
         </div>
         <DashboardLayoutGrid>
           {kpiWidgets.length ? <h3 style={{ gridColumn: '1 / -1' }}>Financial overview</h3> : null}
-          {FINANCE_METRICS.map(metric => { const widget = kpiWidgets.find(item => item.metricKey === metric.key); return <DashboardLayoutItem key={widget?.id ?? metric.key} widgetId={widget?.id ?? `finance-fixed-${metric.key}`} page={widget ? layoutPage : null}><FinanceMetricCard label={metric.label} outcome={outcomes.find(item => item.key === metric.key)} locale={locale} comparison={data.analysis.comparison?.[metric.key]}/></DashboardLayoutItem>; })}
+          {FINANCE_METRICS.flatMap(metric => {
+            const matches = outcomes.filter(item => item.key === metric.key);
+            const widget = kpiWidgets.find(item => item.metricKey === metric.key);
+            if (!matches.length) return [<DashboardLayoutItem key={metric.key} widgetId={`finance-fixed-${metric.key}`}><FinanceMetricCard label={metric.label} locale={locale}/></DashboardLayoutItem>];
+            return matches.map((outcome, index) => {
+              const currencyLabel = outcome.lineage.currency ? ` · ${outcome.lineage.currency}` : '';
+              const id = `finance-${metric.key}-${outcome.lineage.currency ?? 'unspecified'}-${index}`;
+              return <DashboardLayoutItem key={id} widgetId={widget?.id ?? id} page={widget ? layoutPage : null}><FinanceMetricCard label={metric.label + currencyLabel} outcome={outcome} locale={locale} comparison={data.analysis.comparison?.[metric.key + (outcome.lineage.currency ? '_' + outcome.lineage.currency : '')]}/></DashboardLayoutItem>;
+            });
+          })}
           {kpiWidgets.filter(widget => !FINANCE_METRICS.some(metric => metric.key === widget.metricKey)).map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><FinanceMetricCard label={widget.title} outcome={widget.outcome} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/></DashboardLayoutItem>)}
           {trends.length ? <h3 style={{ gridColumn: '1 / -1' }}>Financial trends</h3> : null}
           {trends.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><FinanceTrendPanel widget={widget} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/></DashboardLayoutItem>)}
           {breakdowns.length ? <h3 style={{ gridColumn: '1 / -1' }}>Financial breakdowns</h3> : null}
           {breakdowns.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><FinanceBreakdownPanel widget={widget} locale={locale}/></DashboardLayoutItem>)}
         </DashboardLayoutGrid>
+        {(() => { const notes = [...new Set([...(data.analysis.notes ?? []), ...outcomes.flatMap(item => item.warnings ?? [])])]; return notes.length ? <section className={styles.panel} aria-label="Finance dataset notes"><h3>Dataset notes</h3><ul>{notes.map((note, index) => <li key={index}>{note}</li>)}</ul></section> : null; })()}
         <section className={styles.panel} aria-label="Finance calculation safeguards">
           <h3>Finance calculation safeguards</h3>
-          <p>Calculation quality: {data.analysis.quality.status}. Finance calculations independently enforce confirmed financial mappings, currency consistency, row grain and revenue/cost treatment.</p>
+          <p>Calculation quality: {data.analysis.quality.status}. Finance calculates each supported measure independently, separates currency totals and withholds only measures affected by incomplete values or repeated document totals.</p>
           {data.analysis.quality.issues.length ? <ul>{data.analysis.quality.issues.map((issue, index) => <li key={issue.code + index}>{issue.message}</li>)}</ul> : <p className={styles.muted}>No governed calculation quality issues were reported for this selection.</p>}
           {data.analysis.quality.warnings.length ? <ul>{data.analysis.quality.warnings.map((warning, index) => <li key={warning.code + index}>{warning.message}</li>)}</ul> : null}
         </section>
