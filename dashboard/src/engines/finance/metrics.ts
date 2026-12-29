@@ -176,7 +176,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const presentCostFields=[costPrimaryField,measureField('OPERATING_EXPENSE'),measureField('OTHER_COST')].filter((source):source is string=>Boolean(source));
   const totalCostFromCategories=!ambiguousCostCandidates.length&&!unitCostIncomplete&&presentCostFields.length>0&&costParts.length===presentCostFields.length&&costParts.every(part=>part.value!==null)
    ?{field:costParts.map(part=>part.field).join(', '),value:costParts.reduce((total,part)=>total+(part.value??0),0)}:null;
-  const hasClassifiedCostFields=Boolean(directTotalCost?.field||costPrimaryField||operating?.field||otherCost?.field);
+  const hasClassifiedCostFields=Boolean(directTotalCost?.field||cogs?.field||unitCostField||operating?.field||otherCost?.field);
   const totalCost=directTotalCost?.value!==null&&directTotalCost?directTotalCost:hasClassifiedCostFields?totalCostFromCategories:ambiguousCostCandidates.length?null:costDirect;
   if(costDirect&&hasClassifiedCostFields&&!groupNotes.includes('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.'))groupNotes.push('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.');
   const hasRevenueAdjustments=Boolean(discount?.field||refund?.field||ambiguousRevenueAdjustmentCandidates.length);
