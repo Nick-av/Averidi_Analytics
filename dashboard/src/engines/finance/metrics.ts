@@ -62,19 +62,22 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const unresolvedDuplicateRows=Boolean(prepared.duplicateResolution?.unresolved)||(prepared.duplicateCount>0&&!prepared.duplicateResolution);
  const duplicateAffectedFields=new Set<string>();
  if(unresolvedDuplicateRows){
-  const unresolvedDecisions=(prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED');
+  const allUnresolvedDecisions=(prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED');
+  const isCancelledRow=(row:DashboardRow|undefined)=>Boolean(row&&initialCancellationFields.some(source=>initialCancellation.excludedStatuses.includes(String(row[source]??'').trim().toLowerCase())));
+  const unresolvedDecisions=allUnresolvedDecisions.filter(item=>!isCancelledRow(prepared.rawRows[item.sourceRowIndex]));
   const provenance=prepared.profile.provenance as {preparedSourceRowIndexes?:number[]}|undefined;
-  if(!unresolvedDecisions.length||!provenance?.preparedSourceRowIndexes?.length)for(const column of prepared.columns)if(column.dataType==='NUMBER')duplicateAffectedFields.add(column.name);
+  if(!allUnresolvedDecisions.length||(unresolvedDecisions.length>0&&!provenance?.preparedSourceRowIndexes?.length))for(const column of prepared.columns)if(column.dataType==='NUMBER')duplicateAffectedFields.add(column.name);
   const preparedIndexBySource=new Map((provenance?.preparedSourceRowIndexes??[]).map((sourceIndex,index)=>[sourceIndex,index] as const));
+  const activePreparedIndexSet=new Set(prepared.rows.flatMap((row,index)=>isCancelledRow(row)?[]:[index]));
   for(const decision of unresolvedDecisions){
    const sourceRow=prepared.rawRows[decision.sourceRowIndex];if(!sourceRow)continue;
    const decisionPreparedIndex=preparedIndexBySource.get(decision.sourceRowIndex);
    let affectedSourceIndexes=[decision.sourceRowIndex];
    if(decision.identityField&&present(sourceRow[decision.identityField])){
     const identity=decisionPreparedIndex===undefined?sourceRow[decision.identityField]:prepared.rows[decisionPreparedIndex][decision.identityField];
-    affectedSourceIndexes=prepared.rows.flatMap((row,index)=>String(row[decision.identityField]??'')===String(identity)?[(provenance?.preparedSourceRowIndexes??[])[index]??index]:[]);
+    affectedSourceIndexes=prepared.rows.flatMap((row,index)=>activePreparedIndexSet.has(index)&&String(row[decision.identityField]??'')===String(identity)?[(provenance?.preparedSourceRowIndexes??[])[index]??index]:[]);
    }
-   const affectedRows=affectedSourceIndexes.map(index=>preparedIndexBySource.get(index)).filter((index):index is number=>index!==undefined).map(index=>prepared.rows[index]);
+   const affectedRows=affectedSourceIndexes.map(index=>preparedIndexBySource.get(index)).filter((index):index is number=>index!==undefined&&activePreparedIndexSet.has(index)).map(index=>prepared.rows[index]);
    for(const column of prepared.columns)if(column.dataType==='NUMBER'&&affectedRows.some(row=>amount(row,column.name)!==null))duplicateAffectedFields.add(column.name);
   }
  }
