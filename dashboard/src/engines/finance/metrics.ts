@@ -58,7 +58,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    if(count){repeatedFields.add(source);repeatedNotes.push(source+' repeats the same amount on multiple rows within '+count+' document(s); this field is withheld from additive totals to prevent possible double-counting.');}
   }
  }
- const notes=[...interpreted.warnings,...interpreted.notes,...repeatedNotes];
+ const notes=[...interpreted.warnings.filter(warning=>!(warning.startsWith('No currency field was established')&&rules.currencyMode==='SINGLE'&&Boolean(rules.currency))),...interpreted.notes,...repeatedNotes];
  if(currencyRawValues.length>1)notes.push('Currency totals are presented separately; amounts in different currencies are never added together.');
  if(currencyField&&currencyRawValues.includes(''))notes.push('Rows with missing currency values are excluded from monetary totals rather than combined with a known or unknown currency group.');
  if(!currencyField&&ambiguousCurrencyMapping)notes.push('One or more source fields may contain currency values, but the currency mapping is ambiguous; monetary totals are withheld rather than combined.');
