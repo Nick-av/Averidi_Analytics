@@ -131,6 +131,33 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   const retained=issues.filter(issue=>issue.code!=='DUPLICATE_ROWS_UNRESOLVED');
   issues.splice(0,issues.length,...retained);
  }
+ const operationsDuplicateAffectedFields=(()=>{
+  if(!duplicateEvidence)return [] as string[];
+  const decisions=(prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED');
+  const provenance=prepared.profile.provenance as {preparedSourceRowIndexes?:number[]}|undefined;
+  const sourceIndexes=provenance?.preparedSourceRowIndexes??[];
+  if(!decisions.length||!sourceIndexes.length)return prepared.columns.filter(column=>column.dataType==='NUMBER').map(column=>column.name);
+  const preparedIndexBySource=new Map(sourceIndexes.map((sourceIndex,index)=>[sourceIndex,index] as const));
+  const affected=new Set<string>();
+  for(const decision of decisions){
+   const preparedIndex=preparedIndexBySource.get(decision.sourceRowIndex);if(preparedIndex===undefined)continue;
+   const sourceRow=prepared.rows[preparedIndex];let affectedRows:DashboardRow[]=[sourceRow];
+   if(decision.identityField&&sourceRow[decision.identityField]!==null&&sourceRow[decision.identityField]!==undefined&&String(sourceRow[decision.identityField]).trim()!==''){
+    const identity=String(sourceRow[decision.identityField]);affectedRows=prepared.rows.filter(row=>String(row[decision.identityField]??'')===identity);
+   }else{
+    const signature=JSON.stringify(prepared.columns.map(column=>sourceRow[column.name]??null));
+    affectedRows=prepared.rows.filter(row=>JSON.stringify(prepared.columns.map(column=>row[column.name]??null))===signature);
+   }
+   for(const column of prepared.columns)if(column.dataType==='NUMBER'&&affectedRows.some(row=>typeof row[column.name]==='number'&&Number.isFinite(row[column.name])))affected.add(column.name);
+  }
+  return [...affected];
+ })();
+ if(scope==='OPERATIONS'&&duplicateEvidence){
+  const duplicateIssues=issues.filter(issue=>issue.code==='DUPLICATE_ROWS_UNRESOLVED');
+  for(const issue of duplicateIssues)warnings.push({code:'OPERATIONS_AGGREGATION_LIMITED',message:issue.message+' Operations withholds only measures whose required numeric fields are affected; independent measures remain available.'});
+  const retained=issues.filter(issue=>issue.code!=='DUPLICATE_ROWS_UNRESOLVED');
+  issues.splice(0,issues.length,...retained);
+ }
  const quality={status:issues.length?'FAIL' as const:'PASS' as const,issues,warnings,sourceRows:prepared.rawRows.length,selectedRows:rows.length,duplicateRows:prepared.duplicateCount};
  const calculate=(subset:DashboardRow[],appliedFilters=filters,calculationRules=rules as import('../sales/metric-rules').SalesMetricRules)=>calculateDashboardMetrics({decimalEvaluator:salesConfirmation?.salesEngine?.arithmetic==='DECIMAL'?evaluateSalesDecimalMetric:undefined,adjustmentsEvaluator:evaluateSalesAdjustments,rows:subset,mappings,grain:calculationRules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:calculationRules.currency,currencyMode:calculationRules.currencyMode,timezone:calculationRules.timezone,appliedFilters},salesMetricRulesToEngineSemantics(calculationRules));
  const metricsContext={rows,mappings,grain:rules.grain,grainStatus:'CONFIRMED',versionId,qualityStatus:quality.status,currency:rules.currency,currencyMode:rules.currencyMode,timezone:rules.timezone,appliedFilters:filters} as const;
@@ -141,8 +168,8 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  if(scope==='FINANCE')return {engineVersion:FINANCE_ANALYSIS_ENGINE_VERSION,quality,outcomes:[],dimensions:dims,comparison:null};
  let operations:MetricOutcome[]=[];
  if(scope!=='MARKETING'&&scope!=='SALES_CHART'){
-  // Operations row-grain and relationship evidence is domain-owned; unresolved duplicate rows remain blocking.
-  const operationsContext={...metricsContext,dateField:dims.find(dimension=>dimension.role==='DATE')?.field??null};
+  // Operations owns metric-level population and duplicate safeguards; unrelated duplicate fields do not block independent measures.
+  const operationsContext={...metricsContext,dateField:dims.find(dimension=>dimension.role==='DATE')?.field??null,duplicateAffectedFields:operationsDuplicateAffectedFields};
   operations=calculateOperationsFromContract({versionId,context:operationsContext,policy:rules as OperationsMetricRules,evidence:operationsEvidence});
  }
  if(scope==='OPERATIONS'){
