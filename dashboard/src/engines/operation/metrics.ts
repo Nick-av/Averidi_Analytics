@@ -24,16 +24,17 @@ function repeatedDocumentTotal(ctx:MetricContext,field:string):string|null{
  const order=ctx.mappings.find(mapping=>mapping.canonicalConcept==='ORDER');
  const line=ctx.mappings.find(mapping=>mapping.canonicalConcept==='LINE_ITEM');
  if(!order||!line)return null;
- const groups=new Map<string,number[]>();
+ const groups=new Map<string,{line:string;amount:number}[]>();
  for(const row of ctx.rows){
   const orderValue=row[order.sourceField],lineValue=row[line.sourceField],amount=row[field];
   if(orderValue===null||orderValue===undefined||lineValue===null||lineValue===undefined||typeof amount!=='number'||!Number.isFinite(amount))continue;
   const key=String(orderValue),items=groups.get(key)??[];
-  items.push(amount);groups.set(key,items);
+  items.push({line:String(lineValue),amount});groups.set(key,items);
  }
- for(const [orderId,values] of groups){
-  if(values.length>1&&values.every(value=>Object.is(value,values[0])))
-   return `The same ${field} value is repeated across multiple line items for order ${orderId}; it may be an order-level total and is not summed to avoid double counting.`;
+ for(const [orderId,items] of groups){
+  const distinctLines=new Set(items.map(item=>item.line));
+  if(items.length>1&&distinctLines.size===items.length&&items.every(item=>Object.is(item.amount,items[0].amount)))
+   return `The same ${field} value is repeated across distinct line items for order ${orderId}; it may be an order-level total and is not summed to avoid double counting.`;
  }
  return null;
 }
@@ -46,7 +47,9 @@ function explicitDefectSemantics(field:string):boolean{
 export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:OperationsPolicy):MetricOutcome[]{
  return OPERATIONS_METRIC_DEFINITIONS.map(definition=>{
   const matched=definition.requires.map(key=>eligibleMetricMappings(ctx.mappings,key));
-  const lineage={datasetVersionId:ctx.versionId,fields:matched.flatMap(items=>items.map(item=>item.sourceField)),rowCount:ctx.rows.length,period:null,currency:null,definitionVersion:"operations-v2-"+createHash("sha256").update(JSON.stringify({definition,fields:lineageFields(matched)})).digest("hex").slice(0,20),filters:ctx.appliedFilters??[]};
+  const dates=ctx.dateField?ctx.rows.map(row=>row[ctx.dateField!]).filter(value=>value!==null&&value!==undefined).map(value=>new Date(String(value))).filter(value=>!Number.isNaN(value.getTime())).sort((left,right)=>left.getTime()-right.getTime()):[];
+  const period=dates.length?{start:dates[0].toISOString().slice(0,10),end:dates[dates.length-1].toISOString().slice(0,10)}:null;
+  const lineage={datasetVersionId:ctx.versionId,fields:matched.flatMap(items=>items.map(item=>item.sourceField)),rowCount:ctx.rows.length,period,currency:null,definitionVersion:"operations-v2-"+createHash("sha256").update(JSON.stringify({definition,fields:lineageFields(matched)})).digest("hex").slice(0,20),filters:ctx.appliedFilters??[]};
   const reject=(reason:string):MetricOutcome=>({key:definition.key,status:"UNAVAILABLE",value:null,reason,definition,lineage});
   if(ctx.qualityStatus==="FAIL")return reject("Prepared-data duplicate resolution or other blocking data-quality checks failed.");
   if(!ctx.rows.length)return reject("No operational records are available for this calculation.");
