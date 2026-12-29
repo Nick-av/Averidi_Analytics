@@ -2,7 +2,6 @@ import {salesViewContext,salesViewCacheIdentity} from '../sales/view-context';
 import {applySalesBreakdowns,isValidSalesTrendWidget} from '../../engines/sales/dashboard-presentation';
 import {validateSalesBreakdownSelection} from '../../engines/sales/hierarchy';
 import {salesPresentationConfig} from '../../engines/sales/dashboard-presentation';
-import {requiredFinanceQuestions} from '../../engines/finance/questions';
 import {salesBreakdownsSchema,type SalesBreakdowns} from '../../engines/sales/hierarchy';
 import {setAuditActor} from '../audit/context';
 import {workspaceQuotaUsage} from '../quotas/service';
@@ -46,12 +45,9 @@ export async function generateWorkspaceDashboard(actor:VerifiedDashboardActor,wo
  const data=await currentAnalysis(workspaceId,p.data.datasetId,p.data.analysisId);
  if('salesProfile' in data&&p.data.template!=='SALES')throw Error('INVALID_VIEW');
  if(p.data.template==='FINANCIAL'){
-  const mappedConcepts=new Set(data.confirmation.confirmedMappings.map(mapping=>mapping.canonicalConcept));
-  if(requiredFinanceQuestions(mappedConcepts,data.confirmation.metricRules as unknown as Record<string,unknown>).length)throw Error('FINANCE_QUESTIONS_REQUIRED');
-  if(data.result.quality.status!=='PASS')throw Error('FINANCE_QUALITY_NOT_PASS');
-  if(!recommendDashboardTemplates(data.result.outcomes).find(template=>template.key==='FINANCIAL')?.available)throw Error('TEMPLATE_UNAVAILABLE');
-  const readyPrimaryMetrics=data.result.outcomes.filter(outcome=>['REVENUE','COST','PROFIT'].includes(outcome.key)&&outcome.status==='READY'&&typeof outcome.value==='number'&&Number.isFinite(outcome.value));
+  const readyPrimaryMetrics=data.result.outcomes.filter(outcome=>['RECORDED_REVENUE','REVENUE','GROSS_REVENUE','NET_REVENUE','COST','TOTAL_COST','COGS','PROFIT','GROSS_PROFIT'].includes(outcome.key)&&outcome.status==='READY'&&typeof outcome.value==='number'&&Number.isFinite(outcome.value));
   if(readyPrimaryMetrics.length<1)throw Error('FINANCE_METRICS_NOT_READY');
+  if(!recommendDashboardTemplates(data.result.outcomes).find(template=>template.key==='FINANCIAL')?.available)throw Error('TEMPLATE_UNAVAILABLE');
  }
  const definition=generateDashboardConfig(p.data.template,data.result.outcomes,p.data.name,false,false,false,data.result.dimensions.filter(d=>d.role!=='DATE'||Boolean(data.confirmation.metricRules.timezone)));
  return dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
