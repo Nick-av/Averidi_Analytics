@@ -152,7 +152,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const rowCurrencyRawValues=currencyField?[...new Set(data.rows.map(row=>String(row[currencyField]??'').trim()).filter(Boolean))]:[];
  const rowCurrencyValues=[...new Set(rowCurrencyRawValues.map(normalizeMarketingCurrency).filter((value):value is string=>Boolean(value)))];
  const rowCurrencyUnrecognized=rowCurrencyRawValues.some(value=>!normalizeMarketingCurrency(value));
- const currencyConflict=Boolean(currencyField&&explicitCurrencyCodes.length&&(explicitCurrencyCodes.length!==1||rowCurrencyValues.some(value=>value!==explicitCurrencyCodes[0])||rowCurrencyUnrecognized));
+ const currencyConflict=Boolean(currencyField&&explicitCurrencyCodes.length&&(explicitCurrencyCodes.length!==1||rowCurrencyValues.some(value=>value!==explicitCurrencyCodes[0])));
  const currencyValues=currencyField?[...new Set([...rowCurrencyValues,...explicitCurrencyCodes])]:explicitCurrencyCodes;
  const currencyMode:MarketingInterpretation['currency']['mode']=currencyAmbiguous||currencyConflict||rowCurrencyUnrecognized||currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED';
  const conversionGrainField=fields.find(field=>field.concept==='IDENTIFIER'&&/conversion|event/i.test(field.name)&&field.unique&&recognized.has(field.name));
