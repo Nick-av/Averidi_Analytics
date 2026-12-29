@@ -1,7 +1,7 @@
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 
 export type FinanceFieldRole='RECORDED_REVENUE'|'REVENUE'|'GROSS'|'NET_REVENUE'|'GROSS_REVENUE'|'COST'|'COGS'|'OPERATING_EXPENSE'|'OTHER_COST'|'QUANTITY'|'ORDER'|'INVOICE'|'LINE_ITEM'|'TRANSACTION'|'CUSTOMER'|'PRODUCT'|'TIME'|'CATEGORY'|'GEOGRAPHY'|'STATUS'|'REFUND'|'DISCOUNT'|'RETURN_AMOUNT'|'RETURN_QUANTITY'|'TAX'|'SHIPPING'|'CURRENCY'|'IDENTIFIER'|'IGNORE';
-export type FinanceFieldInterpretation={sourceField:string;role:FinanceFieldRole|null;confidence:number;evidence:string[];alternatives:FinanceFieldRole[];ambiguous:boolean;confirmed:boolean;dataType?:string;complete?:boolean;distinctCount?:number;unique?:boolean;numeric?:boolean};
+export type FinanceFieldInterpretation={sourceField:string;role:FinanceFieldRole|null;confidence:number;evidence:string[];alternatives:FinanceFieldRole[];ambiguous:boolean;confirmed:boolean;confirmationSource?:'AUTO'|'USER';dataType?:string;complete?:boolean;distinctCount?:number;unique?:boolean;numeric?:boolean};
 export const FINANCE_AUTO_CONFIRM_THRESHOLD=0.9;
 export const FINANCE_FIELD_ROLES:readonly FinanceFieldRole[]=['RECORDED_REVENUE','REVENUE','GROSS','NET_REVENUE','GROSS_REVENUE','COST','COGS','OPERATING_EXPENSE','OTHER_COST','QUANTITY','ORDER','INVOICE','LINE_ITEM','TRANSACTION','CUSTOMER','PRODUCT','TIME','CATEGORY','GEOGRAPHY','STATUS','REFUND','DISCOUNT','RETURN_AMOUNT','RETURN_QUANTITY','TAX','SHIPPING','CURRENCY','IDENTIFIER','IGNORE'];
 const aliases:Record<FinanceFieldRole,string[]>={
@@ -73,7 +73,7 @@ export function identifyFinanceFields(source:DashboardPreparedData|readonly stri
  });
 }
 export type FinanceInterpretation={
- version:1;fields:FinanceFieldInterpretation[];autoConfirmedMappings:{sourceField:string;canonicalConcept:FinanceFieldRole;confidence:number;evidence:string[]}[];
+ version:1;fields:FinanceFieldInterpretation[];autoConfirmedMappings:{sourceField:string;canonicalConcept:FinanceFieldRole;confidence:number;evidence:string[];confirmationSource?:'AUTO'|'USER'}[];
  confirmedMappings:{sourceField:string;canonicalConcept:FinanceFieldRole;confidence:number;evidence:string[]}[];
  rowGrain:{level:'LINE_ITEM'|'DOCUMENT'|'TRANSACTION'|'RECORD'|'UNKNOWN';keyFields:string[];evidence:string};
  currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';evidence:string};
@@ -83,7 +83,7 @@ export type FinanceInterpretation={
 export function interpretFinance(data:DashboardPreparedData,overrides:Record<string,FinanceFieldRole>={},overrideSources:Record<string,'AUTO'|'USER'>={}):FinanceInterpretation{
  let fields=identifyFinanceFields(data).map(field=>{
   const role=overrides[field.sourceField];
-  return role?{...field,role,confidence:1,confirmed:true,ambiguous:false,evidence:['Explicit Finance field interpretation override.']}:field;
+  return role?{...field,role,confidence:1,confirmed:true,confirmationSource:overrideSources[field.sourceField]??'USER',ambiguous:false,evidence:['Explicit Finance field interpretation override.']}:{...field,confirmationSource:field.confirmed?'AUTO':undefined};
  });
  const roleGroups=new Map<FinanceFieldRole,FinanceFieldInterpretation[]>();
  for(const field of fields)if(field.role&&field.role!=='IGNORE')roleGroups.set(field.role,[...(roleGroups.get(field.role)??[]),field]);
@@ -96,7 +96,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
    fields=fields.map(field=>group.includes(field)?{...field,role:null,confirmed:false,ambiguous:true,evidence:[...field.evidence,'Multiple source columns match this Finance concept; the correct field is not established automatically.']}:field);
   }
  }
- const autoConfirmedMappings=fields.filter(field=>field.role&&field.confirmed&&(!overrides[field.sourceField]||overrideSources[field.sourceField]==='AUTO')).map(field=>({sourceField:field.sourceField,canonicalConcept:field.role!,confidence:field.confidence,evidence:field.evidence}));
+ const autoConfirmedMappings=fields.filter(field=>field.role&&field.confirmed&&field.confirmationSource==='AUTO').map(field=>({sourceField:field.sourceField,canonicalConcept:field.role!,confidence:field.confidence,evidence:field.evidence,confirmationSource:field.confirmationSource}));
  const confirmedMappings=fields.filter(field=>field.role&&field.confirmed).map(field=>({sourceField:field.sourceField,canonicalConcept:field.role!,confidence:field.confidence,evidence:field.evidence}));
  const find=(role:FinanceFieldRole)=>fields.filter(field=>field.role===role);
  const documents=[...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].filter(field=>field.complete);
@@ -136,5 +136,5 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
 }
 export function correctFinanceField(fields:FinanceFieldInterpretation[],sourceField:string,role:FinanceFieldRole|null):FinanceFieldInterpretation[]{
  if(!fields.some(field=>field.sourceField===sourceField))throw new Error('FINANCE_FIELD_NOT_FOUND');
- return fields.map(field=>field.sourceField===sourceField?{...field,role,confidence:role?1:0,evidence:[role?'Explicit Finance field correction.':'Explicitly left unmapped during Finance review.'],ambiguous:false,confirmed:role!==null}:field);
+ return fields.map(field=>field.sourceField===sourceField?{...field,role,confidence:role?1:0,confirmationSource:'USER' as const,evidence:[role?'Explicit Finance field correction.':'Explicitly left unmapped during Finance review.'],ambiguous:false,confirmed:role!==null}:field);
 }
