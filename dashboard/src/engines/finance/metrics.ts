@@ -61,7 +61,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  if(currencyField&&currencyRawValues.includes(''))notes.push('Rows with missing currency values are excluded from monetary totals rather than combined with a known or unknown currency group.');
  if(!currencyField&&ambiguousCurrencyMapping)notes.push('A currency-like source field is unresolved or explicitly excluded; monetary totals are withheld rather than combined.');
  if(rules.currencyMode==='MULTI'&&!currencyField)notes.push('Multiple currencies were declared in saved dataset metadata, but no usable currency field is mapped; monetary totals are withheld rather than combined.');
- if(ambiguousCostCandidates.length)notes.push('One or more cost-category fields are ambiguous; total cost is not derived from an incomplete set of cost categories.');
+ if(ambiguousCostCandidates.length)notes.push('One or more cost-category fields are ambiguous; total cost is not derived from an incomplete set of cost categories. Any directly supplied total cost and independently supported cost measures remain available.');
  if(ambiguousTaxShippingCandidates.length)notes.push('Tax or shipping fields are ambiguous; their amounts are not folded into gross or net revenue.');
  if(ambiguousRevenueAdjustmentCandidates.length)notes.push('Discount or refund fields are ambiguous; derived net/gross revenue and gross profit are withheld where those adjustments are required.');
  if(qualityStatus==='FAIL')notes.push('Shared dataset checks reported a quality issue. Finance applies field- and measure-specific safeguards so an unrelated issue does not suppress every financial measure.');
