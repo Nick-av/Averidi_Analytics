@@ -30,9 +30,9 @@ export type FinanceAnalysisConfirmation=z.infer<typeof financeAnalysisConfirmati
 
 export const financeInterpretationSchema=z.object({
  version:z.literal(1),
- fields:z.array(z.object({sourceField:z.string(),role:z.string().nullable(),confidence:z.number().min(0).max(1),evidence:z.array(z.string()),alternatives:z.array(z.string()),ambiguous:z.boolean(),confirmed:z.boolean()})),
- autoConfirmedMappings:z.array(z.object({sourceField:z.string(),canonicalConcept:z.string(),confidence:z.number(),evidence:z.array(z.string())})),
- confirmedMappings:z.array(z.object({sourceField:z.string(),canonicalConcept:z.string(),confidence:z.number(),evidence:z.array(z.string())})),
+ fields:z.array(z.object({sourceField:z.string(),role:z.string().nullable(),confidence:z.number().min(0).max(1),evidence:z.array(z.string()),alternatives:z.array(z.string()),ambiguous:z.boolean(),confirmed:z.boolean(),confirmationSource:z.enum(['AUTO','USER']).optional()})),
+ autoConfirmedMappings:z.array(z.object({sourceField:z.string(),canonicalConcept:z.string(),confidence:z.number(),evidence:z.array(z.string()),confirmationSource:z.enum(['AUTO','USER']).optional()})),
+ confirmedMappings:z.array(z.object({sourceField:z.string(),canonicalConcept:z.string(),confidence:z.number(),evidence:z.array(z.string()),confirmationSource:z.enum(['AUTO','USER']).optional()})),
  rowGrain:z.object({level:z.enum(["LINE_ITEM","DOCUMENT","TRANSACTION","RECORD","UNKNOWN"]),keyFields:z.array(z.string()),evidence:z.string()}),
  currency:z.object({field:z.string().nullable(),values:z.array(z.string()),mode:z.enum(["SINGLE","MULTI","UNSPECIFIED"]),evidence:z.string()}),
  repeatedDocumentTotals:z.object({fields:z.array(z.string()),documentField:z.string().nullable(),repeatedFields:z.array(z.string()),evidence:z.array(z.string())}),
