@@ -122,10 +122,15 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   marketingCurrencyField:marketingInterpretation.currency.field,
   marketingFractionalConversions:marketingInterpretation.sourceMetadata.provider==='GOOGLE_ADS',
  };
+ if(marketingInterpretation.sourceMetadata.provider!=='UNKNOWN')warnings.push({code:'MARKETING_SOURCE_METADATA',message:marketingInterpretation.sourceMetadata.evidence.join(' ')});
+ if(marketingInterpretation.attribution.sourceReported)warnings.push({code:'MARKETING_SOURCE_ATTRIBUTION',message:marketingInterpretation.attribution.evidence.join(' ')});
+ else warnings.push({code:'MARKETING_ATTRIBUTION_NOT_ESTABLISHED',message:'Source-reported attribution was not established. Generic revenue and conversions remain separate, non-attributed measures.'});
+ if(marketingInterpretation.spendAggregation.status==='SAFE')warnings.push({code:'MARKETING_SPEND_REPETITION_CHECKED',message:marketingInterpretation.spendAggregation.evidence.join(' ')});
  if(marketingInterpretation.spendAggregation.status==='DEDUPLICATED')warnings.push({code:'MARKETING_SPEND_DEDUPLICATED',message:marketingInterpretation.spendAggregation.evidence.join(' ')});
  if(marketingInterpretation.spendAggregation.status==='AMBIGUOUS')warnings.push({code:'MARKETING_SPEND_AMBIGUOUS',message:marketingInterpretation.spendAggregation.evidence.join(' ')});
  if(marketingInterpretation.currency.mode==='MULTI')warnings.push({code:'MARKETING_CURRENCY_SEPARATED',message:'Multiple source currencies were detected. Marketing monetary measures are calculated separately by currency; no conversion or cross-currency total is produced.'});
  if(marketingInterpretation.currency.mode==='UNSPECIFIED')warnings.push({code:'MARKETING_CURRENCY_UNSPECIFIED',message:marketingInterpretation.currency.evidence});
+ if(marketingInterpretation.rowGrain.level==='UNKNOWN')warnings.push({code:'MARKETING_ROW_GRAIN_UNKNOWN',message:marketingInterpretation.rowGrain.evidence});
  const marketingContext={...metricsContext,currency:marketingInterpretation.currency.field?null:marketingInterpretation.currency.values[0]??null,currencyMode:marketingInterpretation.currency.mode==='MULTI'?'MULTI':marketingInterpretation.currency.mode==='SINGLE'?'SINGLE':'UNSPECIFIED'};
  const marketing=calculateMarketingFromContract({versionId,context:marketingContext,policy:marketingPolicy});
  if(scope==='MARKETING'){
