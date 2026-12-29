@@ -111,7 +111,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
    engineVersion:ANALYSIS_ENGINE_VERSION,quality
   });
  }
- const marketingOverrides=Object.fromEntries(mappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept]));
+ const marketingOverrides=Object.fromEntries(mappings.map(mapping=>[mapping.sourceField,mapping.canonicalConcept==='IGNORE'?'UNKNOWN':mapping.canonicalConcept]));
  const marketingInterpretation=interpretMarketing(prepared,marketingOverrides as Record<string,import('../marketing/contracts').MarketingConcept>);
  const marketingPolicy={...(rules as MarketingMetricRules),
   marketingAttribution:marketingInterpretation.attribution.sourceReported?'SOURCE_REPORTED':'UNCONFIRMED',
