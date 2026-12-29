@@ -12,6 +12,7 @@ import {dashboardDb} from '../../server/db';
 import type {VerifiedDashboardActor} from '../../server/workspace-access';
 import {definitionSchema} from '../views/validation';
 import {generateDashboardConfig,recommendDashboardTemplates,type DashboardConfig} from '../../engines/generation/dashboard-templates';
+import {FINANCE_METRIC_DEFINITIONS} from '../../engines/finance/metric-definitions';
 import {analysisQuerySchema,type DashboardAnalysis} from '../../engines/analysis/pipeline';
 import {buildDashboardWidgets} from '../../engines/visualization/widgets';
 import {resolveDomainVisualizationConfig} from '../../engines/visualization/domain-visual-contracts';
@@ -46,7 +47,8 @@ export async function generateWorkspaceDashboard(actor:VerifiedDashboardActor,wo
  if('salesProfile' in data&&p.data.template!=='SALES')throw Error('INVALID_VIEW');
  if(p.data.template==='FINANCIAL'){
   if(data.result.quality.status!=='PASS')throw Error('FINANCE_QUALITY_NOT_PASS');
-  const readyPrimaryMetrics=data.result.outcomes.filter(outcome=>['RECORDED_REVENUE','REVENUE','GROSS_REVENUE','NET_REVENUE','DISCOUNTS','REFUNDS','RETURNS','TAX','SHIPPING','COST','TOTAL_COST','COGS','OPERATING_EXPENSES','OTHER_COST','PROFIT','GROSS_PROFIT','GROSS_MARGIN','OPERATING_PROFIT'].includes(outcome.key)&&outcome.status==='READY'&&typeof outcome.value==='number'&&Number.isFinite(outcome.value));
+  const financeKeys=new Set(FINANCE_METRIC_DEFINITIONS.map(definition=>definition.key));
+  const readyPrimaryMetrics=data.result.outcomes.filter(outcome=>financeKeys.has(outcome.key)&&outcome.status==='READY'&&typeof outcome.value==='number'&&Number.isFinite(outcome.value));
   if(readyPrimaryMetrics.length<1)throw Error('FINANCE_METRICS_NOT_READY');
   if(!recommendDashboardTemplates(data.result.outcomes).find(template=>template.key==='FINANCIAL')?.available)throw Error('TEMPLATE_UNAVAILABLE');
  }
