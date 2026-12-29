@@ -115,13 +115,17 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
    else if(operationsEvidence.periodCoverage.some(period=>!period.complete))
     warnings.push({code:'OPERATIONS_PERIOD_INCOMPLETE',message:'At least one candidate operational date/period field has missing or unparseable values; period coverage is reported only where complete.'});
    if(operationsEvidence.repeatedTotals.length)
-    warnings.push({code:'OPERATIONS_REPEATED_TOTALS',message:operationsEvidence.repeatedTotals.length+' potential repeated work-order aggregate values were identified. Affected measures are withheld only where detail identifiers establish repetition.'});
+    warnings.push({code:'OPERATIONS_REPEATED_TOTALS',message:operationsEvidence.repeatedTotals.length+' potential repeated work-order aggregate values were identified. Affected measures are withheld only where distinct detail-row evidence confirms repetition.'});
    if(!operationsEvidence.populationRelationships.labor.compatible)
-    warnings.push({code:'OPERATIONS_LABOR_POPULATION_LIMITED',message:'No complete, unique workforce or operational-record key establishes the labor aggregation grain. Productivity remains unavailable unless labor hours and completed work can be related safely.'});
+    warnings.push({code:'OPERATIONS_LABOR_POPULATION_LIMITED',message:operationsEvidence.populationRelationships.labor.evidence});
    if(!operationsEvidence.populationRelationships.cycle.compatible)
-    warnings.push({code:'OPERATIONS_CYCLE_POPULATION_LIMITED',message:'No complete, unique work-order/job/task/line or operational-record key establishes the cycle-time aggregation grain. Average cycle time remains unavailable unless duration and completed work can be related safely.'});
+    warnings.push({code:'OPERATIONS_CYCLE_POPULATION_LIMITED',message:operationsEvidence.populationRelationships.cycle.evidence});
    if(!operationsEvidence.populationRelationships.inspection.compatible)
-    warnings.push({code:'OPERATIONS_INSPECTION_POPULATION_LIMITED',message:'No complete, unique inspection/sample/lot/batch or operational-record key establishes the inspection-record grain. Defect rate remains unavailable unless defective and inspected units can be related safely.'});
+    warnings.push({code:'OPERATIONS_INSPECTION_POPULATION_LIMITED',message:operationsEvidence.populationRelationships.inspection.evidence});
+   if(operationsEvidence.cycleBasis.basis==='UNKNOWN')
+    warnings.push({code:'OPERATIONS_CYCLE_BASIS_UNRESOLVED',message:operationsEvidence.cycleBasis.evidence});
+   if(operationsEvidence.defectSemantics.basis==='INCIDENTS_OR_ERRORS')
+    warnings.push({code:'OPERATIONS_DEFECT_UNIT_SEMANTICS_UNRESOLVED',message:operationsEvidence.defectSemantics.evidence});
   }
  }
  const duplicateEvidence=duplicateResolution?.unresolved||(!duplicateResolution&&prepared.duplicateCount>0);
