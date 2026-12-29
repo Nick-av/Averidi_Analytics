@@ -54,18 +54,6 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const documentField=field('ORDER')??field('INVOICE')??field('TRANSACTION');
  const candidateDocumentFields=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&item.alternatives.some(role=>['ORDER','INVOICE','TRANSACTION'].includes(role))&&/(order|invoice|transaction)/i.test(item.sourceField)&&/(id|number|no|ref|reference)/i.test(item.sourceField)).map(item=>item.sourceField);
  const documentFields=[...new Set([documentField,...candidateDocumentFields].filter((value):value is string=>Boolean(value)))];
- const repeatedFields=new Set<string>(),repeatedNotes:string[]=[];
- if(documentFields.length){
-  for(const concept of monetaryConcepts){
-   const source=field(concept);if(!source)continue;
-   for(const keyField of documentFields){
-    const byDocument=new Map<string,number[]>();
-    for(const row of prepared.rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}
-    const count=[...byDocument.values()].filter(values=>values.length>1&&values.every(value=>value===values[0])).length;
-    if(count){repeatedFields.add(source);repeatedNotes.push(source+' repeats the same amount on multiple rows within '+count+' document group(s) keyed by '+keyField+'; this field is withheld from additive totals to prevent possible double-counting.');break;}
-   }
-  }
- }
  const notes=[...interpreted.warnings.filter(warning=>!(warning.startsWith('No currency field was established')&&rules.currencyMode==='SINGLE'&&Boolean(rules.currency))),...interpreted.notes,...repeatedNotes];
  if(filters.some(filter=>filter.type==='DATE_RANGE')&&!rules.timezone)notes.push('Date-range filters use the source calendar date because no business timezone is established.');
  if(currencyRawValues.length>1)notes.push('Currency totals are presented separately; amounts in different currencies are never added together.');
@@ -80,6 +68,19 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const outcomes:FinanceMetricOutcome[]=[];
  for(const group of selectedGroups){
   const rows=group.rows,currency=group.currency;
+  const repeatedFields=new Set<string>(),repeatedNotes:string[]=[];
+  if(documentFields.length){
+   for(const concept of monetaryConcepts){
+    const source=field(concept);if(!source)continue;
+    for(const keyField of documentFields){
+     const byDocument=new Map<string,number[]>();
+     for(const row of rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}
+     const count=[...byDocument.values()].filter(values=>values.length>1&&values.every(value=>value===values[0])).length;
+     if(count){repeatedFields.add(source);repeatedNotes.push(source+' repeats the same amount on multiple rows within '+count+' document group(s) keyed by '+keyField+'; this field is withheld from additive totals to prevent possible double-counting.');break;}
+    }
+   }
+  }
+  const groupNotes=[...notes,...repeatedNotes];
   const sum=(concepts:string[])=>{const source=field(...concepts);return source?{field:source,value:unresolvedDuplicateRows||repeatedFields.has(source)?null:sumField(rows,source)}:null;};
   const issueFor=(measure:{field:string;value:number|null}|null,label:string,missing:string)=>{if(!measure)return missing;if(unresolvedDuplicateRows)return 'Unresolved duplicate source rows prevent safe additive aggregation.';if(repeatedFields.has(measure.field))return label+' repeats identical amounts within documents; its additive total is withheld to prevent double-counting.';if(measure.value===null)return label+' values are incomplete or invalid.';return '';};
   const recordedDirect=sum(['RECORDED_REVENUE']),genericRevenueDirect=sum(['REVENUE']);
@@ -101,7 +102,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const unitCostTotal=unitCostField&&quantityField&&unitCostTotalValue!==null?{field:unitCostField+', '+quantityField,value:Number.isFinite(unitCostTotalValue)?unitCostTotalValue:null}:null;
   const adjustmentMeasures=[discount,refund].filter((measure):measure is {field:string;value:number|null}=>Boolean(measure));
   const negativeAdjustments=adjustmentMeasures.some(measure=>rows.some(row=>{const value=amount(row,measure.field);return value!==null&&value<0;}));
-  if(negativeAdjustments&&!notes.includes('Negative discount/refund values were detected; gross/net derivation is withheld because the source sign convention is not established.'))notes.push('Negative discount/refund values were detected; gross/net derivation is withheld because the source sign convention is not established.');
+  if(negativeAdjustments&&!groupNotes.includes('Negative discount/refund values were detected; gross/net derivation is withheld because the source sign convention is not established.'))groupNotes.push('Negative discount/refund values were detected; gross/net derivation is withheld because the source sign convention is not established.');
   const adjustmentSignsSupported=adjustmentMeasures.length>0&&!ambiguousRevenueAdjustmentCandidates.length&&adjustmentMeasures.every(measure=>measure.value!==null&&rows.every(row=>{const value=amount(row,measure.field);return value!==null&&value>=0;}));
   const adjustmentTotal=adjustmentSignsSupported?adjustmentMeasures.reduce((total,measure)=>total+(measure.value??0),0):null;
   const adjustmentFields=adjustmentMeasures.map(measure=>measure.field);
@@ -114,8 +115,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const cogsOrUnitCost=cogs?.value!==null&&cogs?cogs:unitCostTotal??cogs;
   const costPrimaryField=cogs?.value!==null&&cogs?cogs.field:unitCostTotal?unitCostField:cogs?.field??unitCostField;
   const unitCostIncomplete=Boolean(unitCostField&&(!cogs||cogs.value===null)&&(!unitCostTotal||unitCostTotal.value===null));
-  if(unitCostField&&((costDirect?.value!==null&&costDirect)||(cogs?.value!==null&&cogs))&&!notes.includes('Unit cost was not added separately because a direct cost/COGS measure is already available; this avoids double counting.'))notes.push('Unit cost was not added separately because a direct cost/COGS measure is already available; this avoids double counting.');
-  if(unitCostField&&unitCostIncomplete&&!notes.includes('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.'))notes.push('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.');
+  if(unitCostField&&((costDirect?.value!==null&&costDirect)||(cogs?.value!==null&&cogs))&&!groupNotes.includes('Unit cost was not added separately because a direct cost/COGS measure is already available; this avoids double counting.'))groupNotes.push('Unit cost was not added separately because a direct cost/COGS measure is already available; this avoids double counting.');
+  if(unitCostField&&unitCostIncomplete&&!groupNotes.includes('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.'))groupNotes.push('A unit-cost field was identified, but complete quantity and row-grain evidence are not available; it is not multiplied into total cost.');
   const costParts=[cogsOrUnitCost,operating,otherCost].filter((part):part is {field:string;value:number|null}=>Boolean(part));
   const presentCostFields=[costPrimaryField,field('OPERATING_EXPENSE'),field('OTHER_COST')].filter((source):source is string=>Boolean(source));
   const totalCostFromCategories=!ambiguousCostCandidates.length&&!unitCostIncomplete&&presentCostFields.length>0&&costParts.length===presentCostFields.length&&costParts.every(part=>part.value!==null)
