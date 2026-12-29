@@ -121,6 +121,7 @@ export default function MarketingDashboard({ data, title, locale = 'en-US', load
           {breakdowns.length ? <h3 style={{ gridColumn: '1 / -1' }}>Campaign and channel performance</h3> : null}
           {breakdowns.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><MarketingBreakdownPanel widget={widget} locale={locale}/></DashboardLayoutItem>)}
         </DashboardLayoutGrid>
+        {data.analysis.notes?.length ? <section className={styles.notice} aria-label="Marketing dataset notes"><h3>Dataset notes</h3><ul>{data.analysis.notes.map((note,index)=><li key={index}>{note}</li>)}</ul></section> : null}
         <section className={styles.notice} aria-label="Marketing attribution and metric safeguards">
           <h3>Attribution and measurement safeguards</h3>
           <p>Attributed revenue and conversions are used only when the source attribution is explicitly confirmed. Marketing spend is deduplicated only when campaign, date and conversion identifiers establish the repeated spend relationship. Currency is inferred from source fields and kept separate.</p>
