@@ -16,6 +16,7 @@ export type MarketingInterpretation={
  attribution:{sourceReported:boolean;revenueField:string|null;conversionField:string|null;evidence:string[]};
  spendAggregation:{status:'SAFE'|'DEDUPLICATED'|'AMBIGUOUS'|'NOT_PRESENT';field:string|null;campaignField:string|null;dateField:string|null;conversionField:string|null;deduplicatedGroups:number;evidence:string[]};
  currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';evidence:string};
+ rowGrain:{level:'CONVERSION'|'CAMPAIGN_DAY'|'CAMPAIGN'|'RECORD'|'UNKNOWN';keyFields:string[];evidence:string};
  confirmedMappings:{sourceField:string;canonicalConcept:MarketingConcept;confidence:number;evidence:string}[];
  ambiguousFields:string[];dateCandidates:MarketingDateCandidate[];warnings:string[];relationships:MarketingRelationship[];grainKeys:MarketingGrainKey[];
 };
