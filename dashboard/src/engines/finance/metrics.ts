@@ -30,14 +30,13 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const mappings:MetricMapping[]=confirmation.confirmedMappings.map(mapping=>({sourceField:mapping.sourceField,canonicalConcept:mapping.canonicalConcept,status:'CONFIRMED',role:mapping.role??(mapping.canonicalConcept==='IGNORE'?'IGNORE':'MEASURE')}));
  const names=new Set(prepared.columns.map(column=>column.name));
  const interpreted=interpretFinance(prepared,Object.fromEntries(mappings.filter(mapping=>mapping.role!=='IGNORE').map(mapping=>[mapping.sourceField,mapping.canonicalConcept as never])));
- const field=(...concepts:string[])=>uniqueField(mappings,names,concepts);
+ const field=(...concepts:string[])=>{for(const concept of concepts){const found=uniqueField(mappings,names,[concept]);if(found)return found;}return null;};
  const currencyField=field('CURRENCY');
- const currencyValues=currencyField?[...new Set(prepared.rows.map(row=>String(row[currencyField]??'').trim().toUpperCase()).filter(value=>/^[A-Z]{3}$/.test(value)))]:[];
- const currencies=currencyField&&currencyValues.length?currencyValues:[typeof rules.currency==='string'&&rules.currency?rules.currency:null];
- const groups=currencies.map(currency=>({currency,rows:prepared.rows.filter(row=>{
-  if(currencyField){const value=String(row[currencyField]??'').trim().toUpperCase();return currency?value===currency:!(/^[A-Z]{3}$/.test(value));}
-  return true;
- })})).filter(group=>group.rows.length>0);
+ const currencyRawValues=currencyField?[...new Set(prepared.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():''))]:[];
+ const currencyValues=currencyRawValues.filter(value=>/^[A-Z]{3}$/.test(value));
+ const groups=currencyField
+  ?currencyRawValues.map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:prepared.rows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
+  :rules.currencyMode==='MULTI'?[]:[{currency:typeof rules.currency==='string'&&rules.currency?rules.currency:null,currencyRaw:null,rows:prepared.rows}];
  const filters=query.filters??[];
  const selectedGroups=groups.map(group=>({...group,rows:group.rows.filter(row=>filters.every(filter=>{
   if(filter.type==='MISSING')return row[filter.field]===null||row[filter.field]===undefined;
@@ -57,7 +56,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   }
  }
  const notes=[...interpreted.notes,...repeatedNotes];
- if(currencyValues.length>1)notes.push('Currency totals are presented separately; amounts in different currencies are never added together.');
+ if(currencyRawValues.length>1)notes.push('Currency totals are presented separately; amounts in different currencies are never added together.');\n if(rules.currencyMode==='MULTI'&&!currencyField)notes.push('Multiple currencies were declared in saved dataset metadata, but no usable currency field is mapped; monetary totals are withheld rather than combined.');
  if(qualityStatus==='FAIL')notes.push('Shared dataset checks reported a quality issue. Finance applies field- and measure-specific safeguards so an unrelated issue does not suppress every financial measure.');
  const outcomes:FinanceMetricOutcome[]=[];
  for(const group of selectedGroups){
@@ -74,9 +73,12 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const grossDerived= !grossDirect&&netDirect&&discount&&refund&&netDirect.value!==null&&discount.value!==null&&refund.value!==null
    ?{field:[netDirect.field,discount.field,refund.field].join(', '),value:netDirect.value+discount.value+refund.value}:null;
   const grossRevenue=grossDirect??grossDerived;
-  const netRevenue=netDirect;
-  const totalCost=costDirect??(cogs&&operating&&otherCost&&cogs.value!==null&&operating.value!==null&&otherCost.value!==null
-   ?{field:[cogs.field,operating.field,otherCost.field].join(', '),value:cogs.value+operating.value+otherCost.value}:null);
+  const netDerived=!netDirect&&grossDirect&&discount&&refund&&grossDirect.value!==null&&discount.value!==null&&refund.value!==null
+   ?{field:[grossDirect.field,discount.field,refund.field].join(', '),value:grossDirect.value-discount.value-refund.value}:null;
+  const netRevenue=netDirect??netDerived;
+  const costParts=[cogs,operating,otherCost].filter((part):part is {field:string;value:number|null}=>Boolean(part));
+  const totalCost=costDirect??(costParts.length&&costParts.every(part=>part.value!==null)
+   ?{field:costParts.map(part=>part.field).join(', '),value:costParts.reduce((total,part)=>total+(part.value??0),0)}:null);
   const revenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
   const dateFilter=filters.find(filter=>filter.type==='DATE_RANGE');
   const period=dateFilter?.type==='DATE_RANGE'&&dateFilter.end?{start:dateFilter.value,end:dateFilter.end}:null;
@@ -84,7 +86,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const emit=(key:string,value:number|null,sourceFields:(string|null|undefined)[],reason:string|null,format?:'COUNT'|'CURRENCY'|'PERCENT')=>{
    const definition={...financeDefinition(key),...(format?{format}: {})};
    const warnings=[...notes];
-   outcomes.push({key:definition.key,status:value!==null&&Number.isFinite(value)?'READY':'UNAVAILABLE',value:value!==null&&Number.isFinite(value)?value:null,reason:value!==null&&Number.isFinite(value)?null:reason??'The supplied data does not support this measure independently.',definition,lineage:lineage(sourceFields),evidence:[...interpreted.fields.filter(item=>item.role&&sourceFields.some(source=>source===item.sourceField)).flatMap(item=>item.evidence),currency?'Currency group: '+currency+'.':'Currency not established; amount is not assigned a currency.'],warnings});
+   outcomes.push({key:definition.key,status:value!==null&&Number.isFinite(value)?'READY':'UNAVAILABLE',value:value!==null&&Number.isFinite(value)?value:null,reason:value!==null&&Number.isFinite(value)?null:reason??'The supplied data does not support this measure independently.',definition,lineage:lineage(sourceFields),evidence:[...interpreted.fields.filter(item=>item.role&&sourceFields.some(source=>source===item.sourceField)).flatMap(item=>item.evidence),currency?'Currency group: '+currency+'.':group.currencyRaw?'Unrecognized currency value group: '+group.currencyRaw+'.':'Currency not established; amount is not assigned a currency.'],warnings});
   };
   emit('RECORDED_REVENUE',recorded?.value??null,[recorded?.field],recorded?'': 'No unique complete recorded-revenue field was identified.');
   emit('REVENUE',recorded?.value??null,[recorded?.field],recorded?'':'No unique complete recorded-revenue field was identified.');
