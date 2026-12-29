@@ -173,18 +173,38 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const recordedField=find('RECORDED_REVENUE')[0]?.sourceField??find('REVENUE')[0]?.sourceField??null;
  const grossField=find('GROSS_REVENUE')[0]?.sourceField??find('GROSS')[0]?.sourceField??null;
  const netField=find('NET_REVENUE')[0]?.sourceField??null;
+ const discountField=find('DISCOUNT')[0]?.sourceField??null,refundField=find('REFUND')[0]?.sourceField??null;
  const taxField=find('TAX')[0]?.sourceField??null,shippingField=find('SHIPPING')[0]?.sourceField??null;
  const activeRows=cancellationField?data.rows.filter(row=>!excludedStatuses.includes(String(row[cancellationField]??'').trim().toLowerCase())):data.rows;
  const close=(left:number,right:number)=>Math.abs(left-right)<=Math.max(0.01,Math.max(Math.abs(left),Math.abs(right))*0.000001);
  const rowAmount=(row:DashboardRow,source:string|null)=>source&&numeric(row[source])?row[source] as number:null;
+ const adjustmentFields=[discountField,refundField].filter((source):source is string=>Boolean(source));
+ const adjustmentsComplete=adjustmentFields.length>0&&activeRows.length>0&&adjustmentFields.every(source=>{
+  const values=activeRows.map(row=>rowAmount(row,source));
+  return values.every((value):value is number=>value!==null)&&(values.every(value=>value>=0)||values.every(value=>value<=0));
+ });
+ const adjustmentEffect=(row:DashboardRow):number|null=>adjustmentsComplete?adjustmentFields.reduce((total,source)=>{
+  const values=activeRows.map(item=>rowAmount(item,source) as number),value=rowAmount(row,source);
+  return total+(values.every(item=>item<=0)?value??0:-(value??0));
+ },0):null;
+ const netAmount=(row:DashboardRow):number|null=>{
+  const direct=rowAmount(row,netField);if(direct!==null)return direct;
+  const gross=rowAmount(row,grossField),effect=adjustmentEffect(row);
+  return gross!==null&&effect!==null?gross+effect:null;
+ };
+ const grossAmount=(row:DashboardRow):number|null=>{
+  const direct=rowAmount(row,grossField);if(direct!==null)return direct;
+  const net=rowAmount(row,netField),effect=adjustmentEffect(row);
+  return net!==null&&effect!==null?net-effect:null;
+ };
  const matches=(left:(row:DashboardRow)=>number|null,right:(row:DashboardRow)=>number|null)=>activeRows.length>0&&activeRows.every(row=>{const a=left(row),b=right(row);return a!==null&&b!==null&&close(a,b);});
- const matchesGross=Boolean(recordedField&&grossField&&matches(row=>rowAmount(row,recordedField),row=>rowAmount(row,grossField)));
- const matchesNet=Boolean(recordedField&&netField&&matches(row=>rowAmount(row,recordedField),row=>rowAmount(row,netField)));
+ const matchesGross=Boolean(recordedField&&(grossField||netField&&adjustmentsComplete)&&matches(row=>rowAmount(row,recordedField),grossAmount));
+ const matchesNet=Boolean(recordedField&&(netField||grossField&&adjustmentsComplete)&&matches(row=>rowAmount(row,recordedField),netAmount));
  const recordedMatches:FinanceInterpretation['revenueBasis']['recordedMatches']=matchesGross&&matchesNet?'UNKNOWN':matchesGross?'GROSS':matchesNet?'NET':'UNKNOWN';
- const taxShippingComplete=Boolean(recordedField&&netField&&(taxField||shippingField)&&activeRows.length&&activeRows.every(row=>rowAmount(row,recordedField)!==null&&rowAmount(row,netField)!==null&&(!taxField||rowAmount(row,taxField)!==null)&&(!shippingField||rowAmount(row,shippingField)!==null)));
+ const taxShippingComplete=Boolean(recordedField&&(netField||grossField&&adjustmentsComplete)&&(taxField||shippingField)&&activeRows.length&&activeRows.every(row=>rowAmount(row,recordedField)!==null&&netAmount(row)!==null&&(!taxField||rowAmount(row,taxField)!==null)&&(!shippingField||rowAmount(row,shippingField)!==null)));
  const taxHasAmount=Boolean(taxField&&activeRows.some(row=>rowAmount(row,taxField)!==null&&rowAmount(row,taxField)!==0));
  const shippingHasAmount=Boolean(shippingField&&activeRows.some(row=>rowAmount(row,shippingField)!==null&&rowAmount(row,shippingField)!==0));
- const reconcilesRecorded=(includeTax:boolean,includeShipping:boolean)=>taxShippingComplete&&activeRows.every(row=>{const net=rowAmount(row,netField!)!,tax=includeTax&&taxField?rowAmount(row,taxField)!:0,shipping=includeShipping&&shippingField?rowAmount(row,shippingField)!:0;return close(rowAmount(row,recordedField!)!,net+tax+shipping);});
+ const reconcilesRecorded=(includeTax:boolean,includeShipping:boolean)=>taxShippingComplete&&activeRows.every(row=>{const net=netAmount(row)!,tax=includeTax&&taxField?rowAmount(row,taxField)!:0,shipping=includeShipping&&shippingField?rowAmount(row,shippingField)!:0;return close(rowAmount(row,recordedField!)!,net+tax+shipping);});
  const matchesNetOnly=Boolean(taxShippingComplete&&reconcilesRecorded(false,false));
  const matchesWithTax=Boolean(taxField&&taxShippingComplete&&reconcilesRecorded(true,false));
  const matchesWithShipping=Boolean(shippingField&&taxShippingComplete&&reconcilesRecorded(false,true));
