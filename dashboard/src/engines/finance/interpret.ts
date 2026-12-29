@@ -188,7 +188,6 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const activeRows=data.rows.filter(row=>!cancellationStatusFields.some(source=>isCancellationStatus(String(row[source]??'').trim().toLowerCase())));
  const close=(left:number,right:number)=>Math.abs(left-right)<=Math.max(0.01,Math.max(Math.abs(left),Math.abs(right))*0.000001);
  const rowAmount=(row:DashboardRow,source:string|null)=>source&&numeric(row[source])?row[source] as number:null;
- const rowGrainEstablished=rowGrain.level!=='UNKNOWN';
  const alignedOnRowGrain=(source:string|null)=>Boolean(source&&!repeated.includes(source)&&activeRows.length&&activeRows.every(row=>rowAmount(row,source)!==null));
  const discountsAligned=discountField?alignedOnRowGrain(discountField):null;
  const documentTransactionLinks=transactionRelationships.filter(link=>{
@@ -218,12 +217,12 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const netAmount=(row:DashboardRow):number|null=>{
   const direct=rowAmount(row,netField);if(direct!==null)return direct;
   const gross=rowAmount(row,grossField),effect=adjustmentEffect(row);
-  return gross!==null&&effect!==null?gross+effect:null;
+  return gross!==null&&effect!==null&&!unresolvedAdjustmentAlignment?gross+effect:null;
  };
  const grossAmount=(row:DashboardRow):number|null=>{
   const direct=rowAmount(row,grossField);if(direct!==null)return direct;
   const net=rowAmount(row,netField),effect=adjustmentEffect(row);
-  return net!==null&&effect!==null?net-effect:null;
+  return net!==null&&effect!==null&&!unresolvedAdjustmentAlignment?net-effect:null;
  };
  const matches=(left:(row:DashboardRow)=>number|null,right:(row:DashboardRow)=>number|null)=>activeRows.length>0&&activeRows.every(row=>{const a=left(row),b=right(row);return a!==null&&b!==null&&close(a,b);});
  const matchesGross=Boolean(recordedField&&(grossField||netField&&adjustmentsComplete)&&matches(row=>rowAmount(row,recordedField),grossAmount));
