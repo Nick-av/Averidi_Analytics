@@ -18,19 +18,11 @@ export function mergeFinanceConfiguration(semantics:unknown,update:FinanceConfig
 }
 
 
-/** Invalidate only Finance-owned assumptions when Finance field meanings change. */
+/** Remove migrated questionnaire values; only currency metadata is reset by a currency-field correction. */
 export function invalidateFinanceMetricRules(value:unknown,changedConcepts:ReadonlySet<string>){
  if(value===null||value===undefined)return value;
  const next={...record(value)};
- const has=(...concepts:string[])=>concepts.some(concept=>changedConcepts.has(concept));
- if(has('REVENUE','RECORDED_REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','PRE_DISCOUNT_SALES','REFUND_ELIGIBLE_SALES','REFUND','DISCOUNT','TAX','SHIPPING'))next.revenueBasis='UNKNOWN';
- if(has('COST','TOTAL_COST','COGS','OPERATING_EXPENSE','OTHER_COST','UNIT_COST','PROFIT'))next.costBasis='UNKNOWN';
- if(has('REFUND','REFUND_ELIGIBLE_SALES'))next.refundsIncluded=null;
- if(has('DISCOUNT','PRE_DISCOUNT_SALES'))next.discountsIncluded=null;
- if(has('TAX'))next.taxIncluded=null;
- if(has('SHIPPING'))next.shippingIncluded=null;
- if(has('REFUND','RETURN_QUANTITY','RETURN_AMOUNT'))next.returnTreatment='UNKNOWN';
- if(has('STATUS'))next.cancellationTreatment='UNKNOWN';
- if(has('CURRENCY')){next.currency=null;next.currencyMode='UNSPECIFIED';}
+ for(const key of ['revenueBasis','costBasis','refundsIncluded','discountsIncluded','taxIncluded','shippingIncluded','cancellationTreatment','returnTreatment'])delete next[key];
+ if(changedConcepts.has('CURRENCY')){next.currency=null;next.currencyMode='UNSPECIFIED';}
  return next;
 }
