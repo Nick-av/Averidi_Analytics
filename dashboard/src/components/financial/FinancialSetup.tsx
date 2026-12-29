@@ -13,7 +13,7 @@ type FinanceOutcome={key:string;label?:string;status:string;value?:number|null;r
 type FinanceAnalysis={id:string;status:string;quality?:{status?:string};outcomes?:FinanceOutcome[]}|null;
 type FinanceJob={id:string;status:string;progress?:number;result?:{viewId?:string;templateUnavailable?:boolean;upgradeRequired?:boolean;dashboardLimitReached?:boolean}}|null;
 type FinanceDatasetInfo={id:string;latestVersionId:string|null;suggestedMappings:{sourceField:string;proposedConcept:string}[];confirmedMappings:{sourceField:string;canonicalConcept:string}[];metricRules:Record<string,unknown>|null;grainSuggestion:{kind:string;confidence:number;evidence:string[];confirmationRequired:true}|null};
-const FINANCE_CONCEPTS=new Set(["RECORDED_REVENUE","REVENUE","GROSS","GROSS_REVENUE","NET_REVENUE","COST","COGS","OPERATING_EXPENSE","OTHER_COST","QUANTITY","ORDER","INVOICE","TRANSACTION","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","GEOGRAPHY","STATUS","REFUND","DISCOUNT","RETURN_AMOUNT","RETURN_QUANTITY","TAX","SHIPPING","CURRENCY","IDENTIFIER","IGNORE"]);
+const FINANCE_CONCEPTS=new Set(["RECORDED_REVENUE","REVENUE","GROSS","GROSS_REVENUE","NET_REVENUE","COST","UNIT_COST","COGS","OPERATING_EXPENSE","OTHER_COST","QUANTITY","ORDER","INVOICE","TRANSACTION","LINE_ITEM","CUSTOMER","PRODUCT","TIME","CATEGORY","GEOGRAPHY","STATUS","REFUND","DISCOUNT","RETURN_AMOUNT","RETURN_QUANTITY","TAX","SHIPPING","CURRENCY","IDENTIFIER","IGNORE"]);
 type FinancialSetupProps={
  workspaceId:string;
  onExit:()=>void;
