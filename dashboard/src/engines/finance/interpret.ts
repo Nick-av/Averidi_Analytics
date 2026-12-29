@@ -84,7 +84,7 @@ export type FinanceInterpretation={
  currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';evidence:string};
  repeatedDocumentTotals:{fields:string[];documentField:string|null;repeatedFields:string[];evidence:string[]};
  cancellation:{statusField:string|null;excludedStatuses:string[];excludedRows:number;evidence:string};
- revenueBasis:{recordedField:string|null;recordedMatches:'GROSS'|'NET'|'UNKNOWN';taxIncluded:boolean|null;shippingIncluded:boolean|null;taxShippingIncluded:boolean|null;evidence:string};
+ revenueBasis:{recordedField:string|null;recordedMatches:'GROSS'|'NET'|'UNKNOWN';discountsAligned:boolean|null;refundsAligned:boolean|null;returnsAligned:boolean|null;taxAligned:boolean|null;shippingAligned:boolean|null;taxIncluded:boolean|null;shippingIncluded:boolean|null;taxShippingIncluded:boolean|null;evidence:string};
  warnings:string[];notes:string[];
 };
 export function interpretFinance(data:DashboardPreparedData,overrides:Record<string,FinanceFieldRole>={},overrideSources:Record<string,'AUTO'|'USER'>={}):FinanceInterpretation{
@@ -113,7 +113,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const uniqueDocument=documents.find(field=>field.unique);
  if(compositeLine)rowGrain={level:'LINE_ITEM',keyFields:[compositeLine.document.sourceField,compositeLine.line.sourceField],evidence:'A complete unique document and line-item pair establishes line-item grain.'};
  else if(uniqueDocument)rowGrain={level:uniqueDocument.role==='TRANSACTION'?'TRANSACTION':'DOCUMENT',keyFields:[uniqueDocument.sourceField],evidence:'A complete unique document/transaction identifier establishes one row per document or transaction.'};
- else {const uniqueId=fields.find(field=>['IDENTIFIER','PRODUCT','CUSTOMER'].includes(String(field.role))&&field.unique);if(uniqueId)rowGrain={level:'RECORD',keyFields:[uniqueId.sourceField],evidence:'A complete unique record, product or customer identifier establishes record-level grain.'};}
+ else {const uniqueId=fields.find(field=>field.role==='IDENTIFIER'&&field.unique);if(uniqueId)rowGrain={level:'RECORD',keyFields:[uniqueId.sourceField],evidence:'A complete unique source record identifier establishes record-level grain.'};}
  const relationshipParents=[...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')];
  const relationshipChildren=[...find('TRANSACTION'),...find('LINE_ITEM')];
  const transactionRelationships:FinanceInterpretation['transactionRelationships']=[];
@@ -150,8 +150,9 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
   evidence:dateField&&periodStart&&periodEnd?'Reporting period inferred from '+dateField+': '+periodStart+' through '+periodEnd+'.':dateCandidates.length?'Date-like fields were detected but their reporting-date role is ambiguous.':'No unambiguous reporting date field or valid ISO date values were established.'
  };
  const currencyFields=find('CURRENCY'),currencyField=currencyFields.length===1?currencyFields[0].sourceField:null;
- const currencyValues=currencyField?[...new Set(data.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'' ).filter(Boolean))]:[];
- const currency:FinanceInterpretation['currency']={field:currencyField,values:currencyValues,mode:currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED',evidence:currencyField?'Currency values were read from the prepared currency field and will be kept in separate groups.': 'No unambiguous currency field was established; monetary values are not assigned an invented currency.'};
+ const explicitCurrencyCodes=[...new Set(fields.filter(field=>field.numeric&&['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'].includes(String(field.role))).flatMap(field=>[...field.sourceField.toUpperCase().matchAll(/(?:^|[_\\s-])(USD|EUR|GBP|JPY|CAD|AUD|NZD|CHF|CNY|INR|SGD|HKD)(?=$|[_\\s-])/g)].map(match=>match[1])))];
+ const currencyValues=currencyField?[...new Set(data.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'' ).filter(Boolean))]:explicitCurrencyCodes;
+ const currency:FinanceInterpretation['currency']={field:currencyField,values:currencyValues,mode:currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED',evidence:currencyField?'Currency values were read from the prepared currency field and will be kept in separate groups.':currencyValues.length?'An explicit currency code was inferred from monetary source-field names: '+currencyValues.join(', ')+'.':'No unambiguous source currency code was established; monetary values remain unlabelled rather than receiving a customer-entered or invented currency.'};
  const monetary=fields.filter(field=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'].includes(String(field.role))&&field.numeric);
  const repeated:string[]=[],repeatedEvidence:string[]=[];
  const documentField=find('ORDER')[0]?.sourceField??find('INVOICE')[0]?.sourceField??find('TRANSACTION')[0]?.sourceField??null;
@@ -178,7 +179,14 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const activeRows=cancellationField?data.rows.filter(row=>!excludedStatuses.includes(String(row[cancellationField]??'').trim().toLowerCase())):data.rows;
  const close=(left:number,right:number)=>Math.abs(left-right)<=Math.max(0.01,Math.max(Math.abs(left),Math.abs(right))*0.000001);
  const rowAmount=(row:DashboardRow,source:string|null)=>source&&numeric(row[source])?row[source] as number:null;
- const adjustmentFields=[discountField,refundField].filter((source):source is string=>Boolean(source));
+ const rowGrainEstablished=rowGrain.level!=='UNKNOWN';
+ const alignedOnRowGrain=(source:string|null)=>Boolean(source&&rowGrainEstablished&&activeRows.length&&activeRows.every(row=>rowAmount(row,source)!==null));
+ const discountsAligned=discountField?alignedOnRowGrain(discountField):null;
+ const refundsAligned=refundField?alignedOnRowGrain(refundField):null;
+ const returnsAligned=find('RETURN_AMOUNT').length||find('RETURN_QUANTITY').length?Boolean(rowGrainEstablished&&activeRows.length&&activeRows.every(row=>(!find('RETURN_AMOUNT')[0]||rowAmount(row,find('RETURN_AMOUNT')[0].sourceField)!==null)&&(!find('RETURN_QUANTITY')[0]||rowAmount(row,find('RETURN_QUANTITY')[0].sourceField)!==null))):null;
+ const taxAligned=taxField?alignedOnRowGrain(taxField):null;
+ const shippingAligned=shippingField?alignedOnRowGrain(shippingField):null;
+ const adjustmentFields=[...(discountsAligned===true&&discountField?[discountField]:[]),...(refundsAligned===true&&refundField?[refundField]:[])];
  const adjustmentFactors=new Map<string,number>();
  const adjustmentsComplete=adjustmentFields.length>0&&activeRows.length>0&&adjustmentFields.every(source=>{
   const values=activeRows.map(row=>rowAmount(row,source));
@@ -201,7 +209,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const matchesGross=Boolean(recordedField&&(grossField||netField&&adjustmentsComplete)&&matches(row=>rowAmount(row,recordedField),grossAmount));
  const matchesNet=Boolean(recordedField&&(netField||grossField&&adjustmentsComplete)&&matches(row=>rowAmount(row,recordedField),netAmount));
  const recordedMatches:FinanceInterpretation['revenueBasis']['recordedMatches']=matchesGross&&matchesNet?'UNKNOWN':matchesGross?'GROSS':matchesNet?'NET':'UNKNOWN';
- const taxShippingComplete=Boolean(recordedField&&(netField||grossField&&adjustmentsComplete)&&(taxField||shippingField)&&activeRows.length&&activeRows.every(row=>rowAmount(row,recordedField)!==null&&netAmount(row)!==null&&(!taxField||rowAmount(row,taxField)!==null)&&(!shippingField||rowAmount(row,shippingField)!==null)));
+ const taxShippingComplete=Boolean(recordedField&&(netField||grossField&&adjustmentsComplete)&&(taxField||shippingField)&&activeRows.length&&activeRows.every(row=>rowAmount(row,recordedField)!==null&&netAmount(row)!==null)&&(!taxField||taxAligned===true)&&(!shippingField||shippingAligned===true));
  const taxHasAmount=Boolean(taxField&&activeRows.some(row=>rowAmount(row,taxField)!==null&&rowAmount(row,taxField)!==0));
  const shippingHasAmount=Boolean(shippingField&&activeRows.some(row=>rowAmount(row,shippingField)!==null&&rowAmount(row,shippingField)!==0));
  const reconcilesRecorded=(includeTax:boolean,includeShipping:boolean)=>taxShippingComplete&&activeRows.every(row=>{const net=netAmount(row)!,tax=includeTax&&taxField?rowAmount(row,taxField)!:0,shipping=includeShipping&&shippingField?rowAmount(row,shippingField)!:0;return close(rowAmount(row,recordedField!)!,net+tax+shipping);});
@@ -213,7 +221,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const shippingIncluded: boolean|null=shippingHasAmount?(matchesWithShipping||matchesWithBoth?true:matchesNetOnly||matchesWithTax?false:null):null;
  const taxShippingIncluded: boolean|null=taxIncluded===true||shippingIncluded===true?true:taxIncluded===false&&shippingIncluded===false?false:null;
  const revenueBasisEvidence=[recordedMatches!=='UNKNOWN'?'Recorded revenue matches the directly identified '+recordedMatches.toLowerCase()+' revenue basis on every active row.':'Recorded revenue gross/net basis is not established by complete row-level reconciliation.',taxIncluded===true?'Recorded revenue includes separately recorded tax.':taxIncluded===false?'Recorded revenue excludes separately recorded tax.':'Tax inclusion is not established.',shippingIncluded===true?'Recorded revenue includes separately recorded shipping.':shippingIncluded===false?'Recorded revenue excludes separately recorded shipping.':'Shipping inclusion is not established.'].join(' ');
- const revenueBasis:FinanceInterpretation['revenueBasis']={recordedField,recordedMatches,taxIncluded,shippingIncluded,taxShippingIncluded,evidence:revenueBasisEvidence};
+ const revenueBasis:FinanceInterpretation['revenueBasis']={recordedField,recordedMatches,discountsAligned,refundsAligned,returnsAligned,taxAligned,shippingAligned,taxIncluded,shippingIncluded,taxShippingIncluded,evidence:revenueBasisEvidence};
  const warnings:string[]=[];
  if(rowGrain.level==='UNKNOWN')warnings.push('Row grain could not be established from a complete unique key.');
  if(cancellation.excludedRows)warnings.push(cancellation.excludedRows+' cancelled/voided/deleted rows are excluded from Finance totals.');
@@ -225,7 +233,9 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  if(rowGrain.level!=='UNKNOWN')notes.push(rowGrain.evidence);
  if(currency.field)notes.push(currency.evidence);
  if(!find('REFUND').length)notes.push('No separate refund field was present; no refund adjustment was applied.');
+ else if(refundsAligned!==true)notes.push('Refund values are present but are not complete at the inferred financial row grain; they remain a separate refund measure and are not used to adjust revenue.');
  if(!find('DISCOUNT').length)notes.push('No separate discount field was present; no discount adjustment was applied.');
+ else if(discountsAligned!==true)notes.push('Discount values are present but are not complete at the inferred financial row grain; they remain a separate discount measure and are not used to adjust revenue.');
  if(!find('TAX').length)notes.push('No separate tax field was present; no tax adjustment was applied.');
  if(!find('SHIPPING').length)notes.push('No separate shipping field was present; no shipping adjustment was applied.');
  if((find('COST').length||find('TOTAL_COST').length||find('UNIT_COST').length)&&!find('COGS').length)notes.push('Recorded cost fields were recognized, but COGS was not separately established; they remain available as cost measures without being mislabeled as COGS.');
