@@ -59,12 +59,13 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const groups=currencyField
   ?currencyRawValues.map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:activePreparedRows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
   :[{currency:inferredCurrencyValues.length===1&&/^[A-Z]{3}$/.test(inferredCurrencyValues[0])?inferredCurrencyValues[0]:null,currencyRaw:inferredCurrencyValues.length===1?inferredCurrencyValues[0]:null,rows:activePreparedRows}];
- const unresolvedDuplicateRows=Boolean(prepared.duplicateResolution?.unresolved)||(prepared.duplicateCount>0&&!prepared.duplicateResolution);
+ const duplicateIssuePresent=Boolean(prepared.duplicateResolution?.unresolved)||(prepared.duplicateCount>0&&!prepared.duplicateResolution);
+ const allUnresolvedDecisions=(prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED');
+ const isCancelledRow=(row:DashboardRow|undefined)=>Boolean(row&&initialCancellationFields.some(source=>initialCancellation.excludedStatuses.includes(String(row[source]??'').trim().toLowerCase())));
+ const unresolvedDecisions=allUnresolvedDecisions.filter(item=>!isCancelledRow(prepared.rawRows[item.sourceRowIndex]));
+ const unresolvedDuplicateRows=duplicateIssuePresent&&(!allUnresolvedDecisions.length||unresolvedDecisions.length>0);
  const duplicateAffectedFields=new Set<string>();
  if(unresolvedDuplicateRows){
-  const allUnresolvedDecisions=(prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED');
-  const isCancelledRow=(row:DashboardRow|undefined)=>Boolean(row&&initialCancellationFields.some(source=>initialCancellation.excludedStatuses.includes(String(row[source]??'').trim().toLowerCase())));
-  const unresolvedDecisions=allUnresolvedDecisions.filter(item=>!isCancelledRow(prepared.rawRows[item.sourceRowIndex]));
   const provenance=prepared.profile.provenance as {preparedSourceRowIndexes?:number[]}|undefined;
   if(!allUnresolvedDecisions.length||(unresolvedDecisions.length>0&&!provenance?.preparedSourceRowIndexes?.length))for(const column of prepared.columns)if(column.dataType==='NUMBER')duplicateAffectedFields.add(column.name);
   const preparedIndexBySource=new Map((provenance?.preparedSourceRowIndexes??[]).map((sourceIndex,index)=>[sourceIndex,index] as const));
