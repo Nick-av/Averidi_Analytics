@@ -72,14 +72,19 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
    return reject(evidence?.populationRelationships.labor.evidence??"A complete, unique workforce or operational-record key is required to establish a compatible labor population.");
   const selectedCycleName=fields[0].normalize("NFKC").replace(/[_./-]+/g," ").toLowerCase();
   const selectedCycleBasis=definition.key==="OPERATIONS_AVG_CYCLE_HOURS"
-   ?evidence?.cycleBasis.field===fields[0]?evidence.cycleBasis.basis
+   ?evidence&&evidence.cycleBasis.field===fields[0]?evidence.cycleBasis.basis
     :/\b(total|aggregate|cumulative)\b/.test(selectedCycleName)?"TOTAL"
     :/\b(average|avg|per unit|per job|per item|each job|each unit)\b/.test(selectedCycleName)||ctx.rows.every(row=>row[fields[1]]===1)?"PER_COMPLETION":"UNKNOWN"
    :null;
   if(definition.key==="OPERATIONS_AVG_CYCLE_HOURS"&&selectedCycleBasis==="UNKNOWN")
    return reject(evidence?.cycleBasis.field===fields[0]?evidence.cycleBasis.evidence:"The selected cycle-duration field does not establish a total or per-completion basis.");
-  if(definition.key==="OPERATIONS_DEFECT_RATE"&&evidence?.defectSemantics.basis!=="DISTINCT_DEFECTIVE_UNITS")
-   return reject(evidence?.defectSemantics.evidence??"The source does not establish a distinct defective-unit count; operational errors remain available separately.");
+  const selectedDefectName=fields[0].normalize("NFKC").replace(/[_./-]+/g," ").toLowerCase();
+  const selectedDefectBasis=definition.key==="OPERATIONS_DEFECT_RATE"
+   ?evidence&&evidence.defectSemantics.field===fields[0]?evidence.defectSemantics.basis
+    :/\b(defective units|rejected units|nonconforming units|non conforming units|scrapped units|defective quantity|rejected quantity)\b/.test(selectedDefectName)?"DISTINCT_DEFECTIVE_UNITS":"INCIDENTS_OR_ERRORS"
+   :null;
+  if(definition.key==="OPERATIONS_DEFECT_RATE"&&selectedDefectBasis!=="DISTINCT_DEFECTIVE_UNITS")
+   return reject(evidence?.defectSemantics.field===fields[0]?evidence.defectSemantics.evidence:"The selected source field does not establish a distinct defective-unit count; operational errors remain available separately.");
   for(const field of fields){
    const repeated=repeatedDocumentTotal(ctx,field,evidence);
    if(repeated)return reject(repeated);
@@ -97,8 +102,6 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   const hours=totals.get("OPERATIONS_HOURS")??0;
   const errors=totals.get("OPERATIONS_ERRORS")??0;
   const inspected=totals.get("OPERATIONS_INSPECTED")??0;
-  if(definition.key==="OPERATIONS_DEFECT_RATE"&&!explicitDefectSemantics(fields[0]))
-   return reject("The error field does not explicitly identify defective units; operational errors are retained as a separate measure.");
   if(definition.key==="OPERATIONS_DEFECT_RATE"&&errors>inspected)
    return reject("Defective units exceed inspected units, so the defect rate is not valid.");
   let value:number|null=null;
