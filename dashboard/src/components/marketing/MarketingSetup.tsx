@@ -76,14 +76,14 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
      const fieldsResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-fields',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',versionId:handoffVersionId,mappings})});
      if(!fieldsResponse.ok)throw new Error(fieldsResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not save suggested field meanings.');
      const rulesResponse=await dashboardAuthenticatedFetch(api+'/datasets/'+encodeURIComponent(handoffDatasetId)+'/confirm-metric-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'MARKETING',rules:inferredRules})});
-     if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not save suggested business rules.');
+     if(!rulesResponse.ok)throw new Error(rulesResponse.status===409?'The prepared Marketing version changed. Return to Studio and select the current version.':'Marketing could not save its version-bound automatic settings.');
      setConfirmed(true);
      setMessage('Marketing field meanings and automatically inferred currency settings were saved. Independent Marketing calculations are starting.');
     } else {
      setMessage('Review the proposed Marketing column meanings and choose at least one supported field before analysis can start.');
     }
    })
-   .catch(error=>{autoConfiguredVersion.current=null;if(active)setMessage(error instanceof Error?error.message:'Unable to load Marketing confirmations.');})
+   .catch(error=>{autoConfiguredVersion.current=null;if(active)setMessage(error instanceof Error?error.message:'Unable to complete automatic Marketing configuration.');})
    .finally(()=>{if(active)setConfirmationLoading(false);});
   return()=>{active=false;};
  },[api,autoStart,handoffDatasetId,handoffVersionId]);
@@ -105,9 +105,13 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
 
   async function readResponse(response:Response){
    const body=await response.json().catch(()=>({}));
-   if(!response.ok)throw Error(body.error==='CONFIRMATION_REQUIRED'
-    ?'The current Marketing field mappings or version-bound configuration need refreshing. Review only ambiguous field meanings below.'
-    :customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
+   if(!response.ok){
+    if(body.error==='CONFIRMATION_REQUIRED'){
+     setConfirmed(false);
+     throw Error('The current Marketing field mappings or version-bound configuration need refreshing. Review only ambiguous field meanings below.');
+    }
+    throw Error(customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
+   }
    return body;
   }
 
@@ -145,7 +149,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     setMessage('Waiting for the Marketing analysis job to become available…');
     timer=setTimeout(()=>void poll(),2000);
    }catch(error){
-    if(active){setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));if(error instanceof Error&&error.message.includes('still needs confirmation'))setConfirmed(false);}
+    if(active){setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));}
    }finally{
     if(active)setBusy(false);
    }
@@ -162,7 +166,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     setJob({id:body.jobId,status:body.status});
     await poll();
    }catch(error){
-    if(active){setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));if(error instanceof Error&&error.message.includes('still needs confirmation'))setConfirmed(false);}
+    if(active){setMessage(error instanceof Error?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));}
    }finally{
     if(active)setBusy(false);
    }
@@ -215,7 +219,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
    {datasetInfo?<>
     {identification?<section aria-label="Marketing automatic evidence"><h3>Automatic interpretation</h3><p>Source: {identification.sourceMetadata.provider} · API: {identification.sourceMetadata.apiVersions.join(', ')||'No connector metadata'}</p><p>Source timezone: {identification.sourceMetadata.timezone??'Not established'}</p><p>{identification.sourceMetadata.evidence.join(' ')}</p><p>Attribution: {identification.attribution.sourceReported?'Explicit source-attributed fields identified.':'Not established; generic conversions and revenue remain non-attributed.'}</p><p>Spend aggregation: {identification.spendAggregation.status}. {identification.spendAggregation.evidence.join(' ')}</p><p>Currency: {identification.currency.values.join(', ')||'Not established'}. {identification.currency.evidence}</p><p>Observed row grain: {identification.rowGrain.level} — {identification.rowGrain.evidence}</p></section>:null}
     {identification?.warnings.length?<section aria-label="Marketing interpretation warnings"><h3>Automatic interpretation notes</h3><ul>{identification.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></section>:null}
-    {identification?.dateCandidates.length>1?<section aria-label="Choose the Marketing analysis date"><h3>Choose the date field for Marketing analysis</h3><p>Several columns may represent dates. Select the one that should define the analysis timeline. This choice is saved with the field confirmations; other date columns remain available for you to classify individually.</p><label>Analysis date<select aria-label="Analysis date field" value={identification.dateCandidates.find(candidate=>fieldChoices[candidate.field]==='TIME')?.field??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setFieldChoices(current=>({...current,...Object.fromEntries(identification.dateCandidates.map(candidate=>[candidate.field,candidate.field===event.target.value?'TIME':'']))}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Choose a date field</option>{identification.dateCandidates.map(candidate=><option key={candidate.field} value={candidate.field}>{candidate.field} — {Math.round(candidate.score*100)}% confidence</option>)}</select></label><ul>{identification.dateCandidates.map(candidate=><li key={candidate.field}><strong>{candidate.field}</strong> — {candidate.evidence}</li>)}</ul></section>:null}
+    {identification?.dateCandidates.length>1?<section aria-label="Choose the Marketing analysis date"><h3>Choose the date field for Marketing analysis</h3><p>Several columns may represent dates. Select the one that should define the analysis timeline. This field mapping is saved with the prepared version; other date columns remain available for you to classify individually.</p><label>Analysis date<select aria-label="Analysis date field" value={identification.dateCandidates.find(candidate=>fieldChoices[candidate.field]==='TIME')?.field??''} disabled={!canAnalyze||confirming||confirmationLoading} onChange={event=>setFieldChoices(current=>({...current,...Object.fromEntries(identification.dateCandidates.map(candidate=>[candidate.field,candidate.field===event.target.value?'TIME':'']))}))} style={{display:'block',width:'100%',padding:8,marginTop:4}}><option value="">Choose a date field</option>{identification.dateCandidates.map(candidate=><option key={candidate.field} value={candidate.field}>{candidate.field} — {Math.round(candidate.score*100)}% confidence</option>)}</select></label><ul>{identification.dateCandidates.map(candidate=><li key={candidate.field}><strong>{candidate.field}</strong> — {candidate.evidence}</li>)}</ul></section>:null}
     {identification?.relationships.length?<details><summary>Related columns</summary><ul>{identification.relationships.map((relationship,index)=><li key={index}><strong>{relationship.from}</strong> {relationship.relation} <strong>{relationship.to}</strong> — {relationship.evidence}</li>)}</ul></details>:null}
     {identification?.grainKeys.length?<details><summary>What each row may represent</summary><ul>{identification.grainKeys.map((key,index)=><li key={index}><strong>{key.fields.join(' + ')}</strong> — distinct across all prepared rows · match certainty {Math.round(key.confidence*100)}%. {key.evidence}</li>)}</ul><p>These suggestions show which columns appear to identify records. Confirm their meaning before relying on them.</p></details>:null}
     <h3>Column meanings</h3>
