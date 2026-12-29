@@ -120,6 +120,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   marketingSpendDeduplicated:marketingInterpretation.spendAggregation.status==='SAFE'||marketingInterpretation.spendAggregation.status==='DEDUPLICATED',
   marketingDeduplicatedSpendGroups:marketingInterpretation.spendAggregation.deduplicatedGroups,
   marketingCurrencyField:marketingInterpretation.currency.field,
+  marketingFractionalConversions:marketingInterpretation.sourceMetadata.provider==='GOOGLE_ADS',
  };
  if(marketingInterpretation.spendAggregation.status==='DEDUPLICATED')warnings.push({code:'MARKETING_SPEND_DEDUPLICATED',message:marketingInterpretation.spendAggregation.evidence.join(' ')});
  if(marketingInterpretation.spendAggregation.status==='AMBIGUOUS')warnings.push({code:'MARKETING_SPEND_AMBIGUOUS',message:marketingInterpretation.spendAggregation.evidence.join(' ')});
