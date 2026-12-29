@@ -83,7 +83,9 @@ export type FinanceInterpretation={
  reportingPeriod:{dateFields:string[];primaryDateField:string|null;start:string|null;end:string|null;coverageDays:number|null;evidence:string};
  currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';evidence:string};
  repeatedDocumentTotals:{fields:string[];documentField:string|null;repeatedFields:string[];evidence:string[]};
- warnings:string[];notes:string[];
+ cancellation:{statusField:string|null;excludedStatuses:string[];excludedRows:number;evidence:string};
+ revenueBasis:{recordedField:string|null;recordedMatches:'GROSS'|'NET'|'UNKNOWN';taxShippingIncluded:boolean|null;evidence:string};
+ warnings:string[];notes:string;
 };
 export function interpretFinance(data:DashboardPreparedData,overrides:Record<string,FinanceFieldRole>={},overrideSources:Record<string,'AUTO'|'USER'>={}):FinanceInterpretation{
  let fields=identifyFinanceFields(data).map(field=>{
@@ -162,8 +164,27 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
    if(repeatedGroups.length){repeated.push(field.sourceField);repeatedEvidence.push(field.sourceField+' repeats an identical amount within '+repeatedGroups.length+' document group(s); summing every line could double-count document totals.');}
   }
  }
+ const statusFields=find('STATUS');
+ const cancellationCandidates=statusFields.map(field=>({field,values:[...new Set(data.rows.map(row=>present(row[field.sourceField])?String(row[field.sourceField]).trim().toLowerCase():'').filter(Boolean))]})).filter(item=>item.values.some(value=>/^(cancelled|canceled|void|voided|deleted|rejected)$/.test(value)));
+ const cancellationField=cancellationCandidates.length===1?cancellationCandidates[0].field.sourceField:null;
+ const excludedStatuses=cancellationField?cancellationCandidates[0].values.filter(value=>/^(cancelled|canceled|void|voided|deleted|rejected)$/.test(value)):[];
+ const excludedRows=cancellationField?data.rows.filter(row=>excludedStatuses.includes(String(row[cancellationField]??'').trim().toLowerCase())).length:0;
+ const cancellation:FinanceInterpretation['cancellation']={statusField:cancellationField,excludedStatuses,excludedRows,evidence:cancellationField?'Rows marked '+excludedStatuses.join(', ')+' are excluded from financial aggregations; refunded and returned statuses are not treated as cancellations.':statusFields.length?'Status values do not establish one unambiguous cancellation field.':'No status field was established for cancellation handling.'};
+ const recordedField=find('RECORDED_REVENUE')[0]?.sourceField??find('REVENUE')[0]?.sourceField??null;
+ const grossField=find('GROSS_REVENUE')[0]?.sourceField??find('GROSS')[0]?.sourceField??null;
+ const netField=find('NET_REVENUE')[0]?.sourceField??null;
+ const taxField=find('TAX')[0]?.sourceField??null,shippingField=find('SHIPPING')[0]?.sourceField??null;
+ const activeRows=cancellationField?data.rows.filter(row=>!excludedStatuses.includes(String(row[cancellationField]??'').trim().toLowerCase())):data.rows;
+ const close=(left:number,right:number)=>Math.abs(left-right)<=Math.max(0.01,Math.max(Math.abs(left),Math.abs(right))*0.000001);
+ const rowAmount=(row:DashboardRow,source:string|null)=>source&&numeric(row[source])?row[source] as number:null;
+ const matches=(left:(row:DashboardRow)=>number|null,right:(row:DashboardRow)=>number|null)=>activeRows.length>0&&activeRows.every(row=>{const a=left(row),b=right(row);return a!==null&&b!==null&&close(a,b);});
+ const recordedMatches:FinanceInterpretation['revenueBasis']['recordedMatches']=recordedField&&grossField&&matches(row=>rowAmount(row,recordedField),row=>rowAmount(row,grossField))?'GROSS':recordedField&&netField&&matches(row=>rowAmount(row,recordedField),row=>rowAmount(row,netField))?'NET':'UNKNOWN';
+ const taxShippingIncluded=recordedField&&netField&&(taxField||shippingField)?matches(row=>rowAmount(row,recordedField),row=>{const net=rowAmount(row,netField),tax=taxField?rowAmount(row,taxField):0,shipping=shippingField?rowAmount(row,shippingField):0;return net===null||tax===null||shipping===null?null:net+tax+shipping;}):null;
+ const revenueBasis:FinanceInterpretation['revenueBasis']={recordedField,recordedMatches,taxShippingIncluded,evidence:recordedMatches!=='UNKNOWN'?'Recorded revenue matches the directly identified '+recordedMatches.toLowerCase()+' revenue field on every active row.':taxShippingIncluded===true?'Recorded revenue matches net revenue plus tax and shipping on every active row.':'Recorded revenue inclusion is not established by complete row-level reconciliation; it remains a recorded amount without an assumed gross/net basis.'};
  const warnings:string[]=[];
  if(rowGrain.level==='UNKNOWN')warnings.push('Row grain could not be established from a complete unique key.');
+ if(cancellation.excludedRows)warnings.push(cancellation.excludedRows+' cancelled/voided rows are excluded from Finance totals.');
+ if(revenueBasis.recordedMatches==='UNKNOWN')warnings.push(revenueBasis.evidence);
  if(repeated.length)warnings.push('Repeated document-level monetary values were detected. Affected totals are withheld unless the source row relationship proves safe aggregation.');
  if(currency.mode==='MULTI')warnings.push('Multiple currencies are present. Financial totals must remain separated by currency.');
  if(!currency.field)warnings.push('No currency field was established; monetary totals are shown without an asserted currency.');
@@ -175,7 +196,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  if(!find('TAX').length)notes.push('No separate tax field was present; no tax adjustment was applied.');
  if(!find('SHIPPING').length)notes.push('No separate shipping field was present; no shipping adjustment was applied.');
  if((find('COST').length||find('TOTAL_COST').length||find('UNIT_COST').length)&&!find('COGS').length)notes.push('Recorded cost fields were recognized, but COGS was not separately established; they remain available as cost measures without being mislabeled as COGS.');
- return {version:1,fields,autoConfirmedMappings,confirmedMappings,rowGrain,transactionRelationships,reportingPeriod,currency,repeatedDocumentTotals:{fields:monetary.map(field=>field.sourceField),documentField,repeatedFields:repeated,evidence:repeatedEvidence},warnings,notes};
+ return {version:1,fields,autoConfirmedMappings,confirmedMappings,rowGrain,transactionRelationships,reportingPeriod,currency,repeatedDocumentTotals:{fields:monetary.map(field=>field.sourceField),documentField,repeatedFields:repeated,evidence:repeatedEvidence},cancellation,revenueBasis,warnings,notes};
 }
 export function correctFinanceField(fields:FinanceFieldInterpretation[],sourceField:string,role:FinanceFieldRole|null):FinanceFieldInterpretation[]{
  if(!fields.some(field=>field.sourceField===sourceField))throw new Error('FINANCE_FIELD_NOT_FOUND');
