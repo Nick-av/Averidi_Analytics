@@ -20,7 +20,8 @@ export async function getFinanceDatasetInterpretation(actor:VerifiedDashboardAct
  const prepared=await loadPreparedDatasetVersion({dataset:{id:dataset.id,workspaceId:dataset.workspaceId},version,preserveTextFields});
  const configuration=readFinanceConfiguration((await dashboardDb.dashboardDatasetVersion.findUnique({where:{id:version.id},select:{semantics:true}}))?.semantics);
  const saved=configuration.versionId===version.id&&Array.isArray(configuration.confirmedMappings)?configuration.confirmedMappings:[];
- const overrides:Record<string,FinanceFieldRole>={};\n const overrideSources:Record<string,'AUTO'|'USER'>={};
+ const overrides:Record<string,FinanceFieldRole>={};
+ const overrideSources:Record<string,'AUTO'|'USER'>={};
  for(const item of saved){
   if(!item||typeof item!=='object'||Array.isArray(item))continue;
   const mapping=item as Record<string,unknown>;
