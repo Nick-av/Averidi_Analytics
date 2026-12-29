@@ -34,7 +34,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const field=(...concepts:string[])=>{for(const concept of concepts){const found=uniqueField(mappings,names,[concept]);if(found)return found;}return null;};
  const currencyField=field('CURRENCY');
  const currencyRawValues=currencyField?[...new Set(prepared.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():''))]:[];
- const ambiguousCurrencyCandidates=interpreted.fields.filter(item=>!item.role&&item.alternatives.includes('CURRENCY')&&item.confidence>=0.68);
+ const ambiguousCurrencyCandidates=interpreted.fields.filter(item=>(!item.role||item.role==='IGNORE')&&item.alternatives.includes('CURRENCY')&&item.confidence>=0.68);
  const ambiguousCurrencyMapping=mappings.filter(mapping=>mapping.canonicalConcept==='CURRENCY'&&mapping.role!=='IGNORE').length>1||ambiguousCurrencyCandidates.length>0;
  const groups=currencyField
   ?currencyRawValues.filter(Boolean).map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:prepared.rows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
@@ -65,7 +65,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const notes=[...interpreted.warnings.filter(warning=>!(warning.startsWith('No currency field was established')&&rules.currencyMode==='SINGLE'&&Boolean(rules.currency))),...interpreted.notes,...repeatedNotes];
  if(currencyRawValues.length>1)notes.push('Currency totals are presented separately; amounts in different currencies are never added together.');
  if(currencyField&&currencyRawValues.includes(''))notes.push('Rows with missing currency values are excluded from monetary totals rather than combined with a known or unknown currency group.');
- if(!currencyField&&ambiguousCurrencyMapping)notes.push('One or more source fields may contain currency values, but the currency mapping is ambiguous; monetary totals are withheld rather than combined.');
+ if(!currencyField&&ambiguousCurrencyMapping)notes.push('A currency-like source field is unresolved or explicitly excluded; monetary totals are withheld rather than combined.');
  if(rules.currencyMode==='MULTI'&&!currencyField)notes.push('Multiple currencies were declared in saved dataset metadata, but no usable currency field is mapped; monetary totals are withheld rather than combined.');
  if(qualityStatus==='FAIL')notes.push('Shared dataset checks reported a quality issue. Finance applies field- and measure-specific safeguards so an unrelated issue does not suppress every financial measure.');
  if(unresolvedDuplicateRows)notes.push('Unresolved duplicate source rows remain. Additive financial totals are withheld because the affected rows cannot be safely distinguished.');
@@ -133,7 +133,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   emit('PROFIT',profit,[profitRevenue?.field,totalCost?.field],profit!==null?'':'Profit using recorded costs requires a supported revenue measure and total cost.');
  }
  if(!selectedGroups.length){
-  const unavailableReason=ambiguousCurrencyMapping?'Currency field mapping is ambiguous; monetary totals are withheld rather than combined.':rules.currencyMode==='MULTI'&&!currencyField?'Multiple currencies are declared but no usable currency field is mapped; monetary totals are withheld.':currencyField&&currencyRawValues.length>0&&currencyRawValues.every(value=>!value)?'All rows have missing currency values; monetary totals are withheld.':'No rows match the selected filters.';
+  const unavailableReason=ambiguousCurrencyMapping?'Currency field mapping is unresolved or excluded; monetary totals are withheld rather than combined.':rules.currencyMode==='MULTI'&&!currencyField?'Multiple currencies are declared but no usable currency field is mapped; monetary totals are withheld.':currencyField&&currencyRawValues.length>0&&currencyRawValues.every(value=>!value)?'All rows have missing currency values; monetary totals are withheld.':'No rows match the selected filters.';
   for(const definition of FINANCE_METRIC_DEFINITIONS)outcomes.push({key:definition.key,status:'UNAVAILABLE',value:null,reason:unavailableReason,definition,lineage:{datasetVersionId:versionId,fields:[],rowCount:0,period:null,currency:null,definitionVersion:'finance-independent-v2',filters},evidence:[],warnings:notes});
  }
  return outcomes;
