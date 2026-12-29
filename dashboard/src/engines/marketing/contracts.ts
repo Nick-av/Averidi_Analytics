@@ -37,6 +37,7 @@ export const MARKETING_METRICS=[
  {key:'MARKETING_CONVERSION_RATE',label:'Conversion rate'},
  {key:'MARKETING_ROAS',label:'Return on ad spend (ROAS)'},
  {key:'MARKETING_ROI',label:'Revenue-based return on investment'},
+ {key:'MARKETING_CAC',label:'Customer acquisition cost (CAC)'},
 ] as const;
 /** Marketing metric policy contains only version-bound neutral settings; attribution is inferred from source evidence. */
 export const marketingMetricRulesSchema = metricRulesBaseSchema.pick({versionId:true,timezone:true,units:true}).strip();
