@@ -84,7 +84,7 @@ export type FinanceInterpretation={
  currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';evidence:string};
  repeatedDocumentTotals:{fields:string[];documentField:string|null;repeatedFields:string[];evidence:string[]};
  cancellation:{statusField:string|null;excludedStatuses:string[];excludedRows:number;evidence:string};
- revenueBasis:{recordedField:string|null;recordedMatches:'GROSS'|'NET'|'UNKNOWN';discountsAligned:boolean|null;refundsAligned:boolean|null;returnsAligned:boolean|null;taxAligned:boolean|null;shippingAligned:boolean|null;taxIncluded:boolean|null;shippingIncluded:boolean|null;taxShippingIncluded:boolean|null;evidence:string};
+ revenueBasis:{recordedField:string|null;recordedMatches:'GROSS'|'NET'|'UNKNOWN';discountsAligned:boolean|null;refundsAligned:boolean|null;refundRelationshipEvidence:string;returnsAligned:boolean|null;returnAmountAligned:boolean|null;returnQuantityAligned:boolean|null;taxAligned:boolean|null;shippingAligned:boolean|null;taxIncluded:boolean|null;shippingIncluded:boolean|null;taxShippingIncluded:boolean|null;evidence:string};
  warnings:string[];notes:string[];
 };
 export function interpretFinance(data:DashboardPreparedData,overrides:Record<string,FinanceFieldRole>={},overrideSources:Record<string,'AUTO'|'USER'>={}):FinanceInterpretation{
@@ -182,8 +182,18 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const rowGrainEstablished=rowGrain.level!=='UNKNOWN';
  const alignedOnRowGrain=(source:string|null)=>Boolean(source&&rowGrainEstablished&&activeRows.length&&activeRows.every(row=>rowAmount(row,source)!==null));
  const discountsAligned=discountField?alignedOnRowGrain(discountField):null;
- const refundsAligned=refundField?alignedOnRowGrain(refundField):null;
- const returnsAligned=find('RETURN_AMOUNT').length||find('RETURN_QUANTITY').length?Boolean(rowGrainEstablished&&activeRows.length&&activeRows.every(row=>(!find('RETURN_AMOUNT')[0]||rowAmount(row,find('RETURN_AMOUNT')[0].sourceField)!==null)&&(!find('RETURN_QUANTITY')[0]||rowAmount(row,find('RETURN_QUANTITY')[0].sourceField)!==null))):null;
+ const documentTransactionLinks=transactionRelationships.filter(link=>{
+  const parentRole=fields.find(field=>field.sourceField===link.parentField)?.role;
+  const childRole=fields.find(field=>field.sourceField===link.childField)?.role;
+  return (parentRole==='ORDER'||parentRole==='INVOICE')&&childRole==='TRANSACTION';
+ });
+ const ambiguousRefundLink=documentTransactionLinks.some(link=>link.relationship==='UNKNOWN'||link.relationship==='MANY_TO_ONE'||link.relationship==='MANY_TO_MANY');
+ const refundsAligned=refundField?Boolean(alignedOnRowGrain(refundField)&&!ambiguousRefundLink):null;
+ const refundRelationshipEvidence=!refundField?'No separate refund field was identified.':ambiguousRefundLink?'Refund and document transaction identifiers have incomplete or ambiguous relationships; refunds remain separate and are not applied to revenue.':documentTransactionLinks.length?'Refund values align to the inferred row grain and the document-to-transaction relationship is '+[...new Set(documentTransactionLinks.map(link=>link.relationship))].join(', ')+'.':refundsAligned?'Refund values are complete at the inferred unique financial row grain; no separate document-to-transaction key was present.':'Refund values do not align completely to an established financial row grain.';
+ const returnAmountField=find('RETURN_AMOUNT')[0]?.sourceField??null,returnQuantityField=find('RETURN_QUANTITY')[0]?.sourceField??null;
+ const returnAmountAligned=returnAmountField?alignedOnRowGrain(returnAmountField):null;
+ const returnQuantityAligned=returnQuantityField?alignedOnRowGrain(returnQuantityField):null;
+ const returnsAligned=returnAmountAligned===true||returnQuantityAligned===true?true:returnAmountAligned===false||returnQuantityAligned===false?false:null;
  const taxAligned=taxField?alignedOnRowGrain(taxField):null;
  const shippingAligned=shippingField?alignedOnRowGrain(shippingField):null;
  const adjustmentFields=[...(discountsAligned===true&&discountField?[discountField]:[]),...(refundsAligned===true&&refundField?[refundField]:[])];
@@ -221,7 +231,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const shippingIncluded: boolean|null=shippingHasAmount?(matchesWithShipping||matchesWithBoth?true:matchesNetOnly||matchesWithTax?false:null):null;
  const taxShippingIncluded: boolean|null=taxIncluded===true||shippingIncluded===true?true:taxIncluded===false&&shippingIncluded===false?false:null;
  const revenueBasisEvidence=[recordedMatches!=='UNKNOWN'?'Recorded revenue matches the directly identified '+recordedMatches.toLowerCase()+' revenue basis on every active row.':'Recorded revenue gross/net basis is not established by complete row-level reconciliation.',taxIncluded===true?'Recorded revenue includes separately recorded tax.':taxIncluded===false?'Recorded revenue excludes separately recorded tax.':'Tax inclusion is not established.',shippingIncluded===true?'Recorded revenue includes separately recorded shipping.':shippingIncluded===false?'Recorded revenue excludes separately recorded shipping.':'Shipping inclusion is not established.'].join(' ');
- const revenueBasis:FinanceInterpretation['revenueBasis']={recordedField,recordedMatches,discountsAligned,refundsAligned,returnsAligned,taxAligned,shippingAligned,taxIncluded,shippingIncluded,taxShippingIncluded,evidence:revenueBasisEvidence};
+ const revenueBasis:FinanceInterpretation['revenueBasis']={recordedField,recordedMatches,discountsAligned,refundsAligned,refundRelationshipEvidence,returnsAligned,returnAmountAligned,returnQuantityAligned,taxAligned,shippingAligned,taxIncluded,shippingIncluded,taxShippingIncluded,evidence:revenueBasisEvidence};
  const warnings:string[]=[];
  if(rowGrain.level==='UNKNOWN')warnings.push('Row grain could not be established from a complete unique key.');
  if(cancellation.excludedRows)warnings.push(cancellation.excludedRows+' cancelled/voided/deleted rows are excluded from Finance totals.');
@@ -233,7 +243,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  if(rowGrain.level!=='UNKNOWN')notes.push(rowGrain.evidence);
  if(currency.field)notes.push(currency.evidence);
  if(!find('REFUND').length)notes.push('No separate refund field was present; no refund adjustment was applied.');
- else if(refundsAligned!==true)notes.push('Refund values are present but are not complete at the inferred financial row grain; they remain a separate refund measure and are not used to adjust revenue.');
+ else if(refundsAligned!==true)notes.push(refundRelationshipEvidence);
  if(!find('DISCOUNT').length)notes.push('No separate discount field was present; no discount adjustment was applied.');
  else if(discountsAligned!==true)notes.push('Discount values are present but are not complete at the inferred financial row grain; they remain a separate discount measure and are not used to adjust revenue.');
  if(!find('TAX').length)notes.push('No separate tax field was present; no tax adjustment was applied.');
