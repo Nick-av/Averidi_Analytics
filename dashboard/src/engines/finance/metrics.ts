@@ -33,7 +33,6 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const field=(...concepts:string[])=>{for(const concept of concepts){const found=uniqueField(mappings,names,[concept]);if(found)return found;}return null;};
  const currencyField=field('CURRENCY');
  const currencyRawValues=currencyField?[...new Set(prepared.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():''))]:[];
- const currencyValues=currencyRawValues.filter(value=>/^[A-Z]{3}$/.test(value));
  const groups=currencyField
   ?currencyRawValues.map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:prepared.rows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
   :rules.currencyMode==='MULTI'?[]:[{currency:typeof rules.currency==='string'&&rules.currency?rules.currency:null,currencyRaw:null,rows:prepared.rows}];
@@ -73,15 +72,17 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const tax=sum(['TAX']),shipping=sum(['SHIPPING']);
   const cogs=sum(['COGS']),operating=sum(['OPERATING_EXPENSE']),otherCost=sum(['OTHER_COST']);
   const costDirect=sum(['COST']);
-  const grossDerived= !grossDirect&&netDirect&&discount&&refund&&netDirect.value!==null&&discount.value!==null&&refund.value!==null
+  const grossDerived= (!grossDirect||grossDirect.value===null)&&netDirect&&discount&&refund&&netDirect.value!==null&&discount.value!==null&&refund.value!==null
    ?{field:[netDirect.field,discount.field,refund.field].join(', '),value:netDirect.value+discount.value+refund.value}:null;
-  const grossRevenue=grossDirect??grossDerived;
-  const netDerived=!netDirect&&grossDirect&&discount&&refund&&grossDirect.value!==null&&discount.value!==null&&refund.value!==null
+  const grossRevenue=grossDirect?.value!==null&&grossDirect?grossDirect:grossDerived;
+  const netDerived=(!netDirect||netDirect.value===null)&&grossDirect&&discount&&refund&&grossDirect.value!==null&&discount.value!==null&&refund.value!==null
    ?{field:[grossDirect.field,discount.field,refund.field].join(', '),value:grossDirect.value-discount.value-refund.value}:null;
-  const netRevenue=netDirect??netDerived;
+  const netRevenue=netDirect?.value!==null&&netDirect?netDirect:netDerived;
   const costParts=[cogs,operating,otherCost].filter((part):part is {field:string;value:number|null}=>Boolean(part));
-  const totalCost=costDirect??(costParts.length&&costParts.every(part=>part.value!==null)
-   ?{field:costParts.map(part=>part.field).join(', '),value:costParts.reduce((total,part)=>total+(part.value??0),0)}:null);
+  const presentCostFields=['COGS','OPERATING_EXPENSE','OTHER_COST'].map(concept=>field(concept)).filter((source):source is string=>Boolean(source));
+  const totalCostFromCategories=presentCostFields.length>0&&costParts.length===presentCostFields.length&&costParts.every(part=>part.value!==null)
+   ?{field:costParts.map(part=>part.field).join(', '),value:costParts.reduce((total,part)=>total+(part.value??0),0)}:null;
+  const totalCost=costDirect?.value!==null&&costDirect?costDirect:totalCostFromCategories;
   const revenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:grossRevenue;
   const dateFilter=filters.find(filter=>filter.type==='DATE_RANGE');
   const period=dateFilter?.type==='DATE_RANGE'&&dateFilter.end?{start:dateFilter.value,end:dateFilter.end}:null;
