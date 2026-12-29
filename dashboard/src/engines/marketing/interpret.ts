@@ -11,8 +11,8 @@ const canonicalConcept=(concept:MarketingConcept):MarketingConcept|null=>support
 /** Domain-specific interpretation of the prepared Marketing version; it never changes Studio's data. */
 export function interpretMarketing(data:DashboardPreparedData,overrides:Record<string,MarketingConcept>={}):MarketingInterpretation{
  const sourceApiVersions=[...new Set(data.rows.map(row=>typeof row.source_api_version==='string'?row.source_api_version.trim():'' ).filter(Boolean))];
- const hasGoogleAds=sourceApiVersions.some(value=>/^google-ads-/i.test(value));
- const hasGa4=sourceApiVersions.some(value=>/^analytics-data-/i.test(value));
+ const hasGoogleAds=data.rows.length>0&&data.rows.every(row=>typeof row.source_api_version==='string'&&/^google-ads-/i.test(row.source_api_version));
+ const hasGa4=data.rows.length>0&&data.rows.every(row=>typeof row.source_api_version==='string'&&/^analytics-data-/i.test(row.source_api_version));
  const sourceProvider:MarketingInterpretation['sourceMetadata']['provider']=hasGoogleAds&&!hasGa4?'GOOGLE_ADS':hasGa4&&!hasGoogleAds?'GOOGLE_ANALYTICS':'UNKNOWN';
  const sourceColumns=new Set(data.columns.map(column=>column.name));
  const sourceOverrides:Record<string,MarketingConcept>={};
@@ -54,7 +54,7 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  }
  const currencyField=fields.find(field=>field.concept==='CURRENCY'&&recognized.has(field.name))?.name??null;
  const currencyValues=currencyField?[...new Set(data.rows.map(row=>String(row[currencyField]??'').trim().toUpperCase()).filter(Boolean))]:[...new Set(fields.filter(field=>['MARKETING_SPEND','ATTRIBUTED_REVENUE','REVENUE','COST'].includes(field.concept)).flatMap(field=>[...field.name.toUpperCase().matchAll(/(?:^|[_\s-])(USD|EUR|GBP|JPY|CAD|AUD|NZD|CHF|CNY|INR|SGD|HKD)(?=$|[_\s-])/g)].map(match=>match[1])))];
- const currencyMode:MarketingInterpretation['currency']['mode']=currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED';
+ const currencyMode:MarketingInterpretation['currency']['mode']=currencyValues.length>1?'MULTI':currencyValues.length===1&&/^[A-Z]{3}$/.test(currencyValues[0])?'SINGLE':'UNSPECIFIED';
  const conversionGrainField=fields.find(field=>field.concept==='IDENTIFIER'&&/conversion|event/i.test(field.name)&&field.unique&&recognized.has(field.name));
  const campaignGrainField=fields.find(field=>field.concept==='CAMPAIGN'&&recognized.has(field.name));
  const dateGrainField=fields.find(field=>field.concept==='TIME'&&recognized.has(field.name));
