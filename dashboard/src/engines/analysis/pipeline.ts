@@ -200,6 +200,8 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const explicitMarketingFields=new Set(confirmation.confirmedMappings.map(mapping=>mapping.sourceField));
  const automaticMarketingMappings=marketingInterpretation.confirmedMappings.filter(mapping=>!explicitMarketingFields.has(mapping.sourceField)).map(mapping=>({...mapping,status:'CONFIRMED' as const,role:isMeasureConcept(mapping.canonicalConcept)?'MEASURE' as const:'DIMENSION' as const}));
  const marketingMappings=[...automaticMarketingMappings,...mappings];
+ const automaticMarketingDimensions=marketingInterpretation.confirmedMappings.filter(mapping=>isDimensionConcept(mapping.canonicalConcept)&&!explicitMarketingFields.has(mapping.sourceField)).map(mapping=>({field:mapping.sourceField,concept:mapping.canonicalConcept,role:mapping.canonicalConcept==='TIME'?'DATE' as const:'DIMENSION' as const}));
+ const marketingDimensions=[...automaticMarketingDimensions,...dims];
  if(scope==='MARKETING'){
  if(marketingInterpretation.sourceMetadata.provider!=='UNKNOWN')warnings.push({code:'MARKETING_SOURCE_METADATA',message:marketingInterpretation.sourceMetadata.evidence.join(' ')});
  if(marketingInterpretation.attribution.sourceReported)warnings.push({code:'MARKETING_SOURCE_ATTRIBUTION',message:marketingInterpretation.attribution.evidence.join(' ')});
@@ -249,7 +251,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
     return [metric.key+(currencyKey?'_'+currencyKey:''),{current:currentValue,previous:previousValue,...(currentValue!==null&&previousValue!==null?metricComparison(currentValue,previousValue):{absolute:null,percentage:null})}];
    }));
   }
-  return {engineVersion:MARKETING_ANALYSIS_ENGINE_VERSION,quality,outcomes,notes:collectDomainDatasetNotes(outcomes,warnings),dimensions:dims,comparison,...(periods?{comparisonPeriods:periods}:{})};
+  return {engineVersion:MARKETING_ANALYSIS_ENGINE_VERSION,quality,outcomes,notes:collectDomainDatasetNotes(outcomes,warnings),dimensions:marketingDimensions,comparison,...(periods?{comparisonPeriods:periods}:{})};
  }
  const inventory=calculateDashboardInventoryMetrics(salesMetricsContext,rules as import('../sales/metric-rules').SalesMetricRules);
  const totalFilters=filters.filter(f=>!mappings.some(m=>m.sourceField===f.field&&m.canonicalConcept==='PRODUCT'));
