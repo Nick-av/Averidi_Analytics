@@ -45,12 +45,14 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const groups=currencyField
   ?currencyRawValues.map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:prepared.rows.filter(row=>(present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'')===currencyRaw)}))
   :[{currency:typeof rules.currency==='string'&&rules.currency?rules.currency:null,currencyRaw:null,rows:prepared.rows}];
- const unresolvedDuplicateRows=prepared.duplicateCount>0&&(!prepared.duplicateResolution||prepared.duplicateResolution.unresolved>0);
+ const unresolvedDuplicateRows=Boolean(prepared.duplicateResolution?.unresolved)||(prepared.duplicateCount>0&&!prepared.duplicateResolution);
  const duplicateAffectedFields=new Set<string>();
  if(unresolvedDuplicateRows){
+  const unresolvedDecisions=(prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED');
+  if(!unresolvedDecisions.length)for(const column of prepared.columns)if(column.dataType==='NUMBER')duplicateAffectedFields.add(column.name);
   const provenance=prepared.profile.provenance as {preparedSourceRowIndexes?:number[]}|undefined;
   const preparedIndexBySource=new Map((provenance?.preparedSourceRowIndexes??[]).map((sourceIndex,index)=>[sourceIndex,index]));
-  for(const decision of (prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED')){
+  for(const decision of unresolvedDecisions){
    const sourceRow=prepared.rawRows[decision.sourceRowIndex];if(!sourceRow)continue;
    let affectedSourceIndexes=[decision.sourceRowIndex];
    if(decision.identityField&&present(sourceRow[decision.identityField])){
