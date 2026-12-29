@@ -213,7 +213,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
 
 
  const outcomes=analysis?.outcomes??[];
- const primaryReady=outcomes.some(item=>['RECORDED_REVENUE','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COGS','PROFIT'].includes(item.key)&&item.status==='READY'&&typeof item.value==='number'&&Number.isFinite(item.value));
+ const primaryReady=outcomes.some(item=>['RECORDED_REVENUE','REVENUE','GROSS_REVENUE','NET_REVENUE','DISCOUNTS','REFUNDS','RETURNS','TAX','SHIPPING','COST','TOTAL_COST','COGS','OPERATING_EXPENSES','PROFIT','GROSS_PROFIT','GROSS_MARGIN','OPERATING_PROFIT'].includes(item.key)&&item.status==='READY'&&typeof item.value==='number'&&Number.isFinite(item.value));
  const financeReady=primaryReady;
  return <DashboardSetupFrame title="Finance dashboard" description="Finance interprets prepared data automatically and reports each supported financial measure independently." objective="Finance" journeyStage={job?.result?.viewId?'DASHBOARD_READY':busy||confirmed||analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
   <DashboardPreparationProgress
