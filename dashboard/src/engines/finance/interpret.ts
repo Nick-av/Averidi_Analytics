@@ -57,14 +57,14 @@ const financeCurrencyNameCodes:Record<string,string>={
 export function normalizeFinanceCurrencyCode(value:unknown):string|null{
  if(!present(value))return null;
  const raw=String(value).normalize('NFKC').trim().toUpperCase();
- const code=raw.match(/^(?:([A-Z]{3})|.*\\(([A-Z]{3})\\))$/);
+ const code=raw.match(/^(?:([A-Z]{3})|.*\(([A-Z]{3})\))$/);
  const candidate=code?.[1]??code?.[2];
  if(candidate&&financeCurrencyCodes.has(candidate))return candidate;
  const key=normalize(raw);
  if(financeCurrencyNameCodes[key])return financeCurrencyNameCodes[key];
  const prefixed=key.match(/^(?:us|u s|united states) dollar(?:s)?$/);
  if(prefixed)return 'USD';
- const regional=raw.match(/^(US|CA|AU|NZ|HK|SG)\\s*\\$/);
+ const regional=raw.match(/^(US|CA|AU|NZ|HK|SG)\s*\$/);
  if(regional)return ({US:'USD',CA:'CAD',AU:'AUD',NZ:'NZD',HK:'HKD',SG:'SGD'} as Record<string,string>)[regional[1]];
  return null;
 }
