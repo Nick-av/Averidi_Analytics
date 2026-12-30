@@ -251,11 +251,13 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
   const states=new Set(adjustmentInclusionMatches.map(included=>included.has(source)));
   return states.size===1?[...states][0]:null;
  };
- const discountIncluded=inclusionFor(discountField,discountsAligned),refundIncluded=inclusionFor(refundField,refundsAligned);
  const inclusionStates=adjustmentFields.map(source=>inclusionFor(source,source===discountField?discountsAligned:refundsAligned));
  const allAdjustmentsIncluded=inclusionStates.length>0&&inclusionStates.every(value=>value===true);
  const noAdjustmentsIncluded=inclusionStates.length>0&&inclusionStates.every(value=>value===false);
  const recordedMatches:FinanceInterpretation['revenueBasis']['recordedMatches']=matchesGross&&matchesNet?'UNKNOWN':allAdjustmentsIncluded?'NET':noAdjustmentsIncluded?'GROSS':matchesGross?'GROSS':matchesNet?'NET':'UNKNOWN';
+ const inclusionFromEstablishedBasis=(aligned:boolean|null)=>aligned===true&&recordedMatches!=='UNKNOWN'?recordedMatches==='NET':null;
+ const discountIncluded=discountsAligned===true?(inclusionFor(discountField,discountsAligned)??inclusionFromEstablishedBasis(discountsAligned)):null;
+ const refundIncluded=refundsAligned===true?(inclusionFor(refundField,refundsAligned)??inclusionFromEstablishedBasis(refundsAligned)):null;
  const taxShippingComplete=Boolean(recordedField&&(netField||grossField&&adjustmentsComplete)&&(taxField||shippingField)&&activeRows.length&&activeRows.every(row=>rowAmount(row,recordedField)!==null&&netAmount(row)!==null)&&(!taxField||taxAligned===true)&&(!shippingField||shippingAligned===true));
  const taxHasAmount=Boolean(taxField&&activeRows.some(row=>rowAmount(row,taxField)!==null&&rowAmount(row,taxField)!==0));
  const shippingHasAmount=Boolean(shippingField&&activeRows.some(row=>rowAmount(row,shippingField)!==null&&rowAmount(row,shippingField)!==0));
