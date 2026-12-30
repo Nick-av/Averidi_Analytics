@@ -18,6 +18,7 @@ import DashboardCanvas from '../../../../components/studio/DashboardCanvas';
 import {DASHBOARD_TEMPLATES,type DashboardTemplateKey,type DashboardConfig,type DashboardWidget} from '../../../../engines/generation/dashboard-templates';
 import DashboardSetupFrame from '../../../../components/studio/DashboardSetupFrame';
 import StudioNavigation from '../../../../components/studio/StudioNavigation';
+import StudioObjectiveCard from '../../../../components/studio/StudioObjectiveCard';
 import type {DashboardJourneyStage} from '../../../../components/studio/dashboard-journey-contracts';
 import DashboardDataPreview from '../../../../components/studio/DashboardDataPreview';
 import {datasetRequestId} from '../../../../engines/sales/upload-intent';
@@ -617,9 +618,7 @@ export default function DashboardStudioPage() {
     <section aria-label="Choose dashboard type" style={{marginTop:24,padding:20,border:'1px solid #ccd4de',borderRadius:12}}>
       <h2>Choose your dashboard</h2>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:12}}>
-        {OFFERED_TEMPLATES.map(template=><button key={template.key} type="button" aria-pressed={selectedTemplate===template.key} disabled={uploadBusy||!!processingUpload||!!processingConnector||connectorBusy} onClick={()=>{setReadyUpload(null);setUploadDatasetId("");setUploadViewId("");registrationRequestId.current="";setUploadMode("REPLACE");setRecordIdentityField("");setSelectedTemplate(template.key);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');if(template.key==='SALES')url.searchParams.set('sales','1');else url.searchParams.set('auto',template.key);window.history.replaceState(null,'',url);}} style={{padding:16,textAlign:'left',border:selectedTemplate===template.key?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:selectedTemplate===template.key?'#eef5fc':'transparent',color:'inherit',cursor:'pointer'}}>
-          <strong>{template.name}</strong>
-        </button>)}
+        {OFFERED_TEMPLATES.map(template=><StudioObjectiveCard key={template.key} objective={template.key} title={template.name} selected={selectedTemplate===template.key} disabled={uploadBusy||!!processingUpload||!!processingConnector||connectorBusy} onSelect={()=>{setReadyUpload(null);setUploadDatasetId("");setUploadViewId("");registrationRequestId.current="";setUploadMode("REPLACE");setRecordIdentityField("");setSelectedTemplate(template.key);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');if(template.key==='SALES')url.searchParams.set('sales','1');else url.searchParams.set('auto',template.key);window.history.replaceState(null,'',url);}}/>)}
       </div>
       {selectedTemplate?<p role="status">Selected: {DASHBOARD_TEMPLATES.find(t=>t.key===selectedTemplate)?.name}. Add your data below to continue.</p>:null}
     </section>
