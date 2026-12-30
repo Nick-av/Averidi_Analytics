@@ -167,7 +167,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const refundField=find('REFUND')[0]?.sourceField??null;
  const refundParentReference=identifyFinanceRefundParentReference(data.columns.map(column=>column.name));
  const refundParentDocumentField=refundParentReference?find(refundParentReference.documentRole)[0]?.sourceField??null:null;
- const refundCancelled=(value:unknown)=>{const status=String(value??'').trim().toLowerCase();return /(?:^|[\\s:_-])(cancelled|canceled|void|voided|deleted)(?:$|[\\s:_-])/.test(status)&&!/(?:^|[\\s:_-])not[\\s:_-]+(?:cancelled|canceled|void|voided|deleted)(?:$|[\\s:_-])/.test(status);};
+ const refundCancelled=(value:unknown)=>{const status=String(value??'').trim().toLowerCase();return /(?:^|[\s:_-])(cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(status)&&!/(?:^|[\s:_-])not[\s:_-]+(?:cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(status);};
  const refundStatusFields=fields.filter(field=>field.role==='STATUS'&&!/(shipping|shipment|fulfillment|delivery|dispatch|customer|product|subscription|employee|refund|return)/i.test(field.sourceField)).map(field=>field.sourceField);
  const refundRowsForLink=data.rows.filter(row=>!refundStatusFields.some(source=>refundCancelled(row[source])));
  const refundBaseCandidates=[find('RECORDED_REVENUE')[0]?.sourceField,find('REVENUE')[0]?.sourceField,find('GROSS_REVENUE')[0]?.sourceField,find('GROSS')[0]?.sourceField,find('NET_REVENUE')[0]?.sourceField].filter((source):source is string=>Boolean(source));
