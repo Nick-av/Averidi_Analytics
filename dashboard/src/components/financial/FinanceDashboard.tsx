@@ -117,18 +117,20 @@ export default function FinanceDashboard({ data, title, locale = 'en-US', loadin
         <DashboardLayoutGrid>
           {kpiWidgets.length ? <h3 style={{ gridColumn: '1 / -1' }}>Financial overview</h3> : null}
           {FINANCE_METRICS.flatMap(metric => {
+            const widget = kpiWidgets.find(item => item.visible !== false && item.metricKey === metric.key);
+            if (!widget) return [];
             const matches = outcomes.filter(item => item.key === metric.key);
-            const widget = kpiWidgets.find(item => item.metricKey === metric.key);
-            if (!matches.length) return [<DashboardLayoutItem key={metric.key} widgetId={`finance-fixed-${metric.key}`}><FinanceMetricCard label={metric.label} locale={locale}/></DashboardLayoutItem>];
-            return matches.map((outcome, index) => {
-              const currencyLabelValue = outcome.lineage.currency ?? outcome.currencyLabel;
-              const currencyLabel = currencyLabelValue ? ` · ${currencyLabelValue}` : '';
-              const id = `finance-${metric.key}-${outcome.lineage.currency ?? 'unspecified'}-${index}`;
-              const useWidgetPlacement = Boolean(widget && index === 0);
-              return <DashboardLayoutItem key={id} widgetId={useWidgetPlacement ? widget!.id : id} page={useWidgetPlacement ? layoutPage : null}><FinanceMetricCard label={metric.label + currencyLabel} outcome={outcome} locale={locale} comparison={data.analysis.comparison?.[metric.key + ((outcome.lineage.currency ?? outcome.currencyLabel) ? '_' + (outcome.lineage.currency ?? outcome.currencyLabel) : '')]}/></DashboardLayoutItem>;
-            });
+            return [<DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}>
+              {matches.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, minWidth: 0 }}>
+                {matches.map((outcome, index) => {
+                  const currencyLabelValue = outcome.lineage.currency ?? outcome.currencyLabel;
+                  const currencyLabel = currencyLabelValue ? ` · ${currencyLabelValue}` : '';
+                  return <FinanceMetricCard key={`${metric.key}-${currencyLabelValue ?? 'unspecified'}-${index}`} label={metric.label + currencyLabel} outcome={outcome} locale={locale} comparison={data.analysis.comparison?.[metric.key + (currencyLabelValue ? '_' + currencyLabelValue : '')]}/>;
+                })}
+              </div> : <FinanceMetricCard label={widget.title || metric.label} locale={locale}/>}
+            </DashboardLayoutItem>];
           })}
-          {kpiWidgets.filter(widget => !FINANCE_METRICS.some(metric => metric.key === widget.metricKey)).map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><FinanceMetricCard label={widget.title} outcome={widget.outcome} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/></DashboardLayoutItem>)}
+          {kpiWidgets.filter(widget => widget.visible !== false && !FINANCE_METRICS.some(metric => metric.key === widget.metricKey)).map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><FinanceMetricCard label={widget.title} outcome={widget.outcome} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/></DashboardLayoutItem>)}
           {trends.length ? <h3 style={{ gridColumn: '1 / -1' }}>Financial trends</h3> : null}
           {trends.map(widget => <DashboardLayoutItem key={widget.id} widgetId={widget.id} page={layoutPage}><FinanceTrendPanel widget={widget} locale={locale} comparison={data.analysis.comparison?.[widget.metricKey]}/></DashboardLayoutItem>)}
           {breakdowns.length ? <h3 style={{ gridColumn: '1 / -1' }}>Financial breakdowns</h3> : null}
