@@ -6,7 +6,7 @@ const numeric=(value:unknown):value is number=>typeof value==='number'&&Number.i
 /**
  * Aggregates a measure by a verified document key without joining raw populations.
  * SINGLE_PER_DOCUMENT accepts exactly one populated amount per document.
- * SUM_DISTINCT_ROWS sums sparse adjustment entries only when a complete unique row key proves each entry is a distinct record.
+ * SUM_DISTINCT_ROWS sums sparse adjustment entries when a complete unique row key proves distinct records, or when the caller explicitly permits a population with exactly one row per document.
  */
 export function aggregateFinanceDocumentMeasure(
  rows:DashboardRow[],
