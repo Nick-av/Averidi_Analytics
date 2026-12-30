@@ -283,18 +283,30 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
   if(values.every(value=>value>=0)||values.every(value=>value<=0)){linkedAdjustmentFactors.set(source,values.every(value=>value<=0)?1:-1);return true;}
   return false;
  });
+ const linkedAdjustedMap=(base:Map<string,number>,included:Set<string>,subtract:boolean)=>{
+  const result=new Map<string,number>();
+  for(const [key,value] of base){
+   const effect=linkedAdjustmentFields.filter(source=>included.has(source)).reduce((total,source)=>total+(linkedAdjustmentMaps.get(source)?.get(key)??0)*(linkedAdjustmentFactors.get(source)??0),0);
+   result.set(key,value+(subtract?-effect:effect));
+  }
+  return result;
+ };
  const linkedAdjustmentInclusionMatches:Set<string>[]=[];
  if(linkedSignsSupported&&linkedRecorded){
   for(let mask=0;mask<(1<<linkedAdjustmentFields.length);mask++){
    const included=new Set(linkedAdjustmentFields.filter((_,index)=>(mask&(1<<index))!==0));
-   const grossMatch=Boolean(linkedGross&&financeDocumentMapsMatch(linkedRecorded,new Map([...linkedGross].map(([key,value])=>[key,value+linkedAdjustmentFields.filter(source=>included.has(source)).reduce((total,source)=>total+(linkedAdjustmentMaps.get(source)?.get(key)??0)*(linkedAdjustmentFactors.get(source)??0),0)])] as const)),close));
-   const netMatch=Boolean(linkedNet&&financeDocumentMapsMatch(linkedRecorded,new Map([...linkedNet].map(([key,value])=>[key,value-linkedAdjustmentFields.filter(source=>!included.has(source)).reduce((total,source)=>total+(linkedAdjustmentMaps.get(source)?.get(key)??0)*(linkedAdjustmentFactors.get(source)??0),0)])] as const)),close));
+   const excluded=new Set(linkedAdjustmentFields.filter(source=>!included.has(source)));
+   const grossMatch=Boolean(linkedGross&&financeDocumentMapsMatch(linkedRecorded,linkedAdjustedMap(linkedGross,included,false),close));
+   const netMatch=Boolean(linkedNet&&financeDocumentMapsMatch(linkedRecorded,linkedAdjustedMap(linkedNet,excluded,true),close));
    if(grossMatch||netMatch)linkedAdjustmentInclusionMatches.push(included);
   }
  }
  for(const included of linkedAdjustmentInclusionMatches)adjustmentInclusionMatches.push(included);
- const linkedMatchesGross=Boolean(linkedRecorded&&linkedGross&&linkedAdjustmentInclusionMatches.some(included=>financeDocumentMapsMatch(linkedRecorded,new Map([...linkedGross].map(([key,value])=>[key,value+linkedAdjustmentFields.filter(source=>included.has(source)).reduce((total,source)=>total+(linkedAdjustmentMaps.get(source)?.get(key)??0)*(linkedAdjustmentFactors.get(source)??0),0)])] as const)),close)));
- const linkedMatchesNet=Boolean(linkedRecorded&&linkedNet&&linkedAdjustmentInclusionMatches.some(included=>financeDocumentMapsMatch(linkedRecorded,new Map([...linkedNet].map(([key,value])=>[key,value-linkedAdjustmentFields.filter(source=>!included.has(source)).reduce((total,source)=>total+(linkedAdjustmentMaps.get(source)?.get(key)??0)*(linkedAdjustmentFactors.get(source)??0),0)])] as const)),close)));
+ const linkedMatchesGross=Boolean(linkedRecorded&&linkedGross&&linkedAdjustmentInclusionMatches.some(included=>financeDocumentMapsMatch(linkedRecorded,linkedAdjustedMap(linkedGross,included,false),close)));
+ const linkedMatchesNet=Boolean(linkedRecorded&&linkedNet&&linkedAdjustmentInclusionMatches.some(included=>{
+  const excluded=new Set(linkedAdjustmentFields.filter(source=>!included.has(source)));
+  return financeDocumentMapsMatch(linkedRecorded,linkedAdjustedMap(linkedNet,excluded,true),close);
+ }));
  const recordedMatches:FinanceInterpretation['revenueBasis']['recordedMatches']=matchesGross&&matchesNet||linkedMatchesGross&&linkedMatchesNet?'UNKNOWN':allAdjustmentsIncluded?'NET':noAdjustmentsIncluded?'GROSS':matchesGross||linkedMatchesGross?'GROSS':matchesNet||linkedMatchesNet?'NET':'UNKNOWN';
  const inclusionFromEstablishedBasis=(aligned:boolean|null)=>aligned===true&&recordedMatches!=='UNKNOWN'?recordedMatches==='NET':null;
  const discountIncluded=discountsAligned===true?(inclusionFor(discountField,discountsAligned)??inclusionFromEstablishedBasis(discountsAligned)):null;
