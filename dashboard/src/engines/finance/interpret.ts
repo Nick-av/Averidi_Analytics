@@ -360,7 +360,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const inclusionFromEstablishedBasis=(aligned:boolean|null)=>aligned===true&&recordedMatches!=='UNKNOWN'?recordedMatches==='NET':null;
  const discountIncluded=discountsAligned===true?(inclusionFor(discountField,discountsAligned)??inclusionFromEstablishedBasis(discountsAligned)):null;
  const refundIncluded=refundsAligned===true?(inclusionFor(refundField,refundsAligned)??inclusionFromEstablishedBasis(refundsAligned)):null;
- const returnAmountIncluded=returnAmountField?(returnAmountMatchesRefund?refundIncluded:returnAmountAdjustmentAligned===true?(inclusionFor(returnAmountField,returnAmountAligned)??inclusionFromEstablishedBasis(returnAmountAligned)):null):null;
+ const returnAmountIncluded=returnAmountField?(returnAmountMatchesRefund?refundIncluded:!refundField&&returnAmountAdjustmentAligned===true?(inclusionFor(returnAmountField,returnAmountAligned)??inclusionFromEstablishedBasis(returnAmountAligned)):null):null;
  const linkedTax=linkedAdjustmentMeasure(taxField),linkedShipping=linkedAdjustmentMeasure(shippingField);
  const linkedTaxNonzero=Boolean(linkedTax&&[...linkedTax.values()].some(value=>value!==0));
  const linkedShippingNonzero=Boolean(linkedShipping&&[...linkedShipping.values()].some(value=>value!==0));
