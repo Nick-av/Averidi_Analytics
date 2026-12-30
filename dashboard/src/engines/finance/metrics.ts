@@ -169,6 +169,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
      continue;
     }
     for(const keyField of documentFields){
+     if(!rows.length||!rows.every(row=>present(row[keyField])))continue;
      const byDocument=new Map<string,number[]>();
      for(const row of rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}
      const multiRowGroups=[...byDocument.values()].filter(values=>values.length>1);
