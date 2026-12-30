@@ -29,7 +29,7 @@ const aliases:Record<FinanceFieldRole,string[]>={
  GEOGRAPHY:['geography','location','country','region','state','province','city','territory','market'],
  STATUS:['status','order status','invoice status','payment status','transaction status','order state','invoice state','payment state','transaction state','fulfillment status'],
  REFUND:['refund','refund amount','refunded amount','refund total','refund value'],
- DISCOUNT:['discount','discount amount','discount total','discount value'],
+ DISCOUNT:['discount','discount amount','discount total','discount value','coupon amount','coupon value','promotion discount','promotion amount','promo discount','promo amount'],
  RETURN_AMOUNT:['return amount','returned amount','returns value','return value'],
  RETURN_QUANTITY:['return quantity','returned quantity','returned units','return qty'],
  TAX:['tax','tax amount','vat amount','sales tax','gst amount'],
@@ -185,7 +185,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const discountReferenceField=discountParentReference?.field??discountParentDocumentField;
  const discountBaseField=discountParentDocumentField?discountBaseCandidates.find(source=>data.rows.some(row=>present(row[discountParentDocumentField])&&numeric(row[source])))??null:null;
  const discountIdentityFields=discountField?financeDiscountIdentityFields(data.rows,discountField,data.columns.map(column=>column.name),rowGrain.level==='UNKNOWN'?[]:rowGrain.keyFields):null;
- const verifiedDiscountIdentity=Boolean(discountIdentityFields?.some(isFinanceDiscountSpecificIdentityField));
+ const verifiedDiscountIdentity=Boolean(discountIdentityFields);
  const discountRowsForLink=data.rows.filter(row=>!refundStatusFields.some(source=>refundCancelled(row[source])));
  const linkedOriginalDiscounts=discountField&&discountReferenceField&&discountParentDocumentField&&discountBaseField&&discountIdentityFields
   ?aggregateFinanceDiscountsToOriginalDocument(discountRowsForLink,discountParentDocumentField,discountBaseField,discountField,discountReferenceField,discountIdentityFields):null;
