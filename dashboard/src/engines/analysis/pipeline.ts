@@ -243,10 +243,13 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   }
   return [...affected];
  })();
- const marketingContext={...metricsContext,mappings:marketingMappings,duplicateAffectedFields:marketingDuplicateAffectedFields,timezone:marketingInterpretation.sourceMetadata.timezone??metricsContext.timezone,currency:marketingInterpretation.currency.field?null:marketingInterpretation.currency.values[0]??null,currencyMode:marketingInterpretation.currency.mode==='MULTI'?'MULTI':marketingInterpretation.currency.mode==='SINGLE'?'SINGLE':'UNSPECIFIED'};
+ const marketingTimezone=marketingInterpretation.sourceMetadata.timezone??metricsContext.timezone;
+ const marketingRows=scope==='MARKETING'?selectAnalysisRows(normalized.rows,marketingDimensions,marketingTimezone,filters):rows;
+ if(scope==='MARKETING')quality.selectedRows=marketingRows.length;
+ const marketingContext={...metricsContext,rows:marketingRows,mappings:marketingMappings,duplicateAffectedFields:marketingDuplicateAffectedFields,timezone:marketingTimezone,currency:marketingInterpretation.currency.field?null:marketingInterpretation.currency.values[0]??null,currencyMode:marketingInterpretation.currency.mode==='MULTI'?'MULTI':marketingInterpretation.currency.mode==='SINGLE'?'SINGLE':'UNSPECIFIED'};
  const marketing=calculateMarketingFromContract({versionId,context:marketingContext,policy:marketingPolicy,interpretation:marketingInterpretation});
  if(scope==='MARKETING'){
-  const outcomes=rows.length?marketing:marketing.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
+  const outcomes=marketingRows.length?marketing:marketing.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
   let comparison:Record<string,{current:number|null;previous:number|null;absolute:number|null;percentage:number|null}>|null=null;
   if(periods){
    const date=resolvedQuery.filters.find(filter=>filter.type==='DATE_RANGE')!;
