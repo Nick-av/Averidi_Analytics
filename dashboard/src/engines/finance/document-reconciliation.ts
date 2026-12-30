@@ -45,6 +45,64 @@ export function aggregateFinanceDocumentMeasure(
  return result;
 }
 
+
+export type FinanceRefundParentReference={field:string;documentRole:'ORDER'|'INVOICE'|'TRANSACTION'};
+
+/** Detect an explicit reference from a refund record back to its original business document. */
+export function identifyFinanceRefundParentReference(fields:readonly string[]):FinanceRefundParentReference|null{
+ const candidates=fields.flatMap(field=>{
+  const normalized=field.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
+  const match=normalized.match(/^(?:original|parent|source|related|refunded)\s+(order|invoice|transaction)\s+(?:id|number|no|reference)$/);
+  return match?[{field,documentRole:match[1].toUpperCase() as FinanceRefundParentReference['documentRole']}]:[];
+ });
+ return candidates.length===1?candidates[0]:null;
+}
+
+/** Prefer an established row key; otherwise require one unique refund-specific identifier. */
+export function financeRefundIdentityFields(rows:DashboardRow[],refundField:string,sourceFields:readonly string[],preferredFields:readonly string[]=[]):string[]|null{
+ const refundRows=rows.filter(row=>present(row[refundField]));
+ if(!refundRows.length)return null;
+ const unique=(fields:readonly string[])=>fields.length>0&&fields.every(field=>refundRows.every(row=>present(row[field])))&&new Set(refundRows.map(row=>JSON.stringify(fields.map(field=>row[field])))).size===refundRows.length;
+ if(unique(preferredFields))return [...preferredFields];
+ const candidates=sourceFields.filter(field=>{
+  const normalized=field.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
+  return /(?:refund|credit note|credit memo).*\b(?:id|number|no|reference|key)$/.test(normalized);
+ });
+ const verified=candidates.find(field=>unique([field]));
+ return verified?[verified]:null;
+}
+
+/**
+ * Links sparse refund records to the original document population using an explicit
+ * original-document reference. Multiple partial refunds are accepted only when each
+ * refund row has a complete, unique record identity and every parent reference resolves.
+ */
+export function aggregateFinanceRefundsToOriginalDocument(
+ rows:DashboardRow[],
+ documentField:string,
+ baseMeasureField:string,
+ refundField:string,
+ originalReferenceField:string,
+ refundIdentityFields:string[]
+):Map<string,number>|null{
+ if(!rows.length||!documentField||!baseMeasureField||!refundField||!originalReferenceField||!refundIdentityFields.length)return null;
+ const baseDocuments=new Set(rows.filter(row=>present(row[documentField])&&numeric(row[baseMeasureField])).map(row=>String(row[documentField])));
+ if(!baseDocuments.size)return null;
+ const refundRows=rows.filter(row=>present(row[refundField]));
+ if(!refundRows.length||!refundRows.every(row=>numeric(row[refundField])&&present(row[originalReferenceField])))return null;
+ if(!refundIdentityFields.every(field=>refundRows.every(row=>present(row[field])))||
+  new Set(refundRows.map(row=>JSON.stringify(refundIdentityFields.map(field=>row[field])))).size!==refundRows.length)return null;
+ const totals=new Map<string,number>();
+ for(const row of refundRows){
+  const originalDocument=String(row[originalReferenceField]);
+  if(!baseDocuments.has(originalDocument))return null;
+  const next=(totals.get(originalDocument)??0)+(row[refundField] as number);
+  if(!Number.isFinite(next))return null;
+  totals.set(originalDocument,next);
+ }
+ return totals.size?totals:null;
+}
+
 export function financeDocumentMapsMatch(left:Map<string,number>|null,right:Map<string,number>|null,close:(a:number,b:number)=>boolean):boolean{
  if(!left||!right||left.size===0||left.size!==right.size)return false;
  for(const [key,value] of left){const other=right.get(key);if(other===undefined||!close(value,other))return false;}
