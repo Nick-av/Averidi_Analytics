@@ -106,6 +106,44 @@ export function aggregateFinanceRefundsToOriginalDocument(
  return totals.size?totals:null;
 }
 
+export function isFinanceDiscountSpecificIdentityField(field:string):boolean{
+ const normalized=field.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\\s+/g,' ').trim();
+ return /(?:discount|coupon|promotion|promo).*\\b(?:id|number|no|reference|key)$/.test(normalized);
+}
+
+/** Prefer a unique discount-record identifier; otherwise use an established unique row key. */
+export function financeDiscountIdentityFields(rows:DashboardRow[],discountField:string,sourceFields:readonly string[],preferredFields:readonly string[]=[]):string[]|null{
+ const discountRows=rows.filter(row=>present(row[discountField]));
+ if(!discountRows.length)return null;
+ const unique=(fields:readonly string[])=>fields.length>0&&fields.every(field=>discountRows.every(row=>present(row[field])))&&new Set(discountRows.map(row=>JSON.stringify(fields.map(field=>row[field])))).size===discountRows.length;
+ const candidates=sourceFields.filter(isFinanceDiscountSpecificIdentityField);
+ const verified=candidates.find(field=>unique([field]));
+ if(verified)return [verified];
+ if(unique(preferredFields))return [...preferredFields];
+ return null;
+}
+
+/** Links sparse discount records to original documents and sums distinct partial discounts. */
+export function aggregateFinanceDiscountsToOriginalDocument(
+ rows:DashboardRow[],
+ documentField:string,
+ baseMeasureField:string,
+ discountField:string,
+ originalReferenceField:string,
+ discountIdentityFields:string[]
+):Map<string,number>|null{
+ return aggregateFinanceRefundsToOriginalDocument(rows,documentField,baseMeasureField,discountField,originalReferenceField,discountIdentityFields);
+}
+
+export function identifyFinanceDiscountParentReference(fields:readonly string[]):FinanceRefundParentReference|null{
+ const candidates=fields.flatMap(field=>{
+  const normalized=field.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\\s+/g,' ').trim();
+  const match=normalized.match(/^(?:original|parent|source|related)\\s+(order|invoice|transaction)\\s+(?:id|number|no|reference)$/);
+  return match?[{field,documentRole:match[1].toUpperCase() as FinanceRefundParentReference['documentRole']}]:[];
+ });
+ return candidates.length===1?candidates[0]:null;
+}
+
 export function financeDocumentMapsMatch(left:Map<string,number>|null,right:Map<string,number>|null,close:(a:number,b:number)=>boolean):boolean{
  if(!left||!right||left.size===0||left.size!==right.size)return false;
  for(const [key,value] of left){const other=right.get(key);if(other===undefined||!close(value,other))return false;}
