@@ -107,8 +107,8 @@ export function aggregateFinanceRefundsToOriginalDocument(
 }
 
 export function isFinanceDiscountSpecificIdentityField(field:string):boolean{
- const normalized=field.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\\s+/g,' ').trim();
- return /(?:discount|coupon|promotion|promo).*\\b(?:id|number|no|reference|key)$/.test(normalized);
+ const normalized=field.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
+ return /(?:discount|coupon|promotion|promo).*\b(?:id|number|no|reference|key)$/.test(normalized);
 }
 
 /** Prefer a unique discount-record identifier; otherwise use an established unique row key. */
@@ -137,8 +137,8 @@ export function aggregateFinanceDiscountsToOriginalDocument(
 
 export function identifyFinanceDiscountParentReference(fields:readonly string[]):FinanceRefundParentReference|null{
  const candidates=fields.flatMap(field=>{
-  const normalized=field.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\\s+/g,' ').trim();
-  const match=normalized.match(/^(?:original|parent|source|related)\\s+(order|invoice|transaction)\\s+(?:id|number|no|reference)$/);
+  const normalized=field.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
+  const match=normalized.match(/^(?:original|parent|source|related)\s+(order|invoice|transaction)\s+(?:id|number|no|reference)$/);
   return match?[{field,documentRole:match[1].toUpperCase() as FinanceRefundParentReference['documentRole']}]:[];
  });
  return candidates.length===1?candidates[0]:null;
