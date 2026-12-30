@@ -322,7 +322,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const linkedTax=linkedAdjustmentMeasure(taxField),linkedShipping=linkedAdjustmentMeasure(shippingField);
  const linkedTaxNonzero=Boolean(linkedTax&&[...linkedTax.values()].some(value=>value!==0));
  const linkedShippingNonzero=Boolean(linkedShipping&&[...linkedShipping.values()].some(value=>value!==0));
- const linkedNetForTax=linkedNet??(linkedGross&&linkedSignsSupported?linkedAdjustedMap(linkedGross,new Set(linkedAdjustmentFields),false):null);
+ const linkedNetForTax=linkedNet;
  const revenueBaseComplete=Boolean(recordedField&&activeRows.length&&(
   activeRows.every(row=>rowAmount(row,recordedField)!==null&&netAmount(row)!==null)||
   linkedRecorded&&linkedNetForTax
