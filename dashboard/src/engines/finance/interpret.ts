@@ -39,6 +39,35 @@ const aliases:Record<FinanceFieldRole,string[]>={
  IGNORE:[]
 };
 const normalize=(value:string)=>value.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
+const financeCurrencyCodes=new Set(['AED','AFN','ALL','AMD','ANG','AOA','ARS','AUD','AWG','AZN','BAM','BBD','BDT','BGN','BHD','BIF','BMD','BND','BOB','BRL','BSD','BTN','BWP','BYN','BZD','CAD','CDF','CHF','CLP','CNY','COP','CRC','CUP','CVE','CZK','DJF','DKK','DOP','DZD','EGP','ERN','ETB','EUR','FJD','FKP','GBP','GEL','GHS','GIP','GMD','GNF','GTQ','GYD','HKD','HNL','HTG','HUF','IDR','ILS','INR','IQD','IRR','ISK','JMD','JOD','JPY','KES','KGS','KHR','KMF','KRW','KWD','KYD','KZT','LAK','LBP','LKR','LRD','LSL','LYD','MAD','MDL','MGA','MKD','MMK','MNT','MOP','MRU','MUR','MVR','MWK','MXN','MYR','MZN','NAD','NGN','NIO','NOK','NPR','NZD','OMR','PAB','PEN','PGK','PHP','PKR','PLN','PYG','QAR','RON','RSD','RUB','RWF','SAR','SBD','SCR','SDG','SEK','SGD','SHP','SLE','SOS','SRD','SSP','STN','SYP','SZL','THB','TJS','TMT','TND','TOP','TRY','TTD','TWD','TZS','UAH','UGX','USD','UYU','UZS','VES','VND','VUV','WST','XAF','XCD','XOF','XPF','YER','ZAR','ZMW','ZWL']);
+const financeCurrencyNameCodes:Record<string,string>={
+ 'us dollar':'USD','united states dollar':'USD','american dollar':'USD','usd dollar':'USD',
+ 'euro':'EUR','euros':'EUR','eurozone euro':'EUR',
+ 'japanese yen':'JPY','japan yen':'JPY','yen':'JPY',
+ 'pound sterling':'GBP','british pound':'GBP','uk pound':'GBP','sterling':'GBP',
+ 'canadian dollar':'CAD','australian dollar':'AUD','new zealand dollar':'NZD',
+ 'swiss franc':'CHF','chinese yuan':'CNY','renminbi':'CNY','indian rupee':'INR',
+ 'singapore dollar':'SGD','hong kong dollar':'HKD','south korean won':'KRW','korean won':'KRW',
+ 'mexican peso':'MXN','brazilian real':'BRL','south african rand':'ZAR',
+ 'swedish krona':'SEK','norwegian krone':'NOK','danish krone':'DKK',
+ 'uae dirham':'AED','united arab emirates dirham':'AED','saudi riyal':'SAR',
+ 'thai baht':'THB','indonesian rupiah':'IDR','malaysian ringgit':'MYR',
+ 'philippine peso':'PHP','polish zloty':'PLN','turkish lira':'TRY'
+};
+export function normalizeFinanceCurrencyCode(value:unknown):string|null{
+ if(!present(value))return null;
+ const raw=String(value).normalize('NFKC').trim().toUpperCase();
+ const code=raw.match(/^(?:([A-Z]{3})|.*\\(([A-Z]{3})\\))$/);
+ const candidate=code?.[1]??code?.[2];
+ if(candidate&&financeCurrencyCodes.has(candidate))return candidate;
+ const key=normalize(raw);
+ if(financeCurrencyNameCodes[key])return financeCurrencyNameCodes[key];
+ const prefixed=key.match(/^(?:us|u s|united states) dollar(?:s)?$/);
+ if(prefixed)return 'USD';
+ const regional=raw.match(/^(US|CA|AU|NZ|HK|SG)\\s*\\$/);
+ if(regional)return ({US:'USD',CA:'CAD',AU:'AUD',NZ:'NZD',HK:'HKD',SG:'SGD'} as Record<string,string>)[regional[1]];
+ return null;
+}
 const present=(value:unknown)=>value!==null&&value!==undefined&&String(value).trim()!=='';
 const numeric=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
 const isDocumentTotalField=(field:string)=>/(^|\b)(total|subtotal|grand total|amount due|balance due|invoice total|order total|document total)(\b|$)/i.test(normalize(field));
@@ -159,7 +188,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const currencyFields=find('CURRENCY'),currencyField=currencyFields.length===1?currencyFields[0].sourceField:null;
  const currencyConcepts=['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','TAX','SHIPPING'];
  const explicitCurrencyCodes=[...new Set(fields.filter(field=>field.numeric&&!(field.role==='IGNORE'&&field.confirmationSource==='USER')&&!field.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected'))&&(currencyConcepts.includes(String(field.role))||field.alternatives.some(role=>currencyConcepts.includes(role)))).flatMap(field=>[...normalize(field.sourceField).toUpperCase().matchAll(/(?:^|[\s_(])(USD|EUR|GBP|JPY|CAD|AUD|NZD|CHF|CNY|INR|SGD|HKD)(?=$|[\s).])/g)].map(match=>match[1])))];
- const rowCurrencyValues=currencyField?[...new Set(data.rows.map(row=>present(row[currencyField])?String(row[currencyField]).trim().toUpperCase():'').filter(Boolean))]:[];
+ const rowCurrencyValues=currencyField?[...new Set(data.rows.map(row=>present(row[currencyField])?(normalizeFinanceCurrencyCode(row[currencyField])??String(row[currencyField]).trim().toUpperCase()):'').filter(Boolean))]:[];
  // Prepared numeric conversion removes currency symbols. Recover explicit symbols from
  // the aligned source rows so formatted monetary values still provide currency evidence.
  const provenance=data.profile.provenance as {preparedSourceRowIndexes?:number[]}|undefined;
@@ -172,7 +201,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
   if(typeof raw!=='string')return [];
   return [...raw.matchAll(/[€£₹₩₽₺₫¥￥$]/g)].map(match=>match[0]);
  })))];
- const currencyConflict=Boolean(currencyField&&explicitCurrencyCodes.length&&(new Set(explicitCurrencyCodes).size!==1||rowCurrencyValues.some(value=>value!==explicitCurrencyCodes[0])));
+ const currencyConflict=Boolean(currencyField&&explicitCurrencyCodes.length&&(new Set(explicitCurrencyCodes).size!==1||rowCurrencyValues.some(value=>/^[A-Z]{3}$/.test(value)&&value!==explicitCurrencyCodes[0])));
  const currencyValues=currencyField?[...new Set([...rowCurrencyValues,...explicitCurrencyCodes])]:[...new Set([...explicitCurrencyCodes,...rawCurrencySymbols])];
  const currency:FinanceInterpretation['currency']={field:currencyField,values:currencyValues,mode:currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED',conflict:currencyConflict,evidence:currencyConflict?'Row-level currency values conflict with explicit currency codes embedded in monetary source-field names; monetary amounts cannot be safely partitioned.':currencyField&&rowCurrencyValues.length?'Currency values were read from the prepared currency field and will be kept in separate groups.':currencyField&&explicitCurrencyCodes.length?'The currency field contains no usable values; a single explicit currency code was inferred from monetary source-field names: '+explicitCurrencyCodes.join(', ')+'.':currencyField?'A currency field was identified but contains no usable values and no explicit source currency code was found.':rawCurrencySymbols.length?'Currency symbols were recovered from the original monetary values: '+rawCurrencySymbols.join(', ')+'.':currencyValues.length?'An explicit currency code was inferred from monetary source-field names: '+currencyValues.join(', ')+'.':'No unambiguous source currency code or symbol was established; monetary values remain unlabelled rather than receiving a customer-entered or invented currency.'};
  const monetary=fields.filter(field=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','RETURN_QUANTITY','QUANTITY','TAX','SHIPPING'].includes(String(field.role))&&field.numeric);
