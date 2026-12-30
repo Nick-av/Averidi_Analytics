@@ -119,7 +119,6 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const groupInterpreted=interpretFinance({...prepared,rows},groupOverrides,groupOverrideSources);
   const revenueBasis=groupInterpreted.revenueBasis;
   const refundField=measureField('REFUND');
-  
   const refundParentDocumentField=refundParentReference?groupInterpreted.fields.find(item=>item.role===refundParentReference.documentRole)?.sourceField??null:null;
   const refundBaseCandidates=[measureField('RECORDED_REVENUE'),measureField('REVENUE'),measureField('GROSS_REVENUE','GROSS'),measureField('NET_REVENUE')].filter((source):source is string=>Boolean(source));
   const refundBaseField=refundParentDocumentField?refundBaseCandidates.find(source=>rows.some(row=>present(row[refundParentDocumentField])&&amount(row,source)!==null))??null:null;
