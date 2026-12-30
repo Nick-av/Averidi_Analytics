@@ -108,6 +108,43 @@ export function aggregateFinanceRefundsToOriginalDocument(
  return totals.size?totals:null;
 }
 
+/** Detect an explicit reference from a return record back to its original business document. */
+export function identifyFinanceReturnParentReference(fields:readonly string[]):FinanceRefundParentReference|null{
+ const candidates=fields.flatMap(field=>{
+  const normalized=field.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
+  const match=normalized.match(/^(?:original|parent|source|related|returned)\s+(order|invoice|transaction)\s+(?:id|number|no|reference)$/);
+  return match?[{field,documentRole:match[1].toUpperCase() as FinanceRefundParentReference['documentRole']}]:[];
+ });
+ return candidates.length===1?candidates[0]:null;
+}
+
+export function isFinanceReturnSpecificIdentityField(field:string):boolean{
+ const normalized=field.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
+ return /(?:return|rma|credit note|credit memo).*(?:\b(?:id|number|no|reference|key)|\bline\s+(?:id|number|no|key))$/.test(normalized);
+}
+
+/** Prefer a unique return-record identifier; otherwise use an established unique row key. */
+export function financeReturnIdentityFields(rows:DashboardRow[],returnField:string,sourceFields:readonly string[],preferredFields:readonly string[]=[]):string[]|null{
+ const returnRows=rows.filter(row=>present(row[returnField]));
+ if(!returnRows.length)return null;
+ const unique=(fields:readonly string[])=>fields.length>0&&fields.every(field=>returnRows.every(row=>present(row[field])))&&new Set(returnRows.map(row=>JSON.stringify(fields.map(field=>row[field])))).size===returnRows.length;
+ const verified=sourceFields.filter(isFinanceReturnSpecificIdentityField).find(field=>unique([field]));
+ if(verified)return [verified];
+ return unique(preferredFields)?[...preferredFields]:null;
+}
+
+/** Links sparse return records to original documents using verified return identities. */
+export function aggregateFinanceReturnsToOriginalDocument(
+ rows:DashboardRow[],
+ documentField:string,
+ baseMeasureField:string,
+ returnField:string,
+ originalReferenceField:string,
+ returnIdentityFields:string[]
+):Map<string,number>|null{
+ return aggregateFinanceRefundsToOriginalDocument(rows,documentField,baseMeasureField,returnField,originalReferenceField,returnIdentityFields);
+}
+
 export function isFinanceDiscountSpecificIdentityField(field:string):boolean{
  const normalized=field.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
  return /(?:discount|coupon|promotion|promo).*\b(?:id|number|no|reference|key)$/.test(normalized);
