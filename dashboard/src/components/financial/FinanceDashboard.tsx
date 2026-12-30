@@ -71,9 +71,9 @@ function FinanceTrendPanel({ widget, locale, comparison }: { widget: FinanceWidg
           {valid.map((point, index) => <circle key={point.groupKey} cx={12 + index * 616 / Math.max(1, valid.length - 1)} cy={184 - ((point.value as number) - min) / span * 160} r="4" fill="#326b91"><title>{point.label}: {formatDashboardMetricValue(point.value, widget.outcome.definition.format, locale, widget.outcome.lineage.currency)}</title></circle>)}
         </svg>
       ) : <p className={styles.reason}>{widget.outcome.reason ?? 'Not enough complete observations to draw this trend. Exact values remain available below.'}</p>}
-      <table className={styles.chartTable}><thead><tr><th scope="col">{widget.dimensionField ?? 'Period'}</th><th scope="col">{widget.title}</th></tr></thead>
+      {widget.outcome.status === 'READY' ? <table className={styles.chartTable}><thead><tr><th scope="col">{widget.dimensionField ?? 'Period'}</th><th scope="col">{widget.title}</th></tr></thead>
         <tbody>{points.map(point => <tr key={point.groupKey}><th scope="row">{point.label}</th><td>{formatDashboardMetricValue(point.value, widget.outcome.definition.format, locale, widget.outcome.lineage.currency)}{point.reason ? ` — ${point.reason}` : ''}</td></tr>)}</tbody>
-      </table>
+      </table> : null}
       <details className={styles.details}><summary>Calculation details</summary><p>{widget.outcome.definition.description}</p><p>{widget.outcome.definition.formula}</p><p>Source fields: {widget.outcome.lineage.fields.join(', ') || 'Unavailable'}</p><p>Dataset version: {widget.outcome.lineage.datasetVersionId}</p><p>{widget.outcome.lineage.rowCount} contributing rows</p></details>
     </article>
   );
