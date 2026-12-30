@@ -134,7 +134,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const discountBaseCandidates=[measureField('RECORDED_REVENUE'),measureField('REVENUE'),measureField('GROSS_REVENUE','GROSS'),measureField('NET_REVENUE')].filter((source):source is string=>Boolean(source));
   const discountBaseField=discountParentDocumentField?discountBaseCandidates.find(source=>rows.some(row=>present(row[discountParentDocumentField])&&amount(row,source)!==null))??null:null;
   const discountIdentityFields=discountField?financeDiscountIdentityFields(rows,discountField,prepared.columns.map(column=>column.name),groupInterpreted.rowGrain.level==='UNKNOWN'?[]:groupInterpreted.rowGrain.keyFields):null;
-  const verifiedDiscountIdentity=Boolean(discountIdentityFields?.some(isFinanceDiscountSpecificIdentityField));
+  const verifiedDiscountIdentity=Boolean(discountIdentityFields);
   const linkedOriginalDiscounts=discountField&&!duplicateAffectedFields.has(discountField)&&discountReferenceField&&discountParentDocumentField&&discountBaseField&&discountIdentityFields
    ?aggregateFinanceDiscountsToOriginalDocument(rows,discountParentDocumentField,discountBaseField,discountField,discountReferenceField,discountIdentityFields):null;
   const repeatedFields=new Set<string>(),repeatedNotes:string[]=[];
