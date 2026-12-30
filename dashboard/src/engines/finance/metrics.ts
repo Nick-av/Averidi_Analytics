@@ -157,8 +157,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const unitCostCanAggregate=Boolean(unitCostField&&quantityField&&groupInterpreted.rowGrain.level!=='UNKNOWN'&&!duplicateAffectedFields.has(unitCostField)&&!duplicateAffectedFields.has(quantityField)&&!repeatedFields.has(quantityField)&&rows.every(row=>{const unitCost=amount(row,unitCostField),quantity=amount(row,quantityField);return unitCost!==null&&quantity!==null&&unitCost>=0&&quantity>=0;}));
   const unitCostTotalValue=unitCostCanAggregate&&unitCostField&&quantityField?rows.reduce((total,row)=>total+(amount(row,unitCostField)??0)*(amount(row,quantityField)??0),0):null;
   const unitCostTotal=unitCostField&&quantityField&&unitCostTotalValue!==null?{field:unitCostField+', '+quantityField,value:Number.isFinite(unitCostTotalValue)?unitCostTotalValue:null}:null;
-  const unresolvedAdjustmentAlignment=Boolean((discount&&revenueBasis.discountsAligned!==true)||(refund&&revenueBasis.refundsAligned!==true));
-  const adjustmentMeasures=[...(discount&&revenueBasis.discountsAligned===true?[discount]:[]),...(refund&&revenueBasis.refundsAligned===true?[refund]:[])];
+  const unresolvedAdjustmentAlignment=Boolean((discount&&revenueBasis.discountsAligned!==true)||(refund&&revenueBasis.refundsAligned!==true)||(returnAmount&&revenueBasis.returnAmountAdjustmentAligned!==true));
+  const adjustmentMeasures=[...(discount&&revenueBasis.discountsAligned===true?[discount]:[]),...(refund&&revenueBasis.refundsAligned===true?[refund]:[]),...(returnAmount&&revenueBasis.returnAmountAdjustmentAligned===true&&!refund?[returnAmount]:[])];
   if(interpreted.cancellation.excludedRows&&!groupNotes.includes(interpreted.cancellation.evidence))groupNotes.push(interpreted.cancellation.evidence);
   if(revenueBasis.refundRelationshipEvidence&&!groupNotes.includes(revenueBasis.refundRelationshipEvidence))groupNotes.push(revenueBasis.refundRelationshipEvidence);
   if(revenueBasis.evidence&&!groupNotes.includes(revenueBasis.evidence))groupNotes.push(revenueBasis.evidence);
@@ -198,7 +198,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const hasClassifiedCostFields=Boolean(directTotalCost?.field||cogs?.field||unitCostField||operating?.field||otherCost?.field);
   const totalCost=directTotalCost?.value!==null&&directTotalCost?directTotalCost:hasClassifiedCostFields?totalCostFromCategories:ambiguousCostCandidates.length?null:costDirect;
   if(costDirect&&hasClassifiedCostFields&&!groupNotes.includes('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.'))groupNotes.push('A generic recorded-cost field coexists with separately classified cost categories; it is kept as its own measure and excluded from total cost to avoid possible double-counting.');
-  const hasRevenueAdjustments=Boolean(discount?.field||refund?.field||ambiguousRevenueAdjustmentCandidates.length);
+  const hasRevenueAdjustments=Boolean(discount?.field||refund?.field||returnAmount?.field||ambiguousRevenueAdjustmentCandidates.length);
   const supportedRevenueBasis=netRevenue?.value!==null&&netRevenue?netRevenue:!hasRevenueAdjustments?grossRevenue:null;
   const taxFieldAmbiguous=ambiguousTaxShippingCandidates.some(item=>item.alternatives.includes('TAX'));
   const recordedTaxTreatmentSupported=!taxFieldAmbiguous&&(!tax?.field||Boolean(tax&&tax.value===0&&revenueBasis.taxAligned===true)||revenueBasis.taxIncluded===false||Boolean(revenueBasis.taxIncluded===true&&revenueBasis.taxAligned===true&&tax?.value!==null));
