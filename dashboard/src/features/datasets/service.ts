@@ -1,4 +1,5 @@
 import {createHash} from "node:crypto";
+import {isDeepStrictEqual} from "node:util";
 import {normalizeBusinessUnits} from '../../engines/metrics/units';
 import {readFinanceConfiguration,mergeFinanceConfiguration,invalidateFinanceMetricRules} from '../../engines/finance/configuration';
 import {readMarketingConfiguration,mergeMarketingConfiguration,invalidateMarketingMetricRules} from '../../engines/marketing/configuration';
@@ -318,6 +319,15 @@ export async function confirmWorkspaceDatasetMetricRules(
     if((financeScope&&financeConfig.versionId!==parsed.data.versionId)||(operationsScope&&operationsConfig.versionId!==parsed.data.versionId)||(marketingScope&&marketingConfig.versionId!==parsed.data.versionId))return {ok:false as const,error:'INVALID_RULES' as const};
     const mappings=(financeScope?financeConfig.confirmedMappings:marketingScope?marketingConfig.confirmedMappings:operationsScope?operationsConfig.confirmedMappings:original.confirmedMappings) as {sourceField:string;canonicalConcept:string}[]|undefined??[];
     if(!operationsScope)try{normalizeBusinessUnits([],mappings,parsed.data.units);}catch{return {ok:false as const,error:'INVALID_RULES' as const};}
+    // Finance and Marketing setup may submit the same inferred settings whenever
+    // a prepared version is reopened. Compare schema-normalized rules so key order
+    // and stripped legacy fields cannot cause a false change or stale an analysis.
+    const existingScopedRules=financeScope?financeConfig.metricRules:marketingScope?marketingConfig.metricRules:undefined;
+    const existingScopedRulesParsed=financeScope?financeMetricRulesSchema.safeParse(existingScopedRules)
+      :marketingScope?marketingMetricRulesSchema.safeParse(existingScopedRules):null;
+    if((financeScope||marketingScope)&&existingScopedRulesParsed?.success&&isDeepStrictEqual(existingScopedRulesParsed.data,parsed.data)){
+      return {ok:true as const,versionId:latest.id,metricConfirmationRequired:false};
+    }
     const retained=financeScope
       ?mergeFinanceConfiguration(original,{...financeConfig,versionId:parsed.data.versionId,metricRules:parsed.data as FinanceMetricRules})
       :marketingScope
