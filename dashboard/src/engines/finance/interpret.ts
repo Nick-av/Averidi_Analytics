@@ -1,5 +1,5 @@
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
-import {aggregateFinanceDocumentMeasure,aggregateFinanceRefundsToOriginalDocument,financeDocumentMapsMatch,financeRefundIdentityFields,identifyFinanceRefundParentReference,isFinanceRefundSpecificIdentityField} from './document-reconciliation';
+import {aggregateFinanceDocumentMeasure,aggregateFinanceDiscountsToOriginalDocument,aggregateFinanceRefundsToOriginalDocument,financeDocumentMapsMatch,financeDiscountIdentityFields,financeRefundIdentityFields,identifyFinanceDiscountParentReference,identifyFinanceRefundParentReference,isFinanceDiscountSpecificIdentityField,isFinanceRefundSpecificIdentityField} from './document-reconciliation';
 
 export type FinanceFieldRole='RECORDED_REVENUE'|'REVENUE'|'GROSS'|'NET_REVENUE'|'GROSS_REVENUE'|'TOTAL_COST'|'COST'|'UNIT_COST'|'COGS'|'OPERATING_EXPENSE'|'OTHER_COST'|'QUANTITY'|'ORDER'|'INVOICE'|'LINE_ITEM'|'TRANSACTION'|'CUSTOMER'|'PRODUCT'|'TIME'|'CATEGORY'|'GEOGRAPHY'|'STATUS'|'REFUND'|'DISCOUNT'|'RETURN_AMOUNT'|'RETURN_QUANTITY'|'TAX'|'SHIPPING'|'CURRENCY'|'IDENTIFIER'|'IGNORE';
 export type FinanceFieldInterpretation={sourceField:string;role:FinanceFieldRole|null;confidence:number;evidence:string[];alternatives:FinanceFieldRole[];ambiguous:boolean;confirmed:boolean;confirmationSource?:'AUTO'|'USER';dataType?:string;complete?:boolean;distinctCount?:number;unique?:boolean;numeric?:boolean};
@@ -165,6 +165,8 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const currency:FinanceInterpretation['currency']={field:currencyField,values:currencyValues,mode:currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED',conflict:currencyConflict,evidence:currencyConflict?'Row-level currency values conflict with explicit currency codes embedded in monetary source-field names; monetary amounts cannot be safely partitioned.':currencyField&&rowCurrencyValues.length?'Currency values were read from the prepared currency field and will be kept in separate groups.':currencyField&&explicitCurrencyCodes.length?'The currency field contains no usable values; a single explicit currency code was inferred from monetary source-field names: '+explicitCurrencyCodes.join(', ')+'.':currencyField?'A currency field was identified but contains no usable values and no explicit source currency code was found.':currencyValues.length?'An explicit currency code was inferred from monetary source-field names: '+currencyValues.join(', ')+'.':'No unambiguous source currency code was established; monetary values remain unlabelled rather than receiving a customer-entered or invented currency.'};
  const monetary=fields.filter(field=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','RETURN_QUANTITY','QUANTITY','TAX','SHIPPING'].includes(String(field.role))&&field.numeric);
  const refundField=find('REFUND')[0]?.sourceField??null;
+ const discountParentReference=identifyFinanceDiscountParentReference(data.columns.map(column=>column.name));
+ const discountParentDocumentCandidates=discountParentReference?fields.filter(field=>field.sourceField!==discountParentReference.field&&(field.role===discountParentReference.documentRole||field.alternatives.includes(discountParentReference.documentRole))):[];
  const refundParentReference=identifyFinanceRefundParentReference(data.columns.map(column=>column.name));
  const refundParentDocumentField=refundParentReference?find(refundParentReference.documentRole)[0]?.sourceField??null:null;
  const refundCancelled=(value:unknown)=>{const status=String(value??'').trim().toLowerCase();return /(?:^|[\s:_-])(cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(status)&&!/(?:^|[\s:_-])not[\s:_-]+(?:cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(status);};
@@ -176,12 +178,21 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
   const verifiedRefundIdentity=Boolean(refundIdentityFields?.some(isFinanceRefundSpecificIdentityField));
  const linkedOriginalRefunds=refundField&&refundParentReference&&refundParentDocumentField&&refundBaseField&&refundIdentityFields
   ?aggregateFinanceRefundsToOriginalDocument(refundRowsForLink,refundParentDocumentField,refundBaseField,refundField,refundParentReference.field,refundIdentityFields):null;
+ const discountBaseCandidates=[find('RECORDED_REVENUE')[0]?.sourceField,find('REVENUE')[0]?.sourceField,find('GROSS_REVENUE')[0]?.sourceField,find('GROSS')[0]?.sourceField,find('NET_REVENUE')[0]?.sourceField].filter((source):source is string=>Boolean(source));
+ const discountParentDocumentField=discountParentReference&&discountParentDocumentCandidates.length===1?discountParentDocumentCandidates[0].sourceField:null;
+ const discountBaseField=discountParentDocumentField?discountBaseCandidates.find(source=>data.rows.some(row=>present(row[discountParentDocumentField])&&numeric(row[source])))??null:null;
+ const discountIdentityFields=discountField?financeDiscountIdentityFields(data.rows,discountField,data.columns.map(column=>column.name),rowGrain.level==='UNKNOWN'?[]:rowGrain.keyFields):null;
+ const verifiedDiscountIdentity=Boolean(discountIdentityFields?.some(isFinanceDiscountSpecificIdentityField));
+ const discountRowsForLink=data.rows.filter(row=>!refundStatusFields.some(source=>refundCancelled(row[source])));
+ const linkedOriginalDiscounts=discountField&&discountParentReference&&discountParentDocumentField&&discountBaseField&&discountIdentityFields
+  ?aggregateFinanceDiscountsToOriginalDocument(discountRowsForLink,discountParentDocumentField,discountBaseField,discountField,discountParentReference.field,discountIdentityFields):null;
  const repeated:string[]=[],repeatedEvidence:string[]=[];
  const documentFields=[...new Set([...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].map(field=>field.sourceField))];
  const documentField=documentFields[0]??null;
  if(documentFields.length){
   for(const field of monetary){
    if(field.sourceField===refundField&&linkedOriginalRefunds&&verifiedRefundIdentity)continue;
+   if(field.sourceField===discountField&&linkedOriginalDiscounts&&verifiedDiscountIdentity)continue;
    for(const keyField of documentFields){
     const groups=new Map<string,number[]>();
     for(const row of data.rows){const id=row[keyField],value=row[field.sourceField];if(!present(id)||!numeric(value))continue;const key=String(id);groups.set(key,[...(groups.get(key)??[]),value]);}
@@ -212,7 +223,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const linkedRowIdentityFields=(rowGrain.level==='LINE_ITEM'||rowGrain.level==='RECORD')?rowGrain.keyFields:[];
  const linkedDocumentMeasure=(source:string|null,mode:'SINGLE_PER_DOCUMENT'|'SUM_DISTINCT_ROWS')=>source&&linkedDocumentField&&!repeated.includes(source)
   ?aggregateFinanceDocumentMeasure(activeRows,linkedDocumentField,source,linkedRowIdentityFields,mode,mode==='SINGLE_PER_DOCUMENT'):null;
- const linkedAdjustmentMeasure=(source:string|null)=>source===refundField&&linkedOriginalRefunds&&(!repeated.includes(source)||verifiedRefundIdentity)?linkedOriginalRefunds:linkedDocumentMeasure(source,'SUM_DISTINCT_ROWS');
+ const linkedAdjustmentMeasure=(source:string|null)=>source===refundField&&linkedOriginalRefunds&&(!repeated.includes(source)||verifiedRefundIdentity)?linkedOriginalRefunds:source===discountField&&linkedOriginalDiscounts&&(!repeated.includes(source)||verifiedDiscountIdentity)?linkedOriginalDiscounts:linkedDocumentMeasure(source,'SUM_DISTINCT_ROWS');
  const linkedSingleMeasure=(source:string|null)=>linkedDocumentMeasure(source,'SINGLE_PER_DOCUMENT');
  const discountsLinked=Boolean(discountField&&linkedAdjustmentMeasure(discountField));
  const refundsLinked=Boolean(refundField&&linkedAdjustmentMeasure(refundField));
