@@ -1,16 +1,18 @@
 'use client';
 
+import type {ReactNode} from 'react';
 import type {DashboardTemplateKey} from '../../engines/generation/dashboard-templates';
+type StudioObjectiveKey=Extract<DashboardTemplateKey,'SALES'|'MARKETING'|'FINANCIAL'|'OPERATIONS'>;
 
 type Props={
-  objective:DashboardTemplateKey;
+  objective:StudioObjectiveKey;
   title:string;
   selected:boolean;
   disabled?:boolean;
   onSelect:()=>void;
 };
 
-const iconPaths:Record<DashboardTemplateKey,React.ReactNode>={
+const iconPaths:Record<StudioObjectiveKey,ReactNode>={
   SALES:<><path d="M4 19V5"/><path d="M4 19h17"/><path d="m7 14 4-4 3 2 5-6"/><path d="M16 6h3v3"/></>,
   MARKETING:<><path d="m3 11 18-7-5 17-4-7-9-3Z"/><path d="m12 14 4-4"/><path d="M7 15 5 19"/></>,
   FINANCIAL:<><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h.01M17 15h.01"/><circle cx="12" cy="12" r="3"/><path d="M3 9h2M19 15h2"/></>,
