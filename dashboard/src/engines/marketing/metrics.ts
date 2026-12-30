@@ -31,7 +31,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
    return nonAttributed.length?nonAttributed:candidates.filter(mapping=>mapping.sourceField===interpretation.attribution.conversionField);
   });
   const fields=mappings.flatMap(list=>list.map(item=>item.sourceField));
-  const evidenceFields=[...(ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')?[ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')!.sourceField]:[]),...(definition.requires.includes('MARKETING_SPEND')&&interpretation.spendAggregation.status==='DEDUPLICATED'?[campaignField,dateField,channelField,interpretation.spendAggregation.conversionField]:[])].filter((field):field is string=>Boolean(field));
+  const evidenceFields=[...(interpretation.currency.field?[interpretation.currency.field]:[]),...(definition.requires.includes('MARKETING_SPEND')&&interpretation.spendAggregation.status==='DEDUPLICATED'?[campaignField,dateField,channelField,interpretation.spendAggregation.conversionField]:[])].filter((field):field is string=>Boolean(field));
   const lineage={datasetVersionId:ctx.versionId,fields:[...new Set([...fields,...evidenceFields])],rowCount:ctx.rows.length,period:null,currency:ctx.currency,definitionVersion:dashboardDomainMetricGovernanceVersion(definition,"marketing",policy)+"-marketing-v2-"+(interpretation.attribution.revenueField??'no-attributed-revenue')+"-"+(interpretation.attribution.conversionField??'no-attributed-conversions')+"-"+String(interpretation.spendAggregation.status)+"-"+String(interpretation.spendAggregation.deduplicatedGroups),filters:ctx.appliedFilters??[]};
   const fail=(reason:string,status:"UNAVAILABLE"|"NEEDS_CONFIRMATION"="NEEDS_CONFIRMATION"):MetricOutcome=>({key:definition.key,definition,status,value:null,reason,lineage});
   // Metric-specific field validation below isolates invalid or incomplete inputs; unrelated quality issues do not suppress this measure.
@@ -43,7 +43,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
   if(definition.requires.some(field=>field==="MARKETING_SPEND")&&interpretation.spendAggregation.status==='AMBIGUOUS')
    return fail("Repeated campaign spend was detected, but the available campaign/date/conversion relationships do not prove which rows share one spend record. No repeated values were silently removed.","UNAVAILABLE");
   const monetaryMetric=['MARKETING_SPEND','MARKETING_REPORTED_REVENUE','ATTRIBUTED_REVENUE','MARKETING_ROAS','MARKETING_ROI','MARKETING_CAC'].includes(definition.key);
-  if(monetaryMetric&&(interpretation.currency.conflict||ctx.currencyMode==='MULTI'&&!interpretation.currency.field||Boolean(interpretation.currency.field)&&(!ctx.currency||ctx.currencyMode!=='SINGLE')))return fail('Currency for these rows is missing, ambiguous or conflicts with source currency evidence. Monetary values are withheld for this currency group; independent non-monetary metrics remain available.','UNAVAILABLE');
+  if(monetaryMetric&&(interpretation.currency.conflict||interpretation.currency.mode==='MULTI'&&!interpretation.currency.field||ctx.currencyMode==='MULTI'&&!interpretation.currency.field||Boolean(interpretation.currency.field)&&(!ctx.currency||ctx.currencyMode!=='SINGLE')))return fail('Currency for these rows is missing, ambiguous or conflicts with source currency evidence. Monetary values are withheld for this currency group; independent non-monetary metrics remain available.','UNAVAILABLE');
   if(definition.key==='ATTRIBUTED_REVENUE'&&!interpretation.attribution.revenueField)return fail("Source-reported attributed revenue was not established. Generic revenue and campaign/channel co-occurrence are not treated as attribution.","UNAVAILABLE");
   if(['MARKETING_ROAS','MARKETING_ROI'].includes(definition.key)&&interpretation.revenueBasis.basis==='UNKNOWN')return fail('The source revenue basis could not be established as gross or net from field semantics or complete row-level reconciliation. Revenue-based return calculations are withheld; independent spend, count and CAC measures remain available.','UNAVAILABLE');
   if(definition.key==='ATTRIBUTED_CONVERSIONS'&&!interpretation.attribution.conversionField)return fail("Source-reported attributed conversions were not established. Generic conversions remain available as a separate measure.","UNAVAILABLE");
@@ -110,7 +110,7 @@ function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolic
 
 /** Calculate every currency partition independently; missing currency remains unlabelled. */
 export function calculateDashboardMarketingMetrics(ctx:MetricContext,policy:MarketingPolicy,interpretation:MarketingInterpretation):MetricOutcome[]{
- const currencyField=ctx.mappings.find(mapping=>mapping.canonicalConcept==='CURRENCY')?.sourceField;
+ const currencyField=interpretation.currency.field;
  if(!currencyField)return calculateMarketingCurrencyGroup({...ctx,currency:ctx.currency&&/^[A-Z]{3}$/.test(ctx.currency)?ctx.currency:null,currencyMode:ctx.currencyMode==='MULTI'?'MULTI':ctx.currency&&/^[A-Z]{3}$/.test(ctx.currency)?'SINGLE':'UNSPECIFIED'},policy,interpretation);
  const groups=new Map<string,DashboardRow[]>();
  const rawCurrencies=new Set<string>();
