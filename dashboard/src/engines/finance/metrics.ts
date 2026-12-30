@@ -190,7 +190,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    return values.length>0&&(values.every(value=>value>=0)||values.every(value=>value<=0));
   });
   const adjustmentNetEffect=adjustmentSignsSupported?adjustmentMeasures.reduce((total,measure)=>{
-   const values=rows.map(row=>amount(row,measure.field) as number);
+   const values=rows.map(row=>amount(row,measure.field)).filter((value):value is number=>value!==null);
    const signed=values.every(value=>value<=0)?measure.value??0:-(measure.value??0);
    return total+signed;
   },0):null;
