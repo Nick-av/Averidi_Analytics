@@ -97,7 +97,7 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
   const dimension=analysis.dimensions.find(d=>d.field===widget.dimensionField);
   if(!dimension)throw Error('UNCONFIRMED_DIMENSION');
   const groups=new Map<string,{label:string;missing:boolean;rows:typeof prepared.rows}>();
-  const labelFor=(row:typeof prepared.rows[number])=>{const value=row[dimension.field],missing=value===null||value===undefined,day=dimension.role==='DATE'&&!missing?dashboardBusinessDay(value,confirmation.metricRules.timezone!):null,label=missing?'(Missing)':dimension.role==='DATE'?(definition.template==='SALES'?salesDateGroupLabel(widget.kind,widget.id,day):day):String(value);return {label,missing,key:JSON.stringify([missing,label])};};
+  const labelFor=(row:typeof prepared.rows[number])=>{const value=row[dimension.field],missing=value===null||value===undefined,day=dimension.role==='DATE'&&!missing?dashboardBusinessDay(value,marketingTimezone!):null,label=missing?'(Missing)':dimension.role==='DATE'?(definition.template==='SALES'?salesDateGroupLabel(widget.kind,widget.id,day):day):String(value);return {label,missing,key:JSON.stringify([missing,label])};};
   const currentFilters=analysis.outcomes[0]?.lineage.filters??effectiveAnalysisFilters(query);
   const marketingTimezone=marketingOwned?prepareMarketingInterpretation(prepared,marketingAnalysisConfirmationSchema.parse({confirmedMappings:confirmation.confirmedMappings,metricRules:confirmation.metricRules})).sourceMetadata.timezone??confirmation.metricRules.timezone:confirmation.metricRules.timezone;
   const selected=definition.template==='SALES'||marketingOwned?selectAnalysisRows(prepared.rows,analysis.dimensions,marketingTimezone,currentFilters):null;
@@ -105,8 +105,8 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
   const scopedQuery=definition.template==='SALES'?{...query,filters:[...query.filters,...currentFilters.filter(f=>f.type==='CATEGORY'&&!query.filters.some(q=>q.field===f.field))]}:query;
   // Each group is calculated with the same query. Ratios and distinct counts are
   // recalculated from records, never summed from pre-aggregated KPI values.
-  if(dimension.role==='DATE'&&!confirmation.metricRules.timezone)throw Error('CONFIRMED_TIMEZONE_REQUIRED');
-  for(const row of prepared.rows){if(selectedKeys&&!selectedKeys.has(labelFor(row).key))continue;const value=row[dimension.field],missing=value===null||value===undefined;const day=dimension.role==='DATE'&&!missing?dashboardBusinessDay(value,confirmation.metricRules.timezone!):null;const label=missing?'(Missing)':dimension.role==='DATE'?(definition.template==='SALES'?salesDateGroupLabel(widget.kind,widget.id,day):day):String(value);if(label===null||label===undefined)throw Error('INVALID_DATE_VALUES');const key=JSON.stringify([missing,label]),group=groups.get(key);if(group)group.rows.push(row);else groups.set(key,{label,missing,rows:[row]});}
+  if(dimension.role==='DATE'&&!marketingTimezone)throw Error('CONFIRMED_TIMEZONE_REQUIRED');
+  for(const row of prepared.rows){if(selectedKeys&&!selectedKeys.has(labelFor(row).key))continue;const value=row[dimension.field],missing=value===null||value===undefined;const day=dimension.role==='DATE'&&!missing?dashboardBusinessDay(value,marketingTimezone!):null;const label=missing?'(Missing)':dimension.role==='DATE'?(definition.template==='SALES'?salesDateGroupLabel(widget.kind,widget.id,day):day):String(value);if(label===null||label===undefined)throw Error('INVALID_DATE_VALUES');const key=JSON.stringify([missing,label]),group=groups.get(key);if(group)group.rows.push(row);else groups.set(key,{label,missing,rows:[row]});}
   const salesPolicy=definition.template==='SALES'?salesWidgetPolicy(widget.id):null;
   const groupLimit=salesPolicy?.groupLimit??100;
   if(groups.size>groupLimit){
