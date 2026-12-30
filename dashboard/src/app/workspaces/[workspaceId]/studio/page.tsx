@@ -17,6 +17,7 @@ import DashboardPreparationProgress from '../../../../components/studio/Dashboar
 import DashboardCanvas from '../../../../components/studio/DashboardCanvas';
 import {DASHBOARD_TEMPLATES,type DashboardTemplateKey,type DashboardConfig,type DashboardWidget} from '../../../../engines/generation/dashboard-templates';
 import DashboardSetupFrame from '../../../../components/studio/DashboardSetupFrame';
+import StudioNavigation from '../../../../components/studio/StudioNavigation';
 import type {DashboardJourneyStage} from '../../../../components/studio/dashboard-journey-contracts';
 import DashboardDataPreview from '../../../../components/studio/DashboardDataPreview';
 import {datasetRequestId} from '../../../../engines/sales/upload-intent';
@@ -594,7 +595,7 @@ export default function DashboardStudioPage() {
     }
   }
 
-  return <DashboardSetupFrame title={!showSetup&&view?(dashboardMode==='edit'?'Edit dashboard':'View dashboard'):'Dashboard Studio'} description={!showSetup&&view?(dashboardMode==='edit'?'Customize the dashboard name, widgets and layout. Save your changes when finished.':'Explore your dashboard insights, filters and drilldowns. Switch to Edit mode to customize it.'):studioSection==='create'?'':'Add your data, review it, and confirm the upload. We’ll prepare it and continue automatically.'} journeyStage={showSetup?journeyStage:undefined} objective={journeyObjective} actions={!showSetup&&view?<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',width:'100%'}}>
+  return <DashboardSetupFrame title={!showSetup&&view?(dashboardMode==='edit'?'Edit dashboard':'View dashboard'):'Dashboard Studio'} description={!showSetup&&view?(dashboardMode==='edit'?'Customize the dashboard name, widgets and layout. Save your changes when finished.':'Explore your dashboard insights, filters and drilldowns. Switch to Edit mode to customize it.'):studioSection==='create'?'':'Add your data, review it, and confirm the upload. We’ll prepare it and continue automatically.'} journeyStage={showSetup?journeyStage:undefined} objective={journeyObjective} navigation={<StudioNavigation activeSection={studioSection} onNavigate={navigateStudioSection} manageDataHref={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/data'}/>} actions={!showSetup&&view?<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',width:'100%'}}>
     <span role="status" aria-live="polite">{saving?'Saving changes…':message||((dirtyIds.includes(view.id)||layoutDirty)?'Unsaved changes':dashboardMode==='edit'?'Edit mode':'View mode')}</span>
     <button type="button" aria-pressed={dashboardMode==='view'} onClick={()=>switchDashboardMode('view')}>View mode</button>
     <button type="button" aria-pressed={dashboardMode==='edit'} disabled={!canManageDashboard||view.canEdit===false} onClick={()=>switchDashboardMode('edit')}>Edit dashboard</button>
@@ -610,10 +611,6 @@ export default function DashboardStudioPage() {
         generation={{status:'waiting',detail:'Dashboard setup starts when your data is ready.'}}
       />
     </section>:null}
-    <nav className="av-studio-tabs" aria-label="Studio actions" style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-      {([['create','Choose objective'],['data','Add data'],['view','View dashboard']] as const).map(([section,label])=><button key={section} type="button" aria-pressed={studioSection===section} onClick={()=>navigateStudioSection(section)} style={{padding:'11px 18px',borderRadius:9,border:'1px solid #174f76',background:studioSection===section?'#174f76':'#fff',color:studioSection===section?'#fff':'#174f76',fontWeight:700}}>{label}</button>)}
-      <a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/data"} style={{padding:'11px 18px',borderRadius:9,border:'1px solid #174f76',color:'#174f76',fontWeight:700,textDecoration:'none'}}>Manage data</a>
-    </nav>
     {showSetup?<section className="av-studio-setup" aria-label={studioSection==='data'?'Upload and review data':'Dashboard setup'} style={{padding:20,border:'1px solid #d6e1eb',borderRadius:14,background:'#fafcff',marginTop:12}}><h2>{studioSection==='data'?'Add your business data':'Choose your business objective'}</h2>
     {studioSection==='data'?<p>Add a file or connect a source. We’ll check your data, then continue automatically when it’s ready.</p>:null}
     {(studioSection==='create'||studioSection==='data'&&!selectedTemplate)?<>
