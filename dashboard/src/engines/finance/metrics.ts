@@ -120,6 +120,10 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   if(documentFields.length){
    for(const concept of monetaryConcepts){
     const source=measureField(concept);if(!source)continue;
+    const completeDocumentKey=documentFields.some(keyField=>rows.length>0&&rows.every(row=>present(row[keyField])));
+    if(isDocumentTotalField(source)&&!completeDocumentKey&&!['DOCUMENT','TRANSACTION'].includes(groupInterpreted.rowGrain.level)){
+     repeatedFields.add(source);repeatedNotes.push(source+' is explicitly a document-level total, but no complete document key establishes one value per document; it is withheld rather than summed across an unknown row population.');continue;
+    }
     if(!isDocumentTotalField(source)){
      for(const keyField of documentFields){const byDocument=new Map<string,number[]>();for(const row of rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}const repeated=[...byDocument.values()].some(values=>values.length>1&&values.every(value=>value===values[0]));if(repeated){repeatedFields.add(source);const note=source+' repeats identical values within document groups, but its field name does not establish whether the value is a document total or an equal row-level value; its additive total is withheld rather than guessed.';if(!repeatedNotes.includes(note))repeatedNotes.push(note);break;}}
      continue;
