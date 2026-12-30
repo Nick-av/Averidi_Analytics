@@ -258,7 +258,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const returnAmountAligned=returnAmountField?Boolean(alignedOnRowGrain(returnAmountField)||linkedAdjustmentMeasure(returnAmountField)):null;
  const returnAmountMatchesRefund=Boolean(returnAmountField&&refundField&&activeRows.length&&(activeRows.every(row=>{const returned=rowAmount(row,returnAmountField),refunded=rowAmount(row,refundField);return returned!==null&&refunded!==null&&close(returned,refunded);})||financeDocumentMapsMatch(linkedAdjustmentMeasure(returnAmountField),linkedAdjustmentMeasure(refundField),close)));
  const returnAmountAdjustmentAligned=returnAmountField?returnAmountAligned===true:null;
- const returnQuantityAligned=returnQuantityField?Boolean(alignedOnRowGrain(returnQuantityField)||(linkedOriginalReturnQuantities&&!repeated.includes(returnQuantityField))):null;
+ const returnQuantityAligned=returnQuantityField?Boolean(alignedOnRowGrain(returnQuantityField)||(linkedOriginalReturnQuantities&&!repeated.includes(returnQuantityField))||linkedDocumentMeasure(returnQuantityField,'SUM_DISTINCT_ROWS')):null;
  const returnsAligned=returnAmountAligned===true||returnQuantityAligned===true?true:returnAmountAligned===false||returnQuantityAligned===false?false:null;
  const taxAligned=taxField?Boolean(alignedOnRowGrain(taxField)||taxLinked):null;
  const shippingAligned=shippingField?Boolean(alignedOnRowGrain(shippingField)||shippingLinked):null;
