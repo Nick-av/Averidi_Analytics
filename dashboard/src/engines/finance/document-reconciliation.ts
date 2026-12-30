@@ -137,12 +137,29 @@ export function financeReturnIdentityFields(rows:DashboardRow[],returnField:stri
 export function aggregateFinanceReturnsToOriginalDocument(
  rows:DashboardRow[],
  documentField:string,
- baseMeasureField:string,
+ baseMeasureField:string|null,
  returnField:string,
  originalReferenceField:string,
  returnIdentityFields:string[]
 ):Map<string,number>|null{
- return aggregateFinanceRefundsToOriginalDocument(rows,documentField,baseMeasureField,returnField,originalReferenceField,returnIdentityFields);
+ if(!rows.length||!documentField||!returnField||!originalReferenceField||!returnIdentityFields.length)return null;
+ const baseDocuments=new Set(rows.filter(row=>present(row[documentField])&&(
+  (baseMeasureField!==null&&numeric(row[baseMeasureField]))||!present(row[returnField])
+ )).map(row=>String(row[documentField])));
+ if(!baseDocuments.size)return null;
+ const returnRows=rows.filter(row=>present(row[returnField]));
+ if(!returnRows.length||!returnRows.every(row=>numeric(row[returnField])&&present(row[originalReferenceField])))return null;
+ if(!returnIdentityFields.every(field=>returnRows.every(row=>present(row[field])))||
+  new Set(returnRows.map(row=>JSON.stringify(returnIdentityFields.map(field=>row[field])))).size!==returnRows.length)return null;
+ const totals=new Map<string,number>();
+ for(const row of returnRows){
+  const originalDocument=String(row[originalReferenceField]);
+  if(!baseDocuments.has(originalDocument))return null;
+  const next=(totals.get(originalDocument)??0)+(row[returnField] as number);
+  if(!Number.isFinite(next))return null;
+  totals.set(originalDocument,next);
+ }
+ return totals.size?totals:null;
 }
 
 export function isFinanceDiscountSpecificIdentityField(field:string):boolean{
