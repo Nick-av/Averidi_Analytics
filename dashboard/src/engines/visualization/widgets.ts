@@ -8,6 +8,8 @@ import type {DashboardPreparedData} from '../ingestion/ingest';
 import {analyzeDashboardData,type AnalysisConfirmation,type AnalysisQuery} from '../analysis/pipeline';
 import {calculateFinanceAnalysis} from '../finance/metrics';
 import {financeAnalysisConfirmationSchema} from '../finance/contracts';
+import {prepareMarketingInterpretation} from '../../features/marketing/preparation';
+import {marketingAnalysisConfirmationSchema} from '../marketing/contracts';
 import {buildDomainChartContract,resolveDomainVisualizationConfig} from './domain-visual-contracts';
 export function buildDashboardWidgets(definition:DashboardConfig,prepared:DashboardPreparedData,versionId:string,confirmation:AnalysisConfirmation,query:AnalysisQuery,freshness?:{refreshedAt:string;calculatedAt:string}){
  const salesGroups=new Map<string,ReturnType<typeof analyzeDashboardData>>();
@@ -97,7 +99,8 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
   const groups=new Map<string,{label:string;missing:boolean;rows:typeof prepared.rows}>();
   const labelFor=(row:typeof prepared.rows[number])=>{const value=row[dimension.field],missing=value===null||value===undefined,day=dimension.role==='DATE'&&!missing?dashboardBusinessDay(value,confirmation.metricRules.timezone!):null,label=missing?'(Missing)':dimension.role==='DATE'?(definition.template==='SALES'?salesDateGroupLabel(widget.kind,widget.id,day):day):String(value);return {label,missing,key:JSON.stringify([missing,label])};};
   const currentFilters=analysis.outcomes[0]?.lineage.filters??effectiveAnalysisFilters(query);
-  const selected=definition.template==='SALES'?selectAnalysisRows(prepared.rows,analysis.dimensions,confirmation.metricRules.timezone,currentFilters):null;
+  const marketingTimezone=marketingOwned?prepareMarketingInterpretation(prepared,marketingAnalysisConfirmationSchema.parse({confirmedMappings:confirmation.confirmedMappings,metricRules:confirmation.metricRules})).sourceMetadata.timezone??confirmation.metricRules.timezone:confirmation.metricRules.timezone;
+  const selected=definition.template==='SALES'||marketingOwned?selectAnalysisRows(prepared.rows,analysis.dimensions,marketingTimezone,currentFilters):null;
   const selectedKeys=selected?new Set(selected.map(row=>labelFor(row).key)):null;
   const scopedQuery=definition.template==='SALES'?{...query,filters:[...query.filters,...currentFilters.filter(f=>f.type==='CATEGORY'&&!query.filters.some(q=>q.field===f.field))]}:query;
   // Each group is calculated with the same query. Ratios and distinct counts are
