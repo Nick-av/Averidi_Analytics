@@ -762,7 +762,7 @@ export default function DashboardStudioPage() {
         </div>
         </fieldset>
         {uploadPreview?<section aria-label="File preview">
-          <h3>2. Preview your data</h3>
+          <h3>Preview your data</h3>
           <p><strong>{uploadPreview.rowCount.toLocaleString()}</strong> rows and <strong>{uploadPreview.columns.length}</strong> columns found. Check the sample below before uploading.</p>
           <details><summary>More about these data checks</summary>
           {uploadPreview.profile?.duplicateResolution?<p role="status">Possible duplicates: {uploadPreview.profile.duplicateResolution.removed} removed, {uploadPreview.profile.duplicateResolution.retained} retained, {uploadPreview.profile.duplicateResolution.unresolved} need review.</p>:null}
