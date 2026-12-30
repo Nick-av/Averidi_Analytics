@@ -711,18 +711,20 @@ export default function DashboardStudioPage() {
         </label>
         </section>
         {uploadDatasetId?<section aria-label="Choose how the existing dataset is updated" style={{display:"grid",gap:8,marginTop:14}}>
-        <h4 style={{margin:0}}>Choose how existing data is updated</h4>
-        {selectedTemplate!=="SALES"?<section aria-label="How this file updates your data" style={{border:"1px solid #ccd4de",borderRadius:8,padding:12,display:"grid",gap:8}}><label>Update method
-          <select value={uploadMode} disabled={uploadBusy||!uploadDatasetId} onChange={event=>setUploadMode(event.target.value as "REPLACE"|"APPEND"|"SYNCHRONIZE")} style={{display:"block",padding:8,width:"100%"}}>
-            <option value="REPLACE">Replace current data</option>
-            {uploadDatasetId?<><option value="APPEND">Add new records (Append)</option><option value="SYNCHRONIZE">Sync using a complete file</option></>:null}
-          </select>
-        </label>
-        <p style={{margin:0}}>{uploadMode==='REPLACE'?'The uploaded file becomes the new version after the data checks. Your previous verified data stays in history.':uploadMode==='APPEND'?'New records are added. Exact matches are skipped. Records with the same ID but different details are held for review.':'Use this only when the file contains every current record. New and changed records are applied, and records missing from the file are removed after the checks.'}</p>
-        {uploadMode!=="REPLACE"&&uploadDatasetId?<label>Column that identifies each record
-          <input required maxLength={120} placeholder="e.g. order_id" value={recordIdentityField} disabled={uploadBusy} onChange={event=>setRecordIdentityField(event.target.value)} style={{display:"block",padding:8,width:"100%"}}/>
-          <small>Each value in this column must identify one record in both your current data and the uploaded file.</small>
-        </label>:null}</section>:<p>Sales files follow the existing Sales data checks. Sales-specific column meanings are handled separately.</p>}
+        {selectedTemplate!=="SALES"?<fieldset aria-label="Update method and record matching" style={{border:"1px solid #ccd4de",borderRadius:8,padding:12,margin:0,minWidth:0,display:"grid",gap:8}}>
+          <legend style={{fontWeight:600,padding:"0 4px"}}>Update method and record matching</legend>
+          <label>Update method
+            <select value={uploadMode} disabled={uploadBusy||!uploadDatasetId} onChange={event=>setUploadMode(event.target.value as "REPLACE"|"APPEND"|"SYNCHRONIZE")} style={{display:"block",padding:8,width:"100%"}}>
+              <option value="REPLACE">Replace current data</option>
+              {uploadDatasetId?<><option value="APPEND">Add new records (Append)</option><option value="SYNCHRONIZE">Sync using a complete file</option></>:null}
+            </select>
+          </label>
+          <p style={{margin:0}}>{uploadMode==='REPLACE'?'The uploaded file becomes the new version after the data checks. Your previous verified data stays in history.':uploadMode==='APPEND'?'New records are added. Exact matches are skipped. Records with the same ID but different details are held for review.':'Use this only when the file contains every current record. New and changed records are applied, and records missing from the file are removed after the checks.'}</p>
+          {uploadMode!=="REPLACE"&&uploadDatasetId?<label>Column that identifies each record
+            <input required maxLength={120} placeholder="e.g. order_id" value={recordIdentityField} disabled={uploadBusy} onChange={event=>setRecordIdentityField(event.target.value)} style={{display:"block",padding:8,width:"100%"}}/>
+            <small>Each value in this column must identify one record in both your current data and the uploaded file.</small>
+          </label>:null}
+        </fieldset>:<p>Sales files follow the existing Sales data checks. Sales-specific column meanings are handled separately.</p>}
         </section>:null}
         </details>
         {!uploadDatasetId?<label>Name for this data
