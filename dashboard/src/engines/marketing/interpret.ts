@@ -136,10 +136,15 @@ export function interpretMarketing(data:DashboardPreparedData,overrides:Record<s
  const spendCandidates=fields.filter(field=>field.concept==='MARKETING_SPEND');
   const spendMappings=spendCandidates.filter(field=>recognized.has(field.name));
   const spendField=spendMappings.length===1?spendMappings[0].name:null;
-  const campaignField=fields.find(field=>field.concept==='CAMPAIGN'&&recognized.has(field.name))?.name??null;
-  const dateField=fields.find(field=>field.concept==='TIME'&&recognized.has(field.name))?.name??null;
-  const channelField=fields.find(field=>field.concept==='CHANNEL'&&recognized.has(field.name))?.name??null;
-  const conversionIdField=fields.find(field=>field.concept==='IDENTIFIER'&&/conversion|event/i.test(field.name)&&recognized.has(field.name))?.name??null;
+  const uniqueRecognizedField=(concept:MarketingConcept,predicate:(field:typeof fields[number])=>boolean=()=>true)=>{
+   const matches=fields.filter(field=>field.concept===concept&&recognized.has(field.name)&&predicate(field));
+   return matches.length===1?matches[0].name:null;
+  };
+  // A spend deduplication key is usable only when each dimension has one confirmed source field.
+  const campaignField=uniqueRecognizedField('CAMPAIGN');
+  const dateField=uniqueRecognizedField('TIME');
+  const channelField=uniqueRecognizedField('CHANNEL');
+  const conversionIdField=uniqueRecognizedField('IDENTIFIER',field=>/conversion|event/i.test(field.name));
   let deduplicatedGroups=0,spendStatus:MarketingInterpretation['spendAggregation']['status']=spendMappings.length>1||spendCandidates.length>1&&spendMappings.length===0?'AMBIGUOUS':spendField?'SAFE':'NOT_PRESENT';
   const spendEvidence:string[]=spendCandidates.length>1&&spendMappings.length!==1?['Multiple source spend fields compete; no spend measure is selected automatically.']:spendCandidates.length===1&&!spendField?['A spend-like field was identified but did not meet the automatic evidence threshold; its aggregation is not assumed.']:[];
   if(spendField){
