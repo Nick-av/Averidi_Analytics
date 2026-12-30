@@ -198,7 +198,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const linkedDocumentField=linkedDocumentCandidates.length===1?linkedDocumentCandidates[0]:null;
  const linkedRowIdentityFields=(rowGrain.level==='LINE_ITEM'||rowGrain.level==='RECORD')?rowGrain.keyFields.filter(field=>field!==linkedDocumentField):[];
  const linkedDocumentMeasure=(source:string|null,mode:'SINGLE_PER_DOCUMENT'|'SUM_DISTINCT_ROWS')=>source&&linkedDocumentField&&!repeated.includes(source)
-  ?aggregateFinanceDocumentMeasure(activeRows,linkedDocumentField,source,linkedRowIdentityFields,mode):null;
+  ?aggregateFinanceDocumentMeasure(activeRows,linkedDocumentField,source,linkedRowIdentityFields,mode,mode==='SINGLE_PER_DOCUMENT'):null;
  const linkedAdjustmentMeasure=(source:string|null)=>linkedDocumentMeasure(source,'SUM_DISTINCT_ROWS');
  const linkedSingleMeasure=(source:string|null)=>linkedDocumentMeasure(source,'SINGLE_PER_DOCUMENT');
  const discountsLinked=Boolean(discountField&&linkedAdjustmentMeasure(discountField));
@@ -283,29 +283,36 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
   if(values.every(value=>value>=0)||values.every(value=>value<=0)){linkedAdjustmentFactors.set(source,values.every(value=>value<=0)?1:-1);return true;}
   return false;
  });
- const linkedAdjustedMap=(base:Map<string,number>,included:Set<string>,subtract:boolean)=>{
-  const result=new Map<string,number>();
-  for(const [key,value] of base){
+ const linkedAdjustmentComparison=(base:Map<string,number>,included:Set<string>,subtract:boolean)=>{
+  const keys=[...base.keys()].filter(key=>linkedAdjustmentFields.every(source=>linkedAdjustmentMaps.get(source)?.has(key))&&linkedRecorded?.has(key));
+  if(!keys.length||!linkedRecorded)return null;
+  const actual=new Map<string,number>(),expected=new Map<string,number>();
+  for(const key of keys){
    const effect=linkedAdjustmentFields.filter(source=>included.has(source)).reduce((total,source)=>total+(linkedAdjustmentMaps.get(source)?.get(key)??0)*(linkedAdjustmentFactors.get(source)??0),0);
-   result.set(key,value+(subtract?-effect:effect));
+   actual.set(key,linkedRecorded.get(key)!);
+   expected.set(key,base.get(key)!+(subtract?-effect:effect));
   }
-  return result;
+  return {actual,expected};
  };
  const linkedAdjustmentInclusionMatches:Set<string>[]=[];
  if(linkedSignsSupported&&linkedRecorded){
   for(let mask=0;mask<(1<<linkedAdjustmentFields.length);mask++){
    const included=new Set(linkedAdjustmentFields.filter((_,index)=>(mask&(1<<index))!==0));
    const excluded=new Set(linkedAdjustmentFields.filter(source=>!included.has(source)));
-   const grossMatch=Boolean(linkedGross&&financeDocumentMapsMatch(linkedRecorded,linkedAdjustedMap(linkedGross,included,false),close));
-   const netMatch=Boolean(linkedNet&&financeDocumentMapsMatch(linkedRecorded,linkedAdjustedMap(linkedNet,excluded,true),close));
+   const grossMaps=linkedGross?linkedAdjustmentComparison(linkedGross,included,false):null;
+   const netMaps=linkedNet?linkedAdjustmentComparison(linkedNet,excluded,true):null;
+   const grossMatch=Boolean(grossMaps&&financeDocumentMapsMatch(grossMaps.actual,grossMaps.expected,close));
+   const netMatch=Boolean(netMaps&&financeDocumentMapsMatch(netMaps.actual,netMaps.expected,close));
    if(grossMatch||netMatch)linkedAdjustmentInclusionMatches.push(included);
   }
  }
  for(const included of linkedAdjustmentInclusionMatches)adjustmentInclusionMatches.push(included);
- const linkedMatchesGross=Boolean(linkedRecorded&&linkedGross&&linkedAdjustmentInclusionMatches.some(included=>financeDocumentMapsMatch(linkedRecorded,linkedAdjustedMap(linkedGross,included,false),close)));
- const linkedMatchesNet=Boolean(linkedRecorded&&linkedNet&&linkedAdjustmentInclusionMatches.some(included=>{
+ const linkedMatchesGross=Boolean(linkedGross&&linkedAdjustmentInclusionMatches.some(included=>{
+  const maps=linkedAdjustmentComparison(linkedGross,included,false);return Boolean(maps&&financeDocumentMapsMatch(maps.actual,maps.expected,close));
+ }));
+ const linkedMatchesNet=Boolean(linkedNet&&linkedAdjustmentInclusionMatches.some(included=>{
   const excluded=new Set(linkedAdjustmentFields.filter(source=>!included.has(source)));
-  return financeDocumentMapsMatch(linkedRecorded,linkedAdjustedMap(linkedNet,excluded,true),close);
+  const maps=linkedAdjustmentComparison(linkedNet,excluded,true);return Boolean(maps&&financeDocumentMapsMatch(maps.actual,maps.expected,close));
  }));
  const recordedMatches:FinanceInterpretation['revenueBasis']['recordedMatches']=matchesGross&&matchesNet||linkedMatchesGross&&linkedMatchesNet?'UNKNOWN':allAdjustmentsIncluded?'NET':noAdjustmentsIncluded?'GROSS':matchesGross||linkedMatchesGross?'GROSS':matchesNet||linkedMatchesNet?'NET':'UNKNOWN';
  const inclusionFromEstablishedBasis=(aligned:boolean|null)=>aligned===true&&recordedMatches!=='UNKNOWN'?recordedMatches==='NET':null;
@@ -326,12 +333,14 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const shippingHasAmount=Boolean(shippingField&&(activeRows.some(row=>rowAmount(row,shippingField)!==null&&rowAmount(row,shippingField)!==0)||linkedShippingNonzero));
  const linkedTaxReconciliation=(includeTax:boolean,includeShipping:boolean)=>{
   if(!linkedRecorded||!linkedNetForTax)return false;
-  const expected=new Map<string,number>();
-  for(const [key,net] of linkedNetForTax){
-   if(includeTax&&!linkedTax?.has(key)||includeShipping&&!linkedShipping?.has(key))return false;
-   expected.set(key,net+(includeTax?(linkedTax?.get(key)??0):0)+(includeShipping?(linkedShipping?.get(key)??0):0));
+  const keys=[...linkedNetForTax.keys()].filter(key=>linkedRecorded.has(key)&&(!includeTax||Boolean(linkedTax?.has(key)))&&(!includeShipping||Boolean(linkedShipping?.has(key))));
+  if(!keys.length)return false;
+  const actual=new Map<string,number>(),expected=new Map<string,number>();
+  for(const key of keys){
+   actual.set(key,linkedRecorded.get(key)!);
+   expected.set(key,linkedNetForTax.get(key)!+(includeTax?(linkedTax?.get(key)??0):0)+(includeShipping?(linkedShipping?.get(key)??0):0));
   }
-  return financeDocumentMapsMatch(linkedRecorded,expected,close);
+  return financeDocumentMapsMatch(actual,expected,close);
  };
  const reconcilesRecorded=(includeTax:boolean,includeShipping:boolean)=>
   revenueBaseComplete&&(!includeTax||taxComplete)&&(!includeShipping||shippingComplete)&&(
