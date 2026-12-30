@@ -212,7 +212,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const returnQuantityRaw=sum(['RETURN_QUANTITY']);
   const returnUnitRule=returnQuantityRaw?.field?rules.units?.[returnQuantityRaw.field]:undefined;
   const returnUnit=returnUnitRule?canonicalUnit(returnUnitRule):{label:'items',factor:1};
-  const returnQuantity=returnQuantityRaw&&returnQuantityRaw.value!==null?{...returnQuantityRaw,value:(linkedOriginalReturnQuantities?[...linkedOriginalReturnQuantities.values()].every(value=>value>=0):rows.every(row=>{const value=amount(row,returnQuantityRaw.field);return value!==null&&value>=0;}))&&Number.isFinite(returnQuantityRaw.value*returnUnit.factor)&&Math.abs(returnQuantityRaw.value*returnUnit.factor)<=Number.MAX_SAFE_INTEGER?returnQuantityRaw.value*returnUnit.factor:null}:returnQuantityRaw;
+  const returnQuantity=returnQuantityRaw&&returnQuantityRaw.value!==null?{...returnQuantityRaw,value:(linkedOriginalReturnQuantities?[...linkedOriginalReturnQuantities.values()].every(value=>value>=0):rows.some(row=>amount(row,returnQuantityRaw.field)!==null)&&rows.filter(row=>amount(row,returnQuantityRaw.field)!==null).every(row=>(amount(row,returnQuantityRaw.field)??-1)>=0))&&Number.isFinite(returnQuantityRaw.value*returnUnit.factor)&&Math.abs(returnQuantityRaw.value*returnUnit.factor)<=Number.MAX_SAFE_INTEGER?returnQuantityRaw.value*returnUnit.factor:null}:returnQuantityRaw;
   const tax=sum(['TAX']),shipping=sum(['SHIPPING']);
   const cogs=sum(['COGS']),operating=sum(['OPERATING_EXPENSE']),otherCost=sum(['OTHER_COST']);
   const costDirect=sum(['COST']);
