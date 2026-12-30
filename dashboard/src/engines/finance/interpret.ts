@@ -360,8 +360,8 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const taxHasAmount=Boolean(taxField&&(activeRows.some(row=>rowAmount(row,taxField)!==null&&rowAmount(row,taxField)!==0)||linkedTaxNonzero));
  const shippingHasAmount=Boolean(shippingField&&(activeRows.some(row=>rowAmount(row,shippingField)!==null&&rowAmount(row,shippingField)!==0)||linkedShippingNonzero));
  const linkedTaxReconciliation=(includeTax:boolean,includeShipping:boolean)=>{
-  if(!linkedRecorded||!linkedNetForTax)return false;
-  const keys=[...linkedNetForTax.keys()].filter(key=>linkedRecorded.has(key)&&(!includeTax||Boolean(linkedTax?.has(key)))&&(!includeShipping||Boolean(linkedShipping?.has(key))));
+  if(!linkedRecorded||!linkedNetForTax||(includeTax&&!linkedTax)||(includeShipping&&!linkedShipping))return false;
+  const keys=[...linkedNetForTax.keys()].filter(key=>linkedRecorded.has(key));
   if(!keys.length)return false;
   const actual=new Map<string,number>(),expected=new Map<string,number>();
   for(const key of keys){
