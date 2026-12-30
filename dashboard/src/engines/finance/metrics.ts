@@ -95,7 +95,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   return true;
  }))})).filter(group=>group.rows.length>0);
  const documentField=field('ORDER')??field('INVOICE')??field('TRANSACTION');
- const candidateDocumentFields=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&!item.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected'))&&item.alternatives.some(role=>['ORDER','INVOICE','TRANSACTION'].includes(role))&&/(order|invoice|transaction)/i.test(item.sourceField)&&/(id|number|no|ref|reference)/i.test(item.sourceField)).map(item=>item.sourceField);
+  const refundParentReference=identifyFinanceRefundParentReference(prepared.columns.map(column=>column.name));
+ const candidateDocumentFields=interpreted.fields.filter(item=>item.sourceField!==refundParentReference?.field&&!item.role&&item.confidence>=0.68&&!item.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected'))&&item.alternatives.some(role=>['ORDER','INVOICE','TRANSACTION'].includes(role))&&/(order|invoice|transaction)/i.test(item.sourceField)&&/(id|number|no|ref|reference)/i.test(item.sourceField)).map(item=>item.sourceField);
  const documentFields=[...new Set([documentField,...candidateDocumentFields].filter((value):value is string=>Boolean(value)))];
  const notes=[...interpreted.warnings.filter(warning=>!warning.startsWith('Row grain could not be established')&&!warning.startsWith('Recorded revenue gross/net basis is not established')),...interpreted.notes.filter(note=>note!==interpreted.rowGrain.evidence&&!(interpreted.currency.conflict&&note===interpreted.currency.evidence))];
  if(filters.some(filter=>filter.type==='DATE_RANGE')&&!rules.timezone)notes.push('Date-range filters use the source calendar date because no business timezone is established.');
@@ -118,7 +119,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const groupInterpreted=interpretFinance({...prepared,rows},groupOverrides,groupOverrideSources);
   const revenueBasis=groupInterpreted.revenueBasis;
   const refundField=measureField('REFUND');
-  const refundParentReference=identifyFinanceRefundParentReference(prepared.columns.map(column=>column.name));
+  
   const refundParentDocumentField=refundParentReference?groupInterpreted.fields.find(item=>item.role===refundParentReference.documentRole)?.sourceField??null:null;
   const refundBaseCandidates=[measureField('RECORDED_REVENUE'),measureField('REVENUE'),measureField('GROSS_REVENUE','GROSS'),measureField('NET_REVENUE')].filter((source):source is string=>Boolean(source));
   const refundBaseField=refundParentDocumentField?refundBaseCandidates.find(source=>rows.some(row=>present(row[refundParentDocumentField])&&amount(row,source)!==null))??null:null;
