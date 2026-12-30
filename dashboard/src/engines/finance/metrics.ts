@@ -7,7 +7,7 @@ import type {FinanceMetricRules} from './contracts';
 import {FINANCE_METRIC_DEFINITIONS} from './metric-definitions';
 import {dashboardBusinessDay} from '../metrics/business-period';
 import {analysisComparisonPeriods,effectiveAnalysisFilters} from '../analysis/query-contracts';
-import {interpretFinance,type FinanceFieldRole} from './interpret';
+import {interpretFinance,normalizeFinanceCurrencyCode,type FinanceFieldRole} from './interpret';
 import {canonicalUnit} from '../metrics/units';
 import {aggregateFinanceDocumentMeasure,aggregateFinanceRepeatedDocumentTotal,aggregateFinanceDiscountsToOriginalDocument,aggregateFinanceRefundsToOriginalDocument,aggregateFinanceReturnsToOriginalDocument,financeDiscountIdentityFields,financeRefundIdentityFields,financeReturnIdentityFields,identifyFinanceDiscountParentReference,identifyFinanceRefundParentReference,identifyFinanceReturnParentReference,isFinanceRefundSpecificIdentityField} from './document-reconciliation';
 
@@ -62,7 +62,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
  const ambiguousRevenueAdjustmentCandidates=interpreted.fields.filter(item=>!item.role&&item.confidence>=0.68&&!item.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected'))&&item.alternatives.some(role=>['DISCOUNT','REFUND'].includes(role)));
  const currencyBlocked=ambiguousCurrencyMapping||(!groupingCurrencyField&&interpreted.currency.mode==='MULTI'&&!useCurrencyCodeFallback)||(currencyFieldValuesMissing&&!useCurrencyCodeFallback);
  const groups=groupingCurrencyField
-  ?currencyRawValues.map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:activePreparedRows.filter(row=>(present(row[groupingCurrencyField])?String(row[groupingCurrencyField]).trim().toUpperCase():'')===currencyRaw)}))
+  ?[...new Set(currencyRawValues.map(raw=>normalizeFinanceCurrencyCode(raw)??raw))].map(currencyRaw=>({currency:/^[A-Z]{3}$/.test(currencyRaw)?currencyRaw:null,currencyRaw,rows:activePreparedRows.filter(row=>{const raw=present(row[groupingCurrencyField])?String(row[groupingCurrencyField]).trim().toUpperCase():'';return (normalizeFinanceCurrencyCode(raw)??raw)===currencyRaw;})}))
   :[{currency:inferredCurrencyValues.length===1&&/^[A-Z]{3}$/.test(inferredCurrencyValues[0])?inferredCurrencyValues[0]:null,currencyRaw:inferredCurrencyValues.length===1?inferredCurrencyValues[0]:null,rows:activePreparedRows}];
  const duplicateIssuePresent=Boolean(prepared.duplicateResolution?.unresolved)||(prepared.duplicateCount>0&&!prepared.duplicateResolution);
  const allUnresolvedDecisions=(prepared.duplicateDecisions??[]).filter(item=>item.decision==='RETAINED_UNRESOLVED');
