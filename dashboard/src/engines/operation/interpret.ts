@@ -133,7 +133,7 @@ export function inferOperationsStructure(data:DashboardPreparedData,resolvedMapp
  // Reporting-period compatibility is based on complete period coverage (start/end),
  // not equality of each component's event date on every row. Different work and
  // inspection events can occur on different days while still covering one period.
- const datesAligned=(componentFields:(string|null)[])=>{const fields=[...new Set(componentFields.filter((value):value is string=>Boolean(value)))];if(!fields.length)return {aligned:true,fields};const coverage=fields.map(field=>periodCoverage.find(item=>item.field===field));if(coverage.some(item=>!item?.complete||!item.start||!item.end))return {aligned:false,fields};const periods=new Set(coverage.map(item=>JSON.stringify([item!.start,item!.end])));return {aligned:periods.size===1,fields};};
+ const datesAligned=(componentFields:(string|null)[])=>{const fields=[...new Set(componentFields.filter((value):value is string=>Boolean(value)))];if(!fields.length)return {aligned:false,fields};const coverage=fields.map(field=>periodCoverage.find(item=>item.field===field));if(coverage.some(item=>!item?.complete||!item.start||!item.end))return {aligned:false,fields};const periods=new Set(coverage.map(item=>JSON.stringify([item!.start,item!.end])));return {aligned:periods.size===1,fields};};
  const laborDateFields=dateFieldsFor(/labor|labour|employee|worker|operator|shift/i);
  const completedWorkDateFields=dateFieldsFor(/completion|production|work|operation|job|task/i);
  const laborPeriodFields=[...new Set([...laborDateFields,...completedWorkDateFields,...(laborDateFields.length>0&&completedWorkDateFields.length>0?[]:genericDate?[genericDate]:[])])];
