@@ -737,8 +737,8 @@ export default function DashboardStudioPage() {
           {uploadFile?<p role="status" style={{margin:0,padding:"9px 11px",borderRadius:8,background:"#eaf2f8",color:"#23445e",overflowWrap:"anywhere"}}>Selected file: <strong>{uploadFile.name}</strong>. Your file stays selected while you use Studio.</p>:<p style={{margin:0,fontSize:13,color:"#64798a"}}>Select a file to see its preview here. You can change it before uploading.</p>}
         </section>
         {uploadFile&&!uploadPreview&&previewBusy?<p role="status" aria-live="polite">2. Previewing your data…</p>:null}
-        <details><summary>Advanced: file format options</summary>
-        {uploadFile?.name.toLowerCase().endsWith(".csv")?<label>CSV separator
+        {uploadFile&&(uploadFile.name.toLowerCase().endsWith(".csv")||uploadFile.name.toLowerCase().endsWith(".xlsx"))?<details><summary>Advanced: file format options</summary>
+        {uploadFile.name.toLowerCase().endsWith(".csv")?<label>CSV separator
           <select value={csvDelimiter} disabled={uploadBusy||previewBusy} onChange={event=>{setCsvDelimiter(event.target.value as "auto"|"comma"|"semicolon"|"tab");setUploadPreview(null);setPreserveTextFields([]);}} style={{display:"block",padding:8}}>
             <option value="auto">Detect automatically</option><option value="comma">Comma (,)</option><option value="semicolon">Semicolon (;)</option><option value="tab">Tab</option>
           </select>
@@ -753,7 +753,7 @@ export default function DashboardStudioPage() {
             <input value={uploadWorksheet} maxLength={120} disabled={uploadBusy||previewBusy} onChange={event=>{setUploadWorksheet(event.target.value);setUploadPreview(null);setPreserveTextFields([]);}} placeholder="Optional" style={{display:"block",width:"100%",padding:8}}/>
           </label></details>
         </>:null}
-        </details>
+        </details>:null}
         <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
           <button type="button" onClick={previewUpload} disabled={!canUpload||!uploadFile||previewBusy||uploadBusy}>{previewBusy?"Checking…":"Refresh preview"}</button>
         </div>
