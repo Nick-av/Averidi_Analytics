@@ -754,8 +754,6 @@ export default function DashboardStudioPage() {
           </label></details>
         </>:null}
         </details>
-
-        </details>
         <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
           <button type="button" onClick={previewUpload} disabled={!canUpload||!uploadFile||previewBusy||uploadBusy}>{previewBusy?"Checking…":"Refresh preview"}</button>
         </div>
