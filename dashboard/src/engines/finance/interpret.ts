@@ -224,7 +224,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const linkedDocumentField=linkedDocumentCandidates.length===1?linkedDocumentCandidates[0]:null;
  const linkedRowIdentityFields=(rowGrain.level==='LINE_ITEM'||rowGrain.level==='RECORD')?rowGrain.keyFields:[];
  const linkedDocumentMeasure=(source:string|null,mode:'SINGLE_PER_DOCUMENT'|'SUM_DISTINCT_ROWS')=>source&&linkedDocumentField&&!repeated.includes(source)
-  ?aggregateFinanceDocumentMeasure(activeRows,linkedDocumentField,source,linkedRowIdentityFields,mode,mode==='SINGLE_PER_DOCUMENT'):null;
+  ?aggregateFinanceDocumentMeasure(activeRows,linkedDocumentField,source,linkedRowIdentityFields,mode,mode==='SINGLE_PER_DOCUMENT',source===shippingField):null;
  const linkedAdjustmentMeasure=(source:string|null)=>source===refundField&&linkedOriginalRefunds&&(!repeated.includes(source)||verifiedRefundIdentity)?linkedOriginalRefunds:source===discountField&&linkedOriginalDiscounts&&(!repeated.includes(source)||verifiedDiscountIdentity)?linkedOriginalDiscounts:linkedDocumentMeasure(source,'SUM_DISTINCT_ROWS');
  const linkedSingleMeasure=(source:string|null)=>linkedDocumentMeasure(source,'SINGLE_PER_DOCUMENT');
  const discountsLinked=Boolean(discountField&&linkedAdjustmentMeasure(discountField));
