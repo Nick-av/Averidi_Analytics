@@ -78,6 +78,7 @@ export function calculateDashboardOperationsMetrics(ctx:MetricContext,_policy:Op
   let inspected=totals.get("OPERATIONS_INSPECTED")??0;
   if(definition.key==="OPERATIONS_DEFECT_RATE"){
    const unitIdentityField=defectEvidence?.unitIdentityField;
+   if(unitIdentityField)lineage.fields=[...new Set([...lineage.fields,unitIdentityField])];
    if(!unitIdentityField||!ctx.rows.every(row=>row[unitIdentityField]!==null&&row[unitIdentityField]!==undefined&&String(row[unitIdentityField]).trim()!==''&&(row[fields[0]]===0||row[fields[0]]===1)&&(row[fields[1]]===0||row[fields[1]]===1)))return reject("Distinct defective units cannot be established: a complete physical unit identity and binary defect and inspected indicators are required on every inspection record.");
    const units=new Map<string,{defective:boolean;inspected:boolean}>();
    for(const row of ctx.rows){const key=String(row[unitIdentityField]),unit=units.get(key)??{defective:false,inspected:false};unit.defective=unit.defective||row[fields[0]]===1;unit.inspected=unit.inspected||row[fields[1]]===1;units.set(key,unit);}
