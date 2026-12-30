@@ -167,10 +167,14 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const refundField=find('REFUND')[0]?.sourceField??null;
  const refundParentReference=identifyFinanceRefundParentReference(data.columns.map(column=>column.name));
  const refundParentDocumentField=refundParentReference?find(refundParentReference.documentRole)[0]?.sourceField??null:null;
- const refundBaseField=find('RECORDED_REVENUE')[0]?.sourceField??find('REVENUE')[0]?.sourceField??find('GROSS_REVENUE')[0]?.sourceField??find('GROSS')[0]?.sourceField??find('NET_REVENUE')[0]?.sourceField??null;
- const refundIdentityFields=refundField?financeRefundIdentityFields(data.rows,refundField,data.columns.map(column=>column.name),rowGrain.level==='UNKNOWN'?[]:rowGrain.keyFields):null;
+ const refundCancelled=(value:unknown)=>{const status=String(value??'').trim().toLowerCase();return /(?:^|[\\s:_-])(cancelled|canceled|void|voided|deleted)(?:$|[\\s:_-])/.test(status)&&!/(?:^|[\\s:_-])not[\\s:_-]+(?:cancelled|canceled|void|voided|deleted)(?:$|[\\s:_-])/.test(status);};
+ const refundStatusFields=fields.filter(field=>field.role==='STATUS'&&!/(shipping|shipment|fulfillment|delivery|dispatch|customer|product|subscription|employee|refund|return)/i.test(field.sourceField)).map(field=>field.sourceField);
+ const refundRowsForLink=data.rows.filter(row=>!refundStatusFields.some(source=>refundCancelled(row[source])));
+ const refundBaseCandidates=[find('RECORDED_REVENUE')[0]?.sourceField,find('REVENUE')[0]?.sourceField,find('GROSS_REVENUE')[0]?.sourceField,find('GROSS')[0]?.sourceField,find('NET_REVENUE')[0]?.sourceField].filter((source):source is string=>Boolean(source));
+ const refundBaseField=refundParentDocumentField?refundBaseCandidates.find(source=>refundRowsForLink.some(row=>present(row[refundParentDocumentField])&&numeric(row[source])))??null:null;
+ const refundIdentityFields=refundField?financeRefundIdentityFields(refundRowsForLink,refundField,data.columns.map(column=>column.name),rowGrain.level==='UNKNOWN'?[]:rowGrain.keyFields):null;
  const linkedOriginalRefunds=refundField&&refundParentReference&&refundParentDocumentField&&refundBaseField&&refundIdentityFields
-  ?aggregateFinanceRefundsToOriginalDocument(data.rows,refundParentDocumentField,refundBaseField,refundField,refundParentReference.field,refundIdentityFields):null;
+  ?aggregateFinanceRefundsToOriginalDocument(refundRowsForLink,refundParentDocumentField,refundBaseField,refundField,refundParentReference.field,refundIdentityFields):null;
  const repeated:string[]=[],repeatedEvidence:string[]=[];
  const documentFields=[...new Set([...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].map(field=>field.sourceField))];
  const documentField=documentFields[0]??null;
