@@ -9,7 +9,7 @@ import {dashboardBusinessDay} from '../metrics/business-period';
 import {analysisComparisonPeriods,effectiveAnalysisFilters} from '../analysis/query-contracts';
 import {interpretFinance,type FinanceFieldRole} from './interpret';
 import {canonicalUnit} from '../metrics/units';
-import {aggregateFinanceDocumentMeasure,aggregateFinanceDiscountsToOriginalDocument,aggregateFinanceRefundsToOriginalDocument,financeDiscountIdentityFields,financeRefundIdentityFields,identifyFinanceDiscountParentReference,identifyFinanceRefundParentReference,isFinanceRefundSpecificIdentityField} from './document-reconciliation';
+import {aggregateFinanceDocumentMeasure,aggregateFinanceDiscountsToOriginalDocument,aggregateFinanceRefundsToOriginalDocument,aggregateFinanceReturnsToOriginalDocument,financeDiscountIdentityFields,financeRefundIdentityFields,financeReturnIdentityFields,identifyFinanceDiscountParentReference,identifyFinanceRefundParentReference,identifyFinanceReturnParentReference,isFinanceRefundSpecificIdentityField} from './document-reconciliation';
 
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[];currencyLabel?:string};
 const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Number.isFinite(row[field])?row[field] as number:null;
@@ -127,6 +127,20 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    const verifiedRefundIdentity=Boolean(refundIdentityFields?.some(isFinanceRefundSpecificIdentityField));
   const linkedOriginalRefunds=refundField&&!duplicateAffectedFields.has(refundField)&&refundParentReference&&refundParentDocumentField&&refundBaseField&&refundIdentityFields
    ?aggregateFinanceRefundsToOriginalDocument(rows,refundParentDocumentField,refundBaseField,refundField,refundParentReference.field,refundIdentityFields):null;
+  const returnAmountField=measureField('RETURN_AMOUNT');
+  const returnQuantityField=measureField('RETURN_QUANTITY');
+  const returnParentReference=identifyFinanceReturnParentReference(prepared.columns.map(column=>column.name));
+  const returnParentCandidates=returnParentReference?groupInterpreted.fields.filter(item=>item.sourceField!==returnParentReference.field&&(item.role===returnParentReference.documentRole||item.alternatives.includes(returnParentReference.documentRole))):[];
+  const returnParentDocumentField=returnParentCandidates.length===1?returnParentCandidates[0].sourceField:null;
+  const returnBaseCandidates=[measureField('RECORDED_REVENUE'),measureField('REVENUE'),measureField('GROSS_REVENUE','GROSS'),measureField('NET_REVENUE')].filter((source):source is string=>Boolean(source));
+  const returnBaseField=returnParentDocumentField?returnBaseCandidates.find(source=>rows.some(row=>present(row[returnParentDocumentField])&&amount(row,source)!==null))??null:null;
+  const returnQuantityBaseField=measureField('QUANTITY');
+  const returnAmountIdentityFields=returnAmountField?financeReturnIdentityFields(rows,returnAmountField,prepared.columns.map(column=>column.name),groupInterpreted.rowGrain.level==='UNKNOWN'?[]:groupInterpreted.rowGrain.keyFields):null;
+  const returnQuantityIdentityFields=returnQuantityField?financeReturnIdentityFields(rows,returnQuantityField,prepared.columns.map(column=>column.name),groupInterpreted.rowGrain.level==='UNKNOWN'?[]:groupInterpreted.rowGrain.keyFields):null;
+  const linkedOriginalReturnAmounts=returnAmountField&&!duplicateAffectedFields.has(returnAmountField)&&returnParentReference&&returnParentDocumentField&&returnBaseField&&returnAmountIdentityFields
+   ?aggregateFinanceReturnsToOriginalDocument(rows,returnParentDocumentField,returnBaseField,returnAmountField,returnParentReference.field,returnAmountIdentityFields):null;
+  const linkedOriginalReturnQuantities=returnQuantityField&&!duplicateAffectedFields.has(returnQuantityField)&&returnParentReference&&returnParentDocumentField&&returnQuantityBaseField&&returnQuantityIdentityFields
+   ?aggregateFinanceReturnsToOriginalDocument(rows,returnParentDocumentField,returnQuantityBaseField,returnQuantityField,returnParentReference.field,returnQuantityIdentityFields):null;
   const discountField=measureField('DISCOUNT');
   const discountParentCandidates=discountParentReference?groupInterpreted.fields.filter(item=>item.sourceField!==discountParentReference.field&&(item.role===discountParentReference.documentRole||item.alternatives.includes(discountParentReference.documentRole))):[];
   const discountParentDocumentField=discountParentReference?(discountParentCandidates.length===1?discountParentCandidates[0].sourceField:null):(documentFields.length===1?documentFields[0]:null);
@@ -143,6 +157,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
     const source=measureField(concept);if(!source)continue;
     if(concept==='REFUND'&&source===refundField&&linkedOriginalRefunds&&verifiedRefundIdentity)continue;
     if(concept==='DISCOUNT'&&source===discountField&&linkedOriginalDiscounts&&verifiedDiscountIdentity)continue;
+    if(concept==='RETURN_AMOUNT'&&source===returnAmountField&&linkedOriginalReturnAmounts)continue;
+    if(concept==='RETURN_QUANTITY'&&source===returnQuantityField&&linkedOriginalReturnQuantities)continue;
     const completeDocumentKey=documentFields.some(keyField=>rows.length>0&&rows.every(row=>present(row[keyField])));
     if(isDocumentTotalField(source)&&!completeDocumentKey&&!['DOCUMENT','TRANSACTION'].includes(groupInterpreted.rowGrain.level)){
      repeatedFields.add(source);repeatedNotes.push(source+' is explicitly a document-level total, but no complete document key establishes one value per document; it is withheld rather than summed across an unknown row population.');continue;
@@ -167,6 +183,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const linkedDocumentMeasure=(source:string,concepts:string[])=>{
    if(concepts.includes('REFUND')&&source===refundField&&linkedOriginalRefunds&&!repeatedFields.has(source)){const value=[...linkedOriginalRefunds.values()].reduce((total,item)=>total+item,0);return Number.isFinite(value)?value:null;}
    if(concepts.includes('DISCOUNT')&&source===discountField&&linkedOriginalDiscounts&&!repeatedFields.has(source)){const value=[...linkedOriginalDiscounts.values()].reduce((total,item)=>total+item,0);return Number.isFinite(value)?value:null;}
+   if(concepts.includes('RETURN_AMOUNT')&&source===returnAmountField&&linkedOriginalReturnAmounts&&!repeatedFields.has(source)){const value=[...linkedOriginalReturnAmounts.values()].reduce((total,item)=>total+item,0);return Number.isFinite(value)?value:null;}
+   if(concepts.includes('RETURN_QUANTITY')&&source===returnQuantityField&&linkedOriginalReturnQuantities&&!repeatedFields.has(source)){const value=[...linkedOriginalReturnQuantities.values()].reduce((total,item)=>total+item,0);return Number.isFinite(value)?value:null;}
    if(documentFields.length!==1||!rows.length||!rows.every(row=>present(row[documentFields[0]]))||repeatedFields.has(source)||duplicateAffectedFields.has(source))return null;
    const singlePerDocument=concepts.some(concept=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE'].includes(concept));
    const adjustment=concepts.some(concept=>['DISCOUNT','REFUND','RETURN_AMOUNT','TAX','SHIPPING'].includes(concept));
@@ -194,7 +212,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const returnQuantityRaw=sum(['RETURN_QUANTITY']);
   const returnUnitRule=returnQuantityRaw?.field?rules.units?.[returnQuantityRaw.field]:undefined;
   const returnUnit=returnUnitRule?canonicalUnit(returnUnitRule):{label:'items',factor:1};
-  const returnQuantity=returnQuantityRaw&&returnQuantityRaw.value!==null?{...returnQuantityRaw,value:rows.every(row=>{const value=amount(row,returnQuantityRaw.field);return value!==null&&value>=0;})&&Number.isFinite(returnQuantityRaw.value*returnUnit.factor)&&Math.abs(returnQuantityRaw.value*returnUnit.factor)<=Number.MAX_SAFE_INTEGER?returnQuantityRaw.value*returnUnit.factor:null}:returnQuantityRaw;
+  const returnQuantity=returnQuantityRaw&&returnQuantityRaw.value!==null?{...returnQuantityRaw,value:(linkedOriginalReturnQuantities?[...linkedOriginalReturnQuantities.values()].every(value=>value>=0):rows.every(row=>{const value=amount(row,returnQuantityRaw.field);return value!==null&&value>=0;}))&&Number.isFinite(returnQuantityRaw.value*returnUnit.factor)&&Math.abs(returnQuantityRaw.value*returnUnit.factor)<=Number.MAX_SAFE_INTEGER?returnQuantityRaw.value*returnUnit.factor:null}:returnQuantityRaw;
   const tax=sum(['TAX']),shipping=sum(['SHIPPING']);
   const cogs=sum(['COGS']),operating=sum(['OPERATING_EXPENSE']),otherCost=sum(['OTHER_COST']);
   const costDirect=sum(['COST']);
