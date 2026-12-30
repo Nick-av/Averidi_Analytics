@@ -165,6 +165,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const currency:FinanceInterpretation['currency']={field:currencyField,values:currencyValues,mode:currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED',conflict:currencyConflict,evidence:currencyConflict?'Row-level currency values conflict with explicit currency codes embedded in monetary source-field names; monetary amounts cannot be safely partitioned.':currencyField&&rowCurrencyValues.length?'Currency values were read from the prepared currency field and will be kept in separate groups.':currencyField&&explicitCurrencyCodes.length?'The currency field contains no usable values; a single explicit currency code was inferred from monetary source-field names: '+explicitCurrencyCodes.join(', ')+'.':currencyField?'A currency field was identified but contains no usable values and no explicit source currency code was found.':currencyValues.length?'An explicit currency code was inferred from monetary source-field names: '+currencyValues.join(', ')+'.':'No unambiguous source currency code was established; monetary values remain unlabelled rather than receiving a customer-entered or invented currency.'};
  const monetary=fields.filter(field=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','RETURN_QUANTITY','QUANTITY','TAX','SHIPPING'].includes(String(field.role))&&field.numeric);
  const refundField=find('REFUND')[0]?.sourceField??null;
+ const discountField=find('DISCOUNT')[0]?.sourceField??null;
  const discountParentReference=identifyFinanceDiscountParentReference(data.columns.map(column=>column.name));
  const discountParentDocumentCandidates=discountParentReference?fields.filter(field=>field.sourceField!==discountParentReference.field&&(field.role===discountParentReference.documentRole||field.alternatives.includes(discountParentReference.documentRole))):[];
  const refundParentReference=identifyFinanceRefundParentReference(data.columns.map(column=>column.name));
@@ -214,7 +215,6 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const recordedField=find('RECORDED_REVENUE')[0]?.sourceField??find('REVENUE')[0]?.sourceField??null;
  const grossField=find('GROSS_REVENUE')[0]?.sourceField??find('GROSS')[0]?.sourceField??null;
  const netField=find('NET_REVENUE')[0]?.sourceField??null;
- const discountField=find('DISCOUNT')[0]?.sourceField??null;
  const taxField=find('TAX')[0]?.sourceField??null,shippingField=find('SHIPPING')[0]?.sourceField??null;
  const activeRows=data.rows.filter(row=>!cancellationStatusFields.some(source=>isCancellationStatus(String(row[source]??'').trim().toLowerCase())));
  const close=(left:number,right:number)=>Math.abs(left-right)<=Math.max(0.01,Math.max(Math.abs(left),Math.abs(right))*0.000001);
