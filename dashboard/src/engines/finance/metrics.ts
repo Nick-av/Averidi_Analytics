@@ -160,7 +160,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    const linked=direct===null?linkedDocumentMeasure(source,concepts):null;
    return {field:source,value:direct??linked};
   };
-  const issueFor=(measure:{field:string;value:number|null}|null,label:string,missing:string)=>{if(!measure)return missing;if(duplicateAffectedFields.has(measure.field))return 'Unresolved duplicate rows affect this source field; its additive total is withheld while independent measures remain available.';if(repeatedFields.has(measure.field))return label+' repeats identical values within documents or has an ambiguous repeated-document pattern; its additive total is withheld to prevent double-counting.';if(measureGrainUnresolved(measure.field))return label+' cannot be safely added across multiple rows because Finance could not establish the overall row grain or a complete document-linked row-level population; only this affected measure is withheld.';if(measure.value===null)return label+' values are incomplete or invalid.';return '';};
+  const issueFor=(measure:{field:string;value:number|null}|null,label:string,missing:string)=>{if(!measure)return missing;if(duplicateAffectedFields.has(measure.field))return 'Unresolved duplicate rows affect this source field; its additive total is withheld while independent measures remain available.';if(repeatedFields.has(measure.field))return label+' repeats identical values within documents or has an ambiguous repeated-document pattern; its additive total is withheld to prevent double-counting.';if(measureGrainUnresolved(measure.field)&&measure.value===null)return label+' cannot be safely added across multiple rows because Finance could not establish the overall row grain or a complete document-linked row-level population; only this affected measure is withheld.';if(measure.value===null)return label+' values are incomplete or invalid.';return '';};
   const recordedDirect=sum(['RECORDED_REVENUE']),genericRevenueDirect=sum(['REVENUE']);
   const recorded=recordedDirect?.value!==null&&recordedDirect?recordedDirect:genericRevenueDirect??recordedDirect;
   const revenueAlias=genericRevenueDirect?.value!==null&&genericRevenueDirect?genericRevenueDirect:recordedDirect??genericRevenueDirect;
@@ -185,9 +185,9 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   if(revenueBasis.refundRelationshipEvidence&&!groupNotes.includes(revenueBasis.refundRelationshipEvidence))groupNotes.push(revenueBasis.refundRelationshipEvidence);
   if(revenueBasis.evidence&&!groupNotes.includes(revenueBasis.evidence))groupNotes.push(revenueBasis.evidence);
   const adjustmentFields=adjustmentMeasures.map(measure=>measure.field);
-  const adjustmentSignsSupported=adjustmentMeasures.length>0&&!unresolvedAdjustmentAlignment&&!ambiguousRevenueAdjustmentCandidates.length&&adjustmentMeasures.every(measure=>measure.value!==null&&rows.every(row=>amount(row,measure.field)!==null))&&adjustmentMeasures.every(measure=>{
-   const values=rows.map(row=>amount(row,measure.field) as number);
-   return values.every(value=>value>=0)||values.every(value=>value<=0);
+  const adjustmentSignsSupported=adjustmentMeasures.length>0&&!unresolvedAdjustmentAlignment&&!ambiguousRevenueAdjustmentCandidates.length&&adjustmentMeasures.every(measure=>measure.value!==null&&(rows.every(row=>amount(row,measure.field)!==null)||linkedDocumentMeasure(measure.field,[measure.field===discount?.field?'DISCOUNT':measure.field===refund?.field?'REFUND':'RETURN_AMOUNT'])!==null))&&adjustmentMeasures.every(measure=>{
+   const values=rows.map(row=>amount(row,measure.field)).filter((value):value is number=>value!==null);
+   return values.length>0&&(values.every(value=>value>=0)||values.every(value=>value<=0));
   });
   const adjustmentNetEffect=adjustmentSignsSupported?adjustmentMeasures.reduce((total,measure)=>{
    const values=rows.map(row=>amount(row,measure.field) as number);
