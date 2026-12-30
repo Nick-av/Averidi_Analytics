@@ -1,5 +1,5 @@
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
-import {aggregateFinanceDocumentMeasure,aggregateFinanceDiscountsToOriginalDocument,aggregateFinanceRefundsToOriginalDocument,aggregateFinanceReturnsToOriginalDocument,financeDocumentMapsMatch,financeDiscountIdentityFields,financeRefundIdentityFields,financeReturnIdentityFields,identifyFinanceDiscountParentReference,identifyFinanceRefundParentReference,identifyFinanceReturnParentReference,isFinanceRefundSpecificIdentityField} from './document-reconciliation';
+import {aggregateFinanceDocumentMeasure,aggregateFinanceRepeatedDocumentTotal,aggregateFinanceDiscountsToOriginalDocument,aggregateFinanceRefundsToOriginalDocument,aggregateFinanceReturnsToOriginalDocument,financeDocumentMapsMatch,financeDiscountIdentityFields,financeRefundIdentityFields,financeReturnIdentityFields,identifyFinanceDiscountParentReference,identifyFinanceRefundParentReference,identifyFinanceReturnParentReference,isFinanceRefundSpecificIdentityField} from './document-reconciliation';
 
 export type FinanceFieldRole='RECORDED_REVENUE'|'REVENUE'|'GROSS'|'NET_REVENUE'|'GROSS_REVENUE'|'TOTAL_COST'|'COST'|'UNIT_COST'|'COGS'|'OPERATING_EXPENSE'|'OTHER_COST'|'QUANTITY'|'ORDER'|'INVOICE'|'LINE_ITEM'|'TRANSACTION'|'CUSTOMER'|'PRODUCT'|'TIME'|'CATEGORY'|'GEOGRAPHY'|'STATUS'|'REFUND'|'DISCOUNT'|'RETURN_AMOUNT'|'RETURN_QUANTITY'|'TAX'|'SHIPPING'|'CURRENCY'|'IDENTIFIER'|'IGNORE';
 export type FinanceFieldInterpretation={sourceField:string;role:FinanceFieldRole|null;confidence:number;evidence:string[];alternatives:FinanceFieldRole[];ambiguous:boolean;confirmed:boolean;confirmationSource?:'AUTO'|'USER';dataType?:string;complete?:boolean;distinctCount?:number;unique?:boolean;numeric?:boolean};
@@ -215,8 +215,17 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
    for(const keyField of documentFields){
     const groups=new Map<string,number[]>();
     for(const row of data.rows){const id=row[keyField],value=row[field.sourceField];if(!present(id)||!numeric(value))continue;const key=String(id);groups.set(key,[...(groups.get(key)??[]),value]);}
-    const repeatedGroups=[...groups.values()].filter(values=>values.length>1&&values.every(value=>value===values[0]));
-    if(repeatedGroups.length){repeated.push(field.sourceField);repeatedEvidence.push(isDocumentTotalField(field.sourceField)?field.sourceField+' repeats an identical value within '+repeatedGroups.length+' document group(s) keyed by '+keyField+'; summing every line could double-count document totals.':field.sourceField+' repeats an identical value within '+repeatedGroups.length+' multi-row document group(s) keyed by '+keyField+'. The source does not establish whether this is a repeated document total or equal row-level values; only this additive measure is withheld rather than guessed.');break;}
+    const multiRowGroups=[...groups.values()].filter(values=>values.length>1);
+    if(multiRowGroups.length){
+     if(isDocumentTotalField(field.sourceField)){
+      const deduplicated=aggregateFinanceRepeatedDocumentTotal(data.rows,keyField,field.sourceField);
+      repeated.push(field.sourceField);
+      repeatedEvidence.push(deduplicated?field.sourceField+' repeats an identical document-level total within '+multiRowGroups.length+' document group(s) keyed by '+keyField+'; one value per document is retained to prevent double-counting.':field.sourceField+' has multiple conflicting or incomplete values within document groups keyed by '+keyField+'; its additive total is withheld rather than summing document totals.');
+      break;
+     }
+     const repeatedGroups=multiRowGroups.filter(values=>values.every(value=>value===values[0]));
+     if(repeatedGroups.length){repeated.push(field.sourceField);repeatedEvidence.push(field.sourceField+' repeats an identical value within '+repeatedGroups.length+' multi-row document group(s) keyed by '+keyField+'. The source does not establish whether this is a repeated document total or equal row-level values; only this additive measure is withheld rather than guessed.');break;}
+    }
    }
   }
  }
@@ -239,8 +248,14 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const linkedDocumentCandidates=[...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].filter(field=>field.complete).map(field=>field.sourceField);
  const linkedDocumentField=linkedDocumentCandidates.length===1?linkedDocumentCandidates[0]:null;
  const linkedRowIdentityFields=(rowGrain.level==='LINE_ITEM'||rowGrain.level==='RECORD')?rowGrain.keyFields:[];
- const linkedDocumentMeasure=(source:string|null,mode:'SINGLE_PER_DOCUMENT'|'SUM_DISTINCT_ROWS')=>source&&linkedDocumentField&&!repeated.includes(source)
-  ?aggregateFinanceDocumentMeasure(activeRows,linkedDocumentField,source,linkedRowIdentityFields,mode,mode==='SINGLE_PER_DOCUMENT',source===shippingField||source===returnAmountField||source===returnQuantityField):null;
+ const linkedDocumentMeasure=(source:string|null,mode:'SINGLE_PER_DOCUMENT'|'SUM_DISTINCT_ROWS')=>{
+  if(!source||!linkedDocumentField||repeated.includes(source)&&!isDocumentTotalField(source))return null;
+  if(mode==='SINGLE_PER_DOCUMENT'&&isDocumentTotalField(source)){
+   const totals=aggregateFinanceRepeatedDocumentTotal(activeRows,linkedDocumentField,source);
+   if(totals)return totals;
+  }
+  return aggregateFinanceDocumentMeasure(activeRows,linkedDocumentField,source,linkedRowIdentityFields,mode,mode==='SINGLE_PER_DOCUMENT',source===shippingField||source===returnAmountField||source===returnQuantityField);
+ };
  const linkedAdjustmentMeasure=(source:string|null)=>source===refundField&&linkedOriginalRefunds&&(!repeated.includes(source)||verifiedRefundIdentity)?linkedOriginalRefunds:source===discountField&&linkedOriginalDiscounts&&(!repeated.includes(source)||verifiedDiscountIdentity)?linkedOriginalDiscounts:source===returnAmountField&&linkedOriginalReturnAmounts?linkedOriginalReturnAmounts:linkedDocumentMeasure(source,'SUM_DISTINCT_ROWS');
  const linkedSingleMeasure=(source:string|null)=>linkedDocumentMeasure(source,'SINGLE_PER_DOCUMENT');
  const discountsLinked=Boolean(discountField&&linkedAdjustmentMeasure(discountField));
@@ -406,7 +421,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  if(rowGrain.level==='UNKNOWN')warnings.push('Row grain could not be established from a complete unique key.');
  if(cancellation.excludedRows)warnings.push(cancellation.excludedRows+' cancelled/voided/deleted rows are excluded from Finance totals.');
  if(revenueBasis.recordedMatches==='UNKNOWN')warnings.push(revenueBasis.evidence);
- if(repeated.length)warnings.push('Repeated document-level monetary values were detected. Affected totals are withheld unless the source row relationship proves safe aggregation.');
+ if(repeated.length)warnings.push('Repeated document-level monetary values were detected. Explicit document totals are deduplicated when every value agrees within a complete document key; ambiguous patterns remain withheld.');
  if(currency.mode==='MULTI')warnings.push('Multiple currencies are present. Financial totals must remain separated by currency.');
  if(!currency.field&&currency.mode==='UNSPECIFIED')warnings.push('No source currency field or explicit currency code was established; monetary totals remain unlabelled.');
  const notes:string[]=[];
