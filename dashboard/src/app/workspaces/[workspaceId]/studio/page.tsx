@@ -744,13 +744,14 @@ export default function DashboardStudioPage() {
           </select>
         </label>:null}
         {uploadFile?.name.toLowerCase().endsWith(".xlsx")?<>
-          {uploadWorksheets.length>0?<label>Choose an Excel sheet
-            <select value={uploadWorksheet} disabled={uploadBusy||previewBusy} onChange={event=>{setUploadWorksheet(event.target.value);setUploadPreview(null);setPreserveTextFields([]);}} style={{display:'block',width:'100%',padding:8}}>
-              <option value="">Select a sheet</option>{uploadWorksheets.map(name=><option key={name} value={name}>{name}</option>)}
+          {uploadWorksheets.length>0?<label style={{display:"grid",gap:5}}>
+            <span>Worksheet</span>
+            <select value={uploadWorksheet} disabled={uploadBusy||previewBusy} onChange={event=>{setUploadWorksheet(event.target.value);setUploadPreview(null);setPreserveTextFields([]);}} style={{display:"block",width:"100%",maxWidth:"100%",padding:10,border:"1px solid #d7e0e8",borderRadius:8,background:"#fff"}}>
+              <option value="">Choose a worksheet</option>{uploadWorksheets.map(name=><option key={name} value={name}>{name}</option>)}
             </select>
           </label>:null}
-          <details><summary>My Excel file contains multiple sheets</summary><label>Excel sheet name (optional)
-            <input value={uploadWorksheet} maxLength={120} disabled={uploadBusy||previewBusy} onChange={event=>{setUploadWorksheet(event.target.value);setUploadPreview(null);setPreserveTextFields([]);}} placeholder="Optional" style={{display:"block",width:"100%",padding:8}}/>
+          <details><summary>Enter a worksheet name manually</summary><label style={{display:"grid",gap:5}}>Worksheet name
+            <input value={uploadWorksheet} maxLength={120} disabled={uploadBusy||previewBusy} onChange={event=>{setUploadWorksheet(event.target.value);setUploadPreview(null);setPreserveTextFields([]);}} placeholder="Enter worksheet name" style={{display:"block",width:"100%",maxWidth:"100%",padding:10,border:"1px solid #d7e0e8",borderRadius:8,background:"#fff"}}/>
           </label></details>
         </>:null}
         </details>:null}
