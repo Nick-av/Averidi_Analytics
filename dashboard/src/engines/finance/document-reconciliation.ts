@@ -14,13 +14,15 @@ export function aggregateFinanceDocumentMeasure(
  measureField:string,
  rowIdentityFields:string[],
  mode:'SINGLE_PER_DOCUMENT'|'SUM_DISTINCT_ROWS',
- requireEveryDocument=true
+ requireEveryDocument=true,
+ allowSingleRowPerDocument=false
 ):Map<string,number>|null{
  if(!rows.length||!documentField||!measureField||!rows.every(row=>present(row[documentField])))return null;
  const identityIsValid=mode==='SINGLE_PER_DOCUMENT'||(
-  rowIdentityFields.length>0&&
-  rowIdentityFields.every(field=>rows.every(row=>present(row[field])))&&
-  new Set(rows.map(row=>JSON.stringify(rowIdentityFields.map(field=>row[field])))).size===rows.length
+  (rowIdentityFields.length>0&&
+   rowIdentityFields.every(field=>rows.every(row=>present(row[field])))&&
+   new Set(rows.map(row=>JSON.stringify(rowIdentityFields.map(field=>row[field])))).size===rows.length)||
+  (allowSingleRowPerDocument&&new Set(rows.map(row=>String(row[documentField]))).size===rows.length)
  );
  if(!identityIsValid)return null;
  const grouped=new Map<string,number[]>();
