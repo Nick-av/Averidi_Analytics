@@ -179,13 +179,15 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const linkedOriginalRefunds=refundField&&refundParentReference&&refundParentDocumentField&&refundBaseField&&refundIdentityFields
   ?aggregateFinanceRefundsToOriginalDocument(refundRowsForLink,refundParentDocumentField,refundBaseField,refundField,refundParentReference.field,refundIdentityFields):null;
  const discountBaseCandidates=[find('RECORDED_REVENUE')[0]?.sourceField,find('REVENUE')[0]?.sourceField,find('GROSS_REVENUE')[0]?.sourceField,find('GROSS')[0]?.sourceField,find('NET_REVENUE')[0]?.sourceField].filter((source):source is string=>Boolean(source));
- const discountParentDocumentField=discountParentReference&&discountParentDocumentCandidates.length===1?discountParentDocumentCandidates[0].sourceField:null;
+ const discountDocumentCandidates=[...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].filter(field=>field.complete);
+ const discountParentDocumentField=discountParentReference?(discountParentDocumentCandidates.length===1?discountParentDocumentCandidates[0].sourceField:null):(discountDocumentCandidates.length===1?discountDocumentCandidates[0].sourceField:null);
+ const discountReferenceField=discountParentReference?.field??discountParentDocumentField;
  const discountBaseField=discountParentDocumentField?discountBaseCandidates.find(source=>data.rows.some(row=>present(row[discountParentDocumentField])&&numeric(row[source])))??null:null;
  const discountIdentityFields=discountField?financeDiscountIdentityFields(data.rows,discountField,data.columns.map(column=>column.name),rowGrain.level==='UNKNOWN'?[]:rowGrain.keyFields):null;
  const verifiedDiscountIdentity=Boolean(discountIdentityFields?.some(isFinanceDiscountSpecificIdentityField));
  const discountRowsForLink=data.rows.filter(row=>!refundStatusFields.some(source=>refundCancelled(row[source])));
- const linkedOriginalDiscounts=discountField&&discountParentReference&&discountParentDocumentField&&discountBaseField&&discountIdentityFields
-  ?aggregateFinanceDiscountsToOriginalDocument(discountRowsForLink,discountParentDocumentField,discountBaseField,discountField,discountParentReference.field,discountIdentityFields):null;
+ const linkedOriginalDiscounts=discountField&&discountReferenceField&&discountParentDocumentField&&discountBaseField&&discountIdentityFields
+  ?aggregateFinanceDiscountsToOriginalDocument(discountRowsForLink,discountParentDocumentField,discountBaseField,discountField,discountReferenceField,discountIdentityFields):null;
  const repeated:string[]=[],repeatedEvidence:string[]=[];
  const documentFields=[...new Set([...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].map(field=>field.sourceField))];
  const documentField=documentFields[0]??null;
