@@ -308,9 +308,11 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  }
  for(const included of linkedAdjustmentInclusionMatches)adjustmentInclusionMatches.push(included);
  const linkedMatchesGross=Boolean(linkedGross&&linkedAdjustmentInclusionMatches.some(included=>{
+  if(included.size!==0)return false;
   const maps=linkedAdjustmentComparison(linkedGross,included,false);return Boolean(maps&&financeDocumentMapsMatch(maps.actual,maps.expected,close));
  }));
  const linkedMatchesNet=Boolean(linkedNet&&linkedAdjustmentInclusionMatches.some(included=>{
+  if(included.size!==linkedAdjustmentFields.length)return false;
   const excluded=new Set(linkedAdjustmentFields.filter(source=>!included.has(source)));
   const maps=linkedAdjustmentComparison(linkedNet,excluded,true);return Boolean(maps&&financeDocumentMapsMatch(maps.actual,maps.expected,close));
  }));
