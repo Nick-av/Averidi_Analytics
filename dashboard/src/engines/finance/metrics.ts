@@ -129,13 +129,14 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    ?aggregateFinanceRefundsToOriginalDocument(rows,refundParentDocumentField,refundBaseField,refundField,refundParentReference.field,refundIdentityFields):null;
   const discountField=measureField('DISCOUNT');
   const discountParentCandidates=discountParentReference?groupInterpreted.fields.filter(item=>item.sourceField!==discountParentReference.field&&(item.role===discountParentReference.documentRole||item.alternatives.includes(discountParentReference.documentRole))):[];
-  const discountParentDocumentField=discountParentCandidates.length===1?discountParentCandidates[0].sourceField:null;
+  const discountParentDocumentField=discountParentReference?(discountParentCandidates.length===1?discountParentCandidates[0].sourceField:null):(documentFields.length===1?documentFields[0]:null);
+  const discountReferenceField=discountParentReference?.field??discountParentDocumentField;
   const discountBaseCandidates=[measureField('RECORDED_REVENUE'),measureField('REVENUE'),measureField('GROSS_REVENUE','GROSS'),measureField('NET_REVENUE')].filter((source):source is string=>Boolean(source));
   const discountBaseField=discountParentDocumentField?discountBaseCandidates.find(source=>rows.some(row=>present(row[discountParentDocumentField])&&amount(row,source)!==null))??null:null;
   const discountIdentityFields=discountField?financeDiscountIdentityFields(rows,discountField,prepared.columns.map(column=>column.name),groupInterpreted.rowGrain.level==='UNKNOWN'?[]:groupInterpreted.rowGrain.keyFields):null;
   const verifiedDiscountIdentity=Boolean(discountIdentityFields?.some(isFinanceDiscountSpecificIdentityField));
-  const linkedOriginalDiscounts=discountField&&!duplicateAffectedFields.has(discountField)&&discountParentReference&&discountParentDocumentField&&discountBaseField&&discountIdentityFields
-   ?aggregateFinanceDiscountsToOriginalDocument(rows,discountParentDocumentField,discountBaseField,discountField,discountParentReference.field,discountIdentityFields):null;
+  const linkedOriginalDiscounts=discountField&&!duplicateAffectedFields.has(discountField)&&discountReferenceField&&discountParentDocumentField&&discountBaseField&&discountIdentityFields
+   ?aggregateFinanceDiscountsToOriginalDocument(rows,discountParentDocumentField,discountBaseField,discountField,discountReferenceField,discountIdentityFields):null;
   const repeatedFields=new Set<string>(),repeatedNotes:string[]=[];
   if(documentFields.length){
    for(const concept of monetaryConcepts){
