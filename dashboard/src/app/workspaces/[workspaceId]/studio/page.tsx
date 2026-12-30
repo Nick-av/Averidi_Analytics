@@ -691,7 +691,9 @@ export default function DashboardStudioPage() {
       <form onSubmit={uploadData} style={{display:"grid",gap:14,margin:"16px 0",padding:18,border:"1px solid #d7e0e8",borderRadius:14,background:"#fff",boxShadow:"0 2px 10px rgba(25,55,80,0.04)"}}>
         <div><h3 style={{margin:0}}>Add data</h3><p style={{margin:"5px 0 0",color:"#526779",fontSize:14}}>Upload a file to preview your data before adding it to this dashboard.</p></div>
         <fieldset disabled={!canUpload||uploadBusy||!!processingUpload} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:12}}><legend style={{fontWeight:600}}>File and update options</legend>
-        <details><summary>Update an existing dataset</summary>
+        <details><summary>Advanced: update an existing dataset</summary>
+        <section aria-label="Choose an existing dataset to update" style={{display:"grid",gap:8,marginTop:12}}>
+        <h4 style={{margin:0}}>Choose the dataset to update</h4>
         <p style={{margin:"0 0 8px"}}>Upload a file to replace, add to or sync records in an existing dataset. This updates data; it does not simply reuse it for a new dashboard.</p>
         <label>Dashboard whose data should be updated (optional)
           <select value={uploadViewId} onChange={event=>{const viewId=event.target.value;const target=uploadableViews.find(item=>item.id===viewId);setUploadViewId(viewId);if(target)setUploadDatasetId(target.datasetId);setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy||loading||loadError} style={{display:"block",width:"100%",padding:8}}>
@@ -707,7 +709,7 @@ export default function DashboardStudioPage() {
           </select>
           <small>Select a dataset to update using the uploaded file. Leave this empty to create a new dataset, or choose “Use existing data” above to reuse a ready dataset without uploading.</small>
         </label>
-        </details>
+        </section>
         {!uploadDatasetId?<label>Name for this data
           <input required maxLength={120} value={uploadName} onChange={event=>setUploadName(event.target.value)} disabled={uploadBusy} placeholder="e.g. Monthly sales" style={{display:"block",width:"100%",padding:8}}/>
         </label>:null}
@@ -737,8 +739,9 @@ export default function DashboardStudioPage() {
           </label></details>
         </>:null}
         </details>
-        {uploadDatasetId?<details><summary>Advanced: choose how existing data is updated</summary>
-        {selectedTemplate!=="SALES"?<section aria-label="How this file updates your data" style={{border:"1px solid #ccd4de",borderRadius:8,padding:12,display:"grid",gap:8}}><h4 style={{margin:0}}>How should this file update your data?</h4><label>Update method
+        {uploadDatasetId?<section aria-label="Choose how the existing dataset is updated" style={{display:"grid",gap:8,marginTop:14}}>
+        <h4 style={{margin:0}}>Choose how existing data is updated</h4>
+        {selectedTemplate!=="SALES"?<section aria-label="How this file updates your data" style={{border:"1px solid #ccd4de",borderRadius:8,padding:12,display:"grid",gap:8}}><label>Update method
           <select value={uploadMode} disabled={uploadBusy||!uploadDatasetId} onChange={event=>setUploadMode(event.target.value as "REPLACE"|"APPEND"|"SYNCHRONIZE")} style={{display:"block",padding:8,width:"100%"}}>
             <option value="REPLACE">Replace current data</option>
             {uploadDatasetId?<><option value="APPEND">Add new records (Append)</option><option value="SYNCHRONIZE">Sync using a complete file</option></>:null}
@@ -749,7 +752,8 @@ export default function DashboardStudioPage() {
           <input required maxLength={120} placeholder="e.g. order_id" value={recordIdentityField} disabled={uploadBusy} onChange={event=>setRecordIdentityField(event.target.value)} style={{display:"block",padding:8,width:"100%"}}/>
           <small>Each value in this column must identify one record in both your current data and the uploaded file.</small>
         </label>:null}</section>:<p>Sales files follow the existing Sales data checks. Sales-specific column meanings are handled separately.</p>}
-        </details>:null}
+        </section>:null}
+        </details>
         <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
           <button type="button" onClick={previewUpload} disabled={!canUpload||!uploadFile||previewBusy||uploadBusy}>{previewBusy?"Checking…":"Refresh preview"}</button>
         </div>
