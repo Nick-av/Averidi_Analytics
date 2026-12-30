@@ -15,7 +15,7 @@ export type MarketingInterpretation={
  version:1;fields:MarketingField[];profiles:MarketingFieldProfile[];
  sourceMetadata:{provider:'GOOGLE_ADS'|'GOOGLE_ANALYTICS'|'UNKNOWN';apiVersions:string[];timezone:string|null;evidence:string[]};
  attribution:{sourceReported:boolean;revenueField:string|null;conversionField:string|null;evidence:string[]};
- revenueBasis:{reportedField:string|null;basis:'GROSS'|'NET'|'UNKNOWN';grossField:string|null;netField:string|null;adjustmentFields:string[];evidence:string};
+ revenueBasis:{reportedField:string|null;basis:'GROSS'|'NET'|'UNKNOWN';grossField:string|null;netField:string|null;adjustmentFields:string[];evidence:string};\n attributedRevenueBasis:{field:string|null;basis:'GROSS'|'NET'|'UNKNOWN';evidence:string};
  acquisitionPopulation:{entityField:string|null;acquisitionField:string|null;sourceAttributed:boolean;status:'SAFE'|'AMBIGUOUS'|'NO_ENTITY_ID'|'NO_ACQUISITION_FIELD';overlapRows:number;evidence:string};
  spendAggregation:{status:'SAFE'|'DEDUPLICATED'|'AMBIGUOUS'|'NOT_PRESENT';field:string|null;campaignField:string|null;dateField:string|null;channelField:string|null;conversionField:string|null;deduplicatedGroups:number;evidence:string[]};
  currency:{field:string|null;values:string[];mode:'SINGLE'|'MULTI'|'UNSPECIFIED';conflict:boolean;evidence:string};
