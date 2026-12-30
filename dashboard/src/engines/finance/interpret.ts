@@ -278,7 +278,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const linkedAdjustmentFields=adjustmentFields.filter(source=>Boolean(linkedAdjustmentMeasure(source)));
  const linkedAdjustmentMaps=new Map(linkedAdjustmentFields.map(source=>[source,linkedAdjustmentMeasure(source)!] as const));
  const linkedAdjustmentFactors=new Map<string,number>();
- const linkedSignsSupported=linkedAdjustmentFields.length>0&&linkedAdjustmentFields.every(source=>{
+ const linkedSignsSupported=linkedAdjustmentFields.length>0&&linkedAdjustmentFields.length===adjustmentFields.length&&linkedAdjustmentFields.every(source=>{
   const values=activeRows.map(row=>rowAmount(row,source)).filter((value):value is number=>value!==null);
   if(values.every(value=>value>=0)||values.every(value=>value<=0)){linkedAdjustmentFactors.set(source,values.every(value=>value<=0)?1:-1);return true;}
   return false;
