@@ -88,7 +88,7 @@ export default function DashboardStudioPage() {
   const workspaceId=params.workspaceId;
   const [views,setViews]=useState<View[]>([]);
   const [datasets,setDatasets]=useState<Dataset[]>([]);
-  const [dataEntryMethod,setDataEntryMethod]=useState<"upload"|"connect">("upload");
+  const [dataEntryMethod,setDataEntryMethod]=useState<"upload"|"connect"|"existing">("upload");
   const [connections,setConnections]=useState<StudioConnector[]>([]);
   const [connectionsLoading,setConnectionsLoading]=useState(false);
   const [selectedConnectorId,setSelectedConnectorId]=useState("");
@@ -630,6 +630,7 @@ export default function DashboardStudioPage() {
       <div aria-label="Choose how to add data" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12,margin:'16px 0'}}>
         <button type="button" aria-pressed={dataEntryMethod==='upload'} onClick={()=>setDataEntryMethod('upload')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='upload'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='upload'?'#eef5fc':'#fff',color:'inherit'}}><strong>Upload data</strong><span style={{display:'block',marginTop:6}}>Choose a CSV, JSON or Excel file from your device.</span></button>
         <button type="button" aria-pressed={dataEntryMethod==='connect'} onClick={()=>setDataEntryMethod('connect')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='connect'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='connect'?'#eef5fc':'#fff',color:'inherit'}}><strong>Connect a data source</strong><span style={{display:'block',marginTop:6}}>Import data from a supported external account, such as Google Sheets or Shopify.</span></button>
+        <button type="button" aria-pressed={dataEntryMethod==='existing'} onClick={()=>setDataEntryMethod('existing')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='existing'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='existing'?'#eef5fc':'#fff',color:'inherit'}}><strong>Use existing data</strong><span style={{display:'block',marginTop:6}}>Choose data already prepared in this workspace.</span></button>
       </div>
       {dataEntryMethod==='connect'?<section aria-label="Connect a data source" style={{padding:16,border:'1px solid #ccd4de',borderRadius:10,display:'grid',gap:14}}>
         <h3 style={{margin:0}}>1. Connect your source</h3>
@@ -782,20 +783,21 @@ export default function DashboardStudioPage() {
       </form>
       </>:null}
       <p style={{marginTop:16}}><a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/data"}>Manage your data, view versions or restore an earlier version</a></p>
-      {datasetsLoading?<p role="status">Loading ready-to-use data…</p>:null}
-      {datasetError?<div role="alert"><p>{datasetError} Previously loaded data has not been deleted.</p><button type="button" onClick={()=>setDatasetPoll(value=>value+1)} disabled={datasetsLoading}>Retry loading data</button></div>:null}
-      {!datasetsLoading&&!datasetError&&datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<details style={{marginTop:16,padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
-        <summary>Use existing data</summary>
-        <div style={{paddingTop:10}}><p>Choose data that is ready to use in this dashboard. New uploads are connected automatically when preparation finishes.</p>
-        <label>Ready-to-use data
-          <select aria-label="Ready-to-use data for the selected dashboard" value={selectedDataset} onChange={event=>setSelectedDataset(event.target.value)} style={{display:"block",padding:10,margin:"8px 0 12px",maxWidth:"100%"}}>
-            {datasets.filter(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate)).map(dataset=><option key={dataset.id} value={dataset.id}>{dataset.name}</option>)}
-          </select>
-        </label>
-        <button type="button" className="av-button-primary" disabled={!canAnalyze||!datasetForReview||datasetForReview.status!=="READY"||!!datasetForReview.dashboardType&&datasetForReview.dashboardType!==selectedTemplate||!datasetForReview.latestVersionId||!!processingUpload||uploadBusy} onClick={()=>{if(datasetForReview?.status==="READY"&&(!datasetForReview.dashboardType||datasetForReview.dashboardType===selectedTemplate)&&datasetForReview.latestVersionId){setReadyUpload({datasetId:datasetForReview.id,versionId:datasetForReview.latestVersionId});setUploadMessage("Opening your selected dashboard with ready-to-use data…");}}}>Continue with this data</button>
-        </div>
-      </details>:null}
-      {!datasetsLoading&&!datasetError&&!datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<p>No ready-to-use data is available for this dashboard yet. Add a file above; Studio will prepare it automatically.</p>:null}
+      {dataEntryMethod==='existing'?<section aria-label="Use existing data" style={{marginTop:16,padding:16,border:"1px solid #ccd4de",borderRadius:10}}>
+        <h3 style={{margin:0}}>Choose existing data</h3>
+        <p>Choose data that is already prepared and ready to use in this dashboard.</p>
+        {datasetsLoading?<p role="status">Loading ready-to-use data…</p>:null}
+        {datasetError?<div role="alert"><p>{datasetError} Previously loaded data has not been deleted.</p><button type="button" onClick={()=>setDatasetPoll(value=>value+1)} disabled={datasetsLoading}>Retry loading data</button></div>:null}
+        {!datasetsLoading&&!datasetError&&datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<>
+          <label>Ready-to-use data
+            <select aria-label="Ready-to-use data for the selected dashboard" value={selectedDataset} onChange={event=>setSelectedDataset(event.target.value)} style={{display:"block",padding:10,margin:"8px 0 12px",maxWidth:"100%"}}>
+              {datasets.filter(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate)).map(dataset=><option key={dataset.id} value={dataset.id}>{dataset.name}</option>)}
+            </select>
+          </label>
+          <button type="button" className="av-button-primary" disabled={!canAnalyze||!datasetForReview||datasetForReview.status!=="READY"||!!datasetForReview.dashboardType&&datasetForReview.dashboardType!==selectedTemplate||!datasetForReview.latestVersionId||!!processingUpload||uploadBusy} onClick={()=>{if(datasetForReview?.status==="READY"&&(!datasetForReview.dashboardType||datasetForReview.dashboardType===selectedTemplate)&&datasetForReview.latestVersionId){setReadyUpload({datasetId:datasetForReview.id,versionId:datasetForReview.latestVersionId});setUploadMessage("Opening your selected dashboard with ready-to-use data…");}}}>Continue with this data</button>
+        </>:null}
+        {!datasetsLoading&&!datasetError&&!datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<p>No ready-to-use data is available for this dashboard yet.</p>:null}
+      </section>:null}
 
     </>:<div role="status" style={{display:'grid',gap:8}}><p>Choose a business objective in the Create section before adding data.</p><button type="button" onClick={()=>openSection('create')}>Choose objective</button></div>}
     </section>:null}
