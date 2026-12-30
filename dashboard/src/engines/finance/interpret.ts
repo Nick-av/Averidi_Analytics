@@ -315,18 +315,19 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const linkedTax=linkedAdjustmentMeasure(taxField),linkedShipping=linkedAdjustmentMeasure(shippingField);
  const linkedTaxNonzero=Boolean(linkedTax&&[...linkedTax.values()].some(value=>value!==0));
  const linkedShippingNonzero=Boolean(linkedShipping&&[...linkedShipping.values()].some(value=>value!==0));
+ const linkedNetForTax=linkedNet??(linkedGross&&linkedSignsSupported?linkedAdjustedMap(linkedGross,new Set(linkedAdjustmentFields),false):null);
  const revenueBaseComplete=Boolean(recordedField&&activeRows.length&&(
   activeRows.every(row=>rowAmount(row,recordedField)!==null&&netAmount(row)!==null)||
-  linkedRecorded&&linkedNet
+  linkedRecorded&&linkedNetForTax
  ));
  const taxComplete=Boolean(taxField&&taxAligned===true&&(activeRows.every(row=>rowAmount(row,taxField)!==null)||linkedTax));
  const shippingComplete=Boolean(shippingField&&shippingAligned===true&&(activeRows.every(row=>rowAmount(row,shippingField)!==null)||linkedShipping));
  const taxHasAmount=Boolean(taxField&&(activeRows.some(row=>rowAmount(row,taxField)!==null&&rowAmount(row,taxField)!==0)||linkedTaxNonzero));
  const shippingHasAmount=Boolean(shippingField&&(activeRows.some(row=>rowAmount(row,shippingField)!==null&&rowAmount(row,shippingField)!==0)||linkedShippingNonzero));
  const linkedTaxReconciliation=(includeTax:boolean,includeShipping:boolean)=>{
-  if(!linkedRecorded||!linkedNet)return false;
+  if(!linkedRecorded||!linkedNetForTax)return false;
   const expected=new Map<string,number>();
-  for(const [key,net] of linkedNet){
+  for(const [key,net] of linkedNetForTax){
    if(includeTax&&!linkedTax?.has(key)||includeShipping&&!linkedShipping?.has(key))return false;
    expected.set(key,net+(includeTax?(linkedTax?.get(key)??0):0)+(includeShipping?(linkedShipping?.get(key)??0):0));
   }
