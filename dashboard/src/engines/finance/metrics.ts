@@ -120,7 +120,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const refundField=measureField('REFUND');
   const refundParentReference=identifyFinanceRefundParentReference(prepared.columns.map(column=>column.name));
   const refundParentDocumentField=refundParentReference?groupInterpreted.fields.find(item=>item.role===refundParentReference.documentRole)?.sourceField??null:null;
-  const refundBaseField=measureField('RECORDED_REVENUE')??measureField('REVENUE')??measureField('GROSS_REVENUE','GROSS')??measureField('NET_REVENUE');
+  const refundBaseCandidates=[measureField('RECORDED_REVENUE'),measureField('REVENUE'),measureField('GROSS_REVENUE','GROSS'),measureField('NET_REVENUE')].filter((source):source is string=>Boolean(source));
+  const refundBaseField=refundParentDocumentField?refundBaseCandidates.find(source=>rows.some(row=>present(row[refundParentDocumentField])&&amount(row,source)!==null))??null:null;
   const refundIdentityFields=refundField?financeRefundIdentityFields(rows,refundField,prepared.columns.map(column=>column.name),groupInterpreted.rowGrain.level==='UNKNOWN'?[]:groupInterpreted.rowGrain.keyFields):null;
   const linkedOriginalRefunds=refundField&&refundParentReference&&refundParentDocumentField&&refundBaseField&&refundIdentityFields
    ?aggregateFinanceRefundsToOriginalDocument(rows,refundParentDocumentField,refundBaseField,refundField,refundParentReference.field,refundIdentityFields):null;
