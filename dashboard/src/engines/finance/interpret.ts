@@ -284,7 +284,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
   return false;
  });
  const linkedAdjustmentComparison=(base:Map<string,number>,included:Set<string>,subtract:boolean)=>{
-  const keys=[...base.keys()].filter(key=>linkedAdjustmentFields.every(source=>linkedAdjustmentMaps.get(source)?.has(key))&&linkedRecorded?.has(key));
+  const keys=[...base.keys()].filter(key=>linkedRecorded?.has(key));
   if(!keys.length||!linkedRecorded)return null;
   const actual=new Map<string,number>(),expected=new Map<string,number>();
   for(const key of keys){
