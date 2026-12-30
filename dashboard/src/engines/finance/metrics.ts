@@ -187,7 +187,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    if(concepts.includes('RETURN_QUANTITY')&&source===returnQuantityField&&linkedOriginalReturnQuantities&&!repeatedFields.has(source)){const value=[...linkedOriginalReturnQuantities.values()].reduce((total,item)=>total+item,0);return Number.isFinite(value)?value:null;}
    if(documentFields.length!==1||!rows.length||!rows.every(row=>present(row[documentFields[0]]))||repeatedFields.has(source)||duplicateAffectedFields.has(source))return null;
    const singlePerDocument=concepts.some(concept=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE'].includes(concept));
-   const adjustment=concepts.some(concept=>['DISCOUNT','REFUND','RETURN_AMOUNT','TAX','SHIPPING'].includes(concept));
+   const adjustment=concepts.some(concept=>['DISCOUNT','REFUND','RETURN_AMOUNT','RETURN_QUANTITY','TAX','SHIPPING'].includes(concept));
    if(!singlePerDocument&&!adjustment)return null;
    const identityFields=(groupInterpreted.rowGrain.level==='LINE_ITEM'||groupInterpreted.rowGrain.level==='RECORD')?groupInterpreted.rowGrain.keyFields:[];
    const totals=aggregateFinanceDocumentMeasure(rows,documentFields[0],source,identityFields,singlePerDocument?'SINGLE_PER_DOCUMENT':'SUM_DISTINCT_ROWS',singlePerDocument,concepts.includes('SHIPPING'));
