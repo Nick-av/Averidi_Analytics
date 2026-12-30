@@ -613,7 +613,7 @@ export default function DashboardStudioPage() {
     </section>:null}
     {showSetup?<section className="av-studio-setup" aria-label={studioSection==='data'?'Upload and review data':'Dashboard setup'} style={{padding:20,border:'1px solid #d6e1eb',borderRadius:14,background:'#fafcff',marginTop:12}}><h2>{studioSection==='data'?'Add your business data':'Choose your business objective'}</h2>
     {studioSection==='data'?<p>Add a file or connect a source. We’ll check your data, then continue automatically when it’s ready.</p>:null}
-    {(studioSection==='create'||studioSection==='data'&&!selectedTemplate)?<>
+    {studioSection==='create'?<>
     <section aria-label="Choose dashboard type" style={{marginTop:24,padding:20,border:'1px solid #ccd4de',borderRadius:12}}>
       <h2>Choose your dashboard</h2>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:12}}>
@@ -798,7 +798,7 @@ export default function DashboardStudioPage() {
       </details>:null}
       {!datasetsLoading&&!datasetError&&!datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<p>No ready-to-use data is available for this dashboard yet. Add a file above; Studio will prepare it automatically.</p>:null}
 
-    </>:<p role="status">Choose a dashboard above so we can prepare your data correctly.</p>}
+    </>:<div role="status" style={{display:'grid',gap:8}}><p>Choose a business objective in the Create section before adding data.</p><button type="button" onClick={()=>openSection('create')}>Choose objective</button></div>}
     </section>:null}
     {!showSetup&&loading?<section className="av-card" role="status" aria-live="polite"><h2>Opening your dashboard</h2><p>We’re loading its saved metrics and layout.</p></section>:null}
     {!showSetup&&dashboardReadyMessage&&!loading&&!loadError?<p role="status" aria-live="polite" style={{padding:12,background:"#eaf5f0",borderRadius:10}}>{dashboardReadyMessage}</p>:null}
