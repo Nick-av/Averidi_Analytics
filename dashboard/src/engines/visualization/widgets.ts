@@ -93,15 +93,18 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
  }
  return {analysis,widgets:presentationWidgets.filter(w=>w.visible).sort((a,b)=>a.order-b.order).map(widget=>{
   const outcome=analysis.outcomes.find(m=>m.key===widget.metricKey)!;
-  if(widget.kind==='KPI'||outcome.status!=='READY')return {...widget,outcome,series:[]};
-  const dimension=analysis.dimensions.find(d=>d.field===widget.dimensionField);
-  if(!dimension)throw Error('UNCONFIRMED_DIMENSION');
+  if(widget.kind==='KPI')return {...widget,outcome,series:[]};
   const financeCurrencyOutcomes=financeOwned?analysis.outcomes.filter(item=>item.key===widget.metricKey):[];
   const financeCurrencies=[...new Set(financeCurrencyOutcomes.map(item=>item.lineage.currency??item.currencyLabel??'UNSPECIFIED'))];
   if(financeOwned&&financeCurrencies.length>1){
+   const dimension=analysis.dimensions.find(d=>d.field===widget.dimensionField);
+   if(!dimension)throw Error('UNCONFIRMED_DIMENSION');
    const currencyLabels=financeCurrencies.map(currency=>currency==='UNSPECIFIED'?'unspecified currency':currency);
    return {...widget,outcome:{...outcome,status:'UNAVAILABLE' as const,value:null,reason:`This chart covers multiple reporting currencies (${currencyLabels.join(', ')}). Select a single currency to view this chart; Finance keeps each currency's metric separate.`},series:[],chart:buildDomainChartContract(definition.template,widget,dimension,outcome.definition.format)};
   }
+  if(outcome.status!=='READY')return {...widget,outcome,series:[]};
+  const dimension=analysis.dimensions.find(d=>d.field===widget.dimensionField);
+  if(!dimension)throw Error('UNCONFIRMED_DIMENSION');
   const groups=new Map<string,{label:string;missing:boolean;rows:typeof prepared.rows}>();
   const currentFilters=analysis.outcomes[0]?.lineage.filters??effectiveAnalysisFilters(query);
   const marketingTimezone=marketingOwned?prepareMarketingInterpretation(prepared,marketingAnalysisConfirmationSchema.parse({confirmedMappings:confirmation.confirmedMappings,metricRules:confirmation.metricRules})).sourceMetadata.timezone??confirmation.metricRules.timezone:confirmation.metricRules.timezone;
