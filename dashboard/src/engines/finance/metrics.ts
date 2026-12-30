@@ -9,7 +9,7 @@ import {dashboardBusinessDay} from '../metrics/business-period';
 import {analysisComparisonPeriods,effectiveAnalysisFilters} from '../analysis/query-contracts';
 import {interpretFinance,type FinanceFieldRole} from './interpret';
 import {canonicalUnit} from '../metrics/units';
-import {aggregateFinanceDocumentMeasure} from './document-reconciliation';
+import {aggregateFinanceDocumentMeasure,aggregateFinanceRefundsToOriginalDocument,financeRefundIdentityFields,identifyFinanceRefundParentReference} from './document-reconciliation';
 
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[];currencyLabel?:string};
 const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Number.isFinite(row[field])?row[field] as number:null;
@@ -117,10 +117,18 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   for(const mapping of mappings){groupOverrides[mapping.sourceField]=mapping.canonicalConcept as FinanceFieldRole;groupOverrideSources[mapping.sourceField]=suppliedMappings.some(supplied=>supplied.sourceField===mapping.sourceField)?'USER':'AUTO';}
   const groupInterpreted=interpretFinance({...prepared,rows},groupOverrides,groupOverrideSources);
   const revenueBasis=groupInterpreted.revenueBasis;
+  const refundField=measureField('REFUND');
+  const refundParentReference=identifyFinanceRefundParentReference(prepared.columns.map(column=>column.name));
+  const refundParentDocumentField=refundParentReference?groupInterpreted.fields.find(item=>item.role===refundParentReference.documentRole)?.sourceField??null:null;
+  const refundBaseField=measureField('RECORDED_REVENUE')??measureField('REVENUE')??measureField('GROSS_REVENUE','GROSS')??measureField('NET_REVENUE');
+  const refundIdentityFields=refundField?financeRefundIdentityFields(rows,refundField,prepared.columns.map(column=>column.name),groupInterpreted.rowGrain.level==='UNKNOWN'?[]:groupInterpreted.rowGrain.keyFields):null;
+  const linkedOriginalRefunds=refundField&&refundParentReference&&refundParentDocumentField&&refundBaseField&&refundIdentityFields
+   ?aggregateFinanceRefundsToOriginalDocument(rows,refundParentDocumentField,refundBaseField,refundField,refundParentReference.field,refundIdentityFields):null;
   const repeatedFields=new Set<string>(),repeatedNotes:string[]=[];
   if(documentFields.length){
    for(const concept of monetaryConcepts){
     const source=measureField(concept);if(!source)continue;
+    if(concept==='REFUND'&&source===refundField&&linkedOriginalRefunds)continue;
     const completeDocumentKey=documentFields.some(keyField=>rows.length>0&&rows.every(row=>present(row[keyField])));
     if(isDocumentTotalField(source)&&!completeDocumentKey&&!['DOCUMENT','TRANSACTION'].includes(groupInterpreted.rowGrain.level)){
      repeatedFields.add(source);repeatedNotes.push(source+' is explicitly a document-level total, but no complete document key establishes one value per document; it is withheld rather than summed across an unknown row population.');continue;
@@ -143,6 +151,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const completeDocumentKey=Boolean(documentField&&rows.length>0&&rows.every(row=>present(row[documentField])));
   const measureGrainUnresolved=(source:string)=>unresolvedRowGrain&&!(completeDocumentKey&&!isDocumentTotalField(source)&&!repeatedFields.has(source)&&rows.every(row=>amount(row,source)!==null));
   const linkedDocumentMeasure=(source:string,concepts:string[])=>{
+   if(concepts.includes('REFUND')&&source===refundField&&linkedOriginalRefunds){const value=[...linkedOriginalRefunds.values()].reduce((total,item)=>total+item,0);return Number.isFinite(value)?value:null;}
    if(documentFields.length!==1||!rows.length||!rows.every(row=>present(row[documentFields[0]]))||repeatedFields.has(source)||duplicateAffectedFields.has(source))return null;
    const singlePerDocument=concepts.some(concept=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE'].includes(concept));
    const adjustment=concepts.some(concept=>['DISCOUNT','REFUND','RETURN_AMOUNT','TAX','SHIPPING'].includes(concept));
