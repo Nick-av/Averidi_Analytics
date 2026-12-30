@@ -172,7 +172,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    const adjustment=concepts.some(concept=>['DISCOUNT','REFUND','RETURN_AMOUNT','TAX','SHIPPING'].includes(concept));
    if(!singlePerDocument&&!adjustment)return null;
    const identityFields=(groupInterpreted.rowGrain.level==='LINE_ITEM'||groupInterpreted.rowGrain.level==='RECORD')?groupInterpreted.rowGrain.keyFields:[];
-   const totals=aggregateFinanceDocumentMeasure(rows,documentFields[0],source,identityFields,singlePerDocument?'SINGLE_PER_DOCUMENT':'SUM_DISTINCT_ROWS',singlePerDocument);
+   const totals=aggregateFinanceDocumentMeasure(rows,documentFields[0],source,identityFields,singlePerDocument?'SINGLE_PER_DOCUMENT':'SUM_DISTINCT_ROWS',singlePerDocument,concepts.includes('SHIPPING'));
    if(!totals)return null;
    const value=[...totals.values()].reduce((total,item)=>total+item,0);
    return Number.isFinite(value)?value:null;
