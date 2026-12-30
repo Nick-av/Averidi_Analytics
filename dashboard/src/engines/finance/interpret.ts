@@ -196,7 +196,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const alignedOnRowGrain=(source:string|null)=>Boolean(source&&!repeated.includes(source)&&activeRows.length&&activeRows.every(row=>rowAmount(row,source)!==null));
  const linkedDocumentCandidates=[...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].filter(field=>field.complete).map(field=>field.sourceField);
  const linkedDocumentField=linkedDocumentCandidates.length===1?linkedDocumentCandidates[0]:null;
- const linkedRowIdentityFields=(rowGrain.level==='LINE_ITEM'||rowGrain.level==='RECORD')?rowGrain.keyFields.filter(field=>field!==linkedDocumentField):[];
+ const linkedRowIdentityFields=(rowGrain.level==='LINE_ITEM'||rowGrain.level==='RECORD')?rowGrain.keyFields:[];
  const linkedDocumentMeasure=(source:string|null,mode:'SINGLE_PER_DOCUMENT'|'SUM_DISTINCT_ROWS')=>source&&linkedDocumentField&&!repeated.includes(source)
   ?aggregateFinanceDocumentMeasure(activeRows,linkedDocumentField,source,linkedRowIdentityFields,mode,mode==='SINGLE_PER_DOCUMENT'):null;
  const linkedAdjustmentMeasure=(source:string|null)=>linkedDocumentMeasure(source,'SUM_DISTINCT_ROWS');
