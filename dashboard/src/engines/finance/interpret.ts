@@ -170,7 +170,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const discountParentDocumentCandidates=discountParentReference?fields.filter(field=>field.sourceField!==discountParentReference.field&&(field.role===discountParentReference.documentRole||field.alternatives.includes(discountParentReference.documentRole))):[];
  const refundParentReference=identifyFinanceRefundParentReference(data.columns.map(column=>column.name));
  const refundParentDocumentField=refundParentReference?find(refundParentReference.documentRole)[0]?.sourceField??null:null;
- const refundCancelled=(value:unknown)=>{const status=String(value??'').trim().toLowerCase();return /(?:^|[\s:_-])(cancel|cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(status)&&!/(?:^|[\s:_-])not[\s:_-]+(?:cancel|cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(status);};
+ const refundCancelled=(value:unknown)=>{const status=String(value??'').trim().toLowerCase();return /(?:^|[\s:_-])(cancel|cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(status)&&!/(?:^|[\s:_-])(?:not|non)[\s:_-]+(?:cancel|cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(status);};
  const refundStatusFields=fields.filter(field=>(field.role==='STATUS'||(!field.role&&field.alternatives.includes('STATUS')&&field.confidence>=0.68&&!field.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected'))))&&!/(shipping|shipment|fulfillment|delivery|dispatch|customer|product|subscription|employee|refund|return)/i.test(field.sourceField)).map(field=>field.sourceField);
  const refundRowsForLink=data.rows.filter(row=>!refundStatusFields.some(source=>refundCancelled(row[source])));
  const refundBaseCandidates=[find('RECORDED_REVENUE')[0]?.sourceField,find('REVENUE')[0]?.sourceField,find('GROSS_REVENUE')[0]?.sourceField,find('GROSS')[0]?.sourceField,find('NET_REVENUE')[0]?.sourceField].filter((source):source is string=>Boolean(source));
@@ -205,7 +205,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
   }
  }
  const statusFields=fields.filter(field=>(field.role==='STATUS'||(!field.role&&field.alternatives.includes('STATUS')&&field.confidence>=0.68&&!field.evidence.some(evidence=>evidence.includes('Another source column was explicitly selected'))))&&!/(shipping|shipment|fulfillment|delivery|dispatch|customer|product|subscription|employee|refund|return)/i.test(field.sourceField));
- const isCancellationStatus=(value:string)=>/(?:^|[\s:_-])(cancel|cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(value)&&!/(?:^|[\s:_-])not[\s:_-]+(?:cancel|cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(value);
+ const isCancellationStatus=(value:string)=>/(?:^|[\s:_-])(cancel|cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(value)&&!/(?:^|[\s:_-])(?:not|non)[\s:_-]+(?:cancel|cancelled|canceled|void|voided|deleted)(?:$|[\s:_-])/.test(value);
  const cancellationCandidates=statusFields.map(field=>({field,values:[...new Set(data.rows.map(row=>present(row[field.sourceField])?String(row[field.sourceField]).trim().toLowerCase():'').filter(Boolean))]})).filter(item=>item.values.some(isCancellationStatus));
  const cancellationStatusFields=cancellationCandidates.map(item=>item.field.sourceField);
  const cancellationField=cancellationStatusFields.length===1?cancellationStatusFields[0]:null;
