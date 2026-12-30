@@ -13,9 +13,11 @@ import {normalizeMarketingCurrency} from './interpret';
 export type MarketingPolicy=Omit<MarketingMetricRules,'versionId'>;
 function calculateMarketingCurrencyGroup(ctx:MetricContext,policy:MarketingPolicy,interpretation:MarketingInterpretation):MetricOutcome[]{
  const projected=projectDashboardBusinessRows(ctx.rows,ctx.mappings);
- const roleField=(concept:string)=>ctx.mappings.find(mapping=>mapping.canonicalConcept===concept)?.sourceField;
- const campaignField=roleField('CAMPAIGN'),dateField=roleField('TIME'),channelField=roleField('CHANNEL');
- const spendField=roleField('MARKETING_SPEND');
+ // Apply deduplication only with the exact, uniquely confirmed keys used by interpretation.
+ const campaignField=interpretation.spendAggregation.campaignField;
+ const dateField=interpretation.spendAggregation.dateField;
+ const channelField=interpretation.spendAggregation.channelField;
+ const spendField=interpretation.spendAggregation.field;
  const spendRows=interpretation.spendAggregation.status==='DEDUPLICATED'&&spendField&&campaignField&&dateField
   ?projected.filter((row,index)=>{if(row[campaignField]===null||row[campaignField]===undefined||row[dateField]===null||row[dateField]===undefined)return true;const key=JSON.stringify([row[campaignField],row[dateField],channelField?row[channelField]:null,row[spendField]]);return projected.findIndex(candidate=>JSON.stringify([candidate[campaignField],candidate[dateField],channelField?candidate[channelField]:null,candidate[spendField]])===key)===index;})
   :projected;
