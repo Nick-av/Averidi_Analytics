@@ -48,6 +48,31 @@ export function aggregateFinanceDocumentMeasure(
 }
 
 
+/**
+ * Collapses a repeated document-level total to one value per document.
+ * Every source row must have the same complete document key and a numeric measure;
+ * conflicting values within a document are rejected rather than summed.
+ */
+export function aggregateFinanceRepeatedDocumentTotal(
+ rows:DashboardRow[],
+ documentField:string,
+ measureField:string
+):Map<string,number>|null{
+ if(!rows.length||!documentField||!measureField||!rows.every(row=>present(row[documentField])&&numeric(row[measureField])))return null;
+ const grouped=new Map<string,number[]>();
+ for(const row of rows){
+  const key=String(row[documentField]),value=row[measureField] as number;
+  grouped.set(key,[...(grouped.get(key)??[]),value]);
+ }
+ const result=new Map<string,number>();
+ for(const [document,values] of grouped){
+  if(!values.length||values.some(value=>value!==values[0]))return null;
+  result.set(document,values[0]!);
+ }
+ return result.size?result:null;
+}
+
+
 export type FinanceRefundParentReference={field:string;documentRole:'ORDER'|'INVOICE'|'TRANSACTION'};
 
 /** Detect an explicit reference from a refund record back to its original business document. */
