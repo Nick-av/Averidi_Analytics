@@ -9,6 +9,7 @@ import {dashboardBusinessDay} from '../metrics/business-period';
 import {analysisComparisonPeriods,effectiveAnalysisFilters} from '../analysis/query-contracts';
 import {interpretFinance,type FinanceFieldRole} from './interpret';
 import {canonicalUnit} from '../metrics/units';
+import {aggregateFinanceDocumentMeasure} from './document-reconciliation';
 
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[];currencyLabel?:string};
 const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Number.isFinite(row[field])?row[field] as number:null;
@@ -136,11 +137,29 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
     }
    }
   }
-  const groupNotes=[...notes,...repeatedNotes,groupInterpreted.rowGrain.evidence,...(groupInterpreted.currency.conflict?[groupInterpreted.currency.evidence]:[]),...(currencyField&&group.currencyRaw===''?['Currency values are missing for this group; monetary measures are unavailable for these rows.']:[]),...(ambiguousCurrencyLabel(group.currencyRaw)?['Currency label '+group.currencyRaw+' is shared by multiple currencies; monetary measures are unavailable until the source identifies a unique currency.']:[])];
+  const linkedDocumentEvidence=documentFields.length===1&&groupInterpreted.rowGrain.keyFields.length?'Verified document-key aggregation is available for sparse revenue and adjustment fields when each document amount or adjustment row has a unique supported identity.':null;
+  const groupNotes=[...notes,...repeatedNotes,...(linkedDocumentEvidence?[linkedDocumentEvidence]:[]),groupInterpreted.rowGrain.evidence,...(groupInterpreted.currency.conflict?[groupInterpreted.currency.evidence]:[]),...(currencyField&&group.currencyRaw===''?['Currency values are missing for this group; monetary measures are unavailable for these rows.']:[]),...(ambiguousCurrencyLabel(group.currencyRaw)?['Currency label '+group.currencyRaw+' is shared by multiple currencies; monetary measures are unavailable until the source identifies a unique currency.']:[])];
   const unresolvedRowGrain=groupInterpreted.rowGrain.level==='UNKNOWN'&&rows.length>1;
   const completeDocumentKey=Boolean(documentField&&rows.length>0&&rows.every(row=>present(row[documentField])));
   const measureGrainUnresolved=(source:string)=>unresolvedRowGrain&&!(completeDocumentKey&&!isDocumentTotalField(source)&&!repeatedFields.has(source)&&rows.every(row=>amount(row,source)!==null));
-  const sum=(concepts:string[])=>{const source=measureField(...concepts);return source?{field:source,value:duplicateAffectedFields.has(source)||repeatedFields.has(source)||measureGrainUnresolved(source)?null:sumField(rows,source)}:null;};
+  const linkedDocumentMeasure=(source:string,concepts:string[])=>{
+   if(documentFields.length!==1||!rows.length||!rows.every(row=>present(row[documentFields[0]]))||repeatedFields.has(source)||duplicateAffectedFields.has(source))return null;
+   const singlePerDocument=concepts.some(concept=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE'].includes(concept));
+   const adjustment=concepts.some(concept=>['DISCOUNT','REFUND','RETURN_AMOUNT','TAX','SHIPPING'].includes(concept));
+   if(!singlePerDocument&&!adjustment)return null;
+   const identityFields=(groupInterpreted.rowGrain.level==='LINE_ITEM'||groupInterpreted.rowGrain.level==='RECORD')?groupInterpreted.rowGrain.keyFields.filter(field=>field!==documentFields[0]):[];
+   const totals=aggregateFinanceDocumentMeasure(rows,documentFields[0],source,identityFields,singlePerDocument?'SINGLE_PER_DOCUMENT':'SUM_DISTINCT_ROWS');
+   if(!totals)return null;
+   const value=[...totals.values()].reduce((total,item)=>total+item,0);
+   return Number.isFinite(value)?value:null;
+  };
+  const sum=(concepts:string[])=>{
+   const source=measureField(...concepts);if(!source)return null;
+   if(duplicateAffectedFields.has(source)||repeatedFields.has(source))return {field:source,value:null};
+   const direct=measureGrainUnresolved(source)?null:sumField(rows,source);
+   const linked=direct===null?linkedDocumentMeasure(source,concepts):null;
+   return {field:source,value:direct??linked};
+  };
   const issueFor=(measure:{field:string;value:number|null}|null,label:string,missing:string)=>{if(!measure)return missing;if(duplicateAffectedFields.has(measure.field))return 'Unresolved duplicate rows affect this source field; its additive total is withheld while independent measures remain available.';if(repeatedFields.has(measure.field))return label+' repeats identical values within documents or has an ambiguous repeated-document pattern; its additive total is withheld to prevent double-counting.';if(measureGrainUnresolved(measure.field))return label+' cannot be safely added across multiple rows because Finance could not establish the overall row grain or a complete document-linked row-level population; only this affected measure is withheld.';if(measure.value===null)return label+' values are incomplete or invalid.';return '';};
   const recordedDirect=sum(['RECORDED_REVENUE']),genericRevenueDirect=sum(['REVENUE']);
   const recorded=recordedDirect?.value!==null&&recordedDirect?recordedDirect:genericRevenueDirect??recordedDirect;
