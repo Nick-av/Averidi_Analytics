@@ -13,7 +13,8 @@ export function aggregateFinanceDocumentMeasure(
  documentField:string,
  measureField:string,
  rowIdentityFields:string[],
- mode:'SINGLE_PER_DOCUMENT'|'SUM_DISTINCT_ROWS'
+ mode:'SINGLE_PER_DOCUMENT'|'SUM_DISTINCT_ROWS',
+ requireEveryDocument=true
 ):Map<string,number>|null{
  if(!rows.length||!documentField||!measureField||!rows.every(row=>present(row[documentField])))return null;
  const identityIsValid=mode==='SINGLE_PER_DOCUMENT'||(
@@ -35,7 +36,8 @@ export function aggregateFinanceDocumentMeasure(
  for(const document of documents){
   const values=grouped.get(document)??[];
   if(mode==='SINGLE_PER_DOCUMENT'&&values.length!==1)return null;
-  if(mode==='SUM_DISTINCT_ROWS'&&values.length===0)return null;
+  if(mode==='SUM_DISTINCT_ROWS'&&values.length===0&&requireEveryDocument)return null;
+  if(mode==='SUM_DISTINCT_ROWS'&&values.length===0)continue;
   const total=mode==='SINGLE_PER_DOCUMENT'?values[0]:values.reduce((sum,value)=>sum+value,0);
   if(!Number.isFinite(total))return null;
   result.set(document,total);
