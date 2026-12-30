@@ -147,7 +147,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    const singlePerDocument=concepts.some(concept=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE'].includes(concept));
    const adjustment=concepts.some(concept=>['DISCOUNT','REFUND','RETURN_AMOUNT','TAX','SHIPPING'].includes(concept));
    if(!singlePerDocument&&!adjustment)return null;
-   const identityFields=(groupInterpreted.rowGrain.level==='LINE_ITEM'||groupInterpreted.rowGrain.level==='RECORD')?groupInterpreted.rowGrain.keyFields.filter(field=>field!==documentFields[0]):[];
+   const identityFields=(groupInterpreted.rowGrain.level==='LINE_ITEM'||groupInterpreted.rowGrain.level==='RECORD')?groupInterpreted.rowGrain.keyFields:[];
    const totals=aggregateFinanceDocumentMeasure(rows,documentFields[0],source,identityFields,singlePerDocument?'SINGLE_PER_DOCUMENT':'SUM_DISTINCT_ROWS');
    if(!totals)return null;
    const value=[...totals.values()].reduce((total,item)=>total+item,0);
