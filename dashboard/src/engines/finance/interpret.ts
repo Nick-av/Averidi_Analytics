@@ -276,7 +276,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const linkedGross=linkedSingleMeasure(grossField);
  const linkedNet=linkedSingleMeasure(netField);
  const linkedAdjustmentFields=adjustmentFields.filter(source=>Boolean(linkedAdjustmentMeasure(source)));
- const linkedAdjustmentMaps=new Map(linkedAdjustmentFields.map(source=>[source,linkedAdjustmentMeasure(source)!]));
+ const linkedAdjustmentMaps=new Map(linkedAdjustmentFields.map(source=>[source,linkedAdjustmentMeasure(source)!] as const));
  const linkedAdjustmentFactors=new Map<string,number>();
  const linkedSignsSupported=linkedAdjustmentFields.length>0&&linkedAdjustmentFields.every(source=>{
   const values=activeRows.map(row=>rowAmount(row,source)).filter((value):value is number=>value!==null);
@@ -287,14 +287,14 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  if(linkedSignsSupported&&linkedRecorded){
   for(let mask=0;mask<(1<<linkedAdjustmentFields.length);mask++){
    const included=new Set(linkedAdjustmentFields.filter((_,index)=>(mask&(1<<index))!==0));
-   const grossMatch=Boolean(linkedGross&&financeDocumentMapsMatch(linkedRecorded,new Map([...linkedGross].map(([key,value])=>[key,value+linkedAdjustmentFields.filter(source=>included.has(source)).reduce((total,source)=>total+(linkedAdjustmentMaps.get(source)?.get(key)??0)*(linkedAdjustmentFactors.get(source)??0),0)])),close));
-   const netMatch=Boolean(linkedNet&&financeDocumentMapsMatch(linkedRecorded,new Map([...linkedNet].map(([key,value])=>[key,value-linkedAdjustmentFields.filter(source=>!included.has(source)).reduce((total,source)=>total+(linkedAdjustmentMaps.get(source)?.get(key)??0)*(linkedAdjustmentFactors.get(source)??0),0)])),close));
+   const grossMatch=Boolean(linkedGross&&financeDocumentMapsMatch(linkedRecorded,new Map([...linkedGross].map(([key,value])=>[key,value+linkedAdjustmentFields.filter(source=>included.has(source)).reduce((total,source)=>total+(linkedAdjustmentMaps.get(source)?.get(key)??0)*(linkedAdjustmentFactors.get(source)??0),0)])] as const)),close));
+   const netMatch=Boolean(linkedNet&&financeDocumentMapsMatch(linkedRecorded,new Map([...linkedNet].map(([key,value])=>[key,value-linkedAdjustmentFields.filter(source=>!included.has(source)).reduce((total,source)=>total+(linkedAdjustmentMaps.get(source)?.get(key)??0)*(linkedAdjustmentFactors.get(source)??0),0)])] as const)),close));
    if(grossMatch||netMatch)linkedAdjustmentInclusionMatches.push(included);
   }
  }
  for(const included of linkedAdjustmentInclusionMatches)adjustmentInclusionMatches.push(included);
- const linkedMatchesGross=Boolean(linkedRecorded&&linkedGross&&linkedAdjustmentInclusionMatches.some(included=>financeDocumentMapsMatch(linkedRecorded,new Map([...linkedGross].map(([key,value])=>[key,value+linkedAdjustmentFields.filter(source=>included.has(source)).reduce((total,source)=>total+(linkedAdjustmentMaps.get(source)?.get(key)??0)*(linkedAdjustmentFactors.get(source)??0),0)])),close)));
- const linkedMatchesNet=Boolean(linkedRecorded&&linkedNet&&linkedAdjustmentInclusionMatches.some(included=>financeDocumentMapsMatch(linkedRecorded,new Map([...linkedNet].map(([key,value])=>[key,value-linkedAdjustmentFields.filter(source=>!included.has(source)).reduce((total,source)=>total+(linkedAdjustmentMaps.get(source)?.get(key)??0)*(linkedAdjustmentFactors.get(source)??0),0)])),close)));
+ const linkedMatchesGross=Boolean(linkedRecorded&&linkedGross&&linkedAdjustmentInclusionMatches.some(included=>financeDocumentMapsMatch(linkedRecorded,new Map([...linkedGross].map(([key,value])=>[key,value+linkedAdjustmentFields.filter(source=>included.has(source)).reduce((total,source)=>total+(linkedAdjustmentMaps.get(source)?.get(key)??0)*(linkedAdjustmentFactors.get(source)??0),0)])] as const)),close)));
+ const linkedMatchesNet=Boolean(linkedRecorded&&linkedNet&&linkedAdjustmentInclusionMatches.some(included=>financeDocumentMapsMatch(linkedRecorded,new Map([...linkedNet].map(([key,value])=>[key,value-linkedAdjustmentFields.filter(source=>!included.has(source)).reduce((total,source)=>total+(linkedAdjustmentMaps.get(source)?.get(key)??0)*(linkedAdjustmentFactors.get(source)??0),0)])] as const)),close)));
  const recordedMatches:FinanceInterpretation['revenueBasis']['recordedMatches']=matchesGross&&matchesNet||linkedMatchesGross&&linkedMatchesNet?'UNKNOWN':allAdjustmentsIncluded?'NET':noAdjustmentsIncluded?'GROSS':matchesGross||linkedMatchesGross?'GROSS':matchesNet||linkedMatchesNet?'NET':'UNKNOWN';
  const inclusionFromEstablishedBasis=(aligned:boolean|null)=>aligned===true&&recordedMatches!=='UNKNOWN'?recordedMatches==='NET':null;
  const discountIncluded=discountsAligned===true?(inclusionFor(discountField,discountsAligned)??inclusionFromEstablishedBasis(discountsAligned)):null;
