@@ -9,7 +9,7 @@ import {dashboardBusinessDay} from '../metrics/business-period';
 import {analysisComparisonPeriods,effectiveAnalysisFilters} from '../analysis/query-contracts';
 import {interpretFinance,type FinanceFieldRole} from './interpret';
 import {canonicalUnit} from '../metrics/units';
-import {aggregateFinanceDocumentMeasure,aggregateFinanceDiscountsToOriginalDocument,aggregateFinanceRefundsToOriginalDocument,aggregateFinanceReturnsToOriginalDocument,financeDiscountIdentityFields,financeRefundIdentityFields,financeReturnIdentityFields,identifyFinanceDiscountParentReference,identifyFinanceRefundParentReference,identifyFinanceReturnParentReference,isFinanceRefundSpecificIdentityField} from './document-reconciliation';
+import {aggregateFinanceDocumentMeasure,aggregateFinanceRepeatedDocumentTotal,aggregateFinanceDiscountsToOriginalDocument,aggregateFinanceRefundsToOriginalDocument,aggregateFinanceReturnsToOriginalDocument,financeDiscountIdentityFields,financeRefundIdentityFields,financeReturnIdentityFields,identifyFinanceDiscountParentReference,identifyFinanceRefundParentReference,identifyFinanceReturnParentReference,isFinanceRefundSpecificIdentityField} from './document-reconciliation';
 
 export type FinanceMetricOutcome=MetricOutcome&{evidence:string[];warnings:string[];currencyLabel?:string};
 const amount=(row:DashboardRow,field:string)=>typeof row[field]==='number'&&Number.isFinite(row[field])?row[field] as number:null;
@@ -152,6 +152,7 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const linkedOriginalDiscounts=discountField&&!duplicateAffectedFields.has(discountField)&&discountReferenceField&&discountParentDocumentField&&discountBaseField&&discountIdentityFields
    ?aggregateFinanceDiscountsToOriginalDocument(rows,discountParentDocumentField,discountBaseField,discountField,discountReferenceField,discountIdentityFields):null;
   const repeatedFields=new Set<string>(),repeatedNotes:string[]=[];
+  const documentTotalAggregations=new Map<string,Map<string,number>>();
   if(documentFields.length){
    for(const concept of monetaryConcepts){
     const source=measureField(concept);if(!source)continue;
@@ -170,8 +171,19 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
     for(const keyField of documentFields){
      const byDocument=new Map<string,number[]>();
      for(const row of rows){const id=row[keyField],value=amount(row,source);if(!present(id)||value===null)continue;const key=String(id);byDocument.set(key,[...(byDocument.get(key)??[]),value]);}
-     const count=[...byDocument.values()].filter(values=>values.length>1&&values.every(value=>value===values[0])).length;
-     if(count){repeatedFields.add(source);repeatedNotes.push(source+' repeats the same value on multiple rows within '+count+' document group(s) keyed by '+keyField+'; this field is withheld from additive totals to prevent possible double-counting.');break;}
+     const multiRowGroups=[...byDocument.values()].filter(values=>values.length>1);
+     if(multiRowGroups.length){
+      repeatedFields.add(source);
+      if(isDocumentTotalField(source)){
+       const deduplicated=aggregateFinanceRepeatedDocumentTotal(rows,keyField,source);
+       if(deduplicated)documentTotalAggregations.set(source,deduplicated);
+       repeatedNotes.push(deduplicated?source+' repeats the same explicit document total on multiple rows within '+multiRowGroups.length+' document group(s) keyed by '+keyField+'; one value per document is retained to prevent double-counting.':source+' has conflicting or incomplete values within document groups keyed by '+keyField+'; its additive total is withheld rather than summing repeated document totals.');
+      }else{
+       const identical=multiRowGroups.filter(values=>values.every(value=>value===values[0])).length;
+       if(identical)repeatedNotes.push(source+' repeats identical values within '+identical+' document group(s) keyed by '+keyField+'; its additive total is withheld because equal row-level values cannot be distinguished from repeated totals.');
+      }
+      break;
+     }
     }
    }
   }
@@ -181,6 +193,8 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   const completeDocumentKey=Boolean(documentField&&rows.length>0&&rows.every(row=>present(row[documentField])));
   const measureGrainUnresolved=(source:string)=>unresolvedRowGrain&&!(completeDocumentKey&&!isDocumentTotalField(source)&&!repeatedFields.has(source)&&rows.every(row=>amount(row,source)!==null));
   const linkedDocumentMeasure=(source:string,concepts:string[])=>{
+   const documentTotal=documentTotalAggregations.get(source);
+   if(documentTotal){const value=[...documentTotal.values()].reduce((total,item)=>total+item,0);return Number.isFinite(value)?value:null;}
    if(concepts.includes('REFUND')&&source===refundField&&linkedOriginalRefunds&&!repeatedFields.has(source)){const value=[...linkedOriginalRefunds.values()].reduce((total,item)=>total+item,0);return Number.isFinite(value)?value:null;}
    if(concepts.includes('DISCOUNT')&&source===discountField&&linkedOriginalDiscounts&&!repeatedFields.has(source)){const value=[...linkedOriginalDiscounts.values()].reduce((total,item)=>total+item,0);return Number.isFinite(value)?value:null;}
    if(concepts.includes('RETURN_AMOUNT')&&source===returnAmountField&&linkedOriginalReturnAmounts&&!repeatedFields.has(source)){const value=[...linkedOriginalReturnAmounts.values()].reduce((total,item)=>total+item,0);return Number.isFinite(value)?value:null;}
@@ -197,12 +211,12 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
   };
   const sum=(concepts:string[])=>{
    const source=measureField(...concepts);if(!source)return null;
-   if(duplicateAffectedFields.has(source)||repeatedFields.has(source))return {field:source,value:null};
-   const direct=measureGrainUnresolved(source)?null:sumField(rows,source);
+   if(duplicateAffectedFields.has(source)||repeatedFields.has(source)&&!documentTotalAggregations.has(source))return {field:source,value:null};
+   const direct=documentTotalAggregations.has(source)||measureGrainUnresolved(source)?null:sumField(rows,source);
    const linked=direct===null?linkedDocumentMeasure(source,concepts):null;
    return {field:source,value:direct??linked};
   };
-  const issueFor=(measure:{field:string;value:number|null}|null,label:string,missing:string)=>{if(!measure)return missing;if(duplicateAffectedFields.has(measure.field))return 'Unresolved duplicate rows affect this source field; its additive total is withheld while independent measures remain available.';if(repeatedFields.has(measure.field))return label+' repeats identical values within documents or has an ambiguous repeated-document pattern; its additive total is withheld to prevent double-counting.';if(measureGrainUnresolved(measure.field)&&measure.value===null)return label+' cannot be safely added across multiple rows because Finance could not establish the overall row grain or a complete document-linked row-level population; only this affected measure is withheld.';if(measure.value===null)return label+' values are incomplete or invalid.';return '';};
+  const issueFor=(measure:{field:string;value:number|null}|null,label:string,missing:string)=>{if(!measure)return missing;if(duplicateAffectedFields.has(measure.field))return 'Unresolved duplicate rows affect this source field; its additive total is withheld while independent measures remain available.';if(repeatedFields.has(measure.field)&&!documentTotalAggregations.has(measure.field))return label+' repeats identical values within documents or has an ambiguous repeated-document pattern; its additive total is withheld to prevent double-counting.';if(measureGrainUnresolved(measure.field)&&measure.value===null)return label+' cannot be safely added across multiple rows because Finance could not establish the overall row grain or a complete document-linked row-level population; only this affected measure is withheld.';if(measure.value===null)return label+' values are incomplete or invalid.';return '';};
   const recordedDirect=sum(['RECORDED_REVENUE']),genericRevenueDirect=sum(['REVENUE']);
   const recorded=recordedDirect?.value!==null&&recordedDirect?recordedDirect:genericRevenueDirect??recordedDirect;
   const revenueAlias=genericRevenueDirect?.value!==null&&genericRevenueDirect?genericRevenueDirect:recordedDirect??genericRevenueDirect;
