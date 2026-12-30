@@ -691,20 +691,21 @@ export default function DashboardStudioPage() {
       <form onSubmit={uploadData} style={{display:"grid",gap:10,margin:"16px 0",padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
         <h3 style={{margin:0}}>1. Add your data</h3>
         <fieldset disabled={!canUpload||uploadBusy||!!processingUpload} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:10}}><legend style={{fontWeight:600}}>Choose a file</legend>
-        <details><summary>Advanced: update existing data</summary>
-        <label>Dashboard to update (optional)
+        <details><summary>Update an existing dataset</summary>
+        <p style={{margin:"0 0 8px"}}>Upload a file to replace, add to or sync records in an existing dataset. This updates data; it does not simply reuse it for a new dashboard.</p>
+        <label>Dashboard whose data should be updated (optional)
           <select value={uploadViewId} onChange={event=>{const viewId=event.target.value;const target=uploadableViews.find(item=>item.id===viewId);setUploadViewId(viewId);if(target)setUploadDatasetId(target.datasetId);setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy||loading||loadError} style={{display:"block",width:"100%",padding:8}}>
             <option value="">Choose existing data or create new data</option>
             {uploadableViews.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-          <small>Choose a dashboard to update its data, or choose existing data below. Leave it empty to add new data.</small>
+          <small>Select a dashboard to target its current dataset. To use ready-to-use data without changing it, choose “Use existing data” above.</small>
         </label>
-        <label>Existing data (optional)
+        <label>Dataset to update (optional)
           <select value={uploadDatasetId} onChange={event=>{setUploadDatasetId(event.target.value);setUploadViewId("");setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy||loading||loadError} style={{display:"block",width:"100%",padding:8}}>
             <option value="">Add new data</option>
             {uploadableDatasets.map(d=><option key={d.id} value={d.id}>Update {d.name}</option>)}
           </select>
-          <small>Choose existing data to replace, add to or sync. Leave this empty to add data for the first time.</small>
+          <small>Select a dataset to update using the uploaded file. Leave this empty to create a new dataset, or choose “Use existing data” above to reuse a ready dataset without uploading.</small>
         </label>
         </details>
         {!uploadDatasetId?<label>Name for this data
@@ -784,8 +785,8 @@ export default function DashboardStudioPage() {
       </>:null}
       <p style={{marginTop:16}}><a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/data"}>Manage your data, view versions or restore an earlier version</a></p>
       {dataEntryMethod==='existing'?<section aria-label="Use existing data" style={{marginTop:16,padding:16,border:"1px solid #ccd4de",borderRadius:10}}>
-        <h3 style={{margin:0}}>Choose existing data</h3>
-        <p>Choose data that is already prepared and ready to use in this dashboard.</p>
+        <h3 style={{margin:0}}>Reuse ready-to-use data</h3>
+        <p>Select an already prepared dataset to start this dashboard without uploading a file or changing the dataset.</p>
         {datasetsLoading?<p role="status">Loading ready-to-use data…</p>:null}
         {datasetError?<div role="alert"><p>{datasetError} Previously loaded data has not been deleted.</p><button type="button" onClick={()=>setDatasetPoll(value=>value+1)} disabled={datasetsLoading}>Retry loading data</button></div>:null}
         {!datasetsLoading&&!datasetError&&datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<>
