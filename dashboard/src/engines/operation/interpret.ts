@@ -134,7 +134,13 @@ export function inferOperationsStructure(data:DashboardPreparedData,resolvedMapp
  // not equality of each component's event date on every row. Different work and
  // inspection events can occur on different days while still covering one period.
  const datesAligned=(componentFields:(string|null)[])=>{const fields=[...new Set(componentFields.filter((value):value is string=>Boolean(value)))];if(!fields.length)return {aligned:true,fields};const coverage=fields.map(field=>periodCoverage.find(item=>item.field===field));if(coverage.some(item=>!item?.complete||!item.start||!item.end))return {aligned:false,fields};const periods=new Set(coverage.map(item=>JSON.stringify([item!.start,item!.end])));return {aligned:periods.size===1,fields};};
- const componentDates={labor:datesAligned([...dateFieldsFor(/labor|labour|employee|worker|operator|shift/i),...(dateFieldsFor(/completion|production|work|operation|job|task/i).length?dateFieldsFor(/completion|production|work|operation|job|task/i):[genericDate])]),cycle:datesAligned([...dateFieldsFor(/cycle|process|operation|job|task/i),...(dateFieldsFor(/completion|production|work/i).length?dateFieldsFor(/completion|production|work/i):[genericDate])]),inspection:datesAligned([...dateFieldsFor(/inspection|quality|sample|check/i),...(dateFieldsFor(/production|work|operation|job|task/i).length?dateFieldsFor(/production|work|operation|job|task/i):[genericDate])])};
+ const laborDateFields=dateFieldsFor(/labor|labour|employee|worker|operator|shift/i);
+ const completedWorkDateFields=dateFieldsFor(/completion|production|work|operation|job|task/i);
+ const laborPeriodFields=[...new Set([...laborDateFields,...completedWorkDateFields,...(genericDate?[genericDate]:[])])];
+ const laborPeriodHasBothSides=laborDateFields.length>0&&completedWorkDateFields.length>0||Boolean(genericDate);
+ const laborPeriodCoverage=datesAligned(laborPeriodFields);
+ const laborPeriod={...laborPeriodCoverage,aligned:laborPeriodHasBothSides&&laborPeriodCoverage.aligned};
+ const componentDates={labor:laborPeriod,cycle:datesAligned([...dateFieldsFor(/cycle|process|operation|job|task/i),...(dateFieldsFor(/completion|production|work/i).length?dateFieldsFor(/completion|production|work/i):[genericDate])]),inspection:datesAligned([...dateFieldsFor(/inspection|quality|sample|check/i),...(dateFieldsFor(/production|work|operation|job|task/i).length?dateFieldsFor(/production|work|operation|job|task/i):[genericDate])])};
  const completeMeasure=(concept:OperationsConcept)=>conceptFields(concept).some(field=>data.rows.length>0&&data.rows.every(row=>numeric(row[field])&&row[field]>=0));
  const laborKeys=relationshipKeys([/work.?order|production.?order|job|task|employee|operator|worker|technician|shift|record|row.?id|operation|process/i]);
  const cycleKeys=relationshipKeys([/work.?order|production.?order|job|task|operation|process|production.?run|record|row.?id/i]);
