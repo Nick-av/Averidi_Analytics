@@ -182,15 +182,15 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const returnAmountField=find('RETURN_AMOUNT')[0]?.sourceField??null;
  const returnQuantityField=find('RETURN_QUANTITY')[0]?.sourceField??null;
  const returnParentReference=identifyFinanceReturnParentReference(data.columns.map(column=>column.name));
- const returnParentDocumentField=returnParentReference?find(returnParentReference.documentRole)[0]?.sourceField??null:null;
+ const returnParentDocumentField=returnParentReference?fields.find(field=>field.sourceField!==returnParentReference.field&&field.role===returnParentReference.documentRole)?.sourceField??returnParentReference.field:null;
  const returnBaseCandidates=[find('RECORDED_REVENUE')[0]?.sourceField,find('REVENUE')[0]?.sourceField,find('GROSS_REVENUE')[0]?.sourceField,find('GROSS')[0]?.sourceField,find('NET_REVENUE')[0]?.sourceField].filter((source):source is string=>Boolean(source));
  const returnBaseField=returnParentDocumentField?returnBaseCandidates.find(source=>refundRowsForLink.some(row=>present(row[returnParentDocumentField])&&numeric(row[source])))??null:null;
  const returnQuantityBaseField=find('QUANTITY')[0]?.sourceField??null;
  const returnAmountIdentityFields=returnAmountField?financeReturnIdentityFields(refundRowsForLink,returnAmountField,data.columns.map(column=>column.name),rowGrain.level==='UNKNOWN'?[]:rowGrain.keyFields):null;
  const returnQuantityIdentityFields=returnQuantityField?financeReturnIdentityFields(refundRowsForLink,returnQuantityField,data.columns.map(column=>column.name),rowGrain.level==='UNKNOWN'?[]:rowGrain.keyFields):null;
- const linkedOriginalReturnAmounts=returnAmountField&&returnParentReference&&returnParentDocumentField&&returnBaseField&&returnAmountIdentityFields
+ const linkedOriginalReturnAmounts=returnAmountField&&returnParentReference&&returnParentDocumentField&&returnAmountIdentityFields
   ?aggregateFinanceReturnsToOriginalDocument(refundRowsForLink,returnParentDocumentField,returnBaseField,returnAmountField,returnParentReference.field,returnAmountIdentityFields):null;
- const linkedOriginalReturnQuantities=returnQuantityField&&returnParentReference&&returnParentDocumentField&&returnQuantityBaseField&&returnQuantityIdentityFields
+ const linkedOriginalReturnQuantities=returnQuantityField&&returnParentReference&&returnParentDocumentField&&returnQuantityIdentityFields
   ?aggregateFinanceReturnsToOriginalDocument(refundRowsForLink,returnParentDocumentField,returnQuantityBaseField,returnQuantityField,returnParentReference.field,returnQuantityIdentityFields):null;
  const discountBaseCandidates=[find('RECORDED_REVENUE')[0]?.sourceField,find('REVENUE')[0]?.sourceField,find('GROSS_REVENUE')[0]?.sourceField,find('GROSS')[0]?.sourceField,find('NET_REVENUE')[0]?.sourceField].filter((source):source is string=>Boolean(source));
  const discountDocumentCandidates=[...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].filter(field=>field.complete);
