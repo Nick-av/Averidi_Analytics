@@ -85,9 +85,9 @@ function FinanceBreakdownPanel({ widget, locale }: { widget: FinanceWidget; loca
   return (
     <article className={styles.panel}>
       <h3>{widget.title}</h3><p className={styles.muted}>Confirmed source grouping by {widget.dimensionField}.</p>
-      <table className={styles.chartTable}><thead><tr><th scope="col">{widget.dimensionField}</th><th scope="col">Amount</th></tr></thead>
+      {widget.outcome.status === 'READY' ? <table className={styles.chartTable}><thead><tr><th scope="col">{widget.dimensionField}</th><th scope="col">Amount</th></tr></thead>
         <tbody>{widget.series.map(point => <tr key={point.groupKey}><th scope="row"><span className={styles.barTrack} aria-hidden="true"><span className={styles.barFill} style={{ width: `${point.value === null ? 0 : Math.abs(point.value) / max * 100}%` }}/></span>{point.label}</th><td>{formatDashboardMetricValue(point.value, widget.outcome.definition.format, locale, widget.outcome.lineage.currency)}</td></tr>)}</tbody>
-      </table>
+      </table> : <p className={styles.reason}>{widget.outcome.reason ?? 'This breakdown is unavailable for the current currency selection.'}</p>}
       <details className={styles.details}><summary>Calculation details</summary><p>{widget.outcome.definition.description}</p><p>{widget.outcome.definition.formula}</p><p>Source fields: {widget.outcome.lineage.fields.join(', ') || 'Unavailable'}</p></details>
     </article>
   );
