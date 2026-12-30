@@ -58,18 +58,21 @@ export function identifyFinanceRefundParentReference(fields:readonly string[]):F
  return candidates.length===1?candidates[0]:null;
 }
 
-/** Prefer an established row key; otherwise require one unique refund-specific identifier. */
+export function isFinanceRefundSpecificIdentityField(field:string):boolean{
+ const normalized=field.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
+ return /(?:refund|credit note|credit memo).*\b(?:id|number|no|reference|key)$/.test(normalized);
+}
+
+/** Prefer a unique refund-record identifier; otherwise use an established unique row key. */
 export function financeRefundIdentityFields(rows:DashboardRow[],refundField:string,sourceFields:readonly string[],preferredFields:readonly string[]=[]):string[]|null{
  const refundRows=rows.filter(row=>present(row[refundField]));
  if(!refundRows.length)return null;
  const unique=(fields:readonly string[])=>fields.length>0&&fields.every(field=>refundRows.every(row=>present(row[field])))&&new Set(refundRows.map(row=>JSON.stringify(fields.map(field=>row[field])))).size===refundRows.length;
- if(unique(preferredFields))return [...preferredFields];
- const candidates=sourceFields.filter(field=>{
-  const normalized=field.normalize('NFKC').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[_./-]+/g,' ').replace(/\s+/g,' ').trim();
-  return /(?:refund|credit note|credit memo).*\b(?:id|number|no|reference|key)$/.test(normalized);
- });
+ const candidates=sourceFields.filter(isFinanceRefundSpecificIdentityField);
  const verified=candidates.find(field=>unique([field]));
- return verified?[verified]:null;
+ if(verified)return [verified];
+ if(unique(preferredFields))return [...preferredFields];
+ return null;
 }
 
 /**
