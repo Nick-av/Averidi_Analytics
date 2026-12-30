@@ -1,5 +1,5 @@
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
-import {aggregateFinanceDocumentMeasure,financeDocumentMapsMatch} from './document-reconciliation';
+import {aggregateFinanceDocumentMeasure,aggregateFinanceRefundsToOriginalDocument,financeDocumentMapsMatch,financeRefundIdentityFields,identifyFinanceRefundParentReference} from './document-reconciliation';
 
 export type FinanceFieldRole='RECORDED_REVENUE'|'REVENUE'|'GROSS'|'NET_REVENUE'|'GROSS_REVENUE'|'TOTAL_COST'|'COST'|'UNIT_COST'|'COGS'|'OPERATING_EXPENSE'|'OTHER_COST'|'QUANTITY'|'ORDER'|'INVOICE'|'LINE_ITEM'|'TRANSACTION'|'CUSTOMER'|'PRODUCT'|'TIME'|'CATEGORY'|'GEOGRAPHY'|'STATUS'|'REFUND'|'DISCOUNT'|'RETURN_AMOUNT'|'RETURN_QUANTITY'|'TAX'|'SHIPPING'|'CURRENCY'|'IDENTIFIER'|'IGNORE';
 export type FinanceFieldInterpretation={sourceField:string;role:FinanceFieldRole|null;confidence:number;evidence:string[];alternatives:FinanceFieldRole[];ambiguous:boolean;confirmed:boolean;confirmationSource?:'AUTO'|'USER';dataType?:string;complete?:boolean;distinctCount?:number;unique?:boolean;numeric?:boolean};
@@ -164,11 +164,19 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const currencyValues=currencyField?[...new Set([...rowCurrencyValues,...explicitCurrencyCodes])]:explicitCurrencyCodes;
  const currency:FinanceInterpretation['currency']={field:currencyField,values:currencyValues,mode:currencyValues.length>1?'MULTI':currencyValues.length===1?'SINGLE':'UNSPECIFIED',conflict:currencyConflict,evidence:currencyConflict?'Row-level currency values conflict with explicit currency codes embedded in monetary source-field names; monetary amounts cannot be safely partitioned.':currencyField&&rowCurrencyValues.length?'Currency values were read from the prepared currency field and will be kept in separate groups.':currencyField&&explicitCurrencyCodes.length?'The currency field contains no usable values; a single explicit currency code was inferred from monetary source-field names: '+explicitCurrencyCodes.join(', ')+'.':currencyField?'A currency field was identified but contains no usable values and no explicit source currency code was found.':currencyValues.length?'An explicit currency code was inferred from monetary source-field names: '+currencyValues.join(', ')+'.':'No unambiguous source currency code was established; monetary values remain unlabelled rather than receiving a customer-entered or invented currency.'};
  const monetary=fields.filter(field=>['RECORDED_REVENUE','REVENUE','GROSS','GROSS_REVENUE','NET_REVENUE','TOTAL_COST','COST','COGS','OPERATING_EXPENSE','OTHER_COST','REFUND','DISCOUNT','RETURN_AMOUNT','RETURN_QUANTITY','QUANTITY','TAX','SHIPPING'].includes(String(field.role))&&field.numeric);
+ const refundField=find('REFUND')[0]?.sourceField??null;
+ const refundParentReference=identifyFinanceRefundParentReference(data.columns.map(column=>column.name));
+ const refundParentDocumentField=refundParentReference?find(refundParentReference.documentRole)[0]?.sourceField??null:null;
+ const refundBaseField=find('RECORDED_REVENUE')[0]?.sourceField??find('REVENUE')[0]?.sourceField??find('GROSS_REVENUE')[0]?.sourceField??find('GROSS')[0]?.sourceField??find('NET_REVENUE')[0]?.sourceField??null;
+ const refundIdentityFields=refundField?financeRefundIdentityFields(data.rows,refundField,data.columns.map(column=>column.name),rowGrain.level==='UNKNOWN'?[]:rowGrain.keyFields):null;
+ const linkedOriginalRefunds=refundField&&refundParentReference&&refundParentDocumentField&&refundBaseField&&refundIdentityFields
+  ?aggregateFinanceRefundsToOriginalDocument(data.rows,refundParentDocumentField,refundBaseField,refundField,refundParentReference.field,refundIdentityFields):null;
  const repeated:string[]=[],repeatedEvidence:string[]=[];
  const documentFields=[...new Set([...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].map(field=>field.sourceField))];
  const documentField=documentFields[0]??null;
  if(documentFields.length){
   for(const field of monetary){
+   if(field.sourceField===refundField&&linkedOriginalRefunds)continue;
    for(const keyField of documentFields){
     const groups=new Map<string,number[]>();
     for(const row of data.rows){const id=row[keyField],value=row[field.sourceField];if(!present(id)||!numeric(value))continue;const key=String(id);groups.set(key,[...(groups.get(key)??[]),value]);}
@@ -188,7 +196,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const recordedField=find('RECORDED_REVENUE')[0]?.sourceField??find('REVENUE')[0]?.sourceField??null;
  const grossField=find('GROSS_REVENUE')[0]?.sourceField??find('GROSS')[0]?.sourceField??null;
  const netField=find('NET_REVENUE')[0]?.sourceField??null;
- const discountField=find('DISCOUNT')[0]?.sourceField??null,refundField=find('REFUND')[0]?.sourceField??null;
+ const discountField=find('DISCOUNT')[0]?.sourceField??null;
  const taxField=find('TAX')[0]?.sourceField??null,shippingField=find('SHIPPING')[0]?.sourceField??null;
  const activeRows=data.rows.filter(row=>!cancellationStatusFields.some(source=>isCancellationStatus(String(row[source]??'').trim().toLowerCase())));
  const close=(left:number,right:number)=>Math.abs(left-right)<=Math.max(0.01,Math.max(Math.abs(left),Math.abs(right))*0.000001);
@@ -199,10 +207,10 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const linkedRowIdentityFields=(rowGrain.level==='LINE_ITEM'||rowGrain.level==='RECORD')?rowGrain.keyFields:[];
  const linkedDocumentMeasure=(source:string|null,mode:'SINGLE_PER_DOCUMENT'|'SUM_DISTINCT_ROWS')=>source&&linkedDocumentField&&!repeated.includes(source)
   ?aggregateFinanceDocumentMeasure(activeRows,linkedDocumentField,source,linkedRowIdentityFields,mode,mode==='SINGLE_PER_DOCUMENT'):null;
- const linkedAdjustmentMeasure=(source:string|null)=>linkedDocumentMeasure(source,'SUM_DISTINCT_ROWS');
+ const linkedAdjustmentMeasure=(source:string|null)=>source===refundField&&linkedOriginalRefunds?linkedOriginalRefunds:linkedDocumentMeasure(source,'SUM_DISTINCT_ROWS');
  const linkedSingleMeasure=(source:string|null)=>linkedDocumentMeasure(source,'SINGLE_PER_DOCUMENT');
  const discountsLinked=Boolean(discountField&&linkedAdjustmentMeasure(discountField));
- const refundsLinked=Boolean(refundField&&linkedAdjustmentMeasure(refundField));
+ const refundsLinked=Boolean(refundField&&(linkedAdjustmentMeasure(refundField)||linkedOriginalRefunds));
  const taxLinked=Boolean(taxField&&linkedAdjustmentMeasure(taxField));
  const shippingLinked=Boolean(shippingField&&linkedAdjustmentMeasure(shippingField));
  const discountsAligned=discountField?Boolean(alignedOnRowGrain(discountField)||discountsLinked):null;
@@ -213,7 +221,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  });
  const ambiguousRefundLink=documentTransactionLinks.some(link=>link.relationship==='UNKNOWN'||link.relationship==='MANY_TO_ONE'||link.relationship==='MANY_TO_MANY');
  const refundsAligned=refundField?Boolean((alignedOnRowGrain(refundField)&&!ambiguousRefundLink)||refundsLinked):null;
- const refundRelationshipEvidence=!refundField?'No separate refund field was identified.':ambiguousRefundLink&&!refundsLinked?'Refund and document transaction identifiers have incomplete or ambiguous relationships; refunds remain separate and are not applied to revenue.':refundsLinked?'Sparse refund entries were linked to complete document identifiers and summed only across verified unique source rows.':documentTransactionLinks.length&&refundsAligned?'Refund values align to the inferred row grain and the document-to-transaction relationship is '+[...new Set(documentTransactionLinks.map(link=>link.relationship))].join(', ')+'.':documentTransactionLinks.length?'A document-to-transaction relationship was found, but refund values are not complete at the inferred row grain.':refundsAligned?'Refund values are complete on every active prepared record; no separate document-to-transaction key was present.':'Refund values are incomplete or repeated at the prepared-row population and are not applied to revenue.';
+ const refundRelationshipEvidence=!refundField?'No separate refund field was identified.':linkedOriginalRefunds?'Refund records were linked to original '+refundParentReference!.documentRole.toLowerCase()+' identifiers; every refund reference resolved to the original document population and each partial-refund record had a unique identity.':ambiguousRefundLink&&!refundsLinked?'Refund and document transaction identifiers have incomplete or ambiguous relationships; refunds remain separate and are not applied to revenue.':refundsLinked?'Sparse refund entries were linked to complete document identifiers and summed only across verified unique source rows.':documentTransactionLinks.length&&refundsAligned?'Refund values align to the inferred row grain and the document-to-transaction relationship is '+[...new Set(documentTransactionLinks.map(link=>link.relationship))].join(', ')+'.':documentTransactionLinks.length?'A document-to-transaction relationship was found, but refund values are not complete at the inferred row grain.':refundsAligned?'Refund values are complete on every active prepared record; no separate document-to-transaction key was present.':'Refund values are incomplete or repeated at the prepared-row population and are not applied to revenue.';
  const returnAmountField=find('RETURN_AMOUNT')[0]?.sourceField??null,returnQuantityField=find('RETURN_QUANTITY')[0]?.sourceField??null;
  const returnAmountAligned=returnAmountField?Boolean(alignedOnRowGrain(returnAmountField)||linkedAdjustmentMeasure(returnAmountField)):null;
  const returnAmountMatchesRefund=Boolean(returnAmountField&&refundField&&activeRows.length&&(activeRows.every(row=>{const returned=rowAmount(row,returnAmountField),refunded=rowAmount(row,refundField);return returned!==null&&refunded!==null&&close(returned,refunded);})||financeDocumentMapsMatch(linkedAdjustmentMeasure(returnAmountField),linkedAdjustmentMeasure(refundField),close)));
