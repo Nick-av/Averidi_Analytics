@@ -213,6 +213,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
    if(field.sourceField===returnAmountField&&linkedOriginalReturnAmounts)continue;
    if(field.sourceField===returnQuantityField&&linkedOriginalReturnQuantities)continue;
    for(const keyField of documentFields){
+    if(!data.rows.length||!data.rows.every(row=>present(row[keyField])))continue;
     const groups=new Map<string,number[]>();
     for(const row of data.rows){const id=row[keyField],value=row[field.sourceField];if(!present(id)||!numeric(value))continue;const key=String(id);groups.set(key,[...(groups.get(key)??[]),value]);}
     const multiRowGroups=[...groups.values()].filter(values=>values.length>1);
