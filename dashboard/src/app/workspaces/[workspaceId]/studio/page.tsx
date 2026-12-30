@@ -688,9 +688,9 @@ export default function DashboardStudioPage() {
       </section>:null}
       {dataEntryMethod==='upload'?<>
       {!canUpload?<p role="status">Your workspace role does not allow uploads. Ask a workspace owner or an editor with data access to upload this file.</p>:null}
-      <form onSubmit={uploadData} style={{display:"grid",gap:10,margin:"16px 0",padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
-        <h3 style={{margin:0}}>1. Add your data</h3>
-        <fieldset disabled={!canUpload||uploadBusy||!!processingUpload} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:10}}><legend style={{fontWeight:600}}>Choose a file</legend>
+      <form onSubmit={uploadData} style={{display:"grid",gap:14,margin:"16px 0",padding:18,border:"1px solid #d7e0e8",borderRadius:14,background:"#fff",boxShadow:"0 2px 10px rgba(25,55,80,0.04)"}}>
+        <div><h3 style={{margin:0}}>Add data</h3><p style={{margin:"5px 0 0",color:"#526779",fontSize:14}}>Upload a file to preview your data before adding it to this dashboard.</p></div>
+        <fieldset disabled={!canUpload||uploadBusy||!!processingUpload} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:12}}><legend style={{fontWeight:600}}>File and update options</legend>
         <details><summary>Update an existing dataset</summary>
         <p style={{margin:"0 0 8px"}}>Upload a file to replace, add to or sync records in an existing dataset. This updates data; it does not simply reuse it for a new dashboard.</p>
         <label>Dashboard whose data should be updated (optional)
@@ -711,11 +711,14 @@ export default function DashboardStudioPage() {
         {!uploadDatasetId?<label>Name for this data
           <input required maxLength={120} value={uploadName} onChange={event=>setUploadName(event.target.value)} disabled={uploadBusy} placeholder="e.g. Monthly sales" style={{display:"block",width:"100%",padding:8}}/>
         </label>:null}
-        <label>Your file
-          <small>Choose a CSV, JSON or Excel file. We’ll preview it automatically.</small>
-          <input required={!uploadFile} type="file" accept=".csv,.json,.xlsx" disabled={uploadBusy||previewBusy} onChange={event=>{const file=event.target.files?.[0]??null;setUploadFile(file);if(file&&!uploadName.trim()&&!uploadDatasetId)setUploadName(file.name.replace(/\.[^.]+$/, "").slice(0,120));setUploadWorksheet("");setCsvDelimiter("auto");setUploadWorksheets([]);setUploadPreview(null);setPreserveTextFields([]);setUploadStage("IDLE");setUploadMessage("");}} style={{display:"block",marginTop:6}}/>
-        </label>
-        {uploadFile?<p role="status">Selected file: <strong>{uploadFile.name}</strong>. Your file stays selected while you use Studio.</p>:null}
+        <section aria-label="Upload a file" style={{padding:16,border:"1px dashed #9aafc1",borderRadius:12,background:"#f7fafc",display:"grid",gap:10}}>
+          <label style={{display:"grid",gap:5}}>
+            <span style={{fontWeight:700,color:"#20394d"}}>Choose a file</span>
+            <small style={{color:"#526779"}}>CSV, JSON or Excel (.xlsx). Studio will check and preview the file automatically.</small>
+            <input required={!uploadFile} type="file" accept=".csv,.json,.xlsx" disabled={uploadBusy||previewBusy} onChange={event=>{const file=event.target.files?.[0]??null;setUploadFile(file);if(file&&!uploadName.trim()&&!uploadDatasetId)setUploadName(file.name.replace(/\.[^.]+$/, "").slice(0,120));setUploadWorksheet("");setCsvDelimiter("auto");setUploadWorksheets([]);setUploadPreview(null);setPreserveTextFields([]);setUploadStage("IDLE");setUploadMessage("");}} style={{display:"block",width:"100%",maxWidth:"100%",marginTop:5,padding:10,border:"1px solid #d7e0e8",borderRadius:8,background:"#fff"}}/>
+          </label>
+          {uploadFile?<p role="status" style={{margin:0,padding:"9px 11px",borderRadius:8,background:"#eaf2f8",color:"#23445e",overflowWrap:"anywhere"}}>Selected file: <strong>{uploadFile.name}</strong>. Your file stays selected while you use Studio.</p>:<p style={{margin:0,fontSize:13,color:"#64798a"}}>Select a file to see its preview here. You can change it before uploading.</p>}
+        </section>
         {uploadFile&&!uploadPreview&&previewBusy?<p role="status" aria-live="polite">2. Previewing your data…</p>:null}
         <details><summary>Advanced: file format options</summary>
         {uploadFile?.name.toLowerCase().endsWith(".csv")?<label>CSV separator
