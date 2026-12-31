@@ -6,6 +6,7 @@ import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fet
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
+import STUDIO_COPY from '../studio/studio-copy';
 import StudioHeaderActions from '../studio/StudioHeaderActions';
 import DashboardPreparationProgress from '../studio/DashboardPreparationProgress';
 import {OPERATIONS_FIELD_CONCEPTS,OPERATIONS_BASE_FIELD_CONCEPTS,OPERATIONS_METRICS} from '../../engines/operation/contracts';
@@ -218,7 +219,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   ['FAILED','CANCELLED'].includes(job.status)||
   job.status==='COMPLETED'&&!job.result?.viewId
  ));
- return <DashboardSetupFrame title="Operations dashboard" description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':"Add your data in Studio. Operations interprets prepared records and calculates each supported measure independently."} objective="Operations" journeyStage={confirmationLoading||busy||confirmed||analysis?.status==='READY'?undefined:job?.result?.viewId?'DASHBOARD_READY':analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} navigation={navigation} status={<><DashboardPreparationProgress
+ return <DashboardSetupFrame title={STUDIO_COPY.operationsTitle} description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':STUDIO_COPY.operationsDescription} objective="Operations" journeyStage={confirmationLoading||busy||confirmed||analysis?.status==='READY'?undefined:job?.result?.viewId?'DASHBOARD_READY':analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} navigation={navigation} status={<><DashboardPreparationProgress
    activity={confirmationLoading?'Interpreting':analysis?.status==='READY'?'Generating':busy?(job?.status==='QUEUED'?'Preparing':'Calculating'):undefined}
    upload={{status:'complete',detail:'Your data is ready.'}}
    validation={{status:autoStart&&handoffDatasetId&&handoffVersionId?'complete':'waiting',detail:autoStart&&handoffDatasetId&&handoffVersionId?'Your data has passed Studio checks.':'Waiting for data from Studio.'}}
@@ -241,7 +242,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    </>:null}
   </section>:null}
   <section className="av-card av-setup-panel" aria-live="polite" aria-label="Operations preparation status">
-   <h2>Your Operations dashboard</h2>
+   <h2>{STUDIO_COPY.preparationTitle}</h2>
    <p>Your data was added and prepared in Studio. Operations evaluates each supported measure from the records and available relationships.</p>
    {!autoStart||!handoffDatasetId||!handoffVersionId?<p role="status">Go back to Studio to add and prepare your data before continuing.</p>:null}
    {!canAnalyze||!canCreate?<p role="alert">Your workspace role does not allow analysis or dashboard creation. Ask a workspace owner to grant the required access.</p>:null}
