@@ -22,6 +22,7 @@ const objectiveIcons:Record<StudioObjectiveKey,StudioIconName>={
 export default function StudioObjectiveCard({objective,title,selected,disabled=false,onSelect}:Props){
   return <button
     type="button"
+    className="studio-objective-card"
     aria-pressed={selected}
     disabled={disabled}
     onClick={onSelect}
