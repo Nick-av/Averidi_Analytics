@@ -234,7 +234,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     <button className="studio-button-primary" type="button" disabled={!canAnalyze||confirming||confirmationLoading||!datasetInfo} onClick={()=>void confirmDomainDetails()} style={{marginTop:18}}>{confirming?'Saving field mappings…':'Save field corrections and recalculate'}</button>
    </>:null}
   </section>:null}
-  <section className="av-card av-setup-panel" aria-live="polite" aria-label="Marketing preparation status">
+  <section className="av-card av-setup-panel" aria-live="polite" aria-label="Marketing preparation status" aria-busy={busy||confirmationLoading||confirming}>
    <h2>{STUDIO_COPY.preparationTitle}</h2>
    
    {!autoStart||!handoffDatasetId||!handoffVersionId?<p role="status">Go back to Studio to add and prepare your data before continuing.</p>:null}
