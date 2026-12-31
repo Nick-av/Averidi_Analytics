@@ -7,6 +7,7 @@ import {runDashboardWorkerOnce} from "../../src/worker/run-once";
 import {requestDatasetAnalysis,readDatasetAnalysis} from "../../src/features/analysis/service";
 import {generateWorkspaceDashboard,readWorkspaceDashboardData,refreshWorkspaceDashboard} from "../../src/features/analysis/views";
 import {addDashboardWidget,type DashboardConfig} from "../../src/engines/generation/dashboard-templates";
+import type {MetricKey,MetricOutcome} from "../../src/engines/metrics/metric-engine";
 import {updateWorkspaceView} from "../../src/features/views/service";
 
 export async function createDomainLifecycleFixture(dashboardType:"FINANCIAL"|"MARKETING"|"OPERATIONS"){
@@ -54,7 +55,7 @@ export async function analyzeDomainVersion(fixture:Awaited<ReturnType<typeof cre
  return {analysis:read.analysis,jobId:queued.jobId};
 }
 
-export async function addGroupedDomainWidget(fixture:Awaited<ReturnType<typeof createDomainLifecycleFixture>>,viewId:string,metricKey:string,dimensionField:string,approvedDimensions:string[],outcomes:import("../../src/engines/metrics/metric-engine").MetricOutcome[]){
+export async function addGroupedDomainWidget(fixture:Awaited<ReturnType<typeof createDomainLifecycleFixture>>,viewId:string,metricKey:MetricKey,dimensionField:string,approvedDimensions:string[],outcomes:MetricOutcome[]){
  const current=await db.dashboardView.findFirstOrThrow({where:{id:viewId,workspaceId:fixture.workspace.id},select:{definition:true,updatedAt:true}});
  const definition=addDashboardWidget(current.definition as DashboardConfig,metricKey,"BAR",dimensionField,outcomes,approvedDimensions);
  const updated=await updateWorkspaceView(fixture.actor,fixture.workspace.id,viewId,definition,current.updatedAt.toISOString());
