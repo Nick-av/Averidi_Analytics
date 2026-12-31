@@ -810,7 +810,7 @@ export default function DashboardStudioPage() {
             <h3 style={{margin:0}}>3. Confirm existing-data update</h3>
             <p style={{margin:0}}>Review the update details above. Your existing data will remain active until the new version is prepared successfully.</p>
             <button type="submit" className="av-button-primary" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>{uploadBusy?"Uploading…":processingUpload?"Preparing data…":uploadStage==="FAILED"?"Retry update":"Confirm and upload update"}</button>
-          </div>:<p role="status" aria-live="polite" style={{marginTop:14}}>Your new data will be added automatically when the preview and data checks are complete.</p>}
+          </div>:uploadStage==="FAILED"?<div style={{marginTop:14,display:"grid",gap:8}}><p role="status">Your file is still selected. Retry when you are ready.</p><button type="submit" className="av-button-primary" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>Retry upload</button></div>:<p role="status" aria-live="polite" style={{marginTop:14}}>Your new data will be added automatically when the preview and data checks are complete.</p>}
         </section>:null}
         {uploadStage==="TRANSFERRING"&&uploadPercent!==null?<div aria-label="File upload progress"><progress value={uploadPercent} max={100} style={{width:"100%"}}/>{uploadPercent}% uploaded</div>:null}
         {processingUpload?<p role="status">File received. Checking your data preparation status…</p>:null}
