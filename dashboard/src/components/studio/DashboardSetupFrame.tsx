@@ -9,5 +9,16 @@ export default function DashboardSetupFrame({title,description,objective,journey
   {navigation}
   {journeyStage?<DashboardJourney stage={journeyStage} objective={objective}/>:null}
   {children}
+  <style jsx global>{`
+   .av-setup-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+   .av-setup-panel{box-sizing:border-box;padding:20px;border:1px solid var(--av-border,#d6e1eb);border-radius:12px;margin:16px 0 0;background:var(--av-card,#fff)}
+   .av-setup-panel h2{margin:0 0 12px;font-size:1.25rem;line-height:1.35}
+   .av-setup-panel h3{margin:18px 0 8px;font-size:1.05rem;line-height:1.4}
+   .av-setup-panel p{margin:8px 0;line-height:1.55}
+   .av-setup-panel li{margin:8px 0;line-height:1.5}
+   .av-setup-panel select{box-sizing:border-box;max-width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--av-border,#d6e1eb);border-radius:8px;background:var(--av-card,#fff);color:inherit;font:inherit}
+   .av-setup-panel details{margin-top:16px;padding-top:12px;border-top:1px solid var(--av-border,#d6e1eb)}
+   .av-setup-panel__section{margin-top:18px;padding-top:16px;border-top:1px solid var(--av-border,#d6e1eb)}
+  `}</style>
  </main>;
 }
