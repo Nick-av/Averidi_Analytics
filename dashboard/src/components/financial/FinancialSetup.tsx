@@ -230,7 +230,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
  const outcomes=analysis?.outcomes??[];
  const primaryReady=outcomes.some(item=>['RECORDED_REVENUE','REVENUE','GROSS_REVENUE','NET_REVENUE','DISCOUNTS','REFUNDS','RETURNS','TAX','SHIPPING','COST','TOTAL_COST','COGS','OPERATING_EXPENSES','OTHER_COST','PROFIT','GROSS_PROFIT','GROSS_MARGIN','OPERATING_PROFIT'].includes(item.key)&&item.status==='READY'&&typeof item.value==='number'&&Number.isFinite(item.value));
  const financeReady=primaryReady;
- return <DashboardSetupFrame title={STUDIO_COPY.financeTitle} description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':STUDIO_COPY.financeDescription} status={<><DashboardPreparationProgress
+ return <DashboardSetupFrame title={STUDIO_COPY.financeTitle} description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':STUDIO_COPY.financeDescription} navigation={navigation} status={<><DashboardPreparationProgress
    activity={confirmationLoading?'Interpreting':analysis?.status==='READY'?'Generating':busy?(job?.status==='QUEUED'?'Preparing':'Calculating'):undefined}
    upload={{status:'complete',detail:'Your data is ready.'}}
    validation={{status:autoStart&&handoffDatasetId&&handoffVersionId?'complete':'waiting',detail:autoStart&&handoffDatasetId&&handoffVersionId?'Your data has passed Studio checks.':'Waiting for data from Studio.'}}
