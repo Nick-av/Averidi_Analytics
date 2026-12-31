@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect,useRef,useState} from 'react';
+import type {ReactNode} from 'react';
 import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fetch';
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
@@ -21,11 +22,12 @@ type OperationsSetupProps={
  handoffDatasetId?:string;
  handoffVersionId?:string;
  autoStart?:boolean;
+ navigation?:ReactNode;
 };
 
 const OPERATIONS_ALLOWED_FIELD_CONCEPTS=new Set<string>([...OPERATIONS_BASE_FIELD_CONCEPTS,...OPERATIONS_FIELD_CONCEPTS]);
 
-export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDatasetId,handoffVersionId,autoStart=false}:OperationsSetupProps){
+export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDatasetId,handoffVersionId,autoStart=false,navigation}:OperationsSetupProps){
  const canAnalyze=useWorkspacePermission('analysis.manage');
  const canCreate=useWorkspacePermission('views.manage');
  const api='/dashboard/app/api/workspaces/'+encodeURIComponent(workspaceId);
@@ -215,7 +217,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   ['FAILED','CANCELLED'].includes(job.status)||
   job.status==='COMPLETED'&&!job.result?.viewId
  ));
- return <DashboardSetupFrame title="Operations dashboard" description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':"Add your data in Studio. Operations interprets prepared records and calculates each supported measure independently."} objective="Operations" journeyStage={confirmationLoading||busy||confirmed||analysis?.status==='READY'?undefined:job?.result?.viewId?'DASHBOARD_READY':analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} status={<><DashboardPreparationProgress
+ return <DashboardSetupFrame title="Operations dashboard" description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':"Add your data in Studio. Operations interprets prepared records and calculates each supported measure independently."} objective="Operations" journeyStage={confirmationLoading||busy||confirmed||analysis?.status==='READY'?undefined:job?.result?.viewId?'DASHBOARD_READY':analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} navigation={navigation} status={<><DashboardPreparationProgress
    activity={confirmationLoading?'Interpreting':analysis?.status==='READY'?'Generating':busy?(job?.status==='QUEUED'?'Preparing':'Calculating'):undefined}
    upload={{status:'complete',detail:'Your data is ready.'}}
    validation={{status:autoStart&&handoffDatasetId&&handoffVersionId?'complete':'waiting',detail:autoStart&&handoffDatasetId&&handoffVersionId?'Your data has passed Studio checks.':'Waiting for data from Studio.'}}
@@ -224,8 +226,8 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    generation={{status:job?.result?.viewId?'complete':job?.status==='FAILED'||job?.status==='CANCELLED'?'attention':analysis?.status==='READY'?'active':'waiting',detail:job?.result?.viewId?'Your Operations dashboard is ready.':job?.status==='FAILED'||job?.status==='CANCELLED'?'Dashboard creation needs attention.':analysis?.status==='READY'?'Preparing your dashboard from the available results.':'Starts when supported metrics are calculated.'}}
   /></>} actions={<>
   
-<a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Choose a different objective</button></>}>
-  {autoStart&&handoffDatasetId&&handoffVersionId&&!confirmationLoading&&!busy&&!confirmed&&analysis?.status!=='READY'?<section className="av-card" aria-label="Operations field interpretation" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
+<div className="av-setup-actions"><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Choose a different objective</button></div></>}>
+  {autoStart&&handoffDatasetId&&handoffVersionId&&!confirmationLoading&&!busy&&!confirmed&&analysis?.status!=='READY'?<section className="av-card av-setup-panel" aria-label="Operations field interpretation">
    <h2>Operations field interpretation</h2>
    <p>Fields are interpreted automatically from prepared records. Review or correct only genuinely ambiguous column meanings.</p>
    {datasetInfo?<>
@@ -239,7 +241,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     <button type="button" disabled={!canAnalyze||confirming||confirmationLoading||busy||!datasetInfo} onClick={()=>void confirmDomainDetails()} style={{marginTop:18}}>{confirming?'Saving field mappings…':confirmed?'Save field corrections and recalculate':'Apply field mappings and start analysis'}</button>
    </>:null}
   </section>:null}
-  <section className="av-card" aria-live="polite" aria-label="Operations preparation status" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
+  <section className="av-card av-setup-panel" aria-live="polite" aria-label="Operations preparation status">
    <h2>Your Operations dashboard</h2>
    <p>Your data was added and prepared in Studio. Operations evaluates each supported measure from the records and available relationships.</p>
    {!autoStart||!handoffDatasetId||!handoffVersionId?<p role="status">Go back to Studio to add and prepare your data before continuing.</p>:null}
