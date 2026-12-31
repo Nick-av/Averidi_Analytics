@@ -16,7 +16,7 @@ import {columnarEnabled,publishColumnarFrame} from '../../engines/columnar/engin
 import {workspacePresentationSchema} from '../workspaces/presentation-contracts';
 
 /** Validate and load the source/profile context for a persisted Sales analysis run. */
-export async function loadCurrentSalesAnalysis(workspaceId:string,datasetId:string,run:{id:string;versionId:string;semanticRevision:number;sourceChecksum:string;engineVersion:number;result:unknown}){
+export async function loadCurrentSalesAnalysis(workspaceId:string,datasetId:string,run:{id:string;versionId:string;semanticRevision:number;sourceChecksum:string;engineVersion:number;createdAt:Date;status:'READY';result:unknown}){
  if(!isSalesEngineVersion(run.engineVersion))throw Error('STALE_ANALYSIS');
  const profile=salesSnapshotSchema.safeParse((run.result as Record<string,unknown>|null)?.salesProfile);
  if(!profile.success)throw Error('STALE_ANALYSIS');
