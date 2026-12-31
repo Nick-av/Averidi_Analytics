@@ -675,8 +675,20 @@ export default function DashboardStudioPage() {
         </details>
         {connectorPreview?<section aria-label="Connected source preview" style={{borderTop:'1px solid #e1e7ee',paddingTop:12,display:'grid',gap:10}}>
           <h3 style={{margin:0}}>2. Preview your data</h3>
-          <p>Showing {connectorPreview.rowCount.toLocaleString()} sample rows across {connectorPreview.columns.length} columns. Check the sample before importing.</p>
+          <p>Showing {connectorPreview.rowCount.toLocaleString()} sample rows across {connectorPreview.columns.length} columns. Review the sample below before importing.</p>
           <DashboardDataPreview columns={connectorPreview.columns} rows={connectorPreview.preview} maxColumns={10} maxRows={5} ariaLabel="Connected source preview table" formatCell={(value,column)=>previewCell(value,column.dataType??'')}/>
+          {connectorPreview.profile?.uncertainDateFields?.length||connectorPreview.profile?.qualityIssues?.length||connectorPreview.profile?.fields&&Object.entries(connectorPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<section aria-label="Data items to review" role="note" style={{marginTop:12,padding:12,border:"1px solid #e8d7ad",borderRadius:10,background:"#fffaf0",color:"#684d1d",display:"grid",gap:6}}>
+            <strong>Items to review</strong>
+            {connectorPreview.profile?.uncertainDateFields?.length?<p style={{margin:0}}>Date format needs checking in: {connectorPreview.profile.uncertainDateFields.join(", ")}. Original values have been kept as text.</p>:null}
+            {connectorPreview.profile?.qualityIssues?.length?<p style={{margin:0}}>Some values may need attention across {connectorPreview.profile.qualityIssues.length} columns. Original values are preserved.</p>:null}
+            {connectorPreview.profile?.fields&&Object.entries(connectorPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<p style={{margin:0}}>Some columns contain empty or missing values; dashboard setup will take these into account.</p>:null}
+          </section>:null}
+          <details><summary>More about these data checks</summary>
+            {connectorPreview.profile?.duplicateResolution?<p role="status">Possible duplicates: {connectorPreview.profile.duplicateResolution.removed} removed, {connectorPreview.profile.duplicateResolution.retained} retained, {connectorPreview.profile.duplicateResolution.unresolved} need review.</p>:null}
+            {connectorPreview.profile?.emptyColumns?.length?<p role="note">Empty columns: {connectorPreview.profile.emptyColumns.join(", ")}.</p>:null}
+            {connectorPreview.profile?.qualityIssues?.length?<p role="note">We found {connectorPreview.profile.qualityIssues.reduce((total,issue)=>total+(issue.count??0),0)} values to check across {connectorPreview.profile.qualityIssues.length} columns. Original values are preserved.</p>:null}
+            <p>Your columns contain: {connectorPreview.columns.filter(column=>column.dataType==="TEXT").length} text, {connectorPreview.columns.filter(column=>column.dataType==="DATE").length} date, {connectorPreview.columns.filter(column=>column.dataType==="NUMBER").length} number, and {connectorPreview.columns.filter(column=>column.dataType==="BOOLEAN").length} yes/no.</p>
+          </details>
           <h3 style={{margin:0}}>3. Confirm and import</h3>
           <p style={{margin:0}}>Nothing is imported until you confirm. Your existing verified data stays available until the new import is prepared successfully.</p>
           <button type="button" className="av-button-primary" disabled={!canManageConnectors||connectorBusy||connectorPreviewBusy||!!processingConnector||!!processingUpload} onClick={()=>void confirmConnectorImport()}>{connectorBusy?'Starting import…':'Confirm and import'}</button>
@@ -763,7 +775,14 @@ export default function DashboardStudioPage() {
         </fieldset>
         {uploadPreview?<section aria-label="File preview">
           <h3>Preview your data</h3>
-          <p><strong>{uploadPreview.rowCount.toLocaleString()}</strong> rows and <strong>{uploadPreview.columns.length}</strong> columns found. Check the sample below before uploading.</p>
+          <p><strong>{uploadPreview.rowCount.toLocaleString()}</strong> rows and <strong>{uploadPreview.columns.length}</strong> columns found. Review the sample below; any items to look at are summarised underneath.</p>
+          <DashboardDataPreview columns={uploadPreview.columns} rows={uploadPreview.preview} maxColumns={10} maxRows={5} ariaLabel="File preview table" formatCell={(value,column)=>previewCell(value,column.dataType??"")}/>
+          {uploadPreview.profile?.uncertainDateFields?.length||uploadPreview.profile?.qualityIssues?.length||uploadPreview.profile?.fields&&Object.entries(uploadPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<section aria-label="Data items to review" role="note" style={{marginTop:12,padding:12,border:"1px solid #e8d7ad",borderRadius:10,background:"#fffaf0",color:"#684d1d",display:"grid",gap:6}}>
+            <strong>Items to review</strong>
+            {uploadPreview.profile?.uncertainDateFields?.length?<p style={{margin:0}}>Date format needs checking in: {uploadPreview.profile.uncertainDateFields.join(", ")}. Original values have been kept as text.</p>:null}
+            {uploadPreview.profile?.qualityIssues?.length?<p style={{margin:0}}>Some values may need attention across {uploadPreview.profile.qualityIssues.length} columns. Original values are preserved.</p>:null}
+            {uploadPreview.profile?.fields&&Object.entries(uploadPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<p style={{margin:0}}>Some columns contain empty or missing values; dashboard setup will take these into account.</p>:null}
+          </section>:null}
           <details><summary>More about these data checks</summary>
           {uploadPreview.profile?.duplicateResolution?<p role="status">Possible duplicates: {uploadPreview.profile.duplicateResolution.removed} removed, {uploadPreview.profile.duplicateResolution.retained} retained, {uploadPreview.profile.duplicateResolution.unresolved} need review.</p>:null}
           {uploadPreview.profile?.emptyColumns?.length?<p role="note">Empty columns: {uploadPreview.profile.emptyColumns.join(", ")}.</p>:null}
@@ -777,9 +796,6 @@ export default function DashboardStudioPage() {
             {column.name} — {column.dataType}
           </label>)}
           </fieldset>:null}</details>
-          {uploadPreview.profile?.uncertainDateFields?.length?<p role="note">We couldn’t confidently identify the date format in: {uploadPreview.profile.uncertainDateFields.join(", ")}. We’ve kept the original values as text. Check the date format before using these dates in your dashboard.</p>:null}
-          {uploadPreview.profile?.fields&&Object.entries(uploadPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<p role="note">Some columns contain empty or missing values. Your dashboard setup will take these empty values into account.</p>:null}
-          <DashboardDataPreview columns={uploadPreview.columns} rows={uploadPreview.preview} maxColumns={10} maxRows={5} ariaLabel="File preview table" formatCell={(value,column)=>previewCell(value,column.dataType??"")}/>
           <small>Nothing is imported until you confirm.</small>
           <div style={{marginTop:14,display:"grid",gap:8}}>
             <h3 style={{margin:0}}>3. Confirm and upload</h3>
