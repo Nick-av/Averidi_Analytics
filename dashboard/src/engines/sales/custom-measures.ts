@@ -4,7 +4,7 @@ import type {SalesCustomMeasure} from './contracts';
 
 import type {DashboardPreparedData,DashboardRow} from '../ingestion/ingest';
 import {selectAnalysisRows} from '../analysis/selection';
-import {dashboardBusinessDay} from '../metrics/business-period';
+import {dashboardBusinessDay,comparablePeriods} from '../metrics/business-period';
 import {projectDashboardBusinessRows} from '../metrics/canonical-metric-rows';
 import {calculateDashboardMetrics,eligibleMetricMappings,metricComparison,type MetricContext,type MetricDefinition,type MetricOutcome,type MetricSemantics} from '../metrics/metric-engine';
 import {effectiveAnalysisFilters,analysisComparisonPeriods,type AnalysisQuery} from '../analysis/query-contracts';
