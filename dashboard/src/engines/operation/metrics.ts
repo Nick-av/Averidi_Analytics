@@ -1,6 +1,6 @@
 import {OPERATIONS_METRIC_DEFINITIONS} from "./metric-definitions";
 import {createHash} from "node:crypto";
-import {eligibleMetricMappings,type MetricContext,type MetricOutcome} from "./metric-engine";
+import {eligibleMetricMappings,type MetricContext,type MetricOutcome} from "../metrics/metric-engine";
 import {operationsMetricRulesSchema,type OperationsMetricRules,type OperationsCalculationContract,type OperationsCalculationResult,type OperationsMetricEligibilityEvidence} from "./contracts";
 
 export type OperationsPolicy=Omit<OperationsMetricRules,'versionId'>;
