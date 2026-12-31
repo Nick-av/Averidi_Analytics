@@ -22,7 +22,6 @@ export default function StudioNavigation({activeSection,onNavigate,manageDataHre
         <button
           type="button"
           aria-current={activeSection===id?'step':undefined}
-          aria-pressed={activeSection===id}
           onClick={()=>onNavigate(id)}
           className="studio-navigation__button"
         >{label}</button>
