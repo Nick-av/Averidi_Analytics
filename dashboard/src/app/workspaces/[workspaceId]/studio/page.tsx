@@ -617,7 +617,7 @@ export default function DashboardStudioPage() {
     <button className="studio-button-secondary" type="button" aria-pressed={dashboardMode==='edit'} disabled={!canManageDashboard||view.canEdit===false} onClick={()=>switchDashboardMode('edit')}>Edit dashboard</button>
     {dashboardMode==='edit'?<button className="studio-button-primary" type="button" disabled={!canManageDashboard||view.canEdit===false||saving||loading||loadError||(!dirtyIds.includes(view.id)&&!layoutDirty)} onClick={()=>void saveChanges()}>{saving?'Saving…':'Save changes'}</button>:null}
   </div>:null}>
-    {uploadBusy||processingUpload||connectorBusy||processingConnector?<section aria-label="Data transfer and preparation status" aria-live="polite" style={{marginTop:16}}>
+    {uploadBusy||processingUpload||connectorBusy||processingConnector?<section aria-label="Data transfer and preparation status" aria-live="polite" aria-busy="true" style={{marginTop:16}}>
       <DashboardPreparationProgress activity={connectorBusy||processingConnector?'Importing':uploadBusy&&uploadStage==='TRANSFERRING'?'Uploading':uploadBusy?'Preparing':'Processing'}/>
     </section>:null}
     {showSetup?<section className="av-studio-setup studio-card studio-card--soft" aria-label={studioSection==='data'?'Upload and review data':'Dashboard setup'}><h2>{studioSection==='data'?STUDIO_COPY.dataTitle:STUDIO_COPY.objectiveTitle}</h2>
@@ -625,7 +625,7 @@ export default function DashboardStudioPage() {
     {studioSection==='create'?<>
     <section className="studio-section studio-section--spaced" aria-label="Choose dashboard type">
       <h2>{STUDIO_COPY.dashboardTitle}</h2>
-      <div className="studio-objective-grid">
+      <div className="studio-objective-grid" role="group" aria-label="Choose a dashboard objective">
         {OFFERED_TEMPLATES.map(template=><StudioObjectiveCard key={template.key} objective={template.key} title={template.name} selected={selectedTemplate===template.key} disabled={uploadBusy||!!processingUpload||!!processingConnector||connectorBusy} onSelect={()=>{setReadyUpload(null);setUploadDatasetId("");setUploadViewId("");registrationRequestId.current="";setUploadMode("REPLACE");setRecordIdentityField("");setSelectedTemplate(template.key);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');if(template.key==='SALES')url.searchParams.set('sales','1');else url.searchParams.set('auto',template.key);window.history.replaceState(null,'',url);}}/>)}
       </div>
       {selectedTemplate?<p role="status">Selected: {DASHBOARD_TEMPLATES.find(t=>t.key===selectedTemplate)?.name}. Add your data below to continue.</p>:null}
@@ -634,7 +634,7 @@ export default function DashboardStudioPage() {
     {studioSection==='create'&&selectedTemplate?<p style={{marginTop:16}}><button type="button" className="studio-button-primary" onClick={()=>openSection('data')}>Continue to add data</button></p>:null}
     {studioSection==='data'&&selectedTemplate?<>
     <section id="workspace-data" className="studio-section" tabIndex={-1} aria-label="Workspace data">
-      <div className="studio-entry-methods" aria-label="Choose how to add data">
+      <div className="studio-entry-methods" role="group" aria-label="Choose how to add data">
         <button className="studio-entry-method" type="button" aria-pressed={dataEntryMethod==='upload'} onClick={()=>setDataEntryMethod('upload')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='upload'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='upload'?'#eef5fc':'#fff',color:'inherit'}}><strong>Upload data</strong><span style={{display:'block',marginTop:6}}>Choose a CSV, JSON or Excel file from your device.</span></button>
         <button className="studio-entry-method" type="button" aria-pressed={dataEntryMethod==='connect'} onClick={()=>setDataEntryMethod('connect')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='connect'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='connect'?'#eef5fc':'#fff',color:'inherit'}}><strong>Connect a data source</strong><span style={{display:'block',marginTop:6}}>Import data from a supported external account, such as Google Sheets or Shopify.</span></button>
         <button className="studio-entry-method" type="button" aria-pressed={dataEntryMethod==='existing'} onClick={()=>setDataEntryMethod('existing')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='existing'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='existing'?'#eef5fc':'#fff',color:'inherit'}}><strong>Use existing data</strong><span style={{display:'block',marginTop:6}}>Choose data already prepared in this workspace.</span></button>
@@ -836,7 +836,7 @@ export default function DashboardStudioPage() {
 
     </>:<div role="status" style={{display:'grid',gap:8}}><p>Choose a business objective in the Create section before adding data.</p><button className="studio-button-tertiary" type="button" onClick={()=>openSection('create')}>Choose objective</button></div>}
     </section>:null}
-    {!showSetup&&loading?<section className="av-card" role="status" aria-live="polite"><h2>Opening your dashboard</h2><p>We’re loading its saved metrics and layout.</p></section>:null}
+    {!showSetup&&loading?<section className="av-card" role="status" aria-live="polite" aria-busy={loading}><h2>Opening your dashboard</h2><p>We’re loading its saved metrics and layout.</p></section>:null}
     {message?<div role="status" aria-live="polite"><p>{message}</p>{message!=="Changes saved."&&message!=="Unsaved changes discarded."?<button className="studio-button-secondary" type="button" disabled={saving} onClick={reloadDashboards}>Reload dashboards</button>:null}</div>:null}
     {view&&dashboardMode==='edit'&&(dirtyIds.includes(view.id)||layoutDirty)?<p role="status" aria-live="polite">Unsaved changes to this dashboard. Save changes before leaving Edit mode.</p>:null}
     {!loading&&!loadError&&views.length===0&&!showSetup?<section className="av-card"><h2>No dashboards yet</h2><p>Create your first dashboard to see your business results here.</p><button className="studio-button-primary" type="button" onClick={()=>openSection('create')}>Create my first dashboard</button></section>:null}
