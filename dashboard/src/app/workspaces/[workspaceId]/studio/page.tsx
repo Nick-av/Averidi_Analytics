@@ -643,8 +643,11 @@ export default function DashboardStudioPage() {
         <button type="button" aria-pressed={dataEntryMethod==='existing'} onClick={()=>setDataEntryMethod('existing')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='existing'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='existing'?'#eef5fc':'#fff',color:'inherit'}}><strong>Use existing data</strong><span style={{display:'block',marginTop:6}}>Choose data already prepared in this workspace.</span></button>
       </div>
       {dataEntryMethod==='connect'?<section aria-label="Connect a data source" style={{padding:16,border:'1px solid #ccd4de',borderRadius:10,display:'grid',gap:14}}>
-        <h3 style={{margin:0}}>1. Connect your source</h3>
+        <h3 style={{margin:0}}>Connect your data source</h3>
+        <p style={{margin:0,color:'#526779'}}>Choose a saved connection or add a new one. Preview the source before importing its data.</p>
         {!canManageConnectors?<p role="status">Your workspace role does not allow you to add or authorize connections. Ask a workspace owner or editor with connection access.</p>:null}
+        <section aria-label="Saved connections" style={{display:'grid',gap:8,padding:12,border:'1px solid #e1e7ee',borderRadius:8,background:'#fff'}}>
+          <h4 style={{margin:0}}>Existing connections</h4>
         {canReadConnectors?<label>Use an existing connection
           <select value={selectedConnectorId} disabled={connectionsLoading||connectorBusy} onChange={event=>{setSelectedConnectorId(event.target.value);setConnectorPreview(null);setConnectorPreviewRevision('');setUploadMessage('');}} style={{display:'block',width:'100%',padding:9,marginTop:6}}>
             <option value="">Choose a connected source</option>
@@ -656,10 +659,11 @@ export default function DashboardStudioPage() {
           const current=connections.find(item=>item.id===selectedConnectorId);
           return current?<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
             <span>{current.source.name} · {current.source.status==='EXPIRED'?'Reconnect required':current.enabled?'Connected':'Not connected'}</span>
-            {!current.enabled||current.source.status==='EXPIRED'||current.source.status==='DISCONNECTED'?<button type="button" disabled={!canManageConnectors||connectorBusy} onClick={()=>void authorizeExistingConnector(current.id)}>Connect or reconnect</button>:<button type="button" disabled={!canManageConnectors||connectorPreviewBusy||connectorBusy||!current.enabled} onClick={()=>void previewConnectorData(current.id)}>{connectorPreviewBusy?'Checking…':'2. Preview source data'}</button>}
+            {!current.enabled||current.source.status==='EXPIRED'||current.source.status==='DISCONNECTED'?<button type="button" disabled={!canManageConnectors||connectorBusy} onClick={()=>void authorizeExistingConnector(current.id)}>Connect or reconnect</button>:<button type="button" disabled={!canManageConnectors||connectorPreviewBusy||connectorBusy||!current.enabled} onClick={()=>void previewConnectorData(current.id)}>{connectorPreviewBusy?'Checking…':'Preview source data'}</button>}
           </div>:<p role="status">Loading the selected connection…</p>;
         })():null}
-        <details open={!selectedConnectorId} style={{borderTop:'1px solid #e1e7ee',paddingTop:12}}>
+        </section>
+        <details open={!selectedConnectorId&&!connections.length} style={{borderTop:'1px solid #e1e7ee',paddingTop:12}}>
           <summary>Add a new connection</summary>
           <form onSubmit={event=>{event.preventDefault();void connectSource();}} style={{display:'grid',gap:10,marginTop:12}}>
             <label>Source
@@ -684,7 +688,7 @@ export default function DashboardStudioPage() {
           </form>
         </details>
         {connectorPreview?<section aria-label="Connected source preview" style={{borderTop:'1px solid #e1e7ee',paddingTop:12,display:'grid',gap:10}}>
-          <h3 style={{margin:0}}>2. Preview your data</h3>
+          <h4 style={{margin:0}}>Source preview</h4>
           <p>Showing {connectorPreview.rowCount.toLocaleString()} sample rows across {connectorPreview.columns.length} columns. Review the sample below before importing.</p>
           <DashboardDataPreview columns={connectorPreview.columns} rows={connectorPreview.preview} maxColumns={10} maxRows={5} ariaLabel="Connected source preview table" formatCell={(value,column)=>previewCell(value,column.dataType??'')}/>
           {connectorPreview.profile?.uncertainDateFields?.length||connectorPreview.profile?.qualityIssues?.length||connectorPreview.profile?.fields&&Object.entries(connectorPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<section aria-label="Data items to review" role="note" style={{marginTop:12,padding:12,border:"1px solid #e8d7ad",borderRadius:10,background:"#fffaf0",color:"#684d1d",display:"grid",gap:6}}>
@@ -699,11 +703,11 @@ export default function DashboardStudioPage() {
             {connectorPreview.profile?.qualityIssues?.length?<p role="note">We found {connectorPreview.profile.qualityIssues.reduce((total,issue)=>total+(issue.count??0),0)} values to check across {connectorPreview.profile.qualityIssues.length} columns. Original values are preserved.</p>:null}
             <p>Your columns contain: {connectorPreview.columns.filter(column=>column.dataType==="TEXT").length} text, {connectorPreview.columns.filter(column=>column.dataType==="DATE").length} date, {connectorPreview.columns.filter(column=>column.dataType==="NUMBER").length} number, and {connectorPreview.columns.filter(column=>column.dataType==="BOOLEAN").length} yes/no.</p>
           </details>
-          <h3 style={{margin:0}}>3. Confirm and import</h3>
+          <h4 style={{margin:0}}>Import from this source</h4>
           <p style={{margin:0}}>Nothing is imported until you confirm. Your existing verified data stays available until the new import is prepared successfully.</p>
           <button type="button" className="av-button-primary" disabled={!canManageConnectors||connectorBusy||connectorPreviewBusy||!!processingConnector||!!processingUpload} onClick={()=>void confirmConnectorImport()}>{connectorBusy?'Starting import…':'Confirm and import'}</button>
         </section>:null}
-        {connectorPreviewBusy?<p role="status" aria-live="polite">2. Retrieving and previewing source data…</p>:null}
+        {connectorPreviewBusy?<p role="status" aria-live="polite">Retrieving and previewing source data…</p>:null}
         {processingConnector?<p role="status" aria-live="polite">Import confirmed. Preparing the source data…</p>:null}
         {uploadMessage?<p role="status" aria-live="polite">{uploadMessage}</p>:null}
         <p><a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/connectors"}>Manage connections and refresh settings</a></p>
