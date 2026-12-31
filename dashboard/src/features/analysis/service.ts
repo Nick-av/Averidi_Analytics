@@ -97,9 +97,9 @@ export async function readDatasetAnalysis(actor:VerifiedDashboardActor,workspace
  const analysisKey=`analysis_${v.id}_${v.semanticRevision}_${engineVersion}${selected?'_auto_'+selected:''}`;
  const job=await dashboardDb.dashboardJob.findFirst({where:{workspaceId,idempotencyKey:analysisKey},select:{id:true,status:true,progress:true,result:true,payload:true}});
  const quality=await currentSourceQuality({workspaceId,datasetId,versionId:v.id,status:v.status,profile:v.profile,semanticRevision:v.semanticRevision,checksum:v.checksum,analysisStatus:run?.status});
- const publicResult=run?{...run.result as unknown as DashboardAnalysis}:null;
+ const publicResult:DashboardAnalysis|null=run?{...run.result as unknown as DashboardAnalysis}:null;
  if(publicResult)delete publicResult.frame;
- return {qualityAssessment:(await workspacePolicy(actor.userId,workspaceId))?.permissions.includes('datasets.read')?quality:redactSourceQuality(quality),analysis:run?{id:run.id,versionId:run.versionId,status:run.status,createdAt:run.createdAt,...publicResult}:null,job};
+ return {qualityAssessment:(await workspacePolicy(actor.userId,workspaceId))?.permissions.includes('datasets.read')?quality:redactSourceQuality(quality),analysis:run&&publicResult?{id:run.id,versionId:run.versionId,status:run.status,createdAt:run.createdAt,...publicResult}:null,job};
 }
 export async function currentAnalysis(workspaceId:string,datasetId:string,analysisId:string){
  const run=await dashboardDb.dashboardAnalysisRun.findFirst({where:{id:analysisId,workspaceId,datasetId,status:'READY'}});
