@@ -70,3 +70,39 @@ th,td { vertical-align:top; }
  .av-dashboard-results table { display:block; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
  .av-dashboard-results input, .av-dashboard-results select { max-width:100%; }
 }
+
+/* Studio action hierarchy. Apply only to explicit Studio actions; selection cards keep their own layout. */
+.studio-button-primary,
+.studio-button-secondary,
+.studio-button-tertiary,
+.studio-button-danger {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:40px;
+  padding:9px 14px;
+  border:1px solid transparent;
+  border-radius:10px;
+  font:inherit;
+  font-weight:650;
+  line-height:1.25;
+  text-align:center;
+  text-decoration:none;
+  transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease;
+}
+.studio-button-primary { background:var(--av-primary); border-color:var(--av-primary); color:#fff; }
+.studio-button-primary:not(:disabled):hover { background:var(--av-primary-hover); border-color:var(--av-primary-hover); color:#fff; }
+.studio-button-secondary { background:#fff; border-color:var(--av-border); color:var(--av-ink); }
+.studio-button-secondary:not(:disabled):hover { background:#eaf3f9; border-color:#92b8d1; color:var(--av-ink); }
+.studio-button-tertiary { min-height:36px; padding:7px 9px; background:transparent; border-color:transparent; color:var(--av-primary); }
+.studio-button-tertiary:not(:disabled):hover { background:#edf4f8; border-color:transparent; color:var(--av-primary-hover); }
+.studio-button-danger { background:#fff; border-color:#d9a3a3; color:#9b2929; }
+.studio-button-danger:not(:disabled):hover { background:#fff1f1; border-color:#bd6868; color:#7f1d1d; }
+button.studio-button-primary:disabled,
+button.studio-button-secondary:disabled,
+button.studio-button-tertiary:disabled,
+button.studio-button-danger:disabled { cursor:not-allowed; opacity:.56; }
+@media (prefers-reduced-motion:reduce) {
+ .studio-button-primary,.studio-button-secondary,.studio-button-tertiary,.studio-button-danger { transition:none; }
+}
