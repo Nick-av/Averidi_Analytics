@@ -215,7 +215,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   ['FAILED','CANCELLED'].includes(job.status)||
   job.status==='COMPLETED'&&!job.result?.viewId
  ));
- return <DashboardSetupFrame title="Operations dashboard" description="Add your data in Studio. Operations interprets prepared records and calculates each supported measure independently." objective="Operations" journeyStage={job?.result?.viewId?'DASHBOARD_READY':busy||confirmed||analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
+ return <DashboardSetupFrame title="Operations dashboard" description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':"Add your data in Studio. Operations interprets prepared records and calculates each supported measure independently."} objective="Operations" journeyStage={confirmationLoading||busy||confirmed||analysis?.status==='READY'?undefined:job?.result?.viewId?'DASHBOARD_READY':analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
   <DashboardPreparationProgress
    activity={confirmationLoading?'Interpreting':analysis?.status==='READY'?'Generating':busy?(job?.status==='QUEUED'?'Preparing':'Calculating'):undefined}
    upload={{status:'complete',detail:'Your data is ready.'}}
@@ -225,7 +225,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    generation={{status:job?.result?.viewId?'complete':job?.status==='FAILED'||job?.status==='CANCELLED'?'attention':analysis?.status==='READY'?'active':'waiting',detail:job?.result?.viewId?'Your Operations dashboard is ready.':job?.status==='FAILED'||job?.status==='CANCELLED'?'Dashboard creation needs attention.':analysis?.status==='READY'?'Preparing your dashboard from the available results.':'Starts when supported metrics are calculated.'}}
   />
 <a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Choose a different objective</button></>}>
-  {autoStart&&handoffDatasetId&&handoffVersionId?<section className="av-card" aria-label="Operations field interpretation" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
+  {autoStart&&handoffDatasetId&&handoffVersionId&&!confirmationLoading&&!busy&&!confirmed&&analysis?.status!=='READY'?<section className="av-card" aria-label="Operations field interpretation" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Operations field interpretation</h2>
    <p>Fields are interpreted automatically from prepared records. Review or correct only genuinely ambiguous column meanings.</p>
    {datasetInfo?<>
