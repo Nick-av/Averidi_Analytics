@@ -150,7 +150,7 @@ export default function DashboardStudioPage() {
   const [datasetsLoading,setDatasetsLoading]=useState(true);
   const [selected,setSelected]=useState<string|null>(null);
   const [newDashboardId,setNewDashboardId]=useState<string|null>(null);
-  const [dashboardReadyMessage,setDashboardReadyMessage]=useState("");
+  const [dashboardReady,setDashboardReady]=useState(false);
   const [loading,setLoading]=useState(true);
   const [message,setMessage]=useState("");
   const [loadError,setLoadError]=useState(false);
@@ -462,7 +462,7 @@ export default function DashboardStudioPage() {
     if(!target)return;
     target.scrollIntoView({behavior:"smooth",block:"start"});
     target.focus({preventScroll:true});
-    setDashboardReadyMessage("Your dashboard is ready. You can explore its results below.");
+    setDashboardReady(true);
     setNewDashboardId(null);
   },[newDashboardId,loading,loadError,view?.id]);
   function selectDashboard(next:string){
@@ -571,7 +571,7 @@ export default function DashboardStudioPage() {
         autoStart
         navigation={<StudioNavigation activeSection="data" onNavigate={section=>{if(section==='data')return;setReadyUpload(null);openSection(section);}} manageDataHref={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/data'}/>}
         onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}}
-        onCreated={viewId=>{setReadyUpload(null);setDashboardReadyMessage('Sales dashboard created.');setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
+        onCreated={viewId=>{setReadyUpload(null);setDashboardReady(true);setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
       />;
     }
     if(selectedTemplate==='MARKETING'){
@@ -582,7 +582,7 @@ export default function DashboardStudioPage() {
         autoStart
         navigation={<StudioNavigation activeSection="data" onNavigate={section=>{if(section==='data')return;setReadyUpload(null);openSection(section);}} manageDataHref={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/data'}/>}
         onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('auto');window.history.replaceState(null,'',url);openSection('create');}}
-        onCreated={viewId=>{setReadyUpload(null);setDashboardReadyMessage('Marketing dashboard created.');setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
+        onCreated={viewId=>{setReadyUpload(null);setDashboardReady(true);setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
       />;
     }
     if(selectedTemplate==='FINANCIAL'){
@@ -593,7 +593,7 @@ export default function DashboardStudioPage() {
         autoStart
         navigation={<StudioNavigation activeSection="data" onNavigate={section=>{if(section==='data')return;setReadyUpload(null);openSection(section);}} manageDataHref={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/data'}/>}
         onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('auto');window.history.replaceState(null,'',url);openSection('create');}}
-        onCreated={viewId=>{setReadyUpload(null);setDashboardReadyMessage('Finance dashboard created.');setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
+        onCreated={viewId=>{setReadyUpload(null);setDashboardReady(true);setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
       />;
     }
     if(selectedTemplate==='OPERATIONS'){
@@ -604,7 +604,7 @@ export default function DashboardStudioPage() {
         autoStart
         navigation={<StudioNavigation activeSection="data" onNavigate={section=>{if(section==='data')return;setReadyUpload(null);openSection(section);}} manageDataHref={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/data'}/>}
         onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('auto');window.history.replaceState(null,'',url);openSection('create');}}
-        onCreated={viewId=>{setReadyUpload(null);setDashboardReadyMessage('Operations dashboard created.');setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
+        onCreated={viewId=>{setReadyUpload(null);setDashboardReady(true);setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
       />;
     }
   }
@@ -844,7 +844,7 @@ export default function DashboardStudioPage() {
         {views.map(x=><option value={x.id} key={x.id}>{x.name}</option>)}
       </select>
     </label>:null}
-    {!showSetup&&view&&!loadError?<section id="finished-dashboard" tabIndex={-1} aria-label="Your finished dashboard">{dashboardReadyMessage?<StudioCompletion dashboardName={view.definition.name} href={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/views/'+encodeURIComponent(view.id)}/>:<div className="studio-dashboard-heading"><h2>{view.definition.name}</h2><a className="studio-button-primary" href={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/views/'+encodeURIComponent(view.id)}>Open dashboard</a></div>}<DashboardCanvas readOnly={view.canEdit===false} editMode={dashboardMode==='edit'} layoutResetKey={layoutResetKey} onLayoutDirtyChange={updateLayoutDirty} onLayoutSaveReady={registerLayoutSave} key={view.id} workspaceId={workspaceId} viewId={view.id} updatedAt={view.updatedAt} reloadKey={reloadKey} sourceVersionId={datasets.find(d=>d.id===view.datasetId)?.latestVersionId??null} definition={view.definition} onRefreshed={updatedAt=>{if(updatedAt){const next=latestViews.current.map(row=>row.id===view.id?{...row,updatedAt}:row);latestViews.current=next;setViews(next);}setReloadKey(k=>k+1);}} onDefinitionChange={definition=>{markDirty();setViews(rows=>rows.map(row=>row.id===view.id?{...row,definition}:row));}}/></section>:null}
+    {!showSetup&&view&&!loadError?<section id="finished-dashboard" tabIndex={-1} aria-label="Your finished dashboard">{dashboardReady?<StudioCompletion dashboardName={view.definition.name} href={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/views/'+encodeURIComponent(view.id)}/>:<div className="studio-dashboard-heading"><h2>{view.definition.name}</h2><a className="studio-button-primary" href={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/views/'+encodeURIComponent(view.id)}>Open dashboard</a></div>}<DashboardCanvas readOnly={view.canEdit===false} editMode={dashboardMode==='edit'} layoutResetKey={layoutResetKey} onLayoutDirtyChange={updateLayoutDirty} onLayoutSaveReady={registerLayoutSave} key={view.id} workspaceId={workspaceId} viewId={view.id} updatedAt={view.updatedAt} reloadKey={reloadKey} sourceVersionId={datasets.find(d=>d.id===view.datasetId)?.latestVersionId??null} definition={view.definition} onRefreshed={updatedAt=>{if(updatedAt){const next=latestViews.current.map(row=>row.id===view.id?{...row,updatedAt}:row);latestViews.current=next;setViews(next);}setReloadKey(k=>k+1);}} onDefinitionChange={definition=>{markDirty();setViews(rows=>rows.map(row=>row.id===view.id?{...row,definition}:row));}}/></section>:null}
     {!showSetup&&view&&!loadError&&dashboardMode==='edit'?<section aria-label="Dashboard editor" style={{marginTop:22,padding:16,border:"1px solid var(--av-border,#ccd9e5)",borderRadius:12,background:"#fff"}}>
       <label>Dashboard name
         <input value={view.definition.name} maxLength={120} disabled={saving||!canManageDashboard||view.canEdit===false} onChange={e=>updateName(e.target.value)} style={{display:"block",padding:10,minWidth:280,margin:"8px 0 24px"}}/>
