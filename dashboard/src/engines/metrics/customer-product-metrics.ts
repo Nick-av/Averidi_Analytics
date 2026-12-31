@@ -1,5 +1,7 @@
 import {PRODUCT_METRIC_DEFINITIONS} from "./metric-catalog";
+import {SALES_CUSTOMER_METRIC_DEFINITIONS} from "../sales/custom-measures";
 export {PRODUCT_METRIC_DEFINITIONS} from "./metric-catalog";
+export const CUSTOMER_PRODUCT_METRICS=[...SALES_CUSTOMER_METRIC_DEFINITIONS,...PRODUCT_METRIC_DEFINITIONS];
 import {createHash} from 'node:crypto';
 import type {DashboardRow} from '../ingestion/ingest';
 import {calculateDashboardMetrics,type MetricContext,type MetricOutcome,type MetricSemantics} from './metric-engine';
