@@ -106,7 +106,7 @@ export async function currentAnalysis(workspaceId:string,datasetId:string,analys
  if(!run)throw Error('STALE_ANALYSIS');
  if(isSalesEngineVersion(run.engineVersion)){
   const {loadCurrentSalesAnalysis}=await import('../sales/preparation');
-  return loadCurrentSalesAnalysis(workspaceId,datasetId,run as {id:string;versionId:string;semanticRevision:number;sourceChecksum:string;engineVersion:number;result:unknown});
+  return loadCurrentSalesAnalysis(workspaceId,datasetId,run as {id:string;versionId:string;semanticRevision:number;sourceChecksum:string;engineVersion:number;createdAt:Date;status:'READY';result:unknown});
  }
  const input=await loadAnalysisInput(workspaceId,datasetId);
  const expectedEngineVersion=input.dataset.dashboardType?analysisEngineVersionForDashboard(input.dataset.dashboardType):
