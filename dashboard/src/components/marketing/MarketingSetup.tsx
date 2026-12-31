@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect,useRef,useState} from 'react';
+import type {ReactNode} from 'react';
 import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fetch';
 import {formatDashboardMetricValue} from '../../engines/metrics/format';
 import {customerErrorMessage} from '../../features/errors/customer-message';
@@ -21,9 +22,10 @@ type MarketingSetupProps={
  handoffDatasetId?:string;
  handoffVersionId?:string;
  autoStart?:boolean;
+ navigation?:ReactNode;
 };
 
-export default function MarketingSetup({workspaceId,onExit,onCreated,handoffDatasetId,handoffVersionId,autoStart=false}:MarketingSetupProps){
+export default function MarketingSetup({workspaceId,onExit,onCreated,handoffDatasetId,handoffVersionId,autoStart=false,navigation}:MarketingSetupProps){
  const canAnalyze=useWorkspacePermission('analysis.manage');
  const canCreate=useWorkspacePermission('views.manage');
  const api='/dashboard/app/api/workspaces/'+encodeURIComponent(workspaceId);
@@ -208,7 +210,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  const marketingReady=ready.has('MARKETING_SPEND')&&ready.has('ATTRIBUTED_REVENUE')&&ready.has('MARKETING_ROI');
  const needsStudio=Boolean(message&&(/Return to Studio|review the current dataset/i.test(message)));
  const root='/dashboard/app/workspaces/'+encodeURIComponent(workspaceId);
- return <DashboardSetupFrame title="Marketing dashboard" description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':"Add your data in Studio. Marketing interprets the prepared source automatically and asks for review only when a field meaning is genuinely ambiguous."} objective="Marketing" journeyStage={confirmationLoading||busy||confirmed||analysis?.status==='READY'?undefined:job?.result?.viewId?'DASHBOARD_READY':analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} status={<><DashboardPreparationProgress
+ return <DashboardSetupFrame title="Marketing dashboard" description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':"Add your data in Studio. Marketing interprets the prepared source automatically and asks for review only when a field meaning is genuinely ambiguous."} objective="Marketing" journeyStage={confirmationLoading||busy||confirmed||analysis?.status==='READY'?undefined:job?.result?.viewId?'DASHBOARD_READY':analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} navigation={navigation} status={<><DashboardPreparationProgress
    activity={confirmationLoading?'Interpreting':analysis?.status==='READY'?'Generating':busy?(job?.status==='QUEUED'?'Preparing':'Calculating'):undefined}
    upload={{status:'complete',detail:'Your data is ready.'}}
    validation={{status:autoStart&&handoffDatasetId&&handoffVersionId?'complete':'waiting',detail:autoStart&&handoffDatasetId&&handoffVersionId?'Your data has passed Studio checks.':'Waiting for data from Studio.'}}
@@ -217,8 +219,8 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
    generation={{status:job?.result?.viewId?'complete':job?.status==='FAILED'||job?.status==='CANCELLED'?'attention':analysis?.status==='READY'?'active':'waiting',detail:job?.result?.viewId?'Your Marketing dashboard is ready.':job?.status==='FAILED'||job?.status==='CANCELLED'?'Dashboard creation needs attention.':analysis?.status==='READY'?'Preparing your dashboard from the available results.':'Starts after automatic interpretation.'}}
   /></>} actions={<>
   
-<a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Choose a different objective</button></>}>
-  {autoStart&&handoffDatasetId&&handoffVersionId&&!confirmationLoading&&!busy&&!confirmed&&analysis?.status!=='READY'?<section className="av-card" aria-label="Marketing field mapping review" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
+<div className="av-setup-actions"><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Choose a different objective</button></div></>}>
+  {autoStart&&handoffDatasetId&&handoffVersionId&&!confirmationLoading&&!busy&&!confirmed&&analysis?.status!=='READY'?<section className="av-card av-setup-panel" aria-label="Marketing field mapping review">
    <h2>Review ambiguous Marketing fields</h2>
    <p>Marketing identifies fields from the current data's names and observed values. Only unambiguous mappings at or above the shared automatic-match certainty threshold ({Math.round(MARKETING_AUTO_MAPPING_CONFIDENCE*100)}%) are preselected. Lower-match certainty or ambiguous suggestions cannot become metric inputs unless you explicitly choose and confirm their meanings. Metric readiness is evaluated independently from source evidence. Source attribution is never inferred from campaign/channel co-occurrence; repeated spend is deduplicated only when identifiers prove the relationship; currency totals remain separate. Studio remains responsible for upload and preparation.</p>
    {datasetInfo?<>
@@ -232,7 +234,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
     <button type="button" disabled={!canAnalyze||confirming||confirmationLoading||!datasetInfo} onClick={()=>void confirmDomainDetails()} style={{marginTop:18}}>{confirming?'Saving field mappings…':'Save field corrections and recalculate'}</button>
    </>:null}
   </section>:null}
-  <section className="av-card" aria-live="polite" aria-label="Marketing preparation status" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
+  <section className="av-card av-setup-panel" aria-live="polite" aria-label="Marketing preparation status">
    <h2>Your Marketing dashboard</h2>
    <p>Your data was added and prepared in Studio. Marketing calculates each supported measure from source evidence and asks for correction only when a field meaning is ambiguous.</p>
    {!autoStart||!handoffDatasetId||!handoffVersionId?<p role="status">Go back to Studio to add and prepare your data before continuing.</p>:null}
