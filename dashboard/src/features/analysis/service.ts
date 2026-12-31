@@ -14,7 +14,7 @@ import {requireWorkspaceRole,type VerifiedDashboardActor} from '../../server/wor
 import {requireDashboardEntitlement} from '../subscriptions/entitlements';
 import {type DashboardPreparedData} from '../../engines/ingestion/ingest';
 import {loadPreparedDatasetVersion} from '../../engines/ingestion/load-prepared';
-import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,FINANCE_ANALYSIS_ENGINE_VERSION,MARKETING_ANALYSIS_ENGINE_VERSION,analysisEngineVersionForDashboard,analyzeDashboardData,retainedTextFields,type AnalysisQuery,type DashboardAnalysis} from '../../engines/analysis/pipeline';
+import {ANALYSIS_ENGINE_VERSION,OPERATIONS_ANALYSIS_ENGINE_VERSION,FINANCE_ANALYSIS_ENGINE_VERSION,MARKETING_ANALYSIS_ENGINE_VERSION,analysisEngineVersionForDashboard,analysisConfirmationSchema,analyzeDashboardData,retainedTextFields,type AnalysisQuery,type DashboardAnalysis} from '../../engines/analysis/pipeline';
 import {columnarEnabled,readColumnarFrame,columnarMetricAnalysis} from '../../engines/columnar/engine';
 
 export async function requireAnalysisAccess(actor:VerifiedDashboardActor,workspaceId:string,role:'EDITOR'|'VIEWER'){
@@ -28,18 +28,26 @@ export async function loadAnalysisInput(workspaceId:string,datasetId:string,vers
  if(versionId&&versionId!==version.id)throw Error('VERSION_CONFLICT');
  let confirmation:import('../../engines/analysis/query-contracts').AnalysisConfirmation;
  if(dataset.dashboardType==='FINANCIAL'){
-  // Finance validates its own confirmation; its shared fields are used only
-  // by the common dimension/filter/quality orchestration below.
-  confirmation=prepareFinanceAnalysisConfirmation(version.semantics,version.id);
+  // Finance owns its narrow policy. The shared analysis orchestrator still needs
+  // a neutral envelope for row selection and quality checks; its neutral grain
+  // and currency values are not Finance calculation assumptions.
+  const finance=prepareFinanceAnalysisConfirmation(version.semantics,version.id);
+  confirmation=analysisConfirmationSchema.parse({confirmedMappings:finance.confirmedMappings,metricRules:{
+   ...finance.metricRules,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED'
+  }});
  }else if(dataset.dashboardType==='MARKETING'){
   const {prepareMarketingAnalysisConfirmation}=await import('../marketing/preparation');
-  confirmation=prepareMarketingAnalysisConfirmation(version.semantics,version.id);
+  const marketing=prepareMarketingAnalysisConfirmation(version.semantics,version.id);
+  confirmation=analysisConfirmationSchema.parse({confirmedMappings:marketing.confirmedMappings,metricRules:{
+   ...marketing.metricRules,grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED'
+  }});
  }else if(dataset.dashboardType==='OPERATIONS'){
-  confirmation=prepareOperationsAnalysisConfirmation(version.semantics,version.id);
+  const operations=prepareOperationsAnalysisConfirmation(version.semantics,version.id);
+  confirmation=analysisConfirmationSchema.parse(operations);
  }else{
   const parsed=salesAnalysisConfirmationSchema.safeParse(version.semantics);
   if(!parsed.success||parsed.data.metricRules.versionId!==version.id)throw Error('CONFIRMATION_REQUIRED');
-  confirmation=parsed.data;
+  confirmation=analysisConfirmationSchema.parse(parsed.data);
  }
  return {dataset,version,confirmation};
 }
