@@ -153,3 +153,7 @@ button.studio-button-danger:disabled { cursor:not-allowed; opacity:.56; }
 .studio-section p{line-height:1.55}
 .studio-section select{max-width:100%}
 @media(max-width:680px){.studio-page{padding:24px 0}.studio-header{align-items:stretch}.studio-navigation{align-items:flex-start}.studio-navigation__manage{margin-left:0}.studio-card--soft{padding:14px}}
+
+.studio-objective-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.studio-entry-methods{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:16px 0}
+@media(max-width:680px){.studio-objective-grid,.studio-entry-methods{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}}
