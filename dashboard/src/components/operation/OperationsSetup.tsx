@@ -241,7 +241,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
     <button className="studio-button-primary" type="button" disabled={!canAnalyze||confirming||confirmationLoading||busy||!datasetInfo} onClick={()=>void confirmDomainDetails()} style={{marginTop:18}}>{confirming?'Saving field mappings…':confirmed?'Save field corrections and recalculate':'Apply field mappings and start analysis'}</button>
    </>:null}
   </section>:null}
-  <section className="av-card av-setup-panel" aria-live="polite" aria-label="Operations preparation status">
+  <section className="av-card av-setup-panel" aria-live="polite" aria-label="Operations preparation status" aria-busy={busy||confirmationLoading||confirming}>
    <h2>{STUDIO_COPY.preparationTitle}</h2>
    
    {!autoStart||!handoffDatasetId||!handoffVersionId?<p role="status">Go back to Studio to add and prepare your data before continuing.</p>:null}
