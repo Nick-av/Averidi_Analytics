@@ -833,6 +833,7 @@ export default function DashboardStudioPage() {
         {!datasetsLoading&&!datasetError&&!datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<p>No ready-to-use data is available for this dashboard yet.</p>:null}
       </section>:null}
 
+    </section>
     </>:<div role="status" style={{display:'grid',gap:8}}><p>Choose a business objective in the Create section before adding data.</p><button className="studio-button-tertiary" type="button" onClick={()=>openSection('create')}>Choose objective</button></div>}
     </section>:null}
     {!showSetup&&loading?<section className="av-card" role="status" aria-live="polite"><h2>Opening your dashboard</h2><p>We’re loading its saved metrics and layout.</p></section>:null}
