@@ -219,7 +219,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   ['FAILED','CANCELLED'].includes(job.status)||
   job.status==='COMPLETED'&&!job.result?.viewId
  ));
- return <DashboardSetupFrame title={STUDIO_COPY.operationsTitle} description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':STUDIO_COPY.operationsDescription} status={<><DashboardPreparationProgress
+ return <DashboardSetupFrame title={STUDIO_COPY.operationsTitle} description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':STUDIO_COPY.operationsDescription} navigation={navigation} status={<><DashboardPreparationProgress
    activity={confirmationLoading?'Interpreting':analysis?.status==='READY'?'Generating':busy?(job?.status==='QUEUED'?'Preparing':'Calculating'):undefined}
    upload={{status:'complete',detail:'Your data is ready.'}}
    validation={{status:autoStart&&handoffDatasetId&&handoffVersionId?'complete':'waiting',detail:autoStart&&handoffDatasetId&&handoffVersionId?'Your data has passed Studio checks.':'Waiting for data from Studio.'}}
