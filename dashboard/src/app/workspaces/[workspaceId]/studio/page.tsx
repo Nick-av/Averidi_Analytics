@@ -19,7 +19,6 @@ import {DASHBOARD_TEMPLATES,type DashboardTemplateKey,type DashboardConfig,type 
 import DashboardSetupFrame from '../../../../components/studio/DashboardSetupFrame';
 import StudioNavigation from '../../../../components/studio/StudioNavigation';
 import StudioObjectiveCard from '../../../../components/studio/StudioObjectiveCard';
-import type {DashboardJourneyStage} from '../../../../components/studio/dashboard-journey-contracts';
 import DashboardDataPreview from '../../../../components/studio/DashboardDataPreview';
 import {datasetRequestId} from '../../../../engines/sales/upload-intent';
 type StudioConnectorProvider='GOOGLE_SHEETS'|'SHOPIFY';
@@ -561,8 +560,6 @@ export default function DashboardStudioPage() {
 
   const uploadableDatasets=datasets.filter(dataset=>dataset.status!=="ARCHIVED"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate)&&!views.some(item=>item.datasetId===dataset.id&&item.definition.template!==selectedTemplate));
   const uploadableViews=views.filter(item=>item.definition.template===selectedTemplate&&uploadableDatasets.some(dataset=>dataset.id===item.datasetId));
-  const journeyStage:DashboardJourneyStage=!showSetup?'DASHBOARD_READY':studioSection==='create'||!selectedTemplate?'OBJECTIVE_SELECTION':uploadBusy||!!processingUpload||!!processingConnector?'DASHBOARD_GENERATION':uploadFile||!!uploadPreview||connectorPreviewBusy||!!connectorPreview?'DATA_REVIEW':!selectedDataset?'DATA_SELECTION':'DATA_REVIEW';
-  const journeyObjective=DASHBOARD_TEMPLATES.find(template=>template.key===selectedTemplate)?.name;
   if(readyUpload&&selectedTemplate&&(['SALES','MARKETING','FINANCIAL','OPERATIONS'] as DashboardTemplateKey[]).includes(selectedTemplate)){
     if(selectedTemplate==='SALES'){
       return <SalesSetup
@@ -606,7 +603,7 @@ export default function DashboardStudioPage() {
     }
   }
 
-  return <DashboardSetupFrame title={!showSetup&&view?(dashboardMode==='edit'?'Edit dashboard':'View dashboard'):'Dashboard Studio'} description={processingUpload||processingConnector?'':!showSetup&&view?(dashboardMode==='edit'?'Customize the dashboard name, widgets and layout. Save your changes when finished.':'Explore your dashboard insights, filters and drilldowns. Switch to Edit mode to customize it.'):studioSection==='create'?'':'Add your data, review it, and confirm the upload. We’ll prepare it and continue automatically.'} journeyStage={showSetup&&!processingUpload&&!processingConnector?journeyStage:undefined} objective={journeyObjective} navigation={<StudioNavigation activeSection={studioSection} onNavigate={navigateStudioSection} manageDataHref={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/data'}/>} actions={!showSetup&&view?<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',width:'100%'}}>
+  return <DashboardSetupFrame title={!showSetup&&view?(dashboardMode==='edit'?'Edit dashboard':'View dashboard'):'Dashboard Studio'} description={processingUpload||processingConnector?'':!showSetup&&view?(dashboardMode==='edit'?'Customize the dashboard name, widgets and layout. Save your changes when finished.':'Explore your dashboard insights, filters and drilldowns. Switch to Edit mode to customize it.'):studioSection==='create'?'':'Add your data, review it, and confirm the upload. We’ll prepare it and continue automatically.'} navigation={<StudioNavigation activeSection={studioSection} onNavigate={navigateStudioSection} manageDataHref={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/data'}/>} actions={!showSetup&&view?<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',width:'100%'}}>
     <span role="status" aria-live="polite">{saving?'Saving changes…':message||((dirtyIds.includes(view.id)||layoutDirty)?'Unsaved changes':dashboardMode==='edit'?'Edit mode':'View mode')}</span>
     <button type="button" aria-pressed={dashboardMode==='view'} onClick={()=>switchDashboardMode('view')}>View mode</button>
     <button type="button" aria-pressed={dashboardMode==='edit'} disabled={!canManageDashboard||view.canEdit===false} onClick={()=>switchDashboardMode('edit')}>Edit dashboard</button>
