@@ -1,15 +1,8 @@
 'use client';
 
-import {useEffect,useState} from 'react';
+type Props={activity?:string};
 
-export default function StudioPreparingStatus(){
-  const [dots,setDots]=useState(1);
-
-  useEffect(()=>{
-    const interval=window.setInterval(()=>setDots(current=>current===3?1:current+1),450);
-    return ()=>window.clearInterval(interval);
-  },[]);
-
+export default function StudioPreparingStatus({activity='Processing'}:Props){
   return <main
     aria-busy="true"
     style={{
@@ -27,9 +20,19 @@ export default function StudioPreparingStatus(){
     <p
       role="status"
       aria-live="polite"
-      style={{margin:0,fontSize:22,fontWeight:600,letterSpacing:'.01em'}}
+      aria-atomic="true"
+      style={{margin:0,fontSize:22,fontWeight:600,letterSpacing:'.01em',display:'flex',alignItems:'center',gap:3}}
     >
-      Automatically cleaning, preparing and validating your data<span aria-hidden="true">{'.'.repeat(dots)}</span>
+      {activity}
+      <span aria-hidden="true" className="studio-preparing-dots"><span>.</span><span>.</span><span>.</span></span>
     </p>
+    <style jsx>{`
+      .studio-preparing-dots{display:inline-flex;gap:2px}
+      .studio-preparing-dots span{animation:studio-preparing-dot-pulse 1.1s ease-in-out infinite;opacity:.25}
+      .studio-preparing-dots span:nth-child(2){animation-delay:.18s}
+      .studio-preparing-dots span:nth-child(3){animation-delay:.36s}
+      @keyframes studio-preparing-dot-pulse{0%,60%,100%{opacity:.25}30%{opacity:1}}
+      @media(prefers-reduced-motion:reduce){.studio-preparing-dots span{animation:none;opacity:1}}
+    `}</style>
   </main>;
 }
