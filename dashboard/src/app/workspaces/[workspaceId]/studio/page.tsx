@@ -140,7 +140,7 @@ export default function DashboardStudioPage() {
     window.history.pushState(null,'',url);
   }
   useEffect(()=>{
-    const sync=()=>{const query=new URLSearchParams(window.location.search);const section=query.get('section');setStudioSection(section==='view'||section==='create'||section==='data'?section:query.has('create')?'create':query.has('view')?'view':'create');setDashboardMode(query.get('mode')==='edit'?'edit':'view');};
+    const sync=()=>{const query=new URLSearchParams(window.location.search);const section=query.get('section');const nextSection=section==='view'||section==='create'||section==='data'?section:query.has('create')?'create':query.has('view')?'view':'create';if(nextSection!=='view')setDashboardReady(false);setStudioSection(nextSection);setDashboardMode(query.get('mode')==='edit'?'edit':'view');};
     const query=new URLSearchParams(window.location.search);
     if(query.has('sales'))setSelectedTemplate('SALES');
     {const auto=query.get('auto');if(auto==='MARKETING'||auto==='FINANCIAL'||auto==='OPERATIONS')setSelectedTemplate(auto);}
@@ -468,9 +468,9 @@ export default function DashboardStudioPage() {
   },[newDashboardId,loading,loadError,view?.id]);
   function selectDashboard(next:string){
     if(saving)return;
-    setDashboardReady(false);
     const hasUnsaved=!!selected&&(dirtyIds.includes(selected)||layoutDirty);
     if(hasUnsaved&&!window.confirm("Discard unsaved changes to this dashboard?"))return;
+    setDashboardReady(false);
     if(hasUnsaved){
       dirtyRef.current=dirtyRef.current.filter(id=>id!==selected);setDirtyIds(dirtyRef.current);
       setLayoutResetKey(key=>key+1);setReloadKey(key=>key+1);
