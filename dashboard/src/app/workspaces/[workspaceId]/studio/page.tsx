@@ -116,6 +116,8 @@ export default function DashboardStudioPage() {
   const [readyUpload,setReadyUpload]=useState<{datasetId:string;versionId:string}|null>(null);
   const [uploadStage,setUploadStage]=useState<"IDLE"|"REGISTERING"|"TRANSFERRING"|"QUEUED"|"FAILED">("IDLE");
   const [uploadMessage,setUploadMessage]=useState("");
+  const uploadFormRef=useRef<HTMLFormElement|null>(null);
+  const uploadAutoStartRef=useRef(false);
   const [uploadMode,setUploadMode]=useState<"REPLACE"|"APPEND"|"SYNCHRONIZE">("REPLACE");
   const [recordIdentityField,setRecordIdentityField]=useState("");
   const [previewBusy,setPreviewBusy]=useState(false);
@@ -204,9 +206,7 @@ export default function DashboardStudioPage() {
     return ()=>{active=false;};
   },[dataEntryMethod,workspaceApi,canReadConnectors,reloadKey]);
 
-  async function uploadData(event:React.FormEvent<HTMLFormElement>){
-    event.preventDefault();
-    const formElement=event.currentTarget;
+  async function uploadData(formElement:HTMLFormElement){
     if(!canUpload||uploadBusy||processingUpload||!uploadFile)return;
     if(!selectedTemplate){setUploadMessage("Choose what you want your dashboard to show before adding data.");return;}
     const uploadTargetView=uploadViewId?views.find(item=>item.id===uploadViewId&&item.definition.template===selectedTemplate):null;
@@ -214,7 +214,7 @@ export default function DashboardStudioPage() {
     if(!uploadPreview){setUploadMessage("Your data check has not finished yet. Please check the message below.");return;}
     if(!uploadDatasetId&&!uploadName.trim()){setUploadMessage("Enter a name for this data or choose existing data.");return;}
     if(selectedTemplate!=="SALES"&&uploadMode!=="REPLACE"&&(!uploadDatasetId||!recordIdentityField.trim())){setUploadMessage("Choose existing data and a column that uniquely identifies each record.");return;}
-    if(uploadDatasetId&&(selectedTemplate!=="SALES"||!!uploadTargetView)){
+    if(uploadDatasetId){
       const datasetName=uploadTargetView?.name??datasets.find(item=>item.id===uploadDatasetId)?.name??'this data';
       const effect=uploadMode==='REPLACE'?'Replace all current records with the uploaded file after it passes the data checks. Your previous verified data remains in history.':uploadMode==='APPEND'?'Add records that are not already present. Identical records are skipped; an existing record with changed values is rejected rather than counted twice.':'Treat this file as the complete, authoritative record set. New and changed records are applied, and records missing from this file are removed from the active version.';
       const confirmation=`Update ${datasetName} using ${uploadFile.name} (${uploadPreview.rowCount.toLocaleString()} uploaded records)?\n\n${effect}\n\nYour current data stays active until preparation succeeds. Earlier verified data versions can be restored while they are kept.`;
@@ -435,6 +435,16 @@ export default function DashboardStudioPage() {
     },300);
     return ()=>{clearTimeout(timer);controller.abort();};
   },[uploadFile,uploadWorksheet,csvDelimiter,preserveTextFields,workspaceApi,canUpload]);
+
+  // New datasets continue automatically after the existing preview checks succeed.
+  // Existing-dataset updates stay behind their explicit, destructive-change confirmation.
+  useEffect(()=>{
+    if(!uploadPreview||uploadDatasetId||!uploadFile||!canUpload||uploadBusy||processingUpload||previewBusy||!uploadName.trim()||uploadAutoStartRef.current)return;
+    const formElement=uploadFormRef.current;
+    if(!formElement)return;
+    uploadAutoStartRef.current=true;
+    void uploadData(formElement);
+  },[uploadPreview,uploadDatasetId,uploadFile,canUpload,uploadBusy,processingUpload,previewBusy,uploadName]);
 
   const datasetForReview=datasets.find(dataset=>dataset.id===selectedDataset);
   const view=views.find(x=>x.id===selected);
@@ -700,7 +710,7 @@ export default function DashboardStudioPage() {
       </section>:null}
       {dataEntryMethod==='upload'?<>
       {!canUpload?<p role="status">Your workspace role does not allow uploads. Ask a workspace owner or an editor with data access to upload this file.</p>:null}
-      <form onSubmit={uploadData} style={{display:"grid",gap:14,margin:"16px 0",padding:18,border:"1px solid #d7e0e8",borderRadius:14,background:"#fff",boxShadow:"0 2px 10px rgba(25,55,80,0.04)"}}>
+      <form ref={uploadFormRef} onSubmit={event=>{event.preventDefault();void uploadData(event.currentTarget);}} style={{display:"grid",gap:14,margin:"16px 0",padding:18,border:"1px solid #d7e0e8",borderRadius:14,background:"#fff",boxShadow:"0 2px 10px rgba(25,55,80,0.04)"}}>
         <div><h3 style={{margin:0}}>Add data</h3><p style={{margin:"5px 0 0",color:"#526779",fontSize:14}}>Upload a file to preview your data before adding it to this dashboard.</p></div>
         <fieldset disabled={!canUpload||uploadBusy||!!processingUpload} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:12}}><legend style={{fontWeight:600}}>File and update options</legend>
         <details><summary>Advanced: update an existing dataset</summary>
@@ -746,7 +756,7 @@ export default function DashboardStudioPage() {
           <label style={{display:"grid",gap:5}}>
             <span style={{fontWeight:700,color:"#20394d"}}>Choose a file</span>
             <small style={{color:"#526779"}}>CSV, JSON or Excel (.xlsx). Studio will check and preview the file automatically.</small>
-            <input required={!uploadFile} type="file" accept=".csv,.json,.xlsx" disabled={uploadBusy||previewBusy} onChange={event=>{const file=event.target.files?.[0]??null;setUploadFile(file);if(file&&!uploadName.trim()&&!uploadDatasetId)setUploadName(file.name.replace(/\.[^.]+$/, "").slice(0,120));setUploadWorksheet("");setCsvDelimiter("auto");setUploadWorksheets([]);setUploadPreview(null);setPreserveTextFields([]);setUploadStage("IDLE");setUploadMessage("");}} style={{display:"block",width:"100%",maxWidth:"100%",marginTop:5,padding:10,border:"1px solid #d7e0e8",borderRadius:8,background:"#fff"}}/>
+            <input required={!uploadFile} type="file" accept=".csv,.json,.xlsx" disabled={uploadBusy||previewBusy} onChange={event=>{const file=event.target.files?.[0]??null;uploadAutoStartRef.current=false;setUploadFile(file);if(file&&!uploadName.trim()&&!uploadDatasetId)setUploadName(file.name.replace(/\.[^.]+$/, "").slice(0,120));setUploadWorksheet("");setCsvDelimiter("auto");setUploadWorksheets([]);setUploadPreview(null);setPreserveTextFields([]);setUploadStage("IDLE");setUploadMessage("");}} style={{display:"block",width:"100%",maxWidth:"100%",marginTop:5,padding:10,border:"1px solid #d7e0e8",borderRadius:8,background:"#fff"}}/>
           </label>
           {uploadFile?<p role="status" style={{margin:0,padding:"9px 11px",borderRadius:8,background:"#eaf2f8",color:"#23445e",overflowWrap:"anywhere"}}>Selected file: <strong>{uploadFile.name}</strong>. Your file stays selected while you use Studio.</p>:<p style={{margin:0,fontSize:13,color:"#64798a"}}>Select a file to see its preview here. You can change it before uploading.</p>}
         </section>
@@ -796,12 +806,11 @@ export default function DashboardStudioPage() {
             {column.name} — {column.dataType}
           </label>)}
           </fieldset>:null}</details>
-          <small>Nothing is imported until you confirm.</small>
-          <div style={{marginTop:14,display:"grid",gap:8}}>
-            <h3 style={{margin:0}}>3. Confirm and upload</h3>
-            <p style={{margin:0}}>When the upload and data checks are complete, Studio will continue to your dashboard setup automatically.</p>
-            <button type="submit" className="av-button-primary" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>{uploadBusy?"Uploading…":processingUpload?"Preparing data…":"Confirm and upload"}</button>
-          </div>
+          {uploadDatasetId?<div style={{marginTop:14,display:"grid",gap:8}}>
+            <h3 style={{margin:0}}>3. Confirm existing-data update</h3>
+            <p style={{margin:0}}>Review the update details above. Your existing data will remain active until the new version is prepared successfully.</p>
+            <button type="submit" className="av-button-primary" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>{uploadBusy?"Uploading…":processingUpload?"Preparing data…":uploadStage==="FAILED"?"Retry update":"Confirm and upload update"}</button>
+          </div>:<p role="status" aria-live="polite" style={{marginTop:14}}>Your new data will be added automatically when the preview and data checks are complete.</p>}
         </section>:null}
         {uploadStage==="TRANSFERRING"&&uploadPercent!==null?<div aria-label="File upload progress"><progress value={uploadPercent} max={100} style={{width:"100%"}}/>{uploadPercent}% uploaded</div>:null}
         {processingUpload?<p role="status">File received. Checking your data preparation status…</p>:null}
