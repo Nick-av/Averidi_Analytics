@@ -41,6 +41,6 @@ export default function StudioNavigation({activeSection,onNavigate,manageDataHre
         >{label}</button>
       </span>)}
     </nav>
-    <a href={manageDataHref} style={{marginLeft:'auto',padding:'7px 0',color:'#526779',fontSize:13,fontWeight:600,textDecoration:'none'}}>Manage data</a>
+    <a className="studio-button-tertiary" href={manageDataHref} style={{marginLeft:'auto',padding:'7px 0',color:'#526779',fontSize:13,fontWeight:600,textDecoration:'none'}}>Manage data</a>
   </div>;
 }
