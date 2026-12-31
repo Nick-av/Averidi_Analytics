@@ -612,8 +612,8 @@ export default function DashboardStudioPage() {
     <button type="button" aria-pressed={dashboardMode==='edit'} disabled={!canManageDashboard||view.canEdit===false} onClick={()=>switchDashboardMode('edit')}>Edit dashboard</button>
     {dashboardMode==='edit'?<button type="button" disabled={!canManageDashboard||view.canEdit===false||saving||loading||loadError||(!dirtyIds.includes(view.id)&&!layoutDirty)} onClick={()=>void saveChanges()}>{saving?'Saving…':'Save changes'}</button>:null}
   </div>:null}>
-    {processingUpload||processingConnector?<section aria-label="Background data preparation" aria-live="polite" style={{marginTop:16}}>
-      <DashboardPreparationProgress activity={processingConnector?'Importing':'Processing'}/>
+    {uploadBusy||processingUpload||connectorBusy||processingConnector?<section aria-label="Data transfer and preparation status" aria-live="polite" style={{marginTop:16}}>
+      <DashboardPreparationProgress activity={connectorBusy||processingConnector?'Importing':uploadBusy&&uploadStage==='TRANSFERRING'?'Uploading':uploadBusy?'Preparing':'Processing'}/>
     </section>:null}
     {showSetup?<section className="av-studio-setup" aria-label={studioSection==='data'?'Upload and review data':'Dashboard setup'} style={{padding:20,border:'1px solid #d6e1eb',borderRadius:14,background:'#fafcff',marginTop:12}}><h2>{studioSection==='data'?'Add your business data':'Choose your business objective'}</h2>
     {studioSection==='data'?<p>Add a file or connect a source. We’ll check your data, then continue automatically when it’s ready.</p>:null}
@@ -810,8 +810,7 @@ export default function DashboardStudioPage() {
             <button type="submit" className="av-button-primary" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>{uploadBusy?"Uploading…":processingUpload?"Preparing data…":uploadStage==="FAILED"?"Retry update":"Confirm and upload update"}</button>
           </div>:uploadStage==="FAILED"?<div style={{marginTop:14,display:"grid",gap:8}}><p role="status">Your file is still selected. Retry when you are ready.</p><button type="submit" className="av-button-primary" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>Retry upload</button></div>:<p role="status" aria-live="polite" style={{marginTop:14}}>Your new data will be added automatically when the preview and data checks are complete.</p>}
         </section>:null}
-        {uploadStage==="TRANSFERRING"&&uploadPercent!==null?<div aria-label="File upload progress"><progress value={uploadPercent} max={100} style={{width:"100%"}}/>{uploadPercent}% uploaded</div>:null}
-        {uploadStage!=="IDLE"&&!processingUpload&&!processingConnector?<p role="status" aria-live="polite">Upload status: {uploadStage==="REGISTERING"?"Preparing data":uploadStage==="TRANSFERRING"?"Sending file":uploadStage==="QUEUED"?"Received; preparation is starting":"Upload didn’t finish; your file is still selected so you can try again"}</p>:null}
+        {uploadStage!=="IDLE"&&!uploadBusy&&!processingUpload&&!processingConnector?<p role="status" aria-live="polite">Upload status: {uploadStage==="REGISTERING"?"Preparing data":uploadStage==="TRANSFERRING"?"Sending file":uploadStage==="QUEUED"?"Received; preparation is starting":"Upload didn’t finish; your file is still selected so you can try again"}</p>:null}
         {uploadMessage&&!processingUpload&&!processingConnector?<p role="status">{uploadMessage}</p>:null}
       </form>
       </>:null}
