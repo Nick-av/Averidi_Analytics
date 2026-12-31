@@ -132,6 +132,7 @@ export default function DashboardStudioPage() {
   const layoutSaveRef=useRef<null|(()=>Promise<boolean>)>(null);
   const showSetup=studioSection!=='view';
   function openSection(section:'data'|'create'|'view'){
+    if(section!=='view')setDashboardReady(false);
     setStudioSection(section);
     const url=new URL(window.location.href);
     url.searchParams.delete('create');url.searchParams.delete('view');url.searchParams.delete('mode');
@@ -467,6 +468,7 @@ export default function DashboardStudioPage() {
   },[newDashboardId,loading,loadError,view?.id]);
   function selectDashboard(next:string){
     if(saving)return;
+    setDashboardReady(false);
     const hasUnsaved=!!selected&&(dirtyIds.includes(selected)||layoutDirty);
     if(hasUnsaved&&!window.confirm("Discard unsaved changes to this dashboard?"))return;
     if(hasUnsaved){
