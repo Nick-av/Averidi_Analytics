@@ -5,7 +5,7 @@ import {understandPreparedDataset} from '../src/features/datasets/understanding'
 import {inferRowGrain,completeUniqueGrainKeys} from '../src/engines/understanding/row-grain';
 import {recognizeDashboardConcept} from '../src/engines/understanding/concept-registry';
 import {analysisConfirmationSchema,analyzeDashboardData} from '../src/engines/analysis/pipeline';
-import {metricRulesToEngineSemantics} from '../src/features/datasets/metric-rules';
+import {salesMetricRulesSchema,salesMetricRulesToEngineSemantics} from '../src/engines/sales/metric-rules';
 import {dashboardMetricGovernanceVersion} from '../src/engines/metrics/metric-governance';
 import {METRIC_DEFINITIONS} from '../src/engines/metrics/metric-engine';
 const detect=(rows:Parameters<typeof prepareDashboardRows>[0])=>understandPreparedDataset(prepareDashboardRows(rows));
@@ -73,7 +73,7 @@ test('daily grain validates confirmed business days, timezone, completeness and 
 });
 test('legacy confirmations and governance hashes remain stable; new monetary scope is versioned',()=>{
  const legacy=analysisConfirmationSchema.parse({confirmedMappings:[{sourceField:'order',canonicalConcept:'ORDER'}],metricRules:rules}).metricRules;
- const policy=metricRulesToEngineSemantics(legacy);assert.equal('rowGrain' in policy,false);
+ const policy=salesMetricRulesToEngineSemantics(salesMetricRulesSchema.parse(legacy));assert.equal('rowGrain' in policy,false);
  const definition=METRIC_DEFINITIONS[0],before=dashboardMetricGovernanceVersion(definition,policy);
  assert.equal(dashboardMetricGovernanceVersion(definition,metricRulesToEngineSemantics({...legacy,rowAmountsConfirmed:true})),before);
  assert.notEqual(dashboardMetricGovernanceVersion(definition,metricRulesToEngineSemantics({...legacy,grain:'ORDER_ITEM',rowAmountsConfirmed:true})),dashboardMetricGovernanceVersion(definition,metricRulesToEngineSemantics({...legacy,grain:'ORDER_ITEM',rowAmountsConfirmed:false})));
