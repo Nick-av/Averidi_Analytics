@@ -14,7 +14,7 @@ export default function DashboardPreparationProgress({upload,validation,preparat
  const currentActivity=activity?.trim()||(activeStep?ACTIVITY_LABELS[activeStep[0]]:'');
  if(!currentActivity)return null;
  return <>
-  <p role="status" aria-live="polite" aria-atomic="true" aria-busy="true" style={{display:'flex',alignItems:'center',gap:3,margin:'12px 0',fontSize:18,fontWeight:600,color:'#174f76'}}>
+  <p role="status" aria-live="polite" aria-atomic="true" style={{display:'flex',alignItems:'center',gap:3,margin:'12px 0',fontSize:18,fontWeight:600,color:'#174f76'}}>
    {currentActivity}
    <span aria-hidden="true" className="studio-processing-dots"><span>.</span><span>.</span><span>.</span></span>
   </p>
