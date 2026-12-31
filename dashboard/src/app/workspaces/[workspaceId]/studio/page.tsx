@@ -617,10 +617,10 @@ export default function DashboardStudioPage() {
     {uploadBusy||processingUpload||connectorBusy||processingConnector?<section aria-label="Data transfer and preparation status" aria-live="polite" style={{marginTop:16}}>
       <DashboardPreparationProgress activity={connectorBusy||processingConnector?'Importing':uploadBusy&&uploadStage==='TRANSFERRING'?'Uploading':uploadBusy?'Preparing':'Processing'}/>
     </section>:null}
-    {showSetup?<section className="av-studio-setup" aria-label={studioSection==='data'?'Upload and review data':'Dashboard setup'} style={{padding:20,border:'1px solid #d6e1eb',borderRadius:14,background:'#fafcff',marginTop:12}}><h2>{studioSection==='data'?STUDIO_COPY.dataTitle:STUDIO_COPY.objectiveTitle}</h2>
+    {showSetup?<section className="av-studio-setup studio-card studio-card--soft" aria-label={studioSection==='data'?'Upload and review data':'Dashboard setup'}><h2>{studioSection==='data'?STUDIO_COPY.dataTitle:STUDIO_COPY.objectiveTitle}</h2>
     {studioSection==='data'?<p>{STUDIO_COPY.dataDescription}</p>:studioSection==='create'?<p>{STUDIO_COPY.objectiveDescription}</p>:null}
     {studioSection==='create'?<>
-    <section aria-label="Choose dashboard type" style={{marginTop:24,padding:20,border:'1px solid #ccd4de',borderRadius:12}}>
+    <section className="studio-section studio-section--spaced" aria-label="Choose dashboard type">
       <h2>{STUDIO_COPY.dashboardTitle}</h2>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:12}}>
         {OFFERED_TEMPLATES.map(template=><StudioObjectiveCard key={template.key} objective={template.key} title={template.name} selected={selectedTemplate===template.key} disabled={uploadBusy||!!processingUpload||!!processingConnector||connectorBusy} onSelect={()=>{setReadyUpload(null);setUploadDatasetId("");setUploadViewId("");registrationRequestId.current="";setUploadMode("REPLACE");setRecordIdentityField("");setSelectedTemplate(template.key);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');if(template.key==='SALES')url.searchParams.set('sales','1');else url.searchParams.set('auto',template.key);window.history.replaceState(null,'',url);}}/>)}
@@ -630,17 +630,17 @@ export default function DashboardStudioPage() {
     </>:null}
     {studioSection==='create'&&selectedTemplate?<p style={{marginTop:16}}><button type="button" className="studio-button-primary" onClick={()=>openSection('data')}>Continue to add data</button></p>:null}
     {studioSection==='data'&&selectedTemplate?<>
-    <section id="workspace-data" tabIndex={-1} aria-label="Workspace data" style={{margin:"20px 0",padding:16,border:"1px solid #ccd4de",borderRadius:10}}>
+    <section id="workspace-data" className="studio-section" tabIndex={-1} aria-label="Workspace data">
       <div aria-label="Choose how to add data" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12,margin:'16px 0'}}>
         <button type="button" aria-pressed={dataEntryMethod==='upload'} onClick={()=>setDataEntryMethod('upload')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='upload'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='upload'?'#eef5fc':'#fff',color:'inherit'}}><strong>Upload data</strong><span style={{display:'block',marginTop:6}}>Choose a CSV, JSON or Excel file from your device.</span></button>
         <button type="button" aria-pressed={dataEntryMethod==='connect'} onClick={()=>setDataEntryMethod('connect')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='connect'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='connect'?'#eef5fc':'#fff',color:'inherit'}}><strong>Connect a data source</strong><span style={{display:'block',marginTop:6}}>Import data from a supported external account, such as Google Sheets or Shopify.</span></button>
         <button type="button" aria-pressed={dataEntryMethod==='existing'} onClick={()=>setDataEntryMethod('existing')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='existing'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='existing'?'#eef5fc':'#fff',color:'inherit'}}><strong>Use existing data</strong><span style={{display:'block',marginTop:6}}>Choose data already prepared in this workspace.</span></button>
       </div>
-      {dataEntryMethod==='connect'?<section aria-label="Connect a data source" style={{padding:16,border:'1px solid #ccd4de',borderRadius:10,display:'grid',gap:14}}>
+      {dataEntryMethod==='connect'?<section className="studio-card studio-section__stack" aria-label="Connect a data source">
         <h3 style={{margin:0}}>Connect your data source</h3>
         <p style={{margin:0,color:'#526779'}}>Choose a saved connection or add a new one. Preview the source before importing its data.</p>
         {!canManageConnectors?<p role="status">Your workspace role does not allow you to add or authorize connections. Ask a workspace owner or editor with connection access.</p>:null}
-        <section aria-label="Existing connections" style={{display:'grid',gap:8,padding:12,border:'1px solid #e1e7ee',borderRadius:8,background:'#fff'}}>
+        <section className="studio-advanced--card studio-section__stack" aria-label="Existing connections">
           <h4 style={{margin:0}}>Your connected sources</h4>
           <p style={{margin:0,color:'#526779'}}>Select a source that has already been connected to this workspace.</p>
         {canReadConnectors?<label>Saved connection
@@ -658,7 +658,7 @@ export default function DashboardStudioPage() {
           </div>:<p role="status">Loading the selected connection…</p>;
         })():null}
         </section>
-        <details open={!selectedConnectorId&&!connections.length} style={{border:'1px solid #e1e7ee',borderRadius:8,padding:12,background:'#fff'}}>
+        <details className="studio-advanced--card" open={!selectedConnectorId&&!connections.length}>
           <summary>Add a new connection</summary>
           <p style={{margin:'8px 0 0',color:'#526779'}}>Use this when you have not connected this source to the workspace before.</p>
           <form onSubmit={event=>{event.preventDefault();void connectSource();}} style={{display:'grid',gap:10,marginTop:12}}>
@@ -683,7 +683,7 @@ export default function DashboardStudioPage() {
             <button type="submit" className="studio-button-secondary" disabled={!canManageConnectors||connectorBusy||!selectedTemplate||connectorProvider==='GOOGLE_SHEETS'&&!spreadsheetInput.trim()||connectorProvider==='SHOPIFY'&&!shopifyStore.trim()}>{connectorBusy?'Opening secure connection…':'Connect and authorize'}</button>
           </form>
         </details>
-        {connectorPreview?<section aria-label="Connected source preview" style={{borderTop:'1px solid #e1e7ee',paddingTop:12,display:'grid',gap:10}}>
+        {connectorPreview?<section className="studio-advanced studio-section__stack" aria-label="Connected source preview">
           <h4 style={{margin:0}}>Source preview</h4>
           <p>Showing {connectorPreview.rowCount.toLocaleString()} sample rows across {connectorPreview.columns.length} columns. Review the sample below before importing.</p>
           <DashboardDataPreview columns={connectorPreview.columns} rows={connectorPreview.preview} maxColumns={10} maxRows={5} ariaLabel="Connected source preview table" formatCell={(value,column)=>previewCell(value,column.dataType??'')}/>
@@ -709,7 +709,7 @@ export default function DashboardStudioPage() {
       </section>:null}
       {dataEntryMethod==='upload'?<>
       {!canUpload?<p role="status">Your workspace role does not allow uploads. Ask a workspace owner or an editor with data access to upload this file.</p>:null}
-      <form ref={uploadFormRef} onSubmit={event=>{event.preventDefault();void uploadData(event.currentTarget);}} style={{display:"grid",gap:14,margin:"16px 0",padding:18,border:"1px solid #d7e0e8",borderRadius:14,background:"#fff",boxShadow:"0 2px 10px rgba(25,55,80,0.04)"}}>
+      <form ref={uploadFormRef} className="studio-card studio-card--raised studio-section__stack" onSubmit={event=>{event.preventDefault();void uploadData(event.currentTarget);}}>
         <div><h3 style={{margin:0}}>Add data</h3><p style={{margin:"5px 0 0",color:"#526779",fontSize:14}}>Upload a file to preview your data before adding it to this dashboard.</p></div>
         <fieldset disabled={!canUpload||uploadBusy||!!processingUpload} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:12}}><legend style={{fontWeight:600}}>File and update options</legend>
         <details><summary>Advanced: update an existing dataset</summary>
@@ -816,7 +816,7 @@ export default function DashboardStudioPage() {
       </form>
       </>:null}
       <p style={{marginTop:16}}><a className="studio-button-tertiary" href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/data"}>Manage your data, view versions or restore an earlier version</a></p>
-      {dataEntryMethod==='existing'?<section aria-label="Use existing data" style={{marginTop:16,padding:16,border:"1px solid #ccd4de",borderRadius:10}}>
+      {dataEntryMethod==='existing'?<section className="studio-section" aria-label="Use existing data">
         <h3 style={{margin:0}}>Reuse ready-to-use data</h3>
         <p>Select an already prepared dataset to start this dashboard without uploading a file or changing the dataset.</p>
         {datasetsLoading?<p role="status">Loading ready-to-use data…</p>:null}
