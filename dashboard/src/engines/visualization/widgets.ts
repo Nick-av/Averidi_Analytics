@@ -95,7 +95,7 @@ export function buildDashboardWidgets(definition:DashboardConfig,prepared:Dashbo
   const outcome=analysis.outcomes.find(m=>m.key===widget.metricKey)!;
   if(widget.kind==='KPI')return {...widget,outcome,series:[]};
   const financeCurrencyOutcomes=financeOwned?analysis.outcomes.filter(item=>item.key===widget.metricKey):[];
-  const financeCurrencies=[...new Set(financeCurrencyOutcomes.map(item=>item.lineage.currency??item.currencyLabel??'UNSPECIFIED'))];
+  const financeCurrencies=[...new Set(financeCurrencyOutcomes.map(item=>item.lineage.currency??'UNSPECIFIED'))];
   if(financeOwned&&financeCurrencies.length>1){
    const dimension=analysis.dimensions.find(d=>d.field===widget.dimensionField);
    if(!dimension)throw Error('UNCONFIRMED_DIMENSION');
