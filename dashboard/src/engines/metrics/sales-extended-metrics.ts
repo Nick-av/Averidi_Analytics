@@ -1,1 +1,1 @@
-export { SALES_EXTENDED_DEFINITIONS } from "../sales/custom-measures";
+export { SALES_EXTENDED_DEFINITIONS, calculateSalesExtendedMetrics } from "../sales/custom-measures";
