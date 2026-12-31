@@ -646,11 +646,12 @@ export default function DashboardStudioPage() {
         <h3 style={{margin:0}}>Connect your data source</h3>
         <p style={{margin:0,color:'#526779'}}>Choose a saved connection or add a new one. Preview the source before importing its data.</p>
         {!canManageConnectors?<p role="status">Your workspace role does not allow you to add or authorize connections. Ask a workspace owner or editor with connection access.</p>:null}
-        <section aria-label="Saved connections" style={{display:'grid',gap:8,padding:12,border:'1px solid #e1e7ee',borderRadius:8,background:'#fff'}}>
-          <h4 style={{margin:0}}>Existing connections</h4>
-        {canReadConnectors?<label>Use an existing connection
+        <section aria-label="Existing connections" style={{display:'grid',gap:8,padding:12,border:'1px solid #e1e7ee',borderRadius:8,background:'#fff'}}>
+          <h4 style={{margin:0}}>Use an existing connection</h4>
+          <p style={{margin:0,color:'#526779'}}>Select a source that has already been connected to this workspace.</p>
+        {canReadConnectors?<label>Saved connection
           <select value={selectedConnectorId} disabled={connectionsLoading||connectorBusy} onChange={event=>{setSelectedConnectorId(event.target.value);setConnectorPreview(null);setConnectorPreviewRevision('');setUploadMessage('');}} style={{display:'block',width:'100%',padding:9,marginTop:6}}>
-            <option value="">Choose a connected source</option>
+            <option value="">Select a saved connection</option>
             {connections.map(connection=><option key={connection.id} value={connection.id}>{connection.source.name} · {connection.source.status==='EXPIRED'||connection.source.status==='DISCONNECTED'||!connection.enabled?'Reconnect required':'Connected'}</option>)}
           </select>
         </label>:null}
@@ -663,8 +664,9 @@ export default function DashboardStudioPage() {
           </div>:<p role="status">Loading the selected connection…</p>;
         })():null}
         </section>
-        <details open={!selectedConnectorId&&!connections.length} style={{borderTop:'1px solid #e1e7ee',paddingTop:12}}>
-          <summary>Add a new connection</summary>
+        <details open={!selectedConnectorId&&!connections.length} style={{border:'1px solid #e1e7ee',borderRadius:8,padding:12,background:'#fff'}}>
+          <summary>Create a new connection</summary>
+          <p style={{margin:'8px 0 0',color:'#526779'}}>Use this when you have not connected this source to the workspace before.</p>
           <form onSubmit={event=>{event.preventDefault();void connectSource();}} style={{display:'grid',gap:10,marginTop:12}}>
             <label>Source
               <select value={connectorProvider} disabled={!canManageConnectors||connectorBusy} onChange={event=>{setConnectorProvider(event.target.value as StudioConnectorProvider);setConnectorName('');}} style={{display:'block',padding:9,width:'100%',marginTop:5}}>
