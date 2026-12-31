@@ -28,7 +28,7 @@ export function analysisEngineVersionForDashboard(dashboardType?:string|null,tem
  * and shared dataset metadata only; domain policy is validated by its owner.
  */
 export const analysisConfirmationSchema=z.object({
- confirmedMappings:z.array(fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()})).min(1).max(100),
+ confirmedMappings:z.array(fieldConfirmationSchema.shape.mappings.element.extend({status:z.literal("CONFIRMED").optional(),role:z.enum(["DIMENSION","MEASURE","IGNORE"]).optional()})).max(100),
  metricRules:metricRulesSchema,
 }).passthrough();
 export type AnalysisConfirmation=z.infer<typeof analysisConfirmationSchema>;
