@@ -617,7 +617,7 @@ export default function DashboardStudioPage() {
     <button className="studio-button-secondary" type="button" aria-pressed={dashboardMode==='edit'} disabled={!canManageDashboard||view.canEdit===false} onClick={()=>switchDashboardMode('edit')}>Edit dashboard</button>
     {dashboardMode==='edit'?<button className="studio-button-primary" type="button" disabled={!canManageDashboard||view.canEdit===false||saving||loading||loadError||(!dirtyIds.includes(view.id)&&!layoutDirty)} onClick={()=>void saveChanges()}>{saving?'Saving…':'Save changes'}</button>:null}
   </div>:null}>
-    {uploadBusy||processingUpload||connectorBusy||processingConnector?<section aria-label="Data transfer and preparation status" aria-live="polite" aria-busy="true" style={{marginTop:16}}>
+    {uploadBusy||processingUpload||connectorBusy||processingConnector?<section aria-label="Data transfer and preparation status" aria-live="polite" style={{marginTop:16}}>
       <DashboardPreparationProgress activity={connectorBusy||processingConnector?'Importing':uploadBusy&&uploadStage==='TRANSFERRING'?'Uploading':uploadBusy?'Preparing':'Processing'}/>
     </section>:null}
     {showSetup?<section className="av-studio-setup studio-card studio-card--soft" aria-label={studioSection==='data'?'Upload and review data':'Dashboard setup'}><h2>{studioSection==='data'?STUDIO_COPY.dataTitle:STUDIO_COPY.objectiveTitle}</h2>
@@ -836,7 +836,7 @@ export default function DashboardStudioPage() {
 
     </>:<div role="status" style={{display:'grid',gap:8}}><p>Choose a business objective in the Create section before adding data.</p><button className="studio-button-tertiary" type="button" onClick={()=>openSection('create')}>Choose objective</button></div>}
     </section>:null}
-    {!showSetup&&loading?<section className="av-card" role="status" aria-live="polite" aria-busy={loading}><h2>Opening your dashboard</h2><p>We’re loading its saved metrics and layout.</p></section>:null}
+    {!showSetup&&loading?<section className="av-card" role="status" aria-live="polite"><h2>Opening your dashboard</h2><p>We’re loading its saved metrics and layout.</p></section>:null}
     {message?<div role="status" aria-live="polite"><p>{message}</p>{message!=="Changes saved."&&message!=="Unsaved changes discarded."?<button className="studio-button-secondary" type="button" disabled={saving} onClick={reloadDashboards}>Reload dashboards</button>:null}</div>:null}
     {view&&dashboardMode==='edit'&&(dirtyIds.includes(view.id)||layoutDirty)?<p role="status" aria-live="polite">Unsaved changes to this dashboard. Save changes before leaving Edit mode.</p>:null}
     {!loading&&!loadError&&views.length===0&&!showSetup?<section className="av-card"><h2>No dashboards yet</h2><p>Create your first dashboard to see your business results here.</p><button className="studio-button-primary" type="button" onClick={()=>openSection('create')}>Create my first dashboard</button></section>:null}
