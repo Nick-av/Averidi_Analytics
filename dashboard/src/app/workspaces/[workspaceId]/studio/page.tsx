@@ -818,7 +818,6 @@ export default function DashboardStudioPage() {
         {uploadMessage&&!processingUpload&&!processingConnector?<p role="status">{uploadMessage}</p>:null}
       </form>
       </>:null}
-      <p style={{marginTop:16}}><a className="studio-button-tertiary" href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/data"}>Manage your data, view versions or restore an earlier version</a></p>
       {dataEntryMethod==='existing'?<section className="studio-section" aria-label="Use existing data">
         <h3 style={{margin:0}}>Reuse ready-to-use data</h3>
         <p>Select an already prepared dataset to start this dashboard without uploading a file or changing the dataset.</p>
