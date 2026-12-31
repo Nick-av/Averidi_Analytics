@@ -226,7 +226,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
  const outcomes=analysis?.outcomes??[];
  const primaryReady=outcomes.some(item=>['RECORDED_REVENUE','REVENUE','GROSS_REVENUE','NET_REVENUE','DISCOUNTS','REFUNDS','RETURNS','TAX','SHIPPING','COST','TOTAL_COST','COGS','OPERATING_EXPENSES','OTHER_COST','PROFIT','GROSS_PROFIT','GROSS_MARGIN','OPERATING_PROFIT'].includes(item.key)&&item.status==='READY'&&typeof item.value==='number'&&Number.isFinite(item.value));
  const financeReady=primaryReady;
- return <DashboardSetupFrame title="Finance dashboard" description="Finance interprets prepared data automatically and reports each supported financial measure independently." objective="Finance" journeyStage={job?.result?.viewId?'DASHBOARD_READY':busy||confirmed||analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
+ return <DashboardSetupFrame title="Finance dashboard" description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':"Finance interprets prepared data automatically and reports each supported financial measure independently."} objective="Finance" journeyStage={confirmationLoading||busy||confirmed||analysis?.status==='READY'?undefined:job?.result?.viewId?'DASHBOARD_READY':analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
   <DashboardPreparationProgress
    activity={confirmationLoading?'Interpreting':analysis?.status==='READY'?'Generating':busy?(job?.status==='QUEUED'?'Preparing':'Calculating'):undefined}
    upload={{status:'complete',detail:'Your data is ready.'}}
@@ -238,7 +238,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
 <a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Choose a different objective</button></>}>
   <section className="av-card" aria-live="polite" aria-label="Finance preparation status" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Your Finance dashboard</h2>
-   <p>Your data was added and prepared in Studio. Finance identifies supported measures directly from prepared data. Only ambiguous field meanings need review.</p>
+   {!confirmationLoading&&!busy&&!confirmed&&analysis?.status!=='READY'?<p>Your data was added and prepared in Studio. Finance identifies supported measures directly from prepared data. Only ambiguous field meanings need review.</p>:null}
    {!autoStart||!handoffDatasetId||!handoffVersionId?<p role="status">Go back to Studio to add and prepare your data before continuing.</p>:null}
    {!canAnalyze||!canCreate?<p role="alert">Your workspace role does not allow analysis or dashboard creation. Ask a workspace owner to grant the required access.</p>:null}
    {!busy&&message?<p role="status">{message}</p>:null}
