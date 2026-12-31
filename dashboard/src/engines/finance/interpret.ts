@@ -141,7 +141,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const documents=[...find('ORDER'),...find('INVOICE'),...find('TRANSACTION')].filter(field=>field.complete);
  const lineFields=find('LINE_ITEM').filter(field=>field.complete);
  let rowGrain:FinanceInterpretation['rowGrain']={level:'UNKNOWN',keyFields:[],evidence:'Prepared values do not establish a unique transaction, document or line-item grain.'};
- const compositeLine=documents.flatMap(document=>lineFields.map(line=>({document,line,unique:data.rows.length>0&&data.rows.every(row=>present(row[document.sourceField])&&present(row[line.sourceField]))&&new Set(data.rows.map(row=>JSON.stringify([row[document.sourceField],row[line.sourceField]]))).size===data.rows.length})).find(item=>item.unique);
+ const compositeLine=documents.flatMap(document=>lineFields.map(line=>({document,line,unique:data.rows.length>0&&data.rows.every(row=>present(row[document.sourceField])&&present(row[line.sourceField]))&&new Set(data.rows.map(row=>JSON.stringify([row[document.sourceField],row[line.sourceField]]))).size===data.rows.length}))).find(item=>item.unique);
  const uniqueLine=lineFields.find(field=>field.unique);
  const uniqueDocument=documents.find(field=>field.unique);
  const uniqueRecord=fields.find(field=>field.role==='IDENTIFIER'&&field.unique);
