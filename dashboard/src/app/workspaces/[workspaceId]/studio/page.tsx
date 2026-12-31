@@ -647,7 +647,7 @@ export default function DashboardStudioPage() {
         <p style={{margin:0,color:'#526779'}}>Choose a saved connection or add a new one. Preview the source before importing its data.</p>
         {!canManageConnectors?<p role="status">Your workspace role does not allow you to add or authorize connections. Ask a workspace owner or editor with connection access.</p>:null}
         <section aria-label="Existing connections" style={{display:'grid',gap:8,padding:12,border:'1px solid #e1e7ee',borderRadius:8,background:'#fff'}}>
-          <h4 style={{margin:0}}>Use an existing connection</h4>
+          <h4 style={{margin:0}}>Your connected sources</h4>
           <p style={{margin:0,color:'#526779'}}>Select a source that has already been connected to this workspace.</p>
         {canReadConnectors?<label>Saved connection
           <select value={selectedConnectorId} disabled={connectionsLoading||connectorBusy} onChange={event=>{setSelectedConnectorId(event.target.value);setConnectorPreview(null);setConnectorPreviewRevision('');setUploadMessage('');}} style={{display:'block',width:'100%',padding:9,marginTop:6}}>
@@ -665,7 +665,7 @@ export default function DashboardStudioPage() {
         })():null}
         </section>
         <details open={!selectedConnectorId&&!connections.length} style={{border:'1px solid #e1e7ee',borderRadius:8,padding:12,background:'#fff'}}>
-          <summary>Create a new connection</summary>
+          <summary>Add a new connection</summary>
           <p style={{margin:'8px 0 0',color:'#526779'}}>Use this when you have not connected this source to the workspace before.</p>
           <form onSubmit={event=>{event.preventDefault();void connectSource();}} style={{display:'grid',gap:10,marginTop:12}}>
             <label>Source
