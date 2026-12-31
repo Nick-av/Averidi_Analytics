@@ -6,6 +6,7 @@ import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fet
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
+import StudioHeaderActions from '../studio/StudioHeaderActions';
 import DashboardPreparationProgress from '../studio/DashboardPreparationProgress';
 import {OPERATIONS_FIELD_CONCEPTS,OPERATIONS_BASE_FIELD_CONCEPTS,OPERATIONS_METRICS} from '../../engines/operation/contracts';
 import {operationsMappingConfirmationSource,type OperationsConcept} from '../../engines/operation/interpret';
@@ -224,9 +225,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    preparation={{status:datasetInfo?'complete':'waiting',detail:datasetInfo?'Studio has finished preparing your data.':'Starts when your data is ready.'}}
    calculation={{status:busy?'active':analysis?.status==='READY'?'complete':analysis?'attention':confirmed?'active':'waiting',detail:busy?'Calculating your available results…':analysis?'Your results are ready.':confirmed?'Starting calculations…':'Starts when prepared data is ready.'}}}
    generation={{status:job?.result?.viewId?'complete':job?.status==='FAILED'||job?.status==='CANCELLED'?'attention':analysis?.status==='READY'?'active':'waiting',detail:job?.result?.viewId?'Your Operations dashboard is ready.':job?.status==='FAILED'||job?.status==='CANCELLED'?'Dashboard creation needs attention.':analysis?.status==='READY'?'Preparing your dashboard from the available results.':'Starts when supported metrics are calculated.'}}
-  /></>} actions={<>
-  
-<div className="av-setup-actions"><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={busy}>Choose a different objective</button></div></>}>
+  /></>} actions={<StudioHeaderActions dashboardHref={root} onExit={onExit} exitDisabled={busy}/>}>
   {autoStart&&handoffDatasetId&&handoffVersionId&&!confirmationLoading&&!busy&&!confirmed&&analysis?.status!=='READY'?<section className="av-card av-setup-panel" aria-label="Operations field interpretation">
    <h2>Operations field interpretation</h2>
    <p>Fields are interpreted automatically from prepared records. Review or correct only genuinely ambiguous column meanings.</p>
