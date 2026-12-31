@@ -240,7 +240,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
   /></>} actions={<StudioHeaderActions dashboardHref={root} onExit={onExit} exitDisabled={busy}/>}>
   <section className="av-card av-setup-panel" aria-live="polite" aria-label="Finance preparation status">
    <h2>{STUDIO_COPY.preparationTitle}</h2>
-   {!confirmationLoading&&!busy&&!confirmed&&analysis?.status!=='READY'?<p>Your data was added and prepared in Studio. Finance identifies supported measures directly from prepared data. Only ambiguous field meanings need review.</p>:null}
+   
    {!autoStart||!handoffDatasetId||!handoffVersionId?<p role="status">Go back to Studio to add and prepare your data before continuing.</p>:null}
    {!canAnalyze||!canCreate?<p role="alert">Your workspace role does not allow analysis or dashboard creation. Ask a workspace owner to grant the required access.</p>:null}
    {!busy&&message?<p role="status">{message}</p>:null}
