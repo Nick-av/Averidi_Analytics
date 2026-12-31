@@ -626,12 +626,11 @@ export default function DashboardStudioPage() {
     <section className="studio-section studio-section--spaced" aria-label="Choose dashboard type">
       <h2>{STUDIO_COPY.dashboardTitle}</h2>
       <div className="studio-objective-grid" role="group" aria-label="Choose a dashboard objective">
-        {OFFERED_TEMPLATES.map(template=><StudioObjectiveCard key={template.key} objective={template.key} title={template.name} selected={selectedTemplate===template.key} disabled={uploadBusy||!!processingUpload||!!processingConnector||connectorBusy} onSelect={()=>{setReadyUpload(null);setUploadDatasetId("");setUploadViewId("");registrationRequestId.current="";setUploadMode("REPLACE");setRecordIdentityField("");setSelectedTemplate(template.key);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');if(template.key==='SALES')url.searchParams.set('sales','1');else url.searchParams.set('auto',template.key);window.history.replaceState(null,'',url);}}/>)}
+        {OFFERED_TEMPLATES.map(template=><StudioObjectiveCard key={template.key} objective={template.key} title={template.name} selected={selectedTemplate===template.key} disabled={uploadBusy||!!processingUpload||!!processingConnector||connectorBusy} onSelect={()=>{setReadyUpload(null);setUploadDatasetId("");setUploadViewId("");registrationRequestId.current="";setUploadMode("REPLACE");setRecordIdentityField("");setSelectedTemplate(template.key);openSection('data');const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');if(template.key==='SALES')url.searchParams.set('sales','1');else url.searchParams.set('auto',template.key);window.history.replaceState(null,'',url);}}/>)}
       </div>
       {selectedTemplate?<p role="status">Selected: {DASHBOARD_TEMPLATES.find(t=>t.key===selectedTemplate)?.name}. Add your data below to continue.</p>:null}
     </section>
     </>:null}
-    {studioSection==='create'&&selectedTemplate?<p style={{marginTop:16}}><button type="button" className="studio-button-primary" onClick={()=>openSection('data')}>Continue to add data</button></p>:null}
     {studioSection==='data'&&selectedTemplate?<>
     <section id="workspace-data" className="studio-section" tabIndex={-1} aria-label="Workspace data">
       <div className="studio-entry-methods" role="group" aria-label="Choose how to add data">
