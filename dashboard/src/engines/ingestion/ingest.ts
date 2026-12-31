@@ -317,7 +317,7 @@ function prepare(matrix:unknown[][],preserveTextFields:readonly string[]|"ALL"=[
     // Source missingness excludes conversion failures; normalized missingness includes
     // both original blanks and nonblank values rejected by the inferred data type.
     const info:Record<string,unknown>={dataType:col.dataType,present,missing,missingRate:sourceValues.length?missing/sourceValues.length:0,normalizedPresent,normalizedMissing,normalizedMissingRate:values.length?normalizedMissing/values.length:0,unique,uniqueRate:normalizedPresent?unique/normalizedPresent:0,invalidConversionCount:invalid?.count??0,invalidConversionExamples:invalid?.examples??[],topValues:[...counts].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([value,count])=>({value,count}))};
-    if(col.dataType==="NUMBER"){const nums=present.map(Number).filter(Number.isFinite);info.min=nums.length?Math.min(...nums):null;info.max=nums.length?Math.max(...nums):null;info.median=quantile(nums,.5)}
+    if(col.dataType==="NUMBER"){const nums=normalizedPresentValues.filter((value):value is number=>typeof value==="number"&&Number.isFinite(value));info.min=nums.length?Math.min(...nums):null;info.max=nums.length?Math.max(...nums):null;info.median=quantile(nums,.5)}
     fields[col.name]=info;
   }
   const rawContentHash=createHash("sha256").update(JSON.stringify(rawRows)).digest("hex");
