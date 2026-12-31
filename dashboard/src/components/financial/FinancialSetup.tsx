@@ -238,7 +238,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
    calculation={{status:busy?'active':analysis?.status==='READY'?'complete':analysis?'attention':confirmed?'active':'waiting',detail:busy?'Calculating your available results…':analysis?'Your results are ready.':confirmed?'Starting calculations…':'Starts after automatic interpretation.'}}}
    generation={{status:job?.result?.viewId?'complete':job?.status==='FAILED'||job?.status==='CANCELLED'?'attention':analysis?.status==='READY'?'active':'waiting',detail:job?.result?.viewId?'Your Finance dashboard is ready.':job?.status==='FAILED'||job?.status==='CANCELLED'?'Dashboard creation needs attention.':analysis?.status==='READY'?'Preparing your dashboard from the available results.':'Starts after automatic interpretation.'}}
   /></>} actions={<StudioHeaderActions dashboardHref={root} onExit={onExit} exitDisabled={busy}/>}>
-  <section className="av-card av-setup-panel" aria-live="polite" aria-label="Finance preparation status">
+  <section className="av-card av-setup-panel" aria-live="polite" aria-label="Finance preparation status" aria-busy={busy||savingFields}>
    <h2>{STUDIO_COPY.preparationTitle}</h2>
    
    {!autoStart||!handoffDatasetId||!handoffVersionId?<p role="status">Go back to Studio to add and prepare your data before continuing.</p>:null}
