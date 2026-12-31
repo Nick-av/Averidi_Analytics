@@ -91,7 +91,7 @@ th,td { vertical-align:top; }
   text-decoration:none;
   transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease;
 }
-.studio-button-primary { background:var(--av-primary); border-color:var(--av-primary); color:#fff; }
+.studio-button-primary { min-height:44px; padding:10px 18px; background:var(--av-primary); border-color:var(--av-primary); color:#fff; font-weight:700; }
 .studio-button-primary:not(:disabled):hover { background:var(--av-primary-hover); border-color:var(--av-primary-hover); color:#fff; }
 .studio-button-secondary { background:#fff; border-color:var(--av-border); color:var(--av-ink); }
 .studio-button-secondary:not(:disabled):hover { background:#eaf3f9; border-color:#92b8d1; color:var(--av-ink); }
