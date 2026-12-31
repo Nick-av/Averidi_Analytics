@@ -51,7 +51,7 @@ export function validateFieldConfirmations(input: unknown, availableFields: read
   if(!parsed.success)return null;
   const names = new Set(availableFields);
   if(parsed.data.mappings.some(mapping=>!names.has(mapping.sourceField)))return null;
-  return {mappings:parsed.data.mappings};
+  return parsed.data;
 }
 
 // Shared version-bound transport envelope: dataset identity, row grain, timezone,
