@@ -622,7 +622,7 @@ export default function DashboardStudioPage() {
     {studioSection==='create'?<>
     <section className="studio-section studio-section--spaced" aria-label="Choose dashboard type">
       <h2>{STUDIO_COPY.dashboardTitle}</h2>
-      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:12}}>
+      <div className="studio-objective-grid">
         {OFFERED_TEMPLATES.map(template=><StudioObjectiveCard key={template.key} objective={template.key} title={template.name} selected={selectedTemplate===template.key} disabled={uploadBusy||!!processingUpload||!!processingConnector||connectorBusy} onSelect={()=>{setReadyUpload(null);setUploadDatasetId("");setUploadViewId("");registrationRequestId.current="";setUploadMode("REPLACE");setRecordIdentityField("");setSelectedTemplate(template.key);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');if(template.key==='SALES')url.searchParams.set('sales','1');else url.searchParams.set('auto',template.key);window.history.replaceState(null,'',url);}}/>)}
       </div>
       {selectedTemplate?<p role="status">Selected: {DASHBOARD_TEMPLATES.find(t=>t.key===selectedTemplate)?.name}. Add your data below to continue.</p>:null}
@@ -631,7 +631,7 @@ export default function DashboardStudioPage() {
     {studioSection==='create'&&selectedTemplate?<p style={{marginTop:16}}><button type="button" className="studio-button-primary" onClick={()=>openSection('data')}>Continue to add data</button></p>:null}
     {studioSection==='data'&&selectedTemplate?<>
     <section id="workspace-data" className="studio-section" tabIndex={-1} aria-label="Workspace data">
-      <div aria-label="Choose how to add data" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12,margin:'16px 0'}}>
+      <div className="studio-entry-methods" aria-label="Choose how to add data">
         <button type="button" aria-pressed={dataEntryMethod==='upload'} onClick={()=>setDataEntryMethod('upload')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='upload'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='upload'?'#eef5fc':'#fff',color:'inherit'}}><strong>Upload data</strong><span style={{display:'block',marginTop:6}}>Choose a CSV, JSON or Excel file from your device.</span></button>
         <button type="button" aria-pressed={dataEntryMethod==='connect'} onClick={()=>setDataEntryMethod('connect')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='connect'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='connect'?'#eef5fc':'#fff',color:'inherit'}}><strong>Connect a data source</strong><span style={{display:'block',marginTop:6}}>Import data from a supported external account, such as Google Sheets or Shopify.</span></button>
         <button type="button" aria-pressed={dataEntryMethod==='existing'} onClick={()=>setDataEntryMethod('existing')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='existing'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='existing'?'#eef5fc':'#fff',color:'inherit'}}><strong>Use existing data</strong><span style={{display:'block',marginTop:6}}>Choose data already prepared in this workspace.</span></button>
@@ -751,7 +751,7 @@ export default function DashboardStudioPage() {
         {!uploadDatasetId?<label>Name for this data
           <input required maxLength={120} value={uploadName} onChange={event=>setUploadName(event.target.value)} disabled={uploadBusy} placeholder="e.g. Monthly sales" style={{display:"block",width:"100%",padding:8}}/>
         </label>:null}
-        <section aria-label="Upload a file" style={{padding:16,border:"1px dashed #9aafc1",borderRadius:12,background:"#f7fafc",display:"grid",gap:10}}>
+        <section className="studio-upload-area" aria-label="Upload a file">
           <label style={{display:"grid",gap:5}}>
             <span style={{fontWeight:700,color:"#20394d"}}>Choose a file</span>
             <small style={{color:"#526779"}}>CSV, JSON or Excel (.xlsx). Studio will check and preview the file automatically.</small>
