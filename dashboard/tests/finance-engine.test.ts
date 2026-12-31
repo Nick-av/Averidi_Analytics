@@ -35,7 +35,7 @@ test('Finance engine blocks repeated document totals without a line-amount confi
  const confirmation=analysisConfirmationSchema.parse({confirmedMappings:[{sourceField:'invoice_id',canonicalConcept:'INVOICE'},{sourceField:'line_id',canonicalConcept:'LINE_ITEM'},{sourceField:'net_revenue',canonicalConcept:'REVENUE'},{sourceField:'cogs',canonicalConcept:'COST'}],metricRules:{versionId:'finance-v1',grain:'INVOICE_ITEM',currency:'USD',currencyMode:'SINGLE',revenueBasis:'NET',costBasis:'COGS',refundsIncluded:true,discountsIncluded:true,taxIncluded:false,shippingIncluded:false,cancellationTreatment:'ALREADY_EXCLUDED',returnTreatment:'ALREADY_NETTED',rowAmountsConfirmed:false}});
  const outcomes=calculateFinanceMetrics(prepared,'finance-v1',confirmation);
  assert.equal(outcomes.find(x=>x.key==='REVENUE')?.status,'NEEDS_CONFIRMATION');
- assert.match(outcomes.find(x=>x.key==='REVENUE')?.reason??'','line-level');
+ assert.match(outcomes.find(x=>x.key==='REVENUE')?.reason??'',/line-level/);
 });
 
 test('Finance field corrections are explicit, retained and carry correction evidence',()=>{
@@ -65,7 +65,7 @@ test('Finance does not replace missing adjustment amounts with zero',async()=>{
   {sourceField:'refund_amount',canonicalConcept:'REFUND'},{sourceField:'cogs',canonicalConcept:'COST'}],metricRules:{versionId:'finance-v1',grain:'ORDER',currency:'USD',currencyMode:'SINGLE',revenueBasis:'NET',costBasis:'COGS',refundsIncluded:false,discountsIncluded:true,taxIncluded:false,shippingIncluded:false,cancellationTreatment:'ALREADY_EXCLUDED',returnTreatment:'ALREADY_NETTED',rowAmountsConfirmed:true}});
  const revenue=calculateFinanceMetrics(prepared,'finance-v1',confirmation).find(x=>x.key==='REVENUE');
  assert.equal(revenue?.status,'NEEDS_CONFIRMATION');
- assert.match(revenue?.reason??'','nonnegative');
+ assert.match(revenue?.reason??'',/nonnegative/);
 });
 
 test('Finance blocks mixed source currencies against a single-currency confirmation',async()=>{
@@ -75,7 +75,7 @@ test('Finance blocks mixed source currencies against a single-currency confirmat
   {sourceField:'cogs',canonicalConcept:'COST'},{sourceField:'currency',canonicalConcept:'CURRENCY'}],metricRules:{versionId:'finance-v1',grain:'ORDER',currency:'USD',currencyMode:'SINGLE',revenueBasis:'NET',costBasis:'COGS',refundsIncluded:true,discountsIncluded:true,taxIncluded:false,shippingIncluded:false,cancellationTreatment:'ALREADY_EXCLUDED',returnTreatment:'ALREADY_NETTED',rowAmountsConfirmed:true}});
  const revenue=calculateFinanceMetrics(prepared,'finance-v1',confirmation).find(x=>x.key==='REVENUE');
  assert.equal(revenue?.status,'NEEDS_CONFIRMATION');
- assert.match(revenue?.reason??'','currencies');
+ assert.match(revenue?.reason??'',/currencies/);
 });
 test('Finance rejects incompatible confirmed sold and returned quantity units',async()=>{
  const prepared=await prepareDashboardFile({bytes:Buffer.from('order_id,revenue,cogs,quantity,returned\nA,100,40,5,1\n'),fileName:'finance-units.csv'});
@@ -85,7 +85,7 @@ test('Finance rejects incompatible confirmed sold and returned quantity units',a
   {sourceField:'returned',canonicalConcept:'RETURN_QUANTITY'}],metricRules:{versionId:'finance-v1',grain:'ORDER',currency:'USD',currencyMode:'SINGLE',revenueBasis:'NET',costBasis:'COGS',refundsIncluded:true,discountsIncluded:true,taxIncluded:false,shippingIncluded:false,cancellationTreatment:'ALREADY_EXCLUDED',returnTreatment:'ALREADY_NETTED',rowAmountsConfirmed:true,units:{quantity:{unit:'KG'},returned:{unit:'LITRE'}}}});
  const revenue=calculateFinanceMetrics(prepared,'finance-v1',confirmation).find(x=>x.key==='REVENUE');
  assert.equal(revenue?.status,'NEEDS_CONFIRMATION');
- assert.match(revenue?.reason??'','incompatible units');
+ assert.match(revenue?.reason??'',/incompatible units/);
 });
 
 test('Financial dashboard generation and widget analysis consume Finance-owned metric results',async()=>{
@@ -151,7 +151,7 @@ test('Finance blocks multiple confirmed adjustment fields instead of silently ch
   {sourceField:'cogs',canonicalConcept:'COST'}],metricRules:{versionId:'finance-v1',grain:'ORDER',currency:'USD',currencyMode:'SINGLE',revenueBasis:'NET',costBasis:'COGS',refundsIncluded:false,discountsIncluded:true,taxIncluded:false,shippingIncluded:false,cancellationTreatment:'ALREADY_EXCLUDED',returnTreatment:'ALREADY_NETTED',rowAmountsConfirmed:true}});
  const outcomes=calculateFinanceMetrics(prepared,'finance-v1',confirmation);
  assert.equal(outcomes.find(x=>x.key==='REVENUE')?.status,'NEEDS_CONFIRMATION');
- assert.match(outcomes.find(x=>x.key==='REVENUE')?.reason??'','More than one Finance field');
+ assert.match(outcomes.find(x=>x.key==='REVENUE')?.reason??'',/More than one Finance field/);
  assert.equal(outcomes.find(x=>x.key==='COST')?.value,40);
 });
 test('Finance configuration updates preserve other dashboard mappings and rules',()=>{
@@ -173,7 +173,7 @@ test('Finance GROSS basis never falls back to a NET revenue field',async()=>{
   {sourceField:'cogs',canonicalConcept:'COST'}],metricRules:{versionId:'finance-v1',grain:'ORDER',currency:'USD',currencyMode:'SINGLE',revenueBasis:'GROSS',costBasis:'COGS',refundsIncluded:true,discountsIncluded:true,taxIncluded:false,shippingIncluded:false,cancellationTreatment:'ALREADY_EXCLUDED',returnTreatment:'ALREADY_NETTED',rowAmountsConfirmed:true}});
  const revenue=calculateFinanceMetrics(prepared,'finance-v1',confirmation).find(x=>x.key==='REVENUE');
  assert.equal(revenue?.status,'NEEDS_CONFIRMATION');
- assert.match(revenue?.reason??'','gross revenue field');
+ assert.match(revenue?.reason??'',/gross revenue field/);
 });
 
 
