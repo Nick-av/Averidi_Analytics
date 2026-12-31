@@ -23,7 +23,7 @@ export async function processConnectorRefresh(job:DashboardProcessorJob,signal?:
  if(!initial)throw Error('CONNECTOR_DISCONNECTED');const custom=initial.provider==='CUSTOM_API'||marketingProvider(initial.provider);if(custom)assertCustomSourcesEnabled();else assertProviderConfigured(initial.provider as ConnectorProvider);
  if(initial.provider==='GOOGLE_SHEETS'){
   const queued=await dashboardDb.dashboardJob.findUnique({where:{id:job.id},select:{idempotencyKey:true}});
-  if(queued?.idempotencyKey.startsWith('schedule_')&&await suspendUnconfirmedGoogleSheetsRefreshSchedule(job.workspaceId,initial.id))return {skipped:true,reason:'FIRST_IMPORT_REQUIRES_CONFIRMATION'};
+  if(queued?.idempotencyKey?.startsWith('schedule_')&&await suspendUnconfirmedGoogleSheetsRefreshSchedule(job.workspaceId,initial.id))return {skipped:true,reason:'FIRST_IMPORT_REQUIRES_CONFIRMATION'};
  }
  await dashboardDb.$transaction(async tx=>{
   await assertWorkerLease(tx,job,signal);
