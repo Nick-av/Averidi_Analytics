@@ -578,7 +578,8 @@ export default function DashboardStudioPage() {
         handoffDatasetId={readyUpload.datasetId}
         handoffVersionId={readyUpload.versionId}
         autoStart
-        navigation={<StudioNavigation activeSection="data" onNavigate={section=>{if(section==='data')return;setReadyUpload(null);openSection(section);}} manageDataHref={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/data'}/>        onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('auto');window.history.replaceState(null,'',url);openSection('create');}}
+        navigation={<StudioNavigation activeSection="data" onNavigate={section=>{if(section==='data')return;setReadyUpload(null);openSection(section);}} manageDataHref={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/data'}/>
+        onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('auto');window.history.replaceState(null,'',url);openSection('create');}}
         onCreated={viewId=>{setReadyUpload(null);setDashboardReadyMessage('Marketing dashboard created.');setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
       />;
     }
@@ -588,7 +589,8 @@ export default function DashboardStudioPage() {
         handoffDatasetId={readyUpload.datasetId}
         handoffVersionId={readyUpload.versionId}
         autoStart
-        navigation={<StudioNavigation activeSection="data" onNavigate={section=>{if(section==='data')return;setReadyUpload(null);openSection(section);}} manageDataHref={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/data'}/>        onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('auto');window.history.replaceState(null,'',url);openSection('create');}}
+        navigation={<StudioNavigation activeSection="data" onNavigate={section=>{if(section==='data')return;setReadyUpload(null);openSection(section);}} manageDataHref={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/data'}/>
+        onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('auto');window.history.replaceState(null,'',url);openSection('create');}}
         onCreated={viewId=>{setReadyUpload(null);setDashboardReadyMessage('Finance dashboard created.');setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
       />;
     }
@@ -598,7 +600,8 @@ export default function DashboardStudioPage() {
         handoffDatasetId={readyUpload.datasetId}
         handoffVersionId={readyUpload.versionId}
         autoStart
-        navigation={<StudioNavigation activeSection="data" onNavigate={section=>{if(section==='data')return;setReadyUpload(null);openSection(section);}} manageDataHref={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/data'}/>        onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('auto');window.history.replaceState(null,'',url);openSection('create');}}
+        navigation={<StudioNavigation activeSection="data" onNavigate={section=>{if(section==='data')return;setReadyUpload(null);openSection(section);}} manageDataHref={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/data'}/>
+        onExit={()=>{setReadyUpload(null);setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('auto');window.history.replaceState(null,'',url);openSection('create');}}
         onCreated={viewId=>{setReadyUpload(null);setDashboardReadyMessage('Operations dashboard created.');setNewDashboardId(viewId);setSelected(viewId);openSection('view');setReloadKey(key=>key+1);}}
       />;
     }
