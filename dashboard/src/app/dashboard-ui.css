@@ -235,8 +235,7 @@ button.studio-button-danger:disabled { cursor:not-allowed; opacity:.56; }
  .studio-page .av-setup-actions { width:100%; justify-content:stretch; }
  .studio-page .studio-actions > *,
  .studio-page .av-setup-actions > * { flex:1 1 100%; }
- .studio-page .studio-section > .studio-button-primary,
- .studio-page form .studio-button-primary { width:100%; }
+ .studio-page .studio-button-primary { width:100%; }
  .studio-page .studio-preview table { min-width:520px; }
  .studio-page details > summary { padding:6px 0; }
 }
