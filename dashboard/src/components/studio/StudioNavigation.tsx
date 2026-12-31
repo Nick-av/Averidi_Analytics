@@ -9,9 +9,9 @@ type Props={
 };
 
 const sections:{id:StudioSection;label:string}[]=[
-  {id:'create',label:'Choose objective'},
-  {id:'data',label:'Add data'},
-  {id:'view',label:'View dashboard'},
+  {id:'create',label:'Objective'},
+  {id:'data',label:'Data'},
+  {id:'view',label:'Dashboard'},
 ];
 
 export default function StudioNavigation({activeSection,onNavigate,manageDataHref}:Props){
