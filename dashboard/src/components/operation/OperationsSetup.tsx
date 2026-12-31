@@ -217,6 +217,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
  ));
  return <DashboardSetupFrame title="Operations dashboard" description="Add your data in Studio. Operations interprets prepared records and calculates each supported measure independently." objective="Operations" journeyStage={job?.result?.viewId?'DASHBOARD_READY':busy||confirmed||analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} actions={<>
   <DashboardPreparationProgress
+   activity={confirmationLoading?'Interpreting':analysis?.status==='READY'?'Generating':busy?(job?.status==='QUEUED'?'Preparing':'Calculating'):undefined}
    upload={{status:'complete',detail:'Your data is ready.'}}
    validation={{status:autoStart&&handoffDatasetId&&handoffVersionId?'complete':'waiting',detail:autoStart&&handoffDatasetId&&handoffVersionId?'Your data has passed Studio checks.':'Waiting for data from Studio.'}}
    preparation={{status:datasetInfo?'complete':'waiting',detail:datasetInfo?'Studio has finished preparing your data.':'Starts when your data is ready.'}}
@@ -227,7 +228,6 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
   {autoStart&&handoffDatasetId&&handoffVersionId?<section className="av-card" aria-label="Operations field interpretation" style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Operations field interpretation</h2>
    <p>Fields are interpreted automatically from prepared records. Review or correct only genuinely ambiguous column meanings.</p>
-   {confirmationLoading?<p role="status">Loading prepared Operations data…</p>:null}
    {datasetInfo?<>
     {datasetInfo.operationsMappingsStale?<p role="status">Saved field mappings belong to a different data version. The current prepared records are interpreted again.</p>:null}
     <h3>Column meanings</h3>
@@ -244,7 +244,7 @@ export default function OperationsSetup({workspaceId,onExit,onCreated,handoffDat
    <p>Your data was added and prepared in Studio. Operations evaluates each supported measure from the records and available relationships.</p>
    {!autoStart||!handoffDatasetId||!handoffVersionId?<p role="status">Go back to Studio to add and prepare your data before continuing.</p>:null}
    {!canAnalyze||!canCreate?<p role="alert">Your workspace role does not allow analysis or dashboard creation. Ask a workspace owner to grant the required access.</p>:null}
-   {busy?<p role="status">{message||'Preparing Operations dashboard…'}</p>:message?<p role="status">{message}</p>:null}
+   {!busy&&message?<p role="status">{message}</p>:null}
    {analysis?<section aria-label="Your available Operations results"><h3>Your available Operations results</h3><p>{operationsReady?'Available Operations metrics are ready and can be included in your dashboard.':'No Operations metrics are ready yet. Each metric remains unavailable only when its own source evidence or required fields are missing.'}</p><ul>{OPERATIONS_METRICS.map(metric=>{const outcome=outcomes.find(item=>item.key===metric.key);return <li key={metric.key}><strong>{metric.label}:</strong> {outcome?.status==='READY'&&typeof outcome.value==='number'?outcome.value.toLocaleString():outcome?.reason??outcome?.status??'Not available for this current data'}</li>;})}</ul></section>:null}
    <details><summary>Operational calculation requirements</summary><ul>
     <li>Row grain is inferred only where prepared identifiers establish it; unknown grain does not disable unrelated measures.</li>
