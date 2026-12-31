@@ -3,7 +3,7 @@ import type {FinanceMetricRules} from './contracts';
 
 /** Build only the version-bound settings accepted by the Finance calculation contract. */
 export function financeAutomaticDefaults(
- interpretation:FinanceInterpretation,
+ _interpretation:FinanceInterpretation,
  versionId:string,
  previous:Record<string,unknown>|null|undefined={}
 ):Partial<FinanceMetricRules>{
