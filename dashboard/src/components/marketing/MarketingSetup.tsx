@@ -7,6 +7,7 @@ import {formatDashboardMetricValue} from '../../engines/metrics/format';
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
+import STUDIO_COPY from '../studio/studio-copy';
 import StudioHeaderActions from '../studio/StudioHeaderActions';
 import DashboardPreparationProgress from '../studio/DashboardPreparationProgress';
 import {MARKETING_AUTO_MAPPING_CONFIDENCE,MARKETING_FIELD_CONCEPTS,MARKETING_BASE_FIELD_CONCEPTS,MARKETING_METRICS} from '../../engines/marketing/contracts';
@@ -211,7 +212,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
  const marketingReady=ready.has('MARKETING_SPEND')&&ready.has('ATTRIBUTED_REVENUE')&&ready.has('MARKETING_ROI');
  const needsStudio=Boolean(message&&(/Return to Studio|review the current dataset/i.test(message)));
  const root='/dashboard/app/workspaces/'+encodeURIComponent(workspaceId);
- return <DashboardSetupFrame title="Marketing dashboard" description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':"Add your data in Studio. Marketing interprets the prepared source automatically and asks for review only when a field meaning is genuinely ambiguous."} objective="Marketing" journeyStage={confirmationLoading||busy||confirmed||analysis?.status==='READY'?undefined:job?.result?.viewId?'DASHBOARD_READY':analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} navigation={navigation} status={<><DashboardPreparationProgress
+ return <DashboardSetupFrame title={STUDIO_COPY.marketingTitle} description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':STUDIO_COPY.marketingDescription} objective="Marketing" journeyStage={confirmationLoading||busy||confirmed||analysis?.status==='READY'?undefined:job?.result?.viewId?'DASHBOARD_READY':analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} navigation={navigation} status={<><DashboardPreparationProgress
    activity={confirmationLoading?'Interpreting':analysis?.status==='READY'?'Generating':busy?(job?.status==='QUEUED'?'Preparing':'Calculating'):undefined}
    upload={{status:'complete',detail:'Your data is ready.'}}
    validation={{status:autoStart&&handoffDatasetId&&handoffVersionId?'complete':'waiting',detail:autoStart&&handoffDatasetId&&handoffVersionId?'Your data has passed Studio checks.':'Waiting for data from Studio.'}}
@@ -234,7 +235,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
    </>:null}
   </section>:null}
   <section className="av-card av-setup-panel" aria-live="polite" aria-label="Marketing preparation status">
-   <h2>Your Marketing dashboard</h2>
+   <h2>{STUDIO_COPY.preparationTitle}</h2>
    <p>Your data was added and prepared in Studio. Marketing calculates each supported measure from source evidence and asks for correction only when a field meaning is ambiguous.</p>
    {!autoStart||!handoffDatasetId||!handoffVersionId?<p role="status">Go back to Studio to add and prepare your data before continuing.</p>:null}
    {!canAnalyze||!canCreate?<p role="alert">Your workspace role does not allow analysis or dashboard creation. Ask a workspace owner to grant the required access.</p>:null}
