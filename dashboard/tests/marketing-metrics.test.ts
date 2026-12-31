@@ -68,7 +68,7 @@ test("unanswered CAC acquisition confirmation remains optional and CAC stays unc
  const result=await run(c,data);
  const cac=result.outcomes.find(metric=>metric.key==="MARKETING_CAC");
  assert.equal(cac?.status,"NEEDS_CONFIRMATION");
- assert.match(cac?.reason??"","unique NEW customers");
+ assert.match(cac?.reason??"",/unique NEW customers/);
  assert.equal(recommendDashboardTemplates(result.outcomes).find(template=>template.key==="MARKETING")?.available,true);
 });
 
