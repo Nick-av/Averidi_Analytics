@@ -691,9 +691,9 @@ export default function DashboardStudioPage() {
           <DashboardDataPreview columns={connectorPreview.columns} rows={connectorPreview.preview} maxColumns={10} maxRows={5} ariaLabel="Connected source preview table" formatCell={(value,column)=>previewCell(value,column.dataType??'')}/>
           {connectorPreview.profile?.uncertainDateFields?.length||connectorPreview.profile?.qualityIssues?.length||connectorPreview.profile?.fields&&Object.entries(connectorPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<section aria-label="Data items to review" role="note" className="studio-review-notice">
             <strong>Items to review</strong>
-            {connectorPreview.profile?.uncertainDateFields?.length?<p style={{margin:0}}>Date format needs checking in: {connectorPreview.profile.uncertainDateFields.join(", ")}. Original values have been kept as text.</p>:null}
-            {connectorPreview.profile?.qualityIssues?.length?<p style={{margin:0}}>Some values may need attention across {connectorPreview.profile.qualityIssues.length} columns. Original values are preserved.</p>:null}
-            {connectorPreview.profile?.fields&&Object.entries(connectorPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<p style={{margin:0}}>Some columns contain empty or missing values; dashboard setup will take these into account.</p>:null}
+            {connectorPreview.profile?.uncertainDateFields?.length?<p>Date format needs checking in: {connectorPreview.profile.uncertainDateFields.join(", ")}. Original values have been kept as text.</p>:null}
+            {connectorPreview.profile?.qualityIssues?.length?<p>Some values may need attention across {connectorPreview.profile.qualityIssues.length} columns. Original values are preserved.</p>:null}
+            {connectorPreview.profile?.fields&&Object.entries(connectorPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<p>Some columns contain empty or missing values; dashboard setup will take these into account.</p>:null}
           </section>:null}
           <details><summary>More about these data checks</summary>
             {connectorPreview.profile?.duplicateResolution?<p role="status">Possible duplicates: {connectorPreview.profile.duplicateResolution.removed} removed, {connectorPreview.profile.duplicateResolution.retained} retained, {connectorPreview.profile.duplicateResolution.unresolved} need review.</p>:null}
@@ -790,9 +790,9 @@ export default function DashboardStudioPage() {
           <DashboardDataPreview columns={uploadPreview.columns} rows={uploadPreview.preview} maxColumns={10} maxRows={5} ariaLabel="File preview table" formatCell={(value,column)=>previewCell(value,column.dataType??"")}/>
           {uploadPreview.profile?.uncertainDateFields?.length||uploadPreview.profile?.qualityIssues?.length||uploadPreview.profile?.fields&&Object.entries(uploadPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<section aria-label="Data items to review" role="note" className="studio-review-notice">
             <strong>Items to review</strong>
-            {uploadPreview.profile?.uncertainDateFields?.length?<p style={{margin:0}}>Date format needs checking in: {uploadPreview.profile.uncertainDateFields.join(", ")}. Original values have been kept as text.</p>:null}
-            {uploadPreview.profile?.qualityIssues?.length?<p style={{margin:0}}>Some values may need attention across {uploadPreview.profile.qualityIssues.length} columns. Original values are preserved.</p>:null}
-            {uploadPreview.profile?.fields&&Object.entries(uploadPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<p style={{margin:0}}>Some columns contain empty or missing values; dashboard setup will take these into account.</p>:null}
+            {uploadPreview.profile?.uncertainDateFields?.length?<p>Date format needs checking in: {uploadPreview.profile.uncertainDateFields.join(", ")}. Original values have been kept as text.</p>:null}
+            {uploadPreview.profile?.qualityIssues?.length?<p>Some values may need attention across {uploadPreview.profile.qualityIssues.length} columns. Original values are preserved.</p>:null}
+            {uploadPreview.profile?.fields&&Object.entries(uploadPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<p>Some columns contain empty or missing values; dashboard setup will take these into account.</p>:null}
           </section>:null}
           <details><summary>More about these data checks</summary>
           {uploadPreview.profile?.duplicateResolution?<p role="status">Possible duplicates: {uploadPreview.profile.duplicateResolution.removed} removed, {uploadPreview.profile.duplicateResolution.retained} retained, {uploadPreview.profile.duplicateResolution.unresolved} need review.</p>:null}
