@@ -610,9 +610,9 @@ export default function DashboardStudioPage() {
 
   return <DashboardSetupFrame title={!showSetup&&view?(dashboardMode==='edit'?'Edit dashboard':'View dashboard'):STUDIO_COPY.studioTitle} description={studioSection==='data'?'':processingUpload||processingConnector?'':!showSetup&&view?(dashboardMode==='edit'?'Customize the dashboard name, widgets and layout. Save your changes when finished.':'Explore your dashboard insights, filters and drilldowns. Switch to Edit mode to customize it.'):studioSection==='create'?'':STUDIO_COPY.dataDescription} navigation={<StudioNavigation activeSection={studioSection} onNavigate={navigateStudioSection} manageDataHref={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/data'}/>} actions={!showSetup&&view?<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',width:'100%'}}>
     <span role="status" aria-live="polite">{saving?'Saving changes…':message||((dirtyIds.includes(view.id)||layoutDirty)?'Unsaved changes':dashboardMode==='edit'?'Edit mode':'View mode')}</span>
-    <button type="button" aria-pressed={dashboardMode==='view'} onClick={()=>switchDashboardMode('view')}>View mode</button>
-    <button type="button" aria-pressed={dashboardMode==='edit'} disabled={!canManageDashboard||view.canEdit===false} onClick={()=>switchDashboardMode('edit')}>Edit dashboard</button>
-    {dashboardMode==='edit'?<button type="button" disabled={!canManageDashboard||view.canEdit===false||saving||loading||loadError||(!dirtyIds.includes(view.id)&&!layoutDirty)} onClick={()=>void saveChanges()}>{saving?'Saving…':'Save changes'}</button>:null}
+    <button className="studio-button-secondary" type="button" aria-pressed={dashboardMode==='view'} onClick={()=>switchDashboardMode('view')}>View mode</button>
+    <button className="studio-button-secondary" type="button" aria-pressed={dashboardMode==='edit'} disabled={!canManageDashboard||view.canEdit===false} onClick={()=>switchDashboardMode('edit')}>Edit dashboard</button>
+    {dashboardMode==='edit'?<button className="studio-button-primary" type="button" disabled={!canManageDashboard||view.canEdit===false||saving||loading||loadError||(!dirtyIds.includes(view.id)&&!layoutDirty)} onClick={()=>void saveChanges()}>{saving?'Saving…':'Save changes'}</button>:null}
   </div>:null}>
     {uploadBusy||processingUpload||connectorBusy||processingConnector?<section aria-label="Data transfer and preparation status" aria-live="polite" style={{marginTop:16}}>
       <DashboardPreparationProgress activity={connectorBusy||processingConnector?'Importing':uploadBusy&&uploadStage==='TRANSFERRING'?'Uploading':uploadBusy?'Preparing':'Processing'}/>
@@ -628,7 +628,7 @@ export default function DashboardStudioPage() {
       {selectedTemplate?<p role="status">Selected: {DASHBOARD_TEMPLATES.find(t=>t.key===selectedTemplate)?.name}. Add your data below to continue.</p>:null}
     </section>
     </>:null}
-    {studioSection==='create'&&selectedTemplate?<p style={{marginTop:16}}><button type="button" className="av-button-primary" onClick={()=>openSection('data')}>Continue to add data</button></p>:null}
+    {studioSection==='create'&&selectedTemplate?<p style={{marginTop:16}}><button type="button" className="studio-button-primary" onClick={()=>openSection('data')}>Continue to add data</button></p>:null}
     {studioSection==='data'&&selectedTemplate?<>
     <section id="workspace-data" tabIndex={-1} aria-label="Workspace data" style={{margin:"20px 0",padding:16,border:"1px solid #ccd4de",borderRadius:10}}>
       <div aria-label="Choose how to add data" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12,margin:'16px 0'}}>
@@ -654,7 +654,7 @@ export default function DashboardStudioPage() {
           const current=connections.find(item=>item.id===selectedConnectorId);
           return current?<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
             <span>{current.source.name} · {current.source.status==='EXPIRED'?'Reconnect required':current.enabled?'Connected':'Not connected'}</span>
-            {!current.enabled||current.source.status==='EXPIRED'||current.source.status==='DISCONNECTED'?<button type="button" disabled={!canManageConnectors||connectorBusy} onClick={()=>void authorizeExistingConnector(current.id)}>Connect or reconnect</button>:<button type="button" disabled={!canManageConnectors||connectorPreviewBusy||connectorBusy||!current.enabled} onClick={()=>void previewConnectorData(current.id)}>{connectorPreviewBusy?'Checking…':'Preview source data'}</button>}
+            {!current.enabled||current.source.status==='EXPIRED'||current.source.status==='DISCONNECTED'?<button className="studio-button-secondary" type="button" disabled={!canManageConnectors||connectorBusy} onClick={()=>void authorizeExistingConnector(current.id)}>Connect or reconnect</button>:<button className="studio-button-secondary" type="button" disabled={!canManageConnectors||connectorPreviewBusy||connectorBusy||!current.enabled} onClick={()=>void previewConnectorData(current.id)}>{connectorPreviewBusy?'Checking…':'Preview source data'}</button>}
           </div>:<p role="status">Loading the selected connection…</p>;
         })():null}
         </section>
@@ -680,7 +680,7 @@ export default function DashboardStudioPage() {
             </>:<label>Shopify store
               <input required value={shopifyStore} disabled={!canManageConnectors||connectorBusy} onChange={event=>setShopifyStore(event.target.value)} placeholder="your-store.myshopify.com" style={{display:'block',padding:9,width:'100%',marginTop:5}}/>
             </label>}
-            <button type="submit" className="av-button-primary" disabled={!canManageConnectors||connectorBusy||!selectedTemplate||connectorProvider==='GOOGLE_SHEETS'&&!spreadsheetInput.trim()||connectorProvider==='SHOPIFY'&&!shopifyStore.trim()}>{connectorBusy?'Opening secure connection…':'Connect and authorize'}</button>
+            <button type="submit" className="studio-button-secondary" disabled={!canManageConnectors||connectorBusy||!selectedTemplate||connectorProvider==='GOOGLE_SHEETS'&&!spreadsheetInput.trim()||connectorProvider==='SHOPIFY'&&!shopifyStore.trim()}>{connectorBusy?'Opening secure connection…':'Connect and authorize'}</button>
           </form>
         </details>
         {connectorPreview?<section aria-label="Connected source preview" style={{borderTop:'1px solid #e1e7ee',paddingTop:12,display:'grid',gap:10}}>
@@ -701,11 +701,11 @@ export default function DashboardStudioPage() {
           </details>
           <h4 style={{margin:0}}>Import from this source</h4>
           <p style={{margin:0}}>Nothing is imported until you confirm. Your existing verified data stays available until the new import is prepared successfully.</p>
-          <button type="button" className="av-button-primary" disabled={!canManageConnectors||connectorBusy||connectorPreviewBusy||!!processingConnector||!!processingUpload} onClick={()=>void confirmConnectorImport()}>{connectorBusy?'Starting import…':'Confirm and import'}</button>
+          <button type="button" className="studio-button-primary" disabled={!canManageConnectors||connectorBusy||connectorPreviewBusy||!!processingConnector||!!processingUpload} onClick={()=>void confirmConnectorImport()}>{connectorBusy?'Starting import…':'Confirm and import'}</button>
         </section>:null}
         {connectorPreviewBusy?<p role="status" aria-live="polite">Retrieving and previewing source data…</p>:null}
         {!processingConnector&&uploadMessage?<p role="status" aria-live="polite">{uploadMessage}</p>:null}
-        <p><a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/connectors"}>Manage connections and refresh settings</a></p>
+        <p><a className="studio-button-tertiary" href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/connectors"}>Manage connections and refresh settings</a></p>
       </section>:null}
       {dataEntryMethod==='upload'?<>
       {!canUpload?<p role="status">Your workspace role does not allow uploads. Ask a workspace owner or an editor with data access to upload this file.</p>:null}
@@ -779,7 +779,7 @@ export default function DashboardStudioPage() {
         </>:null}
         </details>:null}
         <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
-          <button type="button" onClick={previewUpload} disabled={!canUpload||!uploadFile||previewBusy||uploadBusy}>{previewBusy?"Checking…":"Refresh preview"}</button>
+          <button className="studio-button-secondary" type="button" onClick={previewUpload} disabled={!canUpload||!uploadFile||previewBusy||uploadBusy}>{previewBusy?"Checking…":"Refresh preview"}</button>
         </div>
         </fieldset>
         {uploadPreview?<section aria-label="File preview">
@@ -808,43 +808,43 @@ export default function DashboardStudioPage() {
           {uploadDatasetId?<div style={{marginTop:14,display:"grid",gap:8}}>
             <h3 style={{margin:0}}>3. Confirm existing-data update</h3>
             <p style={{margin:0}}>Review the update details above. Your existing data will remain active until the new version is prepared successfully.</p>
-            <button type="submit" className="av-button-primary" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>{uploadBusy?"Uploading…":processingUpload?"Preparing data…":uploadStage==="FAILED"?"Retry update":"Confirm and upload update"}</button>
-          </div>:uploadStage==="FAILED"?<div style={{marginTop:14,display:"grid",gap:8}}><p role="status">Your file is still selected. Retry when you are ready.</p><button type="submit" className="av-button-primary" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>Retry upload</button></div>:<p role="status" aria-live="polite" style={{marginTop:14}}>Your new data will be added automatically when the preview and data checks are complete.</p>}
+            <button type="submit" className="studio-button-primary" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>{uploadBusy?"Uploading…":processingUpload?"Preparing data…":uploadStage==="FAILED"?"Retry update":"Confirm and upload update"}</button>
+          </div>:uploadStage==="FAILED"?<div style={{marginTop:14,display:"grid",gap:8}}><p role="status">Your file is still selected. Retry when you are ready.</p><button type="submit" className="studio-button-secondary" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>Retry upload</button></div>:<p role="status" aria-live="polite" style={{marginTop:14}}>Your new data will be added automatically when the preview and data checks are complete.</p>}
         </section>:null}
         {uploadStage!=="IDLE"&&!uploadBusy&&!processingUpload&&!processingConnector?<p role="status" aria-live="polite">Upload status: {uploadStage==="REGISTERING"?"Preparing data":uploadStage==="TRANSFERRING"?"Sending file":uploadStage==="QUEUED"?"Received; preparation is starting":"Upload didn’t finish; your file is still selected so you can try again"}</p>:null}
         {uploadMessage&&!processingUpload&&!processingConnector?<p role="status">{uploadMessage}</p>:null}
       </form>
       </>:null}
-      <p style={{marginTop:16}}><a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/data"}>Manage your data, view versions or restore an earlier version</a></p>
+      <p style={{marginTop:16}}><a className="studio-button-tertiary" href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/data"}>Manage your data, view versions or restore an earlier version</a></p>
       {dataEntryMethod==='existing'?<section aria-label="Use existing data" style={{marginTop:16,padding:16,border:"1px solid #ccd4de",borderRadius:10}}>
         <h3 style={{margin:0}}>Reuse ready-to-use data</h3>
         <p>Select an already prepared dataset to start this dashboard without uploading a file or changing the dataset.</p>
         {datasetsLoading?<p role="status">Loading ready-to-use data…</p>:null}
-        {datasetError?<div role="alert"><p>{datasetError} Previously loaded data has not been deleted.</p><button type="button" onClick={()=>setDatasetPoll(value=>value+1)} disabled={datasetsLoading}>Retry loading data</button></div>:null}
+        {datasetError?<div role="alert"><p>{datasetError} Previously loaded data has not been deleted.</p><button className="studio-button-secondary" type="button" onClick={()=>setDatasetPoll(value=>value+1)} disabled={datasetsLoading}>Retry loading data</button></div>:null}
         {!datasetsLoading&&!datasetError&&datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<>
           <label>Ready-to-use data
             <select aria-label="Ready-to-use data for the selected dashboard" value={selectedDataset} onChange={event=>setSelectedDataset(event.target.value)} style={{display:"block",padding:10,margin:"8px 0 12px",maxWidth:"100%"}}>
               {datasets.filter(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate)).map(dataset=><option key={dataset.id} value={dataset.id}>{dataset.name}</option>)}
             </select>
           </label>
-          <button type="button" className="av-button-primary" disabled={!canAnalyze||!datasetForReview||datasetForReview.status!=="READY"||!!datasetForReview.dashboardType&&datasetForReview.dashboardType!==selectedTemplate||!datasetForReview.latestVersionId||!!processingUpload||uploadBusy} onClick={()=>{if(datasetForReview?.status==="READY"&&(!datasetForReview.dashboardType||datasetForReview.dashboardType===selectedTemplate)&&datasetForReview.latestVersionId){setReadyUpload({datasetId:datasetForReview.id,versionId:datasetForReview.latestVersionId});setUploadMessage("Opening your selected dashboard with ready-to-use data…");}}}>Continue with this data</button>
+          <button type="button" className="studio-button-primary" disabled={!canAnalyze||!datasetForReview||datasetForReview.status!=="READY"||!!datasetForReview.dashboardType&&datasetForReview.dashboardType!==selectedTemplate||!datasetForReview.latestVersionId||!!processingUpload||uploadBusy} onClick={()=>{if(datasetForReview?.status==="READY"&&(!datasetForReview.dashboardType||datasetForReview.dashboardType===selectedTemplate)&&datasetForReview.latestVersionId){setReadyUpload({datasetId:datasetForReview.id,versionId:datasetForReview.latestVersionId});setUploadMessage("Opening your selected dashboard with ready-to-use data…");}}}>Continue with this data</button>
         </>:null}
         {!datasetsLoading&&!datasetError&&!datasets.some(dataset=>dataset.status==="READY"&&(!dataset.dashboardType||dataset.dashboardType===selectedTemplate))?<p>No ready-to-use data is available for this dashboard yet.</p>:null}
       </section>:null}
 
-    </>:<div role="status" style={{display:'grid',gap:8}}><p>Choose a business objective in the Create section before adding data.</p><button type="button" onClick={()=>openSection('create')}>Choose objective</button></div>}
+    </>:<div role="status" style={{display:'grid',gap:8}}><p>Choose a business objective in the Create section before adding data.</p><button className="studio-button-tertiary" type="button" onClick={()=>openSection('create')}>Choose objective</button></div>}
     </section>:null}
     {!showSetup&&loading?<section className="av-card" role="status" aria-live="polite"><h2>Opening your dashboard</h2><p>We’re loading its saved metrics and layout.</p></section>:null}
     {!showSetup&&dashboardReadyMessage&&!loading&&!loadError?<p role="status" aria-live="polite" style={{padding:12,background:"#eaf5f0",borderRadius:10}}>{dashboardReadyMessage}</p>:null}
-    {message?<div role="status" aria-live="polite"><p>{message}</p>{message!=="Changes saved."&&message!=="Unsaved changes discarded."?<button type="button" disabled={saving} onClick={reloadDashboards}>Reload dashboards</button>:null}</div>:null}
+    {message?<div role="status" aria-live="polite"><p>{message}</p>{message!=="Changes saved."&&message!=="Unsaved changes discarded."?<button className="studio-button-secondary" type="button" disabled={saving} onClick={reloadDashboards}>Reload dashboards</button>:null}</div>:null}
     {view&&dashboardMode==='edit'&&(dirtyIds.includes(view.id)||layoutDirty)?<p role="status" aria-live="polite">Unsaved changes to this dashboard. Save changes before leaving Edit mode.</p>:null}
-    {!loading&&!loadError&&views.length===0&&!showSetup?<section className="av-card"><h2>No dashboards yet</h2><p>Create your first dashboard to see your business results here.</p><button type="button" onClick={()=>openSection('create')}>Create my first dashboard</button></section>:null}
+    {!loading&&!loadError&&views.length===0&&!showSetup?<section className="av-card"><h2>No dashboards yet</h2><p>Create your first dashboard to see your business results here.</p><button className="studio-button-primary" type="button" onClick={()=>openSection('create')}>Create my first dashboard</button></section>:null}
     {!showSetup&&views.length>0?<label>Dashboard
       <select value={selected??""} disabled={saving||loading||loadError} onChange={e=>selectDashboard(e.target.value)} style={{display:"block",padding:10,margin:"8px 0 20px"}}>
         {views.map(x=><option value={x.id} key={x.id}>{x.name}</option>)}
       </select>
     </label>:null}
-    {!showSetup&&view&&!loadError?<section id="finished-dashboard" tabIndex={-1} aria-label="Your finished dashboard"><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}><h2>{view.definition.name}</h2><a href={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/views/'+encodeURIComponent(view.id)} style={{fontWeight:700,color:'#1675ef'}}>Open finished dashboard</a></div><DashboardCanvas readOnly={view.canEdit===false} editMode={dashboardMode==='edit'} layoutResetKey={layoutResetKey} onLayoutDirtyChange={updateLayoutDirty} onLayoutSaveReady={registerLayoutSave} key={view.id} workspaceId={workspaceId} viewId={view.id} updatedAt={view.updatedAt} reloadKey={reloadKey} sourceVersionId={datasets.find(d=>d.id===view.datasetId)?.latestVersionId??null} definition={view.definition} onRefreshed={updatedAt=>{if(updatedAt){const next=latestViews.current.map(row=>row.id===view.id?{...row,updatedAt}:row);latestViews.current=next;setViews(next);}setReloadKey(k=>k+1);}} onDefinitionChange={definition=>{markDirty();setViews(rows=>rows.map(row=>row.id===view.id?{...row,definition}:row));}}/></section>:null}
+    {!showSetup&&view&&!loadError?<section id="finished-dashboard" tabIndex={-1} aria-label="Your finished dashboard"><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}><h2>{view.definition.name}</h2><a className="studio-button-primary" href={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/views/'+encodeURIComponent(view.id)} style={{fontWeight:700,color:'#1675ef'}}>Open finished dashboard</a></div><DashboardCanvas readOnly={view.canEdit===false} editMode={dashboardMode==='edit'} layoutResetKey={layoutResetKey} onLayoutDirtyChange={updateLayoutDirty} onLayoutSaveReady={registerLayoutSave} key={view.id} workspaceId={workspaceId} viewId={view.id} updatedAt={view.updatedAt} reloadKey={reloadKey} sourceVersionId={datasets.find(d=>d.id===view.datasetId)?.latestVersionId??null} definition={view.definition} onRefreshed={updatedAt=>{if(updatedAt){const next=latestViews.current.map(row=>row.id===view.id?{...row,updatedAt}:row);latestViews.current=next;setViews(next);}setReloadKey(k=>k+1);}} onDefinitionChange={definition=>{markDirty();setViews(rows=>rows.map(row=>row.id===view.id?{...row,definition}:row));}}/></section>:null}
     {!showSetup&&view&&!loadError&&dashboardMode==='edit'?<section aria-label="Dashboard editor" style={{marginTop:22,padding:16,border:"1px solid var(--av-border,#ccd9e5)",borderRadius:12,background:"#fff"}}>
       <label>Dashboard name
         <input value={view.definition.name} maxLength={120} disabled={saving||!canManageDashboard||view.canEdit===false} onChange={e=>updateName(e.target.value)} style={{display:"block",padding:10,minWidth:280,margin:"8px 0 24px"}}/>
@@ -855,7 +855,7 @@ export default function DashboardStudioPage() {
         {[...view.definition.widgets].sort((a,b)=>a.order-b.order).map(widget=><li key={widget.id} style={{border:"1px solid #ccd4de",borderRadius:10,padding:18}}>
           <label>Widget title <input style={{display:"block",width:"100%",margin:"8px 0"}} maxLength={80} disabled={saving||!canManageDashboard||view.canEdit===false} value={widget.title} onChange={e=>renameWidget(widget.id,e.target.value)}/></label><p>{widget.metricKey} · {widget.kind}</p>
           <label><input type="checkbox" checked={widget.visible} disabled={saving||!canManageDashboard||view.canEdit===false} onChange={()=>toggleWidget(widget.id)}/> Visible</label>
-          <div style={{display:"flex",gap:8,marginTop:12}}><button type="button" aria-label={`Move ${widget.title} up`} disabled={saving||!canManageDashboard||view.canEdit===false||widget.order===0} onClick={()=>moveWidget(widget.id,-1)}>Up</button><button type="button" aria-label={`Move ${widget.title} down`} disabled={saving||!canManageDashboard||view.canEdit===false||widget.order===view.definition.widgets.length-1} onClick={()=>moveWidget(widget.id,1)}>Down</button></div>
+          <div style={{display:"flex",gap:8,marginTop:12}}><button className="studio-button-tertiary" type="button" aria-label={`Move ${widget.title} up`} disabled={saving||!canManageDashboard||view.canEdit===false||widget.order===0} onClick={()=>moveWidget(widget.id,-1)}>Up</button><button className="studio-button-tertiary" type="button" aria-label={`Move ${widget.title} down`} disabled={saving||!canManageDashboard||view.canEdit===false||widget.order===view.definition.widgets.length-1} onClick={()=>moveWidget(widget.id,1)}>Down</button></div>
         </li>)}
       </ul></>}
     </section>:null}
