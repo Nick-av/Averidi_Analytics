@@ -236,7 +236,7 @@ export default function MarketingSetup({workspaceId,onExit,onCreated,handoffData
   </section>:null}
   <section className="av-card av-setup-panel" aria-live="polite" aria-label="Marketing preparation status">
    <h2>{STUDIO_COPY.preparationTitle}</h2>
-   <p>Your data was added and prepared in Studio. Marketing calculates each supported measure from source evidence and asks for correction only when a field meaning is ambiguous.</p>
+   
    {!autoStart||!handoffDatasetId||!handoffVersionId?<p role="status">Go back to Studio to add and prepare your data before continuing.</p>:null}
    {!canAnalyze||!canCreate?<p role="alert">Your workspace role does not allow analysis or dashboard creation. Ask a workspace owner to grant the required access.</p>:null}
    {!busy&&message?<p role="status">{message}</p>:null}
