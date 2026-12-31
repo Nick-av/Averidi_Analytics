@@ -26,28 +26,13 @@ export default function StudioObjectiveCard({objective,title,selected,disabled=f
     aria-pressed={selected}
     disabled={disabled}
     onClick={onSelect}
-    style={{
-      display:'flex',
-      alignItems:'center',
-      gap:14,
-      minHeight:88,
-      padding:'16px',
-      textAlign:'left',
-      border:selected?'2px solid #174f76':'1px solid #ccd4de',
-      borderRadius:10,
-      background:selected?'#eef5fc':'#fff',
-      color:'inherit',
-      cursor:disabled?'not-allowed':'pointer',
-      opacity:disabled?0.65:1,
-      font: 'inherit',
-    }}
   >
-    <span aria-hidden="true" style={{display:'grid',placeItems:'center',flex:'0 0 42px',width:42,height:42,borderRadius:10,background:selected?'#dcebf8':'#f0f4f7',color:'#174f76'}}>
+    <span aria-hidden="true" className="studio-objective-card__icon">
       <StudioIcon name={objectiveIcons[objective]}/>
     </span>
-    <span style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,flex:1,minWidth:0}}>
+    <span className="studio-objective-card__content">
       <strong>{title}</strong>
-      {selected?<span aria-hidden="true" style={{fontSize:12,color:'#174f76',fontWeight:700}}>Selected</span>:null}
+      {selected?<span aria-hidden="true" className="studio-objective-card__selected">Selected</span>:null}
     </span>
   </button>;
 }
