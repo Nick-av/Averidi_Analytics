@@ -6,6 +6,7 @@ import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fet
 import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
+import STUDIO_COPY from '../studio/studio-copy';
 import StudioHeaderActions from '../studio/StudioHeaderActions';
 import DashboardPreparationProgress from '../studio/DashboardPreparationProgress';
 import {financeAutomaticDefaults} from '../../engines/finance/smart-defaults';
@@ -229,7 +230,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
  const outcomes=analysis?.outcomes??[];
  const primaryReady=outcomes.some(item=>['RECORDED_REVENUE','REVENUE','GROSS_REVENUE','NET_REVENUE','DISCOUNTS','REFUNDS','RETURNS','TAX','SHIPPING','COST','TOTAL_COST','COGS','OPERATING_EXPENSES','OTHER_COST','PROFIT','GROSS_PROFIT','GROSS_MARGIN','OPERATING_PROFIT'].includes(item.key)&&item.status==='READY'&&typeof item.value==='number'&&Number.isFinite(item.value));
  const financeReady=primaryReady;
- return <DashboardSetupFrame title="Finance dashboard" description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':"Finance interprets prepared data automatically and reports each supported financial measure independently."} objective="Finance" journeyStage={confirmationLoading||busy||confirmed||analysis?.status==='READY'?undefined:job?.result?.viewId?'DASHBOARD_READY':analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} navigation={navigation} status={<><DashboardPreparationProgress
+ return <DashboardSetupFrame title={STUDIO_COPY.financeTitle} description={confirmationLoading||busy||confirmed||analysis?.status==='READY'?'':STUDIO_COPY.financeDescription} objective="Finance" journeyStage={confirmationLoading||busy||confirmed||analysis?.status==='READY'?undefined:job?.result?.viewId?'DASHBOARD_READY':analysis?'DASHBOARD_GENERATION':'DOMAIN_CONFIRMATION'} navigation={navigation} status={<><DashboardPreparationProgress
    activity={confirmationLoading?'Interpreting':analysis?.status==='READY'?'Generating':busy?(job?.status==='QUEUED'?'Preparing':'Calculating'):undefined}
    upload={{status:'complete',detail:'Your data is ready.'}}
    validation={{status:autoStart&&handoffDatasetId&&handoffVersionId?'complete':'waiting',detail:autoStart&&handoffDatasetId&&handoffVersionId?'Your data has passed Studio checks.':'Waiting for data from Studio.'}}
@@ -238,7 +239,7 @@ export default function FinancialSetup({workspaceId,onExit,onCreated,handoffData
    generation={{status:job?.result?.viewId?'complete':job?.status==='FAILED'||job?.status==='CANCELLED'?'attention':analysis?.status==='READY'?'active':'waiting',detail:job?.result?.viewId?'Your Finance dashboard is ready.':job?.status==='FAILED'||job?.status==='CANCELLED'?'Dashboard creation needs attention.':analysis?.status==='READY'?'Preparing your dashboard from the available results.':'Starts after automatic interpretation.'}}
   /></>} actions={<StudioHeaderActions dashboardHref={root} onExit={onExit} exitDisabled={busy}/>}>
   <section className="av-card av-setup-panel" aria-live="polite" aria-label="Finance preparation status">
-   <h2>Your Finance dashboard</h2>
+   <h2>{STUDIO_COPY.preparationTitle}</h2>
    {!confirmationLoading&&!busy&&!confirmed&&analysis?.status!=='READY'?<p>Your data was added and prepared in Studio. Finance identifies supported measures directly from prepared data. Only ambiguous field meanings need review.</p>:null}
    {!autoStart||!handoffDatasetId||!handoffVersionId?<p role="status">Go back to Studio to add and prepare your data before continuing.</p>:null}
    {!canAnalyze||!canCreate?<p role="alert">Your workspace role does not allow analysis or dashboard creation. Ask a workspace owner to grant the required access.</p>:null}
