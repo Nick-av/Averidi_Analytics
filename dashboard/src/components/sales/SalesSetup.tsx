@@ -7,6 +7,7 @@ import {savedSalesQuestions} from '../../engines/sales/questions';
 import {suggestSalesAnswers,type SalesAssumption} from '../../engines/sales/smart-defaults';
 import styles from './SalesSetup.module.css';
 import DashboardSetupFrame from '../studio/DashboardSetupFrame';
+import StudioHeaderActions from '../studio/StudioHeaderActions';
 import type {DashboardJourneyStage} from '../studio/dashboard-journey-contracts';
 import DashboardPreparationProgress from '../studio/DashboardPreparationProgress';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
@@ -103,7 +104,7 @@ export default function SalesSetup({workspaceId,onExit,onCreated,handoffDatasetI
    preparation={{status:stage==='calculating'?'active':stage==='results'?'complete':stage==='preparation-failed'?'attention':'waiting',detail:stage==='calculating'?'Sales preparation and metric calculation run together.':stage==='results'?'Sales data preparation completed.':'Starts after file processing.'}}
    calculation={{status:stage==='calculating'?'active':stage==='results'?'complete':stage==='preparation-failed'?'attention':'waiting',detail:stage==='calculating'?'Calculating supported Sales metrics as part of the same preparation request.':stage==='results'?'Supported Sales metrics have been calculated.':'Starts after data preparation.'}}
    generation={{status:viewId?'complete':stage==='results'&&requiredQuestions.length===0&&primaryReady&&result?.analysis.quality.status==='PASS'?'active':stage==='preparation-failed'?'attention':'waiting',detail:viewId?'Your Sales dashboard is ready.':stage==='results'&&requiredQuestions.length===0&&primaryReady?'Preparing your dashboard from the available results.':'Dashboard generation follows confirmed details and successful data checks.'}}
-  /></>} navigation={navigation} actions={<><a href={root}>My dashboards</a><button type="button" onClick={onExit} disabled={locked}>Choose a different objective</button></>}>
+  /></>} navigation={navigation} actions={<StudioHeaderActions dashboardHref={root} onExit={onExit} exitDisabled={locked}/>}>
   <datalist id="sales-date-locales">{['en-US','en-GB','fr-FR','de-DE','es-ES','pt-BR','it-IT','nl-NL','ar-EG','ja-JP','sw-KE'].map(locale=><option key={locale} value={locale}>{new Intl.DisplayNames(['en'],{type:'language'}).of(locale)}</option>)}</datalist><datalist id="sales-timezones">{Intl.supportedValuesOf('timeZone').map(zone=><option key={zone} value={zone}>{zone.replaceAll('_',' ')}</option>)}</datalist>  
   {error?<div role="alert" className="av-card"><p>{error}</p>{stage==='preparation-failed'?<><button disabled={busy||!canAnalyze} onClick={()=>{const retry=lastCalculation.current;if(retry)void calculate(retry.datasetId,retry.versionId,retry.answers,retry.previousAnalysisId);}}>Retry preparing this data</button><a href={root+'/studio?section=create&sales=1'}>Choose other data in Studio</a></>:null}</div>:null}
   {!canUpload||!canAnalyze?<p role="status">Uploading and preparing results requires data upload and analysis access. Ask your workspace owner if you need these permissions.</p>:null}
