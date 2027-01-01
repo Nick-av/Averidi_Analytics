@@ -23,12 +23,18 @@ try{
   preload=preview.preload;
   previewLoginUrl=preview.loginUrl;
   console.log('Codespaces preview login: '+previewLoginUrl);
- }else{
-  if(args.includes('--codespaces'))Object.assign(env,standaloneCodespacesSettings());
+ }else if(args.includes('--codespaces')){
+  Object.assign(env,standaloneCodespacesSettings());
   const email=await readDevelopmentEmail(root,env.DASHBOARD_PUBLIC_ORIGIN);
   if(!email.RESEND_API_KEY)throw Error('Run npm run dev:email:configure before starting standalone account development.');
   Object.assign(env,email);
   console.log('Standalone signup: '+env.DASHBOARD_PUBLIC_ORIGIN+'/dashboard/app/signup');
+ }else{
+  // Local account development uses the isolated dashboard_dev database and prints
+  // verification/reset links to this server terminal; no external email provider is needed.
+  env.DASHBOARD_RELEASE_MODE='GENERAL';
+  env.DASHBOARD_DEVELOPMENT_EMAIL_CONSOLE='true';
+  console.log('Local signup: '+env.DASHBOARD_PUBLIC_ORIGIN+'/dashboard/app/signup');
  }
  console.log('Starting independent Dashboard web and worker processes; migration-owner credentials are absent.');
  for(const args of [['node_modules/next/dist/bin/next','dev','--hostname',host,'--port','3000'],['--import','tsx','src/worker/service.ts']]){
