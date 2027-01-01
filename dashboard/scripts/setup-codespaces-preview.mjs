@@ -3,7 +3,7 @@ import {readFile,lstat} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {PrismaClient} from '@prisma/client';
-import {hashPassword} from '../src/server/local-credentials.ts';
+import {hashPassword} from '../src/server/password-hash.ts';
 import {privateDirectory,privateJson,readDevelopmentSettings,developmentRuntime} from './development/environment.mjs';
 import {standaloneCodespacesOrigin} from './development/standalone.mjs';
 
