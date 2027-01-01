@@ -17,6 +17,7 @@ test("every domain engine is prohibited from importing each peer domain engine",
 
 test("domain engines cannot bypass the boundary through the @ source alias", () => {
   const violation = domainEngineDependencyViolation("src/engines/finance/metrics.ts", "@/engines/marketing/metrics");
+  assert.ok(violation);
   assert.match(violation.detail, /finance engine imports marketing engine/);
 });
 
