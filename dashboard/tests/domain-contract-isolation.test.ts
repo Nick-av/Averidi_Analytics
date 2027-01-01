@@ -107,11 +107,13 @@ test("Marketing and Operations calculation contracts enforce version and policy 
  const context={versionId:"version-1"} as never;
  const prepared={columns:[],rows:[],rawRows:[],profile:{},preview:[],duplicateCount:0,contentHash:"empty"};
  const interpretation=prepareMarketingInterpretation(prepared,prepareMarketingAnalysisConfirmation({},"version-1"));
- const neutralPolicy={versionId:"version-1",timezone:"UTC"} as const;
- assert.throws(()=>calculateMarketingFromContract({versionId:"version-2",context,policy:{...neutralPolicy,versionId:"version-1"},interpretation}),/INVALID_MARKETING_CONTRACT/);
- assert.throws(()=>calculateOperationsFromContract({versionId:"version-2",context,policy:{...neutralPolicy,versionId:"version-1"}}),/INVALID_OPERATIONS_CONTRACT/);
- assert.throws(()=>calculateMarketingFromContract({versionId:"version-1",context,policy:{...neutralPolicy,marketingAttribution:"INVALID"} as never,interpretation}),/INVALID_MARKETING_CONTRACT/);
- assert.throws(()=>calculateOperationsFromContract({versionId:"version-1",context,policy:{...neutralPolicy,operationsPeriodConfirmed:"INVALID"} as never}),/INVALID_OPERATIONS_CONTRACT/);
+ const neutralPolicy={grain:"RECORD",timezone:"UTC",currency:null,currencyMode:"UNSPECIFIED"} as const;
+ const versionedMarketingPolicy={...neutralPolicy,versionId:"version-1"};
+ const versionedOperationsPolicy={...neutralPolicy,versionId:"version-1"};
+ assert.throws(()=>calculateMarketingFromContract({versionId:"version-2",context,policy:versionedMarketingPolicy,interpretation}),/INVALID_MARKETING_CONTRACT/);
+ assert.throws(()=>calculateOperationsFromContract({versionId:"version-2",context,policy:versionedOperationsPolicy}),/INVALID_OPERATIONS_CONTRACT/);
+ assert.throws(()=>calculateMarketingFromContract({versionId:"version-1",context,policy:{...versionedMarketingPolicy,marketingAttribution:"INVALID"} as never,interpretation}),/INVALID_MARKETING_CONTRACT/);
+ assert.throws(()=>calculateOperationsFromContract({versionId:"version-1",context,policy:{...versionedOperationsPolicy,operationsPeriodConfirmed:"INVALID"} as never}),/INVALID_OPERATIONS_CONTRACT/);
 });
 
 test("Marketing governance identity depends on Marketing policy, not Finance semantics",()=>{
