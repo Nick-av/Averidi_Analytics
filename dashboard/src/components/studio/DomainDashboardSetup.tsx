@@ -108,7 +108,7 @@ export default function DomainDashboardSetup({workspaceId,template,title,descrip
  },[api,autoStart,canAnalyze,canCreate,handoffDatasetId,handoffVersionId,template,title]);
 
  const outcomes=analysis?.outcomes??[];
- return <DashboardSetupFrame title={title} description={description} journeyStage="DASHBOARD_GENERATION" objective={title}>
+ return <DashboardSetupFrame title={title} description={description}>
   <section className="av-card" aria-live="polite" aria-label={title+' preparation status'} style={{padding:20,border:'1px solid #d6e1eb',borderRadius:12,marginTop:16}}>
    <h2>Preparing your {title.toLowerCase()}</h2>
    <p>Studio has handed off the prepared dataset version. This workflow uses that exact dataset and version; it does not upload or clean the file again.</p>
