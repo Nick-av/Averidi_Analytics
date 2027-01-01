@@ -122,7 +122,7 @@ test('Operations analysis scope returns Operations-owned metrics without other d
    versionId:'operations-v1',grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',
    revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,
    taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',
-   rowAmountsConfirmed:false,operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true,
+   rowAmountsConfirmed:false,
   },
  });
  const result=analyzeDashboardData(prepared,'operations-v1',confirmation,undefined,undefined,'OPERATIONS');
@@ -169,7 +169,7 @@ test('Unconfirmed supporting Operations metrics remain unavailable without block
    {sourceField:'defective_units',canonicalConcept:'OPERATIONS_ERRORS'},
    {sourceField:'inspected_units',canonicalConcept:'OPERATIONS_INSPECTED'},
   ],
-  metricRules:{versionId:'operations-optional-v1',grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',revenueBasis:'UNKNOWN',costBasis:'UNKNOWN',refundsIncluded:null,discountsIncluded:null,taxIncluded:null,shippingIncluded:null,cancellationTreatment:'UNKNOWN',returnTreatment:'UNKNOWN',rowAmountsConfirmed:false,operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true,operationsLaborPopulationConfirmed:true},
+  metricRules:{versionId:'operations-optional-v1',grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED',rowAmountsConfirmed:false},
  });
  const result=analyzeDashboardData(prepared,'operations-optional-v1',confirmation,undefined,undefined,'OPERATIONS');
  const byKey=new Map(result.outcomes.map(outcome=>[outcome.key,outcome]));
