@@ -120,7 +120,7 @@ export type FinanceInterpretation={
 export function interpretFinance(data:DashboardPreparedData,overrides:Record<string,FinanceFieldRole>={},overrideSources:Record<string,'AUTO'|'USER'>={}):FinanceInterpretation{
  let fields=identifyFinanceFields(data).map(field=>{
   const role=overrides[field.sourceField];
-  return role?{...field,role,confidence:1,confirmed:true,confirmationSource:overrideSources[field.sourceField]??'USER',ambiguous:false,evidence:['Explicit Finance field interpretation override.']}:{...field,confirmationSource:field.confirmed?'AUTO':undefined};
+  return role?{...field,role,confidence:1,confirmed:true,confirmationSource:overrideSources[field.sourceField]??('USER' as const),ambiguous:false,evidence:['Explicit Finance field interpretation override.']}:{...field,confirmationSource:field.confirmed?('AUTO' as const):undefined};
  });
  const roleGroups=new Map<FinanceFieldRole,FinanceFieldInterpretation[]>();
  for(const field of fields)if(field.role&&field.role!=='IGNORE')roleGroups.set(field.role,[...(roleGroups.get(field.role)??[]),field]);
@@ -168,7 +168,7 @@ export function interpretFinance(data:DashboardPreparedData,overrides:Record<str
  const dateField=dateFields.length===1?dateFields[0].sourceField:null;
  const dateCandidates=fields.filter(field=>(!field.role||field.role==='IGNORE')&&field.alternatives.includes('TIME')&&field.confidence>=0.68).map(field=>field.sourceField);
  const dateValues=dateField?data.rows.map(row=>{
-  const value=row[dateField];
+  const value:unknown=row[dateField];
   if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);
   if(typeof value!=='string')return null;
   const raw=value.trim();
