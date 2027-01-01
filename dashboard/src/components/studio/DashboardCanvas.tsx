@@ -54,9 +54,6 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
         startY: number;
     } | null>(null), resizeDragged = useRef(false);
     const dragOffset = useRef({ x: 0, y: 0 });
-    const effectivePages = data && layout.document ? normalizeLayout(layout.document.pages, data.widgets) : layout.document?.pages;
-    const activePage = effectivePages?.find(p => p.id === layout.selected);
-    const editingLayout = canEdit && layout.editing && !layout.loading && !layout.saving;
     useEffect(() => { layout.setEditing(editMode); }, [editMode]);
     useEffect(() => { onLayoutSaveReady?.(layout.save); return () => onLayoutSaveReady?.(null); }, [layout.save, onLayoutSaveReady]);
     const [dimensions, setDimensions] = useState<DashboardAnalysis['dimensions']>([]);
@@ -64,6 +61,9 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
     const salesQueryBeforeDrill = useRef<AnalysisQuery | null>(null);
     const [newMetric, setNewMetric] = useState(''), [newKind, setNewKind] = useState<DashboardWidgetKind>('KPI'), [newDimension, setNewDimension] = useState('');
     const [data, setData] = useState<DashboardViewData | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(false), [query, setQuery] = useState<AnalysisQuery>({ filters: [], compare: false });
+    const effectivePages = data && layout.document ? normalizeLayout(layout.document.pages, data.widgets) : layout.document?.pages;
+    const activePage = effectivePages?.find(p => p.id === layout.selected);
+    const editingLayout = canEdit && layout.editing && !layout.loading && !layout.saving;
     const salesData = data as SalesDashboardData | null;
     const [salesHighContrast,setSalesHighContrast]=useState(false);useEffect(()=>setSalesHighContrast(salesContrastPreference()),[]);
     const [salesBreakdowns,setSalesBreakdowns]=useState<import('../../engines/sales/hierarchy').SalesBreakdowns>({}),[salesDetails,setSalesDetails]=useState(false);
