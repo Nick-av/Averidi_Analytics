@@ -6,7 +6,18 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {standaloneCodespacesSettings} from '../scripts/development/standalone.mjs';
+import {developmentRuntime} from '../scripts/development/environment.mjs';
 const repo=fileURLToPath(new URL('../',import.meta.url));
+
+
+test('local development runtime uses the browser-facing HTTP origin on port 3000',()=>{
+ const env=developmentRuntime({
+  databaseUrl:'postgresql://dashboard_development_runtime:dev-password@127.0.0.1:5432/dashboard_dev?schema=public',
+  sessionSecret:'a'.repeat(96),
+  connectorKey:'b'.repeat(64)
+ },'/tmp/dashboard-development',{NODE_ENV:'development'});
+ assert.equal(env.DASHBOARD_PUBLIC_ORIGIN,'http://localhost:3000');
+});
 
 test('website-integrated Codespaces settings use the website origin while Dashboard stays upstream',()=>{
  const values=standaloneCodespacesSettings({CODESPACES:'true',CODESPACE_NAME:'onboarding-test-codespace',GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:'app.github.dev'});
