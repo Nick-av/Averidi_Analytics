@@ -9,6 +9,7 @@ import {salesMetricRulesSchema,salesMetricRulesToEngineSemantics} from '../src/e
 import {dashboardMetricGovernanceVersion} from '../src/engines/metrics/metric-governance';
 import {METRIC_DEFINITIONS} from '../src/engines/metrics/metric-engine';
 const detect=(rows:Parameters<typeof prepareDashboardRows>[0])=>understandPreparedDataset(prepareDashboardRows(rows));
+const salesSemantics=(rules:unknown)=>salesMetricRulesToEngineSemantics(salesMetricRulesSchema.parse(rules));
 const rules={versionId:'v1',grain:'ORDER',currency:'USD',currencyMode:'SINGLE',revenueBasis:'NET',costBasis:'COGS',refundsIncluded:true,discountsIncluded:true,taxIncluded:false,shippingIncluded:false,cancellationTreatment:'ALREADY_EXCLUDED',returnTreatment:'ALREADY_NETTED',timezone:'America/New_York'};
 function analyze(rows:Parameters<typeof prepareDashboardRows>[0],grain:string,mappings:[string,string][],extra={}){
  const confirmation=analysisConfirmationSchema.parse({confirmedMappings:mappings.map(([sourceField,canonicalConcept])=>({sourceField,canonicalConcept})),metricRules:{...rules,grain,...extra}});
@@ -75,6 +76,6 @@ test('legacy confirmations and governance hashes remain stable; new monetary sco
  const legacy=analysisConfirmationSchema.parse({confirmedMappings:[{sourceField:'order',canonicalConcept:'ORDER'}],metricRules:rules}).metricRules;
  const policy=salesMetricRulesToEngineSemantics(salesMetricRulesSchema.parse(legacy));assert.equal('rowGrain' in policy,false);
  const definition=METRIC_DEFINITIONS[0],before=dashboardMetricGovernanceVersion(definition,policy);
- assert.equal(dashboardMetricGovernanceVersion(definition,metricRulesToEngineSemantics({...legacy,rowAmountsConfirmed:true})),before);
- assert.notEqual(dashboardMetricGovernanceVersion(definition,metricRulesToEngineSemantics({...legacy,grain:'ORDER_ITEM',rowAmountsConfirmed:true})),dashboardMetricGovernanceVersion(definition,metricRulesToEngineSemantics({...legacy,grain:'ORDER_ITEM',rowAmountsConfirmed:false})));
+ assert.equal(dashboardMetricGovernanceVersion(definition,salesSemantics({...legacy,rowAmountsConfirmed:true})),before);
+ assert.notEqual(dashboardMetricGovernanceVersion(definition,salesSemantics({...legacy,grain:'ORDER_ITEM',rowAmountsConfirmed:true})),dashboardMetricGovernanceVersion(definition,salesSemantics({...legacy,grain:'ORDER_ITEM',rowAmountsConfirmed:false})));
 });
