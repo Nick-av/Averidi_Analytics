@@ -158,12 +158,13 @@ test('Finance configuration updates preserve other dashboard mappings and rules'
  const salesMappings=[{sourceField:'sales_total',canonicalConcept:'REVENUE'}];
  const salesRules={versionId:'v1',grain:'ORDER',currency:'USD',currencyMode:'SINGLE'};
  const semantics={confirmedMappings:salesMappings,metricRules:salesRules,marketing:{confirmedMappings:[{sourceField:'ad_cost',canonicalConcept:'MARKETING_SPEND'}]}};
- const updated=mergeFinanceConfiguration(semantics,{confirmedMappings:[{sourceField:'finance_revenue',canonicalConcept:'REVENUE'}],metricRules:{versionId:'v1',grain:'INVOICE',currency:'EUR',currencyMode:'SINGLE'}});
+ const updated=mergeFinanceConfiguration(semantics,{confirmedMappings:[{sourceField:'finance_revenue',canonicalConcept:'REVENUE'}],metricRules:{versionId:'v1',timezone:'UTC',units:{quantity:{unit:'KG'}}}});
  assert.deepEqual(updated.confirmedMappings,salesMappings);
  assert.deepEqual(updated.metricRules,salesRules);
  assert.deepEqual(updated.marketing,semantics.marketing);
  assert.deepEqual(readFinanceConfiguration(updated).confirmedMappings,[{sourceField:'finance_revenue',canonicalConcept:'REVENUE'}]);
- assert.equal((readFinanceConfiguration(updated).metricRules as {currency:string}).currency,'EUR');
+ assert.deepEqual(readFinanceConfiguration(updated).metricRules,{versionId:'v1',timezone:'UTC',units:{quantity:{unit:'KG'}}});
+ assert.equal('currency' in (readFinanceConfiguration(updated).metricRules??{}),false);
 });
 
 test('Finance GROSS basis never falls back to a NET revenue field',async()=>{
