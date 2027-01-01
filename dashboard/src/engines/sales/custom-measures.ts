@@ -576,10 +576,10 @@ export function prepareSalesAnalysisPopulation<Rules extends SalesCurrencyRules,
 export function salesChartAnalysisResult<Rules extends SalesCurrencyRules,Mapping extends {sourceField:string;canonicalConcept:string},Filter extends SalesCurrencyFilter>(input:{
  outcomes:MetricOutcome[];rowCount:number;quantityUnit:string|undefined;
  periods:ComparisonPeriods|null;filters:AnalysisQuery['filters'];
- normalizedRows:DashboardRow[];dimensions:{field:string;concept:string;role:'DATE'|'DIMENSION'}[];timezone:string;
+ normalizedRows:DashboardRow[];dimensions:{field:string;concept:string;role:'DATE'|'DIMENSION'}[];timezone:string|null|undefined;
  currencyEnabled:boolean;mappings:Mapping[];historical:DashboardRow[];rules:Rules;
  calculate:(subset:DashboardRow[],appliedFilters?:Filter[],calculationRules?:Rules)=>MetricOutcome[];
- engineVersion:number;quality:{status:'FAIL'|'PASS';issues:{code:string;message:string}[];sourceRows:number;selectedRows:number;duplicateRows:number};
+ engineVersion:number;quality:{status:'FAIL'|'PASS';issues:{code:string;message:string}[];warnings:{code:string;message:string}[];sourceRows:number;selectedRows:number;duplicateRows:number};
 }){
  const priorOutcomes=(requestedFilters:AnalysisQuery['filters'])=>{
   const priorRows=selectAnalysisRows(input.normalizedRows,input.dimensions,input.timezone,requestedFilters);
