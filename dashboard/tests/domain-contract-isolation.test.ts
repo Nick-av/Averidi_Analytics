@@ -7,7 +7,7 @@ import {salesMetricRulesToEngineSemantics,salesMetricRulesSchema} from "../src/e
 import {financeMetricRulesSchema,financeAnalysisConfirmationSchema} from "../src/engines/finance/contracts";
 import {prepareFinanceAnalysisConfirmation} from "../src/features/finance/preparation";
 import {marketingMetricRulesSchema} from "../src/engines/marketing/contracts";
-import {prepareMarketingAnalysisConfirmation} from "../src/features/marketing/preparation";
+import {prepareMarketingAnalysisConfirmation,prepareMarketingInterpretation} from "../src/features/marketing/preparation";
 import {operationsMetricRulesSchema} from "../src/engines/operation/contracts";
 import {prepareOperationsAnalysisConfirmation} from "../src/features/operation/preparation";
 import {invalidateFinanceMetricRules} from "../src/engines/finance/configuration";
@@ -105,10 +105,12 @@ test("Finance calculation entry point rejects rules bound to another dataset ver
 
 test("Marketing and Operations calculation contracts enforce version and policy ownership",()=>{
  const context={versionId:"version-1"} as never;
- assert.throws(()=>calculateMarketingFromContract({versionId:"version-2",context,policy:{...neutralPolicy,versionId:"version-1"}}),/INVALID_MARKETING_CONTRACT/);
+ const prepared={columns:[],rows:[],rawRows:[],profile:{},preview:[],duplicateCount:0,contentHash:"empty"};
+ const interpretation=prepareMarketingInterpretation(prepared,prepareMarketingAnalysisConfirmation({},"version-1"));
+ const neutralPolicy={versionId:"version-1",timezone:"UTC"} as const;
+ assert.throws(()=>calculateMarketingFromContract({versionId:"version-2",context,policy:{...neutralPolicy,versionId:"version-1"},interpretation}),/INVALID_MARKETING_CONTRACT/);
  assert.throws(()=>calculateOperationsFromContract({versionId:"version-2",context,policy:{...neutralPolicy,versionId:"version-1"}}),/INVALID_OPERATIONS_CONTRACT/);
- const neutralPolicy={grain:"RECORD",timezone:"UTC",currency:null,currencyMode:"UNSPECIFIED"} as const;
- assert.throws(()=>calculateMarketingFromContract({versionId:"version-1",context,policy:{...neutralPolicy,marketingAttribution:"INVALID"} as never}),/INVALID_MARKETING_CONTRACT/);
+ assert.throws(()=>calculateMarketingFromContract({versionId:"version-1",context,policy:{...neutralPolicy,marketingAttribution:"INVALID"} as never,interpretation}),/INVALID_MARKETING_CONTRACT/);
  assert.throws(()=>calculateOperationsFromContract({versionId:"version-1",context,policy:{...neutralPolicy,operationsPeriodConfirmed:"INVALID"} as never}),/INVALID_OPERATIONS_CONTRACT/);
 });
 
@@ -125,10 +127,7 @@ test("Finance preparation validates its own contract without Sales, Marketing or
  const confirmation=prepareFinanceAnalysisConfirmation({
   confirmedMappings:[{sourceField:"order_id",canonicalConcept:"ORDER"}],
   metricRules:{
-   versionId:"version-1",grain:"ORDER",currency:"USD",currencyMode:"SINGLE",
-   revenueBasis:"NET",costBasis:"COGS",refundsIncluded:true,discountsIncluded:true,
-   taxIncluded:false,shippingIncluded:false,cancellationTreatment:"ALREADY_EXCLUDED",
-   returnTreatment:"ALREADY_NETTED",rowAmountsConfirmed:true,
+   versionId:"version-1",timezone:"UTC",
    marketingAttribution:"NOT_A_VALID_MARKETING_POLICY",
    operationsPeriodConfirmed:"not-a-boolean"
   },
