@@ -25,7 +25,8 @@ import StudioCompletion from '../../../../components/studio/StudioCompletion';
 import {datasetRequestId} from '../../../../engines/sales/upload-intent';
 type StudioConnectorProvider='GOOGLE_SHEETS'|'SHOPIFY';
 type StudioConnector={id:string;provider:StudioConnectorProvider;enabled:boolean;source:{name:string;status:string;lastErrorCode:string|null;datasets:Array<{id:string;name:string;activeVersionId:string|null}>}};
-const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string}[]=[
+type StudioObjectiveKey=Extract<DashboardTemplateKey,'SALES'|'MARKETING'|'FINANCIAL'|'OPERATIONS'>;
+const OFFERED_TEMPLATES:{key:StudioObjectiveKey;name:string}[]=[
  {key:'SALES',name:'Sales'},
  {key:'MARKETING',name:'Marketing'},
  {key:'FINANCIAL',name:'Finance'},
@@ -284,7 +285,7 @@ export default function DashboardStudioPage() {
         if(stopped)return;
         const lifecycle=resolveDatasetVersionLifecycle(data.versions,processingUpload!.versionId);
         if(lifecycle.kind==="missing"){setUploadMessage("The uploaded data could not be found. Refresh your data list.");setUploadStage("FAILED");setProcessingUpload(null);return;}
-        if(lifecycle.kind==="ready"){setSelectedDataset(processingUpload!.datasetId);setHistoryDatasetId(processingUpload!.datasetId);setReadyUpload(processingUpload!);setUploadMessage("Your data is ready. Opening your dashboard…");setUploadStage("IDLE");setProcessingUpload(null);setReloadKey(key=>key+1);return;}
+        if(lifecycle.kind==="ready"){setSelectedDataset(processingUpload!.datasetId);setReadyUpload(processingUpload!);setUploadMessage("Your data is ready. Opening your dashboard…");setUploadStage("IDLE");setProcessingUpload(null);setReloadKey(key=>key+1);return;}
         if(lifecycle.kind==="failed"){setUploadMessage("Your data could not be prepared. Review its data versions before trying again.");setUploadStage("FAILED");setProcessingUpload(null);return;}
       }catch(error){if(!stopped)setUploadMessage(error instanceof Error?error.message:"Unable to check processing status.");}
       if(!stopped)timer=setTimeout(check,2500);
@@ -618,7 +619,7 @@ export default function DashboardStudioPage() {
     {dashboardMode==='edit'?<button className="studio-button-primary" type="button" disabled={!canManageDashboard||view.canEdit===false||saving||loading||loadError||(!dirtyIds.includes(view.id)&&!layoutDirty)} onClick={()=>void saveChanges()}>{saving?'Saving…':'Save changes'}</button>:null}
   </div>:null}>
     {uploadBusy||processingUpload||connectorBusy||processingConnector?<section aria-label="Data transfer and preparation status" aria-live="polite" style={{marginTop:16}}>
-      <DashboardPreparationProgress activity={connectorBusy||processingConnector?'Importing':uploadBusy&&uploadStage==='TRANSFERRING'?'Uploading':uploadBusy?'Preparing':'Processing'}/>
+      <DashboardPreparationProgress validation={{status:'waiting',detail:'Data checks begin after transfer.'}} generation={{status:'waiting',detail:'Dashboard generation begins after preparation.'}} activity={connectorBusy||processingConnector?'Importing':uploadBusy&&uploadStage==='TRANSFERRING'?'Uploading':uploadBusy?'Preparing':'Processing'}/>
     </section>:null}
     {showSetup?<section className="av-studio-setup studio-card studio-card--soft" aria-label={studioSection==='data'?'Upload and review data':'Dashboard setup'}><h2>{studioSection==='data'?STUDIO_COPY.dataTitle:STUDIO_COPY.objectiveTitle}</h2>
     {studioSection==='data'?<p>{STUDIO_COPY.dataDescription}</p>:studioSection==='create'?<p>{STUDIO_COPY.objectiveDescription}</p>:null}
