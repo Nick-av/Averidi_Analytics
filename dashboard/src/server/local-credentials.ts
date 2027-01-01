@@ -1,12 +1,8 @@
-import {createHash,randomBytes,scrypt as scryptCb,timingSafeEqual} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import {dashboardDb} from './db';
+export {hashPassword,passwordHashNeedsUpgrade,verifyPassword} from './password-hash';
 import {dashboardPublicOrigin} from './request-origin';
 import {dashboardRateLimitSettings,dashboardRateLimitNetwork} from './rate-limit';
-
-function deriveKey(password:string,salt:Buffer,options:{N:number;r:number;p:number;maxmem:number}){
- return new Promise<Buffer>((resolve,reject)=>scryptCb(password,salt,64,options,(error,key)=>error?reject(error):resolve(key as Buffer)));
-}
-const SCRYPT={N:131072,r:8,p:1,maxmem:256*1024*1024};
 
 export const normalizeEmail=(v:unknown)=>typeof v==='string'?v.trim().toLowerCase():'';
 export const validEmail=(v:string)=>v.length>=5&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
