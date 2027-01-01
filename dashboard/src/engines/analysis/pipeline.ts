@@ -148,8 +148,9 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   for(const decision of decisions){
    const preparedIndex=preparedIndexBySource.get(decision.sourceRowIndex);if(preparedIndex===undefined)continue;
    const sourceRow=prepared.rows[preparedIndex];let affectedRows:DashboardRow[]=[sourceRow];
-   if(decision.identityField&&sourceRow[decision.identityField]!==null&&sourceRow[decision.identityField]!==undefined&&String(sourceRow[decision.identityField]).trim()!==''){
-    const identity=String(sourceRow[decision.identityField]);affectedRows=prepared.rows.filter(row=>String(row[decision.identityField]??'')===identity);
+   const identityField=decision.identityField;
+   if(identityField&&sourceRow[identityField]!==null&&sourceRow[identityField]!==undefined&&String(sourceRow[identityField]).trim()!==''){
+    const identity=String(sourceRow[identityField]);affectedRows=prepared.rows.filter(row=>String(row[identityField]??'')===identity);
    }else{
     const signature=JSON.stringify(prepared.columns.map(column=>sourceRow[column.name]??null));
     affectedRows=prepared.rows.filter(row=>JSON.stringify(prepared.columns.map(column=>row[column.name]??null))===signature);
@@ -233,8 +234,9 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
   for(const decision of decisions){
    const preparedIndex=preparedIndexBySource.get(decision.sourceRowIndex);if(preparedIndex===undefined)continue;
    const sourceRow=prepared.rows[preparedIndex];let affectedRows:DashboardRow[]=[sourceRow];
-   if(decision.identityField&&sourceRow[decision.identityField]!==null&&sourceRow[decision.identityField]!==undefined&&String(sourceRow[decision.identityField]).trim()!==''){
-    const identity=String(sourceRow[decision.identityField]);affectedRows=prepared.rows.filter(row=>String(row[decision.identityField]??'')===identity);
+   const identityField=decision.identityField;
+   if(identityField&&sourceRow[identityField]!==null&&sourceRow[identityField]!==undefined&&String(sourceRow[identityField]).trim()!==''){
+    const identity=String(sourceRow[identityField]);affectedRows=prepared.rows.filter(row=>String(row[identityField]??'')===identity);
    }else{
     const signature=JSON.stringify(prepared.columns.map(column=>sourceRow[column.name]??null));
     affectedRows=prepared.rows.filter(row=>JSON.stringify(prepared.columns.map(column=>row[column.name]??null))===signature);
