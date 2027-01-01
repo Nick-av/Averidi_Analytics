@@ -79,9 +79,10 @@ export function calculateFinanceMetrics(prepared:DashboardPreparedData,versionId
    const sourceRow=prepared.rawRows[decision.sourceRowIndex];if(!sourceRow)continue;
    const decisionPreparedIndex=preparedIndexBySource.get(decision.sourceRowIndex);
    let affectedSourceIndexes=[decision.sourceRowIndex];
-   if(decision.identityField&&present(sourceRow[decision.identityField])){
-    const identity=decisionPreparedIndex===undefined?sourceRow[decision.identityField]:prepared.rows[decisionPreparedIndex][decision.identityField];
-    affectedSourceIndexes=prepared.rows.flatMap((row,index)=>activePreparedIndexSet.has(index)&&String(row[decision.identityField]??'')===String(identity)?[(provenance?.preparedSourceRowIndexes??[])[index]??index]:[]);
+   const identityField=decision.identityField;
+   if(identityField&&present(sourceRow[identityField])){
+    const identity=decisionPreparedIndex===undefined?sourceRow[identityField]:prepared.rows[decisionPreparedIndex][identityField];
+    affectedSourceIndexes=prepared.rows.flatMap((row,index)=>activePreparedIndexSet.has(index)&&String(row[identityField]??'')===String(identity)?[(provenance?.preparedSourceRowIndexes??[])[index]??index]:[]);
    }
    const affectedRows=affectedSourceIndexes.map(index=>preparedIndexBySource.get(index)).filter((index):index is number=>index!==undefined&&activePreparedIndexSet.has(index)).map(index=>prepared.rows[index]);
    for(const column of prepared.columns)if(column.dataType==='NUMBER'&&affectedRows.some(row=>amount(row,column.name)!==null))duplicateAffectedFields.add(column.name);
