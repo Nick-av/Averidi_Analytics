@@ -9,7 +9,7 @@ test("every domain engine is prohibited from importing each peer domain engine",
       if (source === target) continue;
       const relativeTarget = targetRoot.slice("src/engines/".length);
       const violation = domainEngineDependencyViolation(`${sourceRoot}/calculation.ts`, `../${relativeTarget}/metrics`);
-      assert.ok(violation, `${source} must not import ${target}`);
+      if (!violation) throw new Error(`${source} must not import ${target}`);
       assert.match(violation.detail, new RegExp(`${source} engine imports ${target} engine`));
     }
   }
