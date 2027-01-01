@@ -99,14 +99,14 @@ test('Operations configuration is namespaced and preserves other dashboard confi
  assert.deepEqual(readOperationsConfiguration(original).metricRules,original.metricRules,'legacy Operations business answers remain readable');
  const updated=mergeOperationsConfiguration(original,{
   versionId:'operations-v2',confirmedMappings:[{sourceField:'completed_units',canonicalConcept:'OPERATIONS_COMPLETED',confirmationSource:'AUTO'}],
-  metricRules:{versionId:'operations-v1',operationsPeriodConfirmed:true},
+  metricRules:{versionId:'operations-v1',grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED'},
  });
  assert.deepEqual(updated.confirmedMappings,original.confirmedMappings);
  assert.deepEqual(updated.metricRules,original.metricRules);
  assert.deepEqual(updated.marketing,original.marketing);
  assert.equal(readOperationsConfiguration(updated).versionId,'operations-v2');
  assert.deepEqual(readOperationsConfiguration(updated).confirmedMappings,[{sourceField:'completed_units',canonicalConcept:'OPERATIONS_COMPLETED',confirmationSource:'AUTO'}]);
- assert.deepEqual(readOperationsConfiguration(updated).metricRules,{versionId:'operations-v1',operationsPeriodConfirmed:true});
+ assert.deepEqual(readOperationsConfiguration(updated).metricRules,{versionId:'operations-v1',grain:'RECORD',currency:null,currencyMode:'UNSPECIFIED'});
 });
 
 test('Operations analysis scope returns Operations-owned metrics without other dashboard calculations',async()=>{
@@ -143,19 +143,18 @@ test('Operations analysis scope returns Operations-owned metrics without other d
 import {requiredOperationsQuestions,optionalOperationsQuestions,operationsQuestionIsApplicable} from '../src/engines/operation/questions';
 import {recommendDashboardTemplates,generateDashboardConfig} from '../src/engines/generation/dashboard-templates';
 
-test('Operations confirmations refine only metrics supported by mapped fields and never gate dashboard generation',()=>{
+test('Operations questionnaires remain retired; source evidence owns interpretation',()=>{
  const mapped=new Set(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS','OPERATIONS_ERRORS','OPERATIONS_INSPECTED']);
  assert.deepEqual(requiredOperationsQuestions({}),[]);
- assert.deepEqual(optionalOperationsQuestions(mapped,{}),['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsErrorsAreDefectiveUnits','operationsLaborPopulationConfirmed','operationsCyclePopulationConfirmed','operationsInspectionPopulationConfirmed']);
- assert.equal(operationsQuestionIsApplicable('operationsPeriodConfirmed',mapped),true);
- assert.equal(operationsQuestionIsApplicable('operationsHoursBasisConfirmed',mapped),true);
+ assert.deepEqual(optionalOperationsQuestions(mapped,{}),[]);
+ assert.equal(operationsQuestionIsApplicable('operationsPeriodConfirmed',mapped),false);
  assert.deepEqual(requiredOperationsQuestions({operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true}),[]);
 });
 
-test('Operations asks only confirmations whose dependent measures are present',()=>{
+test('Operations has no field-dependent confirmation questions',()=>{
  const mapped=new Set(['OPERATIONS_COMPLETED','OPERATIONS_HOURS','OPERATIONS_CYCLE_HOURS']);
- assert.deepEqual(optionalOperationsQuestions(mapped,{}),['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsCycleTimeBasisConfirmed','operationsLaborPopulationConfirmed','operationsCyclePopulationConfirmed']);
- assert.deepEqual(optionalOperationsQuestions(mapped,{operationsCycleTimeBasisConfirmed:false}),['operationsPeriodConfirmed','operationsHoursBasisConfirmed','operationsLaborPopulationConfirmed']);
+ assert.deepEqual(optionalOperationsQuestions(mapped,{}),[]);
+ assert.deepEqual(optionalOperationsQuestions(mapped,{operationsCycleTimeBasisConfirmed:false}),[]);
  assert.deepEqual(optionalOperationsQuestions(new Set(['OPERATIONS_COMPLETED']),{}),[]);
  assert.equal(operationsQuestionIsApplicable('operationsErrorsAreDefectiveUnits',mapped),false);
 });
