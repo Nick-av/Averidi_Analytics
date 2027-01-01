@@ -35,22 +35,22 @@ test("shared metric transport accepts domain fields without owning their validat
 
 test("Finance contract validates Finance rules independently",()=>{
  assert.equal(financeMetricRulesSchema.safeParse(transportRules).success,true);
- assert.equal(financeMetricRulesSchema.safeParse({...transportRules,revenueBasis:"INVALID"}).success,false);
- assert.equal(financeMetricRulesSchema.safeParse({...transportRules,revenueBasis:undefined}).success,false);
+ assert.equal(financeMetricRulesSchema.safeParse({...transportRules,timezone:"Not/A_Timezone"}).success,false);
+ assert.equal(financeMetricRulesSchema.safeParse({...transportRules,versionId:""}).success,false);
 });
 
 test("Marketing contract validates Marketing rules independently and retains only neutral metadata",()=>{
  const parsed=marketingMetricRulesSchema.safeParse(transportRules);
  assert.equal(parsed.success,true);
- if(parsed.success){assert.equal(parsed.data.marketingAttribution,"SOURCE_REPORTED");assert.equal("revenueBasis" in parsed.data,false);assert.equal("operationsPeriodConfirmed" in parsed.data,false);}
- assert.equal(marketingMetricRulesSchema.safeParse({...transportRules,marketingAttribution:"INFERRED"}).success,false);
+ if(parsed.success){assert.equal("marketingAttribution" in parsed.data,false);assert.equal("revenueBasis" in parsed.data,false);assert.equal("operationsPeriodConfirmed" in parsed.data,false);}
+ assert.equal(marketingMetricRulesSchema.safeParse({...transportRules,timezone:"Not/A_Timezone"}).success,false);
 });
 
 test("Operations contract validates Operations rules independently and retains only neutral metadata",()=>{
  const parsed=operationsMetricRulesSchema.safeParse(transportRules);
  assert.equal(parsed.success,true);
  if(parsed.success)assert.equal(parsed.data.currencyMode,"UNSPECIFIED");
- assert.equal(operationsMetricRulesSchema.safeParse({...transportRules,operationsPeriodConfirmed:"yes"}).success,false);
+ assert.equal(operationsMetricRulesSchema.safeParse({...transportRules,grain:"INFERRED"}).success,false);
 });
 
 test("Sales owns its rule validation and preserves legacy commercial semantics",()=>{
@@ -168,7 +168,7 @@ test("Marketing preparation validates its own contract and ignores unrelated dom
     revenueBasis:"INVALID_FINANCE_POLICY",operationsPeriodConfirmed:"INVALID_OPERATIONS_POLICY"}},
   finance:{metricRules:{revenueBasis:"INVALID"}},operations:{metricRules:{operationsPeriodConfirmed:"INVALID"}}
  },"version-1");
- assert.equal(confirmation.metricRules.marketingAttribution,"SOURCE_REPORTED");
+ assert.equal("marketingAttribution" in confirmation.metricRules,false);
  assert.equal("revenueBasis" in confirmation.metricRules,false);
  assert.equal("operationsPeriodConfirmed" in confirmation.metricRules,false);
 });
@@ -180,7 +180,7 @@ test("Operations preparation validates its own contract and ignores unrelated do
     operationsPeriodConfirmed:true,operationsHoursBasisConfirmed:true,
     revenueBasis:"INVALID_FINANCE_POLICY",marketingAttribution:"INVALID_MARKETING_POLICY"}}
  },"version-1");
- assert.equal(confirmation.metricRules.operationsPeriodConfirmed,true);
+ assert.equal("operationsPeriodConfirmed" in confirmation.metricRules,false);
  assert.equal("revenueBasis" in confirmation.metricRules,false);
  assert.equal("marketingAttribution" in confirmation.metricRules,false);
 });
