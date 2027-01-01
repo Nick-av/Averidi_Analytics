@@ -248,7 +248,7 @@ export function analyzeDashboardData(prepared:DashboardPreparedData,versionId:st
  const marketingTimezone=marketingInterpretation.sourceMetadata.timezone??metricsContext.timezone;
  const marketingRows=scope==='MARKETING'?selectAnalysisRows(normalized.rows,marketingDimensions,marketingTimezone,filters):rows;
  if(scope==='MARKETING')quality.selectedRows=marketingRows.length;
- const marketingContext={...metricsContext,rows:marketingRows,mappings:marketingMappings,duplicateAffectedFields:marketingDuplicateAffectedFields,timezone:marketingTimezone,currency:marketingInterpretation.currency.field?null:marketingInterpretation.currency.values[0]??null,currencyMode:marketingInterpretation.currency.mode==='MULTI'?'MULTI':marketingInterpretation.currency.mode==='SINGLE'?'SINGLE':'UNSPECIFIED'};
+ const marketingContext={...metricsContext,rows:marketingRows,mappings:marketingMappings,duplicateAffectedFields:marketingDuplicateAffectedFields,timezone:marketingTimezone,currency:marketingInterpretation.currency.field?null:marketingInterpretation.currency.values[0]??null,currencyMode:marketingInterpretation.currency.mode==='MULTI'?('MULTI' as const):marketingInterpretation.currency.mode==='SINGLE'?('SINGLE' as const):('UNSPECIFIED' as const)};
  const marketing=calculateMarketingFromContract({versionId,context:marketingContext,policy:marketingPolicy,interpretation:marketingInterpretation});
  if(scope==='MARKETING'){
   const outcomes=marketingRows.length?marketing:marketing.map(metric=>({...metric,status:'UNAVAILABLE' as const,value:null,reason:'No rows match the selected filters.'}));
