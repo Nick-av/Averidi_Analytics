@@ -41,13 +41,16 @@ npm run averidi:start
 
 The standalone start command provisions the local database and prepares a secure development session secret. If no email provider is configured, development mode prints verification and password-reset links in the terminal only when the isolated development email console is explicitly enabled. Deployed environments require a configured email sender; they never print account links to logs.
 
-To send real verification and recovery emails, configure these Dashboard-only values:
+To send real verification and recovery emails, configure these Dashboard-only values using the names read by the application:
 
-- `DASHBOARD_PUBLIC_URL` and `DASHBOARD_PUBLIC_ORIGIN`: the same HTTPS Dashboard origin.
-- `DASHBOARD_EMAIL_API_KEY`: the email delivery API key.
-- `DASHBOARD_EMAIL_FROM`: a sender address on the verified domain.
+- `RESEND_API_KEY`: the Dashboard-owned Resend API key.
+- `EMAIL_FROM`: a sender address on the verified sending domain.
+- `DASHBOARD_PUBLIC_URL`: the HTTPS origin used to construct verification and recovery links.
+- `DASHBOARD_PUBLIC_ORIGIN`: the same HTTPS origin, used by the browser same-origin/CSRF boundary.
 
-Do not reuse website/Analyst databases, email credentials, session secrets or cookies.
+Both URL settings must contain the origin only, for example `https://www.averidi.com`. Do not append `/dashboard/app`; Next.js adds that base path to application routes. The browser's `Origin` header must exactly match `DASHBOARD_PUBLIC_ORIGIN`. A mismatch causes registration and other protected mutations to be rejected. The reverse proxy must preserve the public host and HTTPS origin seen by the browser; do not weaken the origin check to work around a proxy configuration error.
+
+Do not use the obsolete `DASHBOARD_EMAIL_API_KEY` or `DASHBOARD_EMAIL_FROM` names; the application does not read them. Do not reuse website/Analyst databases, email credentials, session secrets or cookies.
 
 ## Verification
 
