@@ -21,3 +21,12 @@ export function isDashboardWorkspaceReleased(workspaceId:string,config:Dashboard
   if(config.mode==="GENERAL")return true;
   return config.betaWorkspaceIds.has(workspaceId);
 }
+
+/**
+ * Workspace creation is a GENERAL-release capability. BETA is invitation-only:
+ * newly created workspace IDs cannot be in the preconfigured beta allowlist,
+ * so exposing a create control would lead to a guaranteed release-gate denial.
+ */
+export function dashboardWorkspaceCreationEnabled(config:DashboardReleaseConfig,admissionEnabled:boolean):boolean {
+  return config.mode==="GENERAL"&&admissionEnabled;
+}
