@@ -42,12 +42,12 @@ test('existing saved Sales views gain the new panels without deleting saved extr
  const metrics=['REVENUE','PROFIT','GROSS_MARGIN','ORDERS','CUSTOMERS','AVERAGE_ORDER_VALUE'].map(key=>ready(key as MetricOutcome['key']));
  const dimensions=[{field:'date',concept:'TIME',role:'DATE' as const},{field:'category',concept:'CATEGORY',role:'DIMENSION' as const}];
  const stored=generateDashboardConfig('SALES',metrics);stored.widgets.push({id:'by-channel',kind:'BAR',metricKey:'REVENUE',title:'Sales by channel',dimensionField:'channel',visible:true,order:6});
- const output=salesPresentationConfig(stored,metrics,dimensions);
+ const output=salesPresentationConfig(stored,metrics,dimensions,generateDashboardConfig);
  assert.ok(output.widgets.some(w=>w.id==='sales-profit-trend'));
  assert.ok(output.widgets.some(w=>w.id==='sales-revenue-category'));
  assert.equal(output.widgets.at(-1)?.id,'by-channel');
  assert.equal(stored.widgets.length,7);
- const custom=generateDashboardConfig('CUSTOM',metrics);assert.equal(salesPresentationConfig(custom,metrics,dimensions),custom);
+ const custom=generateDashboardConfig('CUSTOM',metrics);assert.equal(salesPresentationConfig(custom,metrics,dimensions,generateDashboardConfig),custom);
 });
 
 test('insights do not repeat approved demo claims when comparison or confirmed breakdowns are absent',()=>{
