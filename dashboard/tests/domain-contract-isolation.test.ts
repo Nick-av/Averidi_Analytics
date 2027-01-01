@@ -149,12 +149,7 @@ test("Finance calculation boundary rejects a valid Finance contract for another 
   prepared:{} as never,versionId:"version-1",qualityStatus:"PASS",
   confirmation:{
    confirmedMappings:[{sourceField:"order_id",canonicalConcept:"ORDER"}],
-   metricRules:{
-    versionId:"version-2",grain:"ORDER",currency:"USD",currencyMode:"SINGLE",
-    revenueBasis:"NET",costBasis:"COGS",refundsIncluded:true,discountsIncluded:true,
-    taxIncluded:false,shippingIncluded:false,cancellationTreatment:"ALREADY_EXCLUDED",
-    returnTreatment:"ALREADY_NETTED"
-   }
+   metricRules:{versionId:"version-2"}
   }
  }),/INVALID_FINANCE_CONTRACT/);
 });
