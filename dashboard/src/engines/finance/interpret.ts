@@ -118,7 +118,7 @@ export type FinanceInterpretation={
  warnings:string[];notes:string[];
 };
 export function interpretFinance(data:DashboardPreparedData,overrides:Record<string,FinanceFieldRole>={},overrideSources:Record<string,'AUTO'|'USER'>={}):FinanceInterpretation{
- let fields=identifyFinanceFields(data).map(field=>{
+ let fields:FinanceFieldInterpretation[]=identifyFinanceFields(data).map(field=>{
   const role=overrides[field.sourceField];
   return role?{...field,role,confidence:1,confirmed:true,confirmationSource:overrideSources[field.sourceField]??('USER' as const),ambiguous:false,evidence:['Explicit Finance field interpretation override.']}:{...field,confirmationSource:field.confirmed?('AUTO' as const):undefined};
  });
