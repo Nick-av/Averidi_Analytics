@@ -1,11 +1,12 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {dashboardReleaseConfig,isDashboardWorkspaceReleased} from "../src/server/release-gate";
+import {dashboardReleaseConfig,isDashboardWorkspaceReleased,dashboardWorkspaceCreationEnabled} from "../src/server/release-gate";
 
 test("default release is OFF even when code is deployed",()=>{
   const release=dashboardReleaseConfig({});
   assert.equal(release.mode,"OFF");
   assert.equal(isDashboardWorkspaceReleased("workspace",release),false);
+  assert.equal(dashboardWorkspaceCreationEnabled(release,true),false);
 });
 test("beta grants only explicitly allowlisted workspaces",()=>{
   const release=dashboardReleaseConfig({DASHBOARD_RELEASE_MODE:"BETA",DASHBOARD_BETA_WORKSPACE_IDS:"a,b"});
@@ -23,4 +24,14 @@ test("BETA mode does not release unlisted workspaces through inferred identity",
  const config=dashboardReleaseConfig({DASHBOARD_RELEASE_MODE:"BETA",DASHBOARD_BETA_WORKSPACE_IDS:"allowed"});
  assert.equal(isDashboardWorkspaceReleased("unlisted",config),false);
  assert.equal(isDashboardWorkspaceReleased("",config),false);
+});
+
+test("workspace creation is exposed only in GENERAL when the admission switch is enabled",()=>{
+ const off=dashboardReleaseConfig({DASHBOARD_RELEASE_MODE:"OFF"});
+ const beta=dashboardReleaseConfig({DASHBOARD_RELEASE_MODE:"BETA",DASHBOARD_BETA_WORKSPACE_IDS:"allowed"});
+ const general=dashboardReleaseConfig({DASHBOARD_RELEASE_MODE:"GENERAL"});
+ assert.equal(dashboardWorkspaceCreationEnabled(off,true),false);
+ assert.equal(dashboardWorkspaceCreationEnabled(beta,true),false);
+ assert.equal(dashboardWorkspaceCreationEnabled(general,false),false);
+ assert.equal(dashboardWorkspaceCreationEnabled(general,true),true);
 });
