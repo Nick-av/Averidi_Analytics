@@ -151,7 +151,7 @@ test('ambiguous optional numeric columns cannot suppress independent revenue',as
 test('custom measures are included in exports with spreadsheet-formula escaping',async()=>{
  const {exportDashboardMetricReport}=await import('../src/engines/reporting/metric-report');
  const data=await prepare([{'Order ID':'a',Sales:10,Currency:'USD'}]),interpreted=interpretSales(data,'v',{recordedNet:true});const analysis=analyzeDashboardData(projectSalesData(data,interpreted.projection),'v',interpreted.confirmation);
- const csv=exportDashboardMetricReport({analysis,widgets:[],analysisId:'a',versionId:'v',sourceChecksum:'checksum',customMeasures:[{id:'x',name:'=EXTERNAL()',field:'Sales',aggregation:'SUM',format:'NUMBER',value:10,status:'READY',reason:null,rows:1}]});
+ const csv=exportDashboardMetricReport({analysis,widgets:[],visualization:undefined,analysisId:'a',versionId:'v',sourceChecksum:'checksum',customMeasures:[{id:'x',name:'=EXTERNAL()',field:'Sales',aggregation:'SUM',format:'NUMBER',value:10,status:'READY',reason:null,rows:1}]});
  assert.match(csv,/Additional Sales measure/);assert.match(csv,/'=EXTERNAL/);assert.match(csv,/SUM\(Sales\)/);
 });
 
