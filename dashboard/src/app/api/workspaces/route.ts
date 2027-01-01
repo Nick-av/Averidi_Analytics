@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import {dashboardDb} from "../../../server/db";
 import { getAuthenticatedDashboardActor } from "../../../server/auth-boundary";
 import { createActorWorkspace,listActorWorkspaces } from "../../../features/workspaces/service";
-import { dashboardReleaseConfig, isDashboardWorkspaceReleased } from "../../../server/release-gate";
+import { dashboardReleaseConfig, dashboardWorkspaceCreationEnabled, isDashboardWorkspaceReleased } from "../../../server/release-gate";
 const headers={"Cache-Control":"private, no-store"};
 export async function GET(request:Request) {
   const actor=await getAuthenticatedDashboardActor(request);
@@ -13,7 +13,10 @@ export async function GET(request:Request) {
   const release=dashboardReleaseConfig();
   const visible=release.mode==="BETA" ? workspaces.filter(x=>isDashboardWorkspaceReleased(x.workspace.id,release)) : workspaces;
   const admission=await dashboardDb.dashboardConfiguration.findUnique({where:{key:"WORKSPACE_CREATION_ENABLED"},select:{value:true}});
-  return NextResponse.json({workspaces:visible,canCreateWorkspace:admission?.value!==false},{headers});
+  return NextResponse.json({
+    workspaces:visible,
+    canCreateWorkspace:dashboardWorkspaceCreationEnabled(release,admission?.value!==false)
+  },{headers});
 }
 export async function POST(request:Request) {
  if(!dashboardSameOrigin(request))return NextResponse.json({error:"CROSS_ORIGIN_REQUEST"},{status:403,headers:{"Cache-Control":"no-store"}});
